@@ -80,3 +80,7 @@ Nhấn **Toàn màn hình** ở góc dưới bên phải khung web để mở r�
 **Khóa cảm ứng** hiển thị lớp đen chống chạm nhầm. Chạm nhanh và Quay lại không đóng lớp này; nhấn giữ **Nhấn giữ để mở khóa**. Nút nguồn vẫn tắt được màn hình.
 
 Dịch vụ tiền cảnh của máy phát nhạc giữ âm thanh micro, mạng và điểm phát khi tắt màn hình, đổi ứng dụng hoặc Activity được tạo lại. Dừng từ thông báo **Dừng máy phát nhạc** hoặc xác nhận về trang chủ. Một số trang tạm dừng nhạc chạy nền/tắt màn hình; khóa cảm ứng giữ trang ở tiền cảnh. Không bảo đảm nhạc web tiếp tục sau khi Activity bị hủy. Phiên không tự khởi động lại sau khi tiến trình bị đóng hoặc máy khởi động lại.
+
+## Windows PC Host
+
+Có thêm [máy chủ Windows PC](desktop/README.md) nhận hai micro Android. Khi đẩy lên main, CI dựng và kiểm tra cả hai nền tảng; sau khi thành công, cùng một GitHub Release cung cấp APK, EXE Windows x64, bộ cài và SHA256SUMS.txt với cùng số phiên bản.

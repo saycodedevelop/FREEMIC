@@ -1,0 +1,19 @@
+{
+  "name": "karaokelink-desktop",
+  "version": "0.4.0",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:exe": "tauri build --no-bundle",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml --locked",
+    "icons": "node scripts/generate-icons.cjs",
+    "predev": "npm run icons",
+    "prebuild": "npm run icons",
+    "prebuild:exe": "npm run icons"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

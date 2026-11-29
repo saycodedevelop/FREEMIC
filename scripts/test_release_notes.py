@@ -43,6 +43,8 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertNotIn("{changes}", body)
         self.assertNotIn("{version}", body)
         self.assertEqual(5, body.count("KaraokeLink-0.4.1.apk"))
+        self.assertEqual(5, body.count("KaraokeLink-0.4.1-windows-x64.exe"))
+        self.assertEqual(5, body.count("KaraokeLink-0.4.1-windows-x64-setup.exe"))
         for code, label in LANGUAGES.items():
             self.assertIn(f"[{label}](#{code.lower()})", body)
             self.assertIn(f'<a name="{code.lower()}"></a>', body)

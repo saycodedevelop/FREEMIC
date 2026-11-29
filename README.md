@@ -107,3 +107,11 @@ hotspot ที่แอปสร้างไม่แชร์อินเทอ
 กด **ล็อกการสัมผัส** เพื่อเปิดจอดำกันแตะพลาด การแตะสั้นและกดย้อนกลับจะไม่ออก ต้องกดค้างที่ **กดค้างเพื่อปลดล็อก** ปุ่ม Power ยังใช้ปิดหน้าจอจริงได้
 
 เครื่องเล่นใช้บริการเบื้องหลังเพื่อรักษาเสียงไมค์ เครือข่าย และ hotspot เมื่อปิดจอ สลับแอป หรือ Activity ถูกสร้างใหม่ หยุดผ่านการแจ้งเตือน **หยุดเครื่องเล่น** หรือยืนยันกลับหน้าแรกในแอป เพลงจากบางเว็บไซต์อาจพักเมื่อปิดจอ/อยู่เบื้องหลังตามนโยบายเว็บ ให้ใช้ล็อกการสัมผัสหากต้องการให้หน้าเว็บอยู่เบื้องหน้า ระบบไม่เปิด session เองหลังถูกปิด process หรือรีบูต
+
+## PC Host (Windows EXE)
+
+เพิ่มแอป Tauri 2 แยกใน [desktop/](desktop/README.md) ให้ PC รับเสียงจากแอปไมค์ Android เดิมได้สองตัว โดยใช้โค้ด C++ บัฟเฟอร์เสียงร่วมกัน Android build ด้วย Gradle ใน app/ และ Windows build ด้วย npm run build ใน desktop/ มี workflow แยกสำหรับ APK และ EXE ดูวิธีติดตั้งเครื่องมือและใช้งานในคู่มือ desktop
+
+Build APK + Windows EXE from the repository root: `powershell -File scripts/build.ps1`. Select one with `-Target Android` or `-Target Desktop`. Both platform toolchains are required for the combined build.
+
+เมื่อ push ไป main ระบบจะ build และทดสอบทั้ง Android และ Windows แล้วแนบ APK, EXE สำหรับเปิดแอป, EXE ตัวติดตั้ง และ SHA256SUMS.txt ใน GitHub Release เดียวกันหลังทุกงานผ่าน ใช้เลขเวอร์ชันเดียวกันทั้งสองแพลตฟอร์ม

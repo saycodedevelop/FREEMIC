@@ -80,3 +80,9 @@ Tap **Full screen** at the lower-right of the web frame to expand the current pa
 **Lock touch** displays a black touch-blocking overlay. Taps and Back do not dismiss it; hold **Hold to unlock**. The power button can still turn the screen off.
 
 A foreground player service retains microphone audio, networking, and the app hotspot while the screen is off, another app is open, or the Activity is recreated. Stop through the **Stop player** notification or confirmed in-app Home action. Some websites pause music when backgrounded or screen-off; touch lock keeps the page in the foreground. Website playback is not guaranteed after Activity destruction. Sessions never restart automatically after process termination or reboot.
+
+## Windows PC host
+
+The new [desktop/](desktop/README.md) Tauri 2 app receives up to two Android microphones and plays them through the PC speaker. Android builds in app/ with Gradle; Windows builds independently in desktop/ with npm run build. CI builds both platforms on PRs and main; successful pushes to main publish the APK, Windows EXE and installer together in the same GitHub Release. See the desktop guide for prerequisites and hardware validation steps.
+
+Build APK + Windows EXE from the repository root: `powershell -File scripts/build.ps1`. Select one with `-Target Android` or `-Target Desktop`. Both platform toolchains are required for the combined build.

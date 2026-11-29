@@ -1,0 +1,70 @@
+name: KaraokeLink Desktop
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Shared APK and Windows release version
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Windows host tests and EXE
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+      - name: Install desktop build dependencies
+        run: npm ci
+      - name: Validate and test native host
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check scripts/generate-icons.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check ui/app.js
+      - name: Configure shared release version
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw 'Invalid release version'
+          }
+          New-Item -ItemType Directory -Force ../.desktop-tools | Out-Null
+          @{ version = $env:RELEASE_VERSION } | ConvertTo-Json | Set-Content ../.desktop-tools/tauri.release.json -Encoding utf8
+      - name: Build Windows installer and application
+        run: npm run build -- --ci --config ../.desktop-tools/tauri.release.json -- --locked
+      - name: Stage versioned Windows release files
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:RELEASE_VERSION
+          $stage = New-Item -ItemType Directory -Force release
+          $installers = @(Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
+          if ($installers.Count -ne 1) { throw 'Expected exactly one Windows x64 installer' }
+          Copy-Item -LiteralPath src-tauri/target/release/karaokelink-desktop.exe -Destination "$stage/KaraokeLink-$version-windows-x64.exe"
+          Copy-Item -LiteralPath $installers[0].FullName -Destination "$stage/KaraokeLink-$version-windows-x64-setup.exe"
+          $checksums = Get-ChildItem -LiteralPath $stage -Filter '*.exe' -File | Sort-Object Name | ForEach-Object {
+            if ($_.Length -eq 0) { throw "Empty release asset: $($_.Name)" }
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          [IO.File]::WriteAllLines((Join-Path $stage 'SHA256SUMS.windows.txt'), [string[]]$checksums, [Text.UTF8Encoding]::new($false))
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KaraokeLink-Windows-${{ inputs.version }}-x64
+          path: desktop/release/
+          if-no-files-found: error

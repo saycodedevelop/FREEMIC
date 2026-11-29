@@ -1,13 +1,13 @@
 # Release process
 
 Published builds use semantic versions: **KaraokeLink v0.2.0**, `v0.2.0`, and `KaraokeLink-0.2.0.apk`.
-They are signed release APKs, accompanied by SHA-256 checksums and release notes in Thai, English, Simplified Chinese, Vietnamese, and Indonesian.
+A release contains the signed Android APK, Windows x64 application EXE, Windows x64 setup EXE, SHA-256 checksums, and release notes in Thai, English, Simplified Chinese, Vietnamese, and Indonesian.
 
 ## Automatic publishing
 
 A push to `main` or a manual run on `main` runs Android build/lint, UI and microphone-service
 regression tests, portable C++ sanitizer tests, audio jitter/clock simulations, and release-policy tests.
-Only after all checks pass does GitHub publish a normal release and mark it latest.
+The same workflow calls `desktop.yml` to run Rust formatting, Clippy, protocol/native audio tests and the Windows Tauri build in parallel with Android. Both builds receive the same version selected by the version job. Only after Android, Windows, and all checks pass does GitHub publish a normal release and mark it latest.
 Pull requests run validation without signing secrets or publishing.
 
 `scripts/release_version.py` reads `appVersion` from `gradle.properties` as the minimum version.
@@ -53,3 +53,13 @@ permanent release certificate. Later official releases can upgrade in place.
 Automated tests do not prove Bluetooth quality or OEM battery-policy behavior. Test screen-off
 microphone streaming, notification Stop, two microphones, disconnection, wired/USB/Bluetooth routes,
 and long sessions using the checklist in `TESTING.md` before broad distribution.
+## Windows release assets
+
+Each new push to main publishes all of these together after successful validation:
+
+- `KaraokeLink-<version>.apk`
+- `KaraokeLink-<version>-windows-x64.exe`
+- `KaraokeLink-<version>-windows-x64-setup.exe`
+- `SHA256SUMS.txt` (all three binaries)
+
+Windows CI overrides the Tauri version using a generated config file, then stages explicitly versioned filenames. Its manifest is verified alongside the Android manifest by `scripts/release_assets.py`; missing, empty, corrupt, duplicate, or wrong-version assets stop publication. PRs run both platform builds and never publish. Existing public releases remain immutable; the next push creates a new release rather than adding files to older releases.

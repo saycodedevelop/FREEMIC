@@ -80,3 +80,7 @@ Ketuk **Layar penuh** di kanan bawah bingkai web untuk memperbesar halaman tanpa
 **Kunci sentuhan** menampilkan lapisan hitam pencegah sentuhan tidak sengaja. Ketukan singkat dan Kembali tidak menutupnya; tahan **Tahan untuk membuka**. Tombol daya tetap dapat mematikan layar.
 
 Layanan pemutar latar depan mempertahankan audio mikrofon, jaringan, dan hotspot saat layar mati, berpindah aplikasi, atau Activity dibuat ulang. Hentikan lewat notifikasi **Hentikan pemutar** atau konfirmasi kembali ke beranda aplikasi. Beberapa situs menjeda musik di latar belakang/saat layar mati; kunci sentuhan menjaga halaman di latar depan. Musik web tidak dijamin berlanjut setelah Activity dihancurkan. Sesi tidak dimulai ulang otomatis setelah proses dihentikan atau ponsel dimulai ulang.
+
+## Windows PC Host
+
+Tersedia [host Windows PC](desktop/README.md) untuk dua mikrofon Android. Setelah push ke main, CI membangun dan menguji kedua platform; jika berhasil, satu GitHub Release menyediakan APK, EXE Windows x64, pemasang, dan SHA256SUMS.txt dengan nomor versi yang sama.

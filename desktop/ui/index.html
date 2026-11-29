@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KaraokeLink · PC Host</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script>
+</head>
+<body><main>
+<header><div class="brand">K<span>♪</span></div><div><p class="eyebrow">KARAOKELINK / DESKTOP</p><h1>เปลี่ยน PC ให้เป็นเวทีของคุณ</h1><p class="subtitle">ใช้มือถือเป็นไมค์ไร้สาย แล้วร้องผ่านลำโพงคอมพิวเตอร์</p></div></header>
+<section class="host panel">
+<div class="section-heading"><h2>PC Host</h2><span id="status" class="badge">ยังไม่เริ่ม</span></div>
+<p>ต่อ PC และมือถือเข้า Wi-Fi เดียวกัน เปิด Host แล้วเลือก <strong>KaraokeLink PC</strong> ในแอปไมค์</p>
+<div class="actions"><button id="start" class="primary">เปิด Host</button><button id="stop" disabled>หยุด Host</button></div>
+<p id="message" role="status" aria-live="polite"></p>
+<div class="details"><div><span class="label">เชื่อมต่อด้วย IP</span><strong id="addresses">แสดงเมื่อเปิด Host</strong></div><div><span class="label">เสียงออก</span><strong id="output">อุปกรณ์เริ่มต้นของ Windows</strong></div></div>
+<p id="warning" class="notice" role="status"></p>
+</section>
+<div class="columns">
+<section class="panel"><div class="section-heading"><h2>ไมโครโฟน</h2><span id="count" class="badge">0 / 2</span></div><div id="microphones"><p class="empty">รอเชื่อมต่อไมค์จากมือถือ</p></div><label for="gain">ระดับเสียงไมค์รวม <output id="gain-value">100%</output></label><input id="gain" type="range" min="0" max="200" value="100"><p class="hint">ปรับเอฟเฟกต์แต่ละไมค์ได้จากแอปมือถือ</p></section>
+<section class="panel"><h2>เพลงของคุณ</h2><p>เปิดเว็บเพลงในหน้าต่างแยก เล่นเพลงและรับเสียงไมค์พร้อมกันได้</p><form id="music-form"><label for="music-url">ลิงก์เพลง HTTPS</label><input id="music-url" type="url" value="https://www.youtube.com/" required><button type="submit">เปิดเพลง ↗</button></form><p class="hint">ปรับเสียงเพลงในเว็บเพลง เว็บบางแห่งอาจจำกัดการเล่นในแอป</p></section>
+</div>
+<footer><span id="packets">0 แพ็กเก็ต</span><span>ใช้ลำโพงสายหรือ USB เพื่อลดดีเลย์</span></footer>
+</main></body></html>

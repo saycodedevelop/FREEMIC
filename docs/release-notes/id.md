@@ -1,4 +1,4 @@
-﻿Mikrofon nirkabel dan pemutar karaoke untuk ponsel Android pada Wi-Fi yang sama.
+Mikrofon nirkabel dan pemutar karaoke untuk ponsel Android pada Wi-Fi yang sama.
 
 ### Perubahan
 
@@ -7,6 +7,7 @@
 ### Unduh dan pasang
 
 - Unduh `KaraokeLink-{version}.apk` dari berkas di bawah. Memerlukan Android 9 atau lebih baru.
+- Windows x64: pasang host PC dengan `KaraokeLink-{version}-windows-x64-setup.exe`, atau jalankan `KaraokeLink-{version}-windows-x64.exe` setelah memasang WebView2. Hubungkan hingga dua mikrofon Android pada Wi-Fi yang sama.
 - Pasang APK yang sama pada pemutar dan semua mikrofon. Satu pemutar mendukung dua mikrofon sekaligus.
 - Versi pratinjau lama memakai kunci tanda tangan berbeda sehingga perlu dihapus sekali; rilis resmi berikutnya dapat diperbarui langsung.
 
@@ -15,4 +16,6 @@
 Alur penerbitan memeriksa build/Lint Android, antarmuka pemutar, layanan mikrofon latar depan, pencarian perangkat dan dua mikrofon, serta pengujian C++ dengan sanitizer dan simulasi jitter/pergeseran clock.
 Kualitas Bluetooth, pengelolaan baterai, dan audio bersamaan masih perlu diuji pada perangkat nyata.
 
-Gunakan `SHA256SUMS.txt` untuk memverifikasi integritas APK.
+Penerbitan juga memerlukan build Windows, pemformatan Rust/Clippy, serta pengujian protokol dan audio native.
+
+Gunakan `SHA256SUMS.txt` untuk memverifikasi APK dan kedua berkas EXE.
