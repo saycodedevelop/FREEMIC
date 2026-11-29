@@ -16,9 +16,12 @@ let state = { addresses: [], microphones: [], output: '', packets: 0, dropped: 0
 let devices = [];
 let selectedOutput = saved('karaokelink.output', '');
 let notification = null;
+let trayEnabled = saved('karaokelink.tray', '1') !== '0';
+let lastQr = '';
 function renderMessage() {
   $('message').textContent = notification ? (notification.error ? translateError(language, notification.error) : t(notification.key, notification.params)) : '';
   $('message').classList.toggle('error', Boolean(notification?.error));
+  $('message').title = $('message').textContent;
 }
 function message(key, params) { notification = { key, params }; renderMessage(); }
 function showError(error) { notification = { error: String(error) }; renderMessage(); }
@@ -28,6 +31,7 @@ function buttons() {
   $('stop').disabled = busy || !running;
   $('output-device').disabled = busy || loadingOutputs;
   $('refresh-outputs').disabled = busy || loadingOutputs;
+  $('copy-web').disabled = !running || !state.webUrl;
 }
 function renderOutputs() {
   const select = $('output-device');
@@ -52,15 +56,28 @@ function renderState() {
   $('output').textContent = state.output || t('defaultOutput');
   $('count').textContent = `${state.microphones.length} / 2`;
   $('microphones').replaceChildren();
-  if (!state.microphones.length) {
-    const empty = document.createElement('p');
-    empty.className = 'empty'; empty.textContent = t('microphonesEmpty');
-    $('microphones').append(empty);
+  const peers = state.peers || state.microphones.map((ip, index) => ({ slot: index + 1, kind: 'android', address: ip, level: 0 }));
+  for (let slot = 1; slot <= 2; slot++) {
+    const peer = peers.find((value) => value.slot === slot);
+    const card = document.createElement('div'); card.className = `mic-card${peer ? ' connected' : ''}`;
+    const heading = document.createElement('div'); heading.className = 'mic-heading';
+    const name = document.createElement('span'); name.textContent = t('micSlot', { number: slot }); heading.append(name);
+    const kind = document.createElement('span'); kind.className = 'mic-kind'; kind.textContent = peer ? t(peer.kind === 'browser' ? 'webDevice' : 'androidDevice') : ''; heading.append(kind);
+    const meta = document.createElement('div'); meta.className = 'mic-meta'; meta.textContent = peer ? (peer.address || t('connected')) : t('waitingMic'); meta.title = meta.textContent;
+    const level = document.createElement('progress'); level.max = 1; level.value = peer ? Math.max(0, Math.min(1, peer.level || 0)) : 0;
+    card.append(heading); card.append(meta); card.append(level); $('microphones').append(card);
   }
-  state.microphones.forEach((ip, index) => {
-    const mic = document.createElement('div'); mic.className = 'mic';
-    mic.textContent = t('micLabel', { number: index + 1, ip }); $('microphones').append(mic);
-  });
+  const seconds = Math.floor((state.uptimeMs || 0) / 1000);
+  $('uptime').textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
+  $('output').title = state.output || t('defaultOutput');
+  $('addresses').title = state.addresses.join(' / ');
+  const webKey = !running ? 'webOff' : state.webState === 'ready' ? 'webReady' : state.webState === 'retrying' ? 'webRetry' : 'webPreparing';
+  $('web-status').textContent = t(webKey); $('web-status').classList.toggle('live', running && state.webState === 'ready');
+  const hasQr = Boolean(running && state.webQrSvg && state.webUrl);
+  $('web-qr').hidden = !hasQr; $('web-placeholder').hidden = hasQr; $('web-placeholder').textContent = t(webKey);
+  if (hasQr && lastQr !== state.webQrSvg) { $('web-qr').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(state.webQrSvg); lastQr = state.webQrSvg; }
+  $('web-error').textContent = state.webError ? translateError(language, state.webError) : '';
+  $('web-error').title = $('web-error').textContent;
   const format = new Intl.NumberFormat(language);
   $('packets').textContent = t('packets', { packets: format.format(state.packets), dropped: format.format(state.dropped) });
   $('warning').textContent = state.warning ? translateError(language, state.warning) : '';
@@ -72,6 +89,7 @@ function applyLanguage() {
   document.title = t('appTitle');
   $('language').value = languageChoice;
   document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
+  $('minimize-tray').checked = trayEnabled;
   renderOutputs(); renderState(); renderMessage();
 }
 async function refresh() {
@@ -102,7 +120,7 @@ async function action(command) {
 }
 $('language').addEventListener('change', (event) => {
   languageChoice = languages.includes(event.target.value) ? event.target.value : 'system';
-  save('karaokelink.language', languageChoice); applyLanguage();
+  save('karaokelink.language', languageChoice); applyLanguage(); syncTray();
 });
 $('output-device').addEventListener('change', async (event) => {
   const previous = selectedOutput;
@@ -114,6 +132,19 @@ $('output-device').addEventListener('change', async (event) => {
     selectedOutput = requested; save('karaokelink.output', requested); message('outputChanged');
   } catch (error) { selectedOutput = previous; showError(error); }
   finally { busy = false; renderOutputs(); await refresh(); }
+});
+async function syncTray() {
+  try { await invoke('configure_tray', { enabled: trayEnabled, language }); } catch (error) { showError(error); }
+}
+$('minimize-tray').addEventListener('change', async (event) => {
+  trayEnabled = event.target.checked; save('karaokelink.tray', trayEnabled ? '1' : '0'); await syncTray();
+});
+$('tray-now').addEventListener('click', async () => {
+  try { await invoke('minimize_to_tray'); } catch (error) { showError(error); }
+});
+$('copy-web').addEventListener('click', async () => {
+  if (!state.webUrl) return;
+  try { await navigator.clipboard.writeText(state.webUrl); message('webCopied'); } catch (error) { showError(error); }
 });
 $('refresh-outputs').addEventListener('click', loadOutputs);
 $('start').addEventListener('click', () => action('start_host'));
@@ -128,6 +159,8 @@ $('music-form').addEventListener('submit', async (event) => {
 });
 async function poll() { await refresh(); setTimeout(poll, 700); }
 async function initialize() {
+  await syncTray();
+  try { const info = await invoke('desktop_info'); $('app-version').textContent = info?.version ? `v${info.version}` : ''; } catch (error) { showError(error); }
   const [statusReady, outputsReady] = await Promise.all([refresh(), loadOutputs()]);
   busy = false;
   if (!statusReady || !outputsReady) { renderState(); return; }

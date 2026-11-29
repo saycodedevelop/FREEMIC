@@ -115,3 +115,5 @@ hotspot ที่แอปสร้างไม่แชร์อินเทอ
 Build APK + Windows EXE from the repository root: `powershell -File scripts/build.ps1`. Select one with `-Target Android` or `-Target Desktop`. Both platform toolchains are required for the combined build.
 
 เมื่อ push ไป main ระบบจะ build และทดสอบทั้ง Android และ Windows แล้วแนบ APK, EXE สำหรับเปิดแอป, EXE ตัวติดตั้ง และ SHA256SUMS.txt ใน GitHub Release เดียวกันหลังทุกงานผ่าน ใช้เลขเวอร์ชันเดียวกันทั้งสองแพลตฟอร์ม
+
+เว็บไมค์: สแกน QR บน PC แล้วกดเริ่มและอนุญาตไมค์ ไม่ต้องลงแอป ใช้อินเทอร์เน็ตเปิดเว็บ/จับคู่ แต่เสียงส่งตรงใน LAN มือถือกับ PC ต้องอยู่เราเตอร์เดียวกัน เปิดหน้าเว็บค้างไว้ รองรับรวมสองไมค์ทั้งเว็บและ Android หน้าต่าง PC ล็อกขนาด มีข้อมูลแยกส่วนและตัวเลือกย่อ/ปิดเข้า tray; คลิกไอคอนเพื่อเปิดกลับ หรือเลือกออกจากโปรแกรมในเมนู tray

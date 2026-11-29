@@ -1,6 +1,6 @@
 # KaraokeLink PC Host (Tauri 2)
 
-Windows host for the existing Android microphone app. Android remains in `../app/` and builds with Gradle. This folder builds independently with Tauri; building the APK does not require Node or Rust.
+Windows host for Android and browser microphones. Android remains in `../app/` and builds with Gradle. This folder builds independently with Tauri; building the APK does not require Node or Rust.
 
 ## Build on Windows
 
@@ -31,7 +31,7 @@ From the repository root, `powershell -File scripts/build.ps1` builds both the d
 3. Launch KaraokeLink Desktop. It loads the speaker list and starts Host automatically once, using the remembered supported speaker or the Windows default output. If the remembered speaker is unavailable, it falls back to the default and displays a notice. Allow the app through Windows Firewall on your private network when Windows prompts. Discovery/control/audio use inbound UDP 40101/40100/40102; mDNS uses UDP 5353.
 4. Update both the PC host and Android APK. In microphone mode, select **KaraokeLink PC**. The phone uses mDNS and broadcast plus a bounded Wi-Fi subnet unicast fallback, so allow about six seconds for a PC that does not answer broadcast. Confirmed players are re-probed every 1.5 seconds to stay in the list. Two microphones can connect. Manual IP remains available.
 5. Open an HTTPS music page using the dashboard. Music has a separate window and site volume; Windows mixes it with native microphone output. Browser/site/DRM policies still apply; another browser can also play music through the same output.
-6. Stop Host or close the dashboard to release audio, sockets, discovery, and microphone sessions. A manual Stop remains stopped while that dashboard stays open; use Start Host to resume. Startup errors remain visible and can be retried manually; polling never repeatedly restarts a failed or stopped host. Closing only the music window keeps microphones running.
+6. Stop Host to release audio, sockets, discovery and microphone sessions. With the tray option enabled (the default), minimizing or closing hides the dashboard and keeps Host running. Click the tray icon or choose Show to restore; choose Quit to exit. Disable the option to make Close exit the app. A manual Stop remains stopped while that dashboard stays open; use Start Host to resume. Startup errors remain visible and can be retried manually; polling never repeatedly restarts a failed or stopped host. Closing only the music window keeps microphones running.
 
 Change the microphone speaker in the dashboard while Host runs; its network sockets and session table are retained while the audio stream is replaced. There may be a brief audio pause. An unavailable selection leaves the previous stream running; a failed start attempts to restore it. Language changes update the dashboard immediately without restarting Host. Web music uses the Windows audio output, independently of the microphone selector. After an output device error or network change, choose an available device and restart Host. The PC does not create a hotspot; use your router or Windows Mobile Hotspot. No microphone permission is needed on the PC because it only receives audio. Microphone gain/effects remain in the Android app; the desktop slider controls the combined microphone bus.
 
@@ -56,3 +56,17 @@ Automated checks include five-locale key/placeholder coverage, language changes 
 ## Dashboard startup
 
 The language and application scripts run in separate lexical scopes. UI tests load every classic script in the actual HTML order in one shared browser global, matching WebView2 rather than importing translations as a separate module. Regression checks cover initial automatic startup, reuse of a running host, saved-speaker fallback, startup failures, manual Start recovery and Stop persistence. An early error reporter displays unexpected script/load failures so initialization cannot leave a silent empty dashboard.
+
+## Browser microphones and fixed dashboard
+
+Scan the dashboard QR with a phone camera, open the HTTPS page, tap Start microphone and grant microphone access. No mobile app or ChatGPT login is required. Keep phone and PC on the same router and the page in the foreground; screen locking or background suspension can interrupt capture. Start, mute, stop, input gain, level meter and five languages are available. Browser and Android microphones share two slots.
+
+The desktop starts Host once automatically, then creates a temporary pairing room and QR while Internet is available. The service carries SDP pairing messages; it does not relay or record PCM. Native WebRTC receives unordered, unretransmitted encrypted data-channel packets directly in the LAN, without STUN/TURN. Allow the app through Windows Firewall on a private network; WebRTC uses dynamic UDP ports. Guest Wi-Fi/client isolation may block direct audio. Established audio can continue during a brief signaling outage. Rooms expire without host refresh; a new Host session generates a new QR.
+
+The dashboard disables resizing/maximizing. It adapts once to the monitor, between 900×600 and 1100×720 logical pixels. Host/output, two microphone meters, music, QR/pairing, tray settings, network addresses, uptime and counters have separate areas. Very small screens or high Windows scaling may require lower scaling. Click the tray icon to restore or select Quit to exit.
+
+Browser PCM is resampled to mono 48 kHz in an AudioWorklet and encoded as existing KLA1 240-sample packets. A bounded event bridge routes browser and Android packets through the single host worker before the shared C++ mixer, preserving the single-producer queue contract.
+
+Run npm run test:browser for installed Edge tests using fake audio (BROWSER_PATH overrides the executable). These cover all ten desktop language/layout cases and real browser capture, AudioWorklet, WebRTC, mute/unmute and stop. Native tests exercise actual DTLS/SCTP audio into the mixer, shared capacity and session ownership. Web tests cover 44.1/48/96 kHz resampling and migrated SQLite pairing. Physical phone interoperability, Windows tray behavior and audible latency still require hardware testing.
+
+The HTTPS source is in [web-mic/](../web-mic/README.md). It builds independently of APK and EXE; desktop builds include web-mic/origin.txt.

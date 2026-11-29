@@ -1,9 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
+mod browser_audio;
+mod desktop_window;
 mod discovery;
 mod host;
 mod mixer;
 mod protocol;
+mod web_mic;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 #[derive(Default)]
@@ -11,6 +14,7 @@ struct AppState {
     runtime: Mutex<Option<host::Runtime>>,
     status: Arc<Mutex<host::Status>>,
     gain: Mutex<f32>,
+    tray: desktop_window::TrayState,
 }
 fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
@@ -18,6 +22,29 @@ fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
     } else {
         Err("Only the local dashboard can control the host".into())
     }
+}
+#[tauri::command]
+fn desktop_info(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<serde_json::Value, String> {
+    dashboard(&window)?;
+    Ok(serde_json::json!({"version": app.package_info().version.to_string()}))
+}
+#[tauri::command]
+fn configure_tray(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    enabled: bool,
+    language: String,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    desktop_window::configure(&app, enabled, &language)
+}
+#[tauri::command]
+fn minimize_to_tray(window: tauri::WebviewWindow) -> Result<(), String> {
+    dashboard(&window)?;
+    window.hide().map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn host_status(
@@ -121,8 +148,12 @@ fn main() {
             gain: Mutex::new(1.0),
             ..AppState::default()
         })
+        .setup(desktop_window::setup)
         .invoke_handler(tauri::generate_handler![
             host_status,
+            desktop_info,
+            configure_tray,
+            minimize_to_tray,
             list_outputs,
             select_output,
             start_host,
@@ -131,6 +162,7 @@ fn main() {
             open_music
         ])
         .on_window_event(|window, event| {
+            desktop_window::window_event(window, event);
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 let state = window.state::<AppState>();
                 *state.runtime.lock().unwrap() = None;

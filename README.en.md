@@ -86,3 +86,5 @@ A foreground player service retains microphone audio, networking, and the app ho
 The new [desktop/](desktop/README.md) Tauri 2 app receives up to two Android microphones and plays them through the PC speaker. Android builds in app/ with Gradle; Windows builds independently in desktop/ with npm run build. CI builds both platforms on PRs and main; successful pushes to main publish the APK, Windows EXE and installer together in the same GitHub Release. See the desktop guide for prerequisites and hardware validation steps.
 
 Build APK + Windows EXE from the repository root: `powershell -File scripts/build.ps1`. Select one with `-Target Android` or `-Target Desktop`. Both platform toolchains are required for the combined build.
+
+Browser microphone: scan the PC QR code, tap Start and allow microphone access; no app installation. Internet opens the page and pairs; audio travels directly over the LAN. Keep phone and PC on the same router and the page in the foreground. Web and Android share two slots. The fixed-size PC dashboard includes meters, QR and an optional close/minimize-to-tray setting; click its tray icon to restore or use Quit to exit.

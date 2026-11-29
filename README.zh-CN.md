@@ -84,3 +84,5 @@
 ## Windows PC Host
 
 新增 [Windows PC 主机](desktop/README.md)，可接收两台 Android 麦克风。推送到 main 后，CI 构建并测试两个平台，通过后在同一个 GitHub Release 中发布 APK、Windows x64 应用 EXE、安装程序和 SHA256SUMS.txt；两个平台使用同一版本号。
+
+网页麦克风：扫描 PC 二维码，点击开始并允许麦克风，无需安装应用。互联网仅用于打开网页和配对，音频通过局域网直连。手机与 PC 应连接同一路由器，并保持网页在前台；网页和 Android 共用两个位置。PC 固定大小面板显示音量表和二维码，可选择最小化或关闭到托盘，点击托盘图标恢复，选择退出关闭程序。

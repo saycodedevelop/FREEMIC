@@ -1,0 +1,115 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.hash.slice(1));
+  const previous = history.state || {};
+  const room = params.get('room') || previous.room || '';
+  const key = params.get('key') || previous.key || '';
+  if (room && key) history.replaceState({ room, key }, '', location.pathname);
+  const validRoom = /^[0-9a-f]{32}$/.test(room) && /^[0-9a-f]{64}$/.test(key);
+  const messages = WebMicMessages;
+  let language = (navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh-CN' : (navigator.language || 'en').split('-')[0];
+  try { language = localStorage.getItem('karaokelink.webLanguage') || language; } catch {}
+  if (!messages[language]) language = 'en';
+  let status = validRoom ? 'ready' : 'scan';
+  let problem = '';
+  let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0;
+  let media, context, processor, peer, channel, interval, abort, wake, identity;
+  const t = (name) => messages[language][name] || messages.en[name] || name;
+  function render() {
+    document.documentElement.lang = language; $('language').value = language;
+    document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+    $('status').textContent = t(muted && status === 'live' ? 'muted' : status);
+    $('status').classList.toggle('live', status === 'live');
+    $('start').disabled = active || !validRoom; $('stop').disabled = !active; $('mute').disabled = status !== 'live';
+    $('mute').textContent = t(muted ? 'unmute' : 'mute'); $('message').textContent = problem ? t(problem) : '';
+  }
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  function token() { return [...crypto.getRandomValues(new Uint8Array(32))].map((value) => value.toString(16).padStart(2, '0')).join(''); }
+  async function request(path, method = 'GET', value, signal = abort?.signal, secret = identity?.secret) {
+    const response = await fetch(`/api/rooms/${room}/peers${path}`, { method, headers: { Authorization: `Bearer ${key}`, ...(secret ? { 'X-Peer-Secret': secret } : {}), ...(value ? { 'Content-Type': 'application/json' } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}), signal });
+    const result = await response.json(); if (!response.ok) throw new Error(result.error || 'network'); return result;
+  }
+  async function awake() { if (wake && !wake.released) return; if (active && navigator.wakeLock && document.visibilityState === 'visible') { try { wake = await navigator.wakeLock.request('screen'); } catch {} } }
+  async function stop(reason = '') {
+    const oldIdentity = identity; identity = null; generation++; active = false; session = 0;
+    clearInterval(interval); abort?.abort();
+    try { if (channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'bye' })); } catch {}
+    channel?.close(); peer?.close(); media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
+    const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
+    if (wake) { try { await wake.release(); } catch {} wake = null; }
+    if (oldIdentity?.created) { request('/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
+    status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; $('level').value = 0; render();
+  }
+  function encode(samples) {
+    let peak = 0; const gain = Number($('gain').value) / 100;
+    for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
+    $('level').value = muted ? 0 : Math.min(peak, 1);
+    const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
+    if (!session || channel?.readyState !== 'open' || channel.bufferedAmount > 8192) return;
+    const bytes = new ArrayBuffer(504), view = new DataView(bytes);
+    view.setUint32(0, 0x4b4c4131); view.setUint32(4, session); view.setUint32(8, seq); view.setUint32(12, clock);
+    view.setUint32(16, 48000); view.setUint16(20, 240); view.setUint8(22, 1); view.setUint8(23, 1);
+    for (let i = 0; i < 240; i++) { const sample = muted ? 0 : Math.max(-1, Math.min(1, samples[i] * gain)); view.setInt16(24 + i * 2, Math.round(sample * (sample < 0 ? 32768 : 32767))); }
+    channel.send(bytes);
+  }
+  async function gather(connection) {
+    const deadline = Date.now() + 8000;
+    while (connection.iceGatheringState !== 'complete') { if (!active || Date.now() > deadline) throw new Error('timeout'); await sleep(30); }
+  }
+  async function start() {
+    if (active) return;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { problem = 'https'; render(); return; }
+    active = true; muted = false; problem = ''; status = 'connecting'; render();
+    const epoch = ++generation;
+    abort = new AbortController(); identity = { id: crypto.randomUUID(), secret: token(), created: false };
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      try { context = new Audio({ sampleRate: 48000 }); } catch { context = new Audio(); }
+      const resumed = context.resume();
+      const capture = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      if (epoch !== generation) { capture.getTracks().forEach((track) => track.stop()); return; }
+      media = capture; await resumed;
+      if (!context.audioWorklet || !window.AudioWorkletNode) throw new Error('unsupported');
+      await context.audioWorklet.addModule('pcm-worklet.js');
+      processor = new AudioWorkletNode(context, 'karaokelink-pcm');
+      processor.port.onmessage = (event) => { if (epoch === generation) encode(new Float32Array(event.data)); };
+      const silence = context.createGain(); silence.gain.value = 0;
+      context.createMediaStreamSource(media).connect(processor); processor.connect(silence).connect(context.destination);
+      peer = new RTCPeerConnection({ iceServers: [] });
+      channel = peer.createDataChannel('pcm', { ordered: false, maxRetransmits: 0 }); channel.binaryType = 'arraybuffer';
+      channel.onmessage = (event) => {
+        if (epoch !== generation || typeof event.data !== 'string') return;
+        let value; try { value = JSON.parse(event.data); } catch { return; }
+        if (value.error) { stop(value.error === 'full' ? 'full' : 'connection'); return; }
+        if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
+          session = value.session; status = 'live'; render(); awake();
+        }
+      };
+      channel.onopen = () => { interval = setInterval(() => { if (channel.readyState === 'open') channel.send(JSON.stringify({ type: 'ping' })); }, 1000); };
+      channel.onclose = () => { if (epoch === generation) stop('connection'); };
+      peer.onconnectionstatechange = () => { if (epoch === generation && peer.connectionState === 'failed') stop('connection'); };
+      await peer.setLocalDescription(await peer.createOffer()); await gather(peer);
+      if (epoch !== generation) return;
+      await request('', 'POST', { id: identity.id, secret: identity.secret, offer: peer.localDescription.sdp }); identity.created = true;
+      const deadline = Date.now() + 20000;
+      while (epoch === generation && Date.now() < deadline) {
+        const answer = await request('/' + identity.id);
+        if (answer.state === 'error') throw new Error(answer.error || 'connection');
+        if (answer.state === 'answer') { await peer.setRemoteDescription({ type: 'answer', sdp: answer.answer }); break; }
+        await sleep(700);
+      }
+      while (epoch === generation && status !== 'live' && Date.now() < deadline) await sleep(100);
+      if (epoch === generation && status !== 'live') throw new Error('timeout');
+    } catch (error) {
+      if (epoch !== generation) return;
+      const reason = ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ['full', 'offline', 'timeout', 'unsupported'].includes(error.message) ? error.message : 'connection';
+      await stop(reason);
+    }
+  }
+  $('start').addEventListener('click', start); $('stop').addEventListener('click', () => stop());
+  $('mute').addEventListener('click', () => { muted = !muted; render(); });
+  $('gain').addEventListener('input', (event) => { $('gain-value').textContent = event.target.value + '%'; });
+  $('language').addEventListener('change', (event) => { language = messages[event.target.value] ? event.target.value : 'en'; try { localStorage.setItem('karaokelink.webLanguage', language); } catch {} render(); });
+  document.addEventListener('visibilitychange', awake); window.addEventListener('pagehide', () => stop());
+  render();
+})();

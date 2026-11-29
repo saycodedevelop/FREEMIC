@@ -28,9 +28,17 @@ jobs:
           rustup default stable
       - name: Install desktop build dependencies
         run: npm ci
+      - name: Prepare browser test artifacts
+        run: New-Item -ItemType Directory -Force ../.desktop-tools | Out-Null
       - name: Validate and test native host
         run: |
           npm run test:ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:browser
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test ../web-mic/tests/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node ../web-mic/scripts/build.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

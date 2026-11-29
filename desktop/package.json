@@ -12,9 +12,11 @@
     "predev": "npm run icons",
     "prebuild": "npm run icons",
     "prebuild:exe": "npm run icons",
-    "test:ui": "node --test tests/ui.test.cjs"
+    "test:ui": "node --test tests/ui.test.cjs",
+    "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0"
+    "@tauri-apps/cli": "^2.0.0",
+    "playwright-core": "^1.65.1"
   }
 }

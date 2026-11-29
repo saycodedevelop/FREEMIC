@@ -1,7 +1,9 @@
-use crate::{audio, discovery, mixer::Mixer, protocol::Sessions};
+use crate::{audio, browser_audio::Event, discovery, mixer::Mixer, protocol::Sessions, web_mic};
 use serde::Serialize;
 use std::{
+    collections::HashSet,
     io,
+    net::SocketAddr,
     net::UdpSocket,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -14,6 +16,12 @@ use std::{
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub running: bool,
+    pub uptime_ms: u64,
+    pub web_url: String,
+    pub web_qr_svg: String,
+    pub web_state: String,
+    pub web_error: Option<String>,
+    pub peers: Vec<PeerInfo>,
     pub output: String,
     pub output_id: String,
     pub addresses: Vec<String>,
@@ -22,6 +30,47 @@ pub struct Status {
     pub dropped: u64,
     pub error: Option<String>,
     pub warning: Option<String>,
+}
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeerInfo {
+    pub slot: usize,
+    pub kind: String,
+    pub address: String,
+    pub level: f32,
+}
+fn reserve_browser(sessions: &mut Sessions, nonce: &str, source: SocketAddr) -> Option<u32> {
+    sessions
+        .receive(&format!("KL1 CONNECT {nonce}"), source, Instant::now())
+        .filter(|message| message.starts_with("KL1 ACCEPT "))
+        .and_then(|message| {
+            message
+                .split(' ')
+                .next_back()
+                .and_then(|id| id.parse().ok())
+        })
+}
+fn browser_slot(
+    sessions: &Sessions,
+    owner: u32,
+    bytes: &[u8; 504],
+    source: SocketAddr,
+) -> Option<usize> {
+    if u32::from_be_bytes(bytes[4..8].try_into().unwrap()) != owner {
+        return None;
+    }
+    sessions.audio_slot(bytes, source)
+}
+fn peak(packet: &[u8]) -> f32 {
+    if packet.len() != 504 {
+        return 0.0;
+    }
+    packet[24..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pcm| (i16::from_be_bytes(*pcm) as f32 / 32768.0).abs())
+        .fold(0.0, f32::max)
 }
 pub struct Runtime {
     stop: Arc<AtomicBool>,
@@ -151,7 +200,13 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
                     ..Status::default()
                 };
             }
+            let (browser_events, browser_input) = mpsc::sync_channel::<Event>(256);
+            let _web_mic = web_mic::start(status.clone(), browser_events);
             let _ = ready_tx.send(Ok(()));
+            let started = Instant::now();
+            let browser_source: SocketAddr = "127.0.0.1:0".parse().unwrap();
+            let mut browser_sessions = HashSet::new();
+            let mut levels = [0.0f32; 2];
             let mut sessions = Sessions::default();
             let mut bytes = [0u8; 2048];
             let mut packets = 0u64;
@@ -180,6 +235,58 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
                         return Err(error);
                     }
                     sessions.expire(Instant::now());
+                    browser_sessions
+                        .retain(|id| sessions.peers.iter().flatten().any(|peer| peer.id == *id));
+                    for _ in 0..256 {
+                        let Ok(event) = browser_input.try_recv() else {
+                            break;
+                        };
+                        match event {
+                            Event::Connect { nonce, reply } => {
+                                let id = reserve_browser(&mut sessions, &nonce, browser_source);
+                                if let Some(id) = id {
+                                    browser_sessions.insert(id);
+                                    if let Some(slot) = sessions.peers.iter().position(|peer| {
+                                        peer.as_ref().is_some_and(|peer| peer.id == id)
+                                    }) {
+                                        worker_mixer.peer(slot, id);
+                                    }
+                                    let _ = reply.send(Ok(id));
+                                } else {
+                                    let _ = reply.send(Err("full".into()));
+                                }
+                            }
+                            Event::Ping(id) if browser_sessions.contains(&id) => {
+                                sessions.receive(
+                                    &format!("KL1 PING {id} 0"),
+                                    browser_source,
+                                    Instant::now(),
+                                );
+                            }
+                            Event::Bye(id) if browser_sessions.remove(&id) => {
+                                sessions.receive(
+                                    &format!("KL1 BYE {id}"),
+                                    browser_source,
+                                    Instant::now(),
+                                );
+                            }
+                            Event::Packet { session, bytes }
+                                if browser_sessions.contains(&session) =>
+                            {
+                                if let Some(slot) =
+                                    browser_slot(&sessions, session, &bytes, browser_source)
+                                {
+                                    if worker_mixer.push(slot, bytes.as_ref()) {
+                                        packets += 1;
+                                        levels[slot] = levels[slot].max(peak(bytes.as_ref()));
+                                    } else {
+                                        dropped += 1;
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
                     for _ in 0..32 {
                         let Some((length, source)) = receive(&discovery, &mut bytes)? else {
                             break;
@@ -215,6 +322,7 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
                         if let Some(slot) = sessions.audio_slot(packet, source) {
                             if worker_mixer.push(slot, packet) {
                                 packets += 1;
+                                levels[slot] = levels[slot].max(peak(packet));
                             } else {
                                 dropped += 1;
                             }
@@ -230,8 +338,34 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
                             .flatten()
                             .map(|p| p.address.ip().to_string())
                             .collect();
+                        s.peers = sessions
+                            .peers
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(slot, peer)| {
+                                peer.as_ref().map(|peer| PeerInfo {
+                                    slot: slot + 1,
+                                    kind: if browser_sessions.contains(&peer.id) {
+                                        "browser"
+                                    } else {
+                                        "android"
+                                    }
+                                    .into(),
+                                    address: if browser_sessions.contains(&peer.id) {
+                                        String::new()
+                                    } else {
+                                        peer.address.ip().to_string()
+                                    },
+                                    level: levels[slot],
+                                })
+                            })
+                            .collect();
+                        s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
                         s.dropped = dropped;
+                        for level in &mut levels {
+                            *level *= 0.45;
+                        }
                         updated = Instant::now();
                     }
                     thread::sleep(Duration::from_millis(2));
@@ -253,6 +387,7 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
         let mut s = status.lock().unwrap();
         s.running = false;
         s.microphones.clear();
+        s.peers.clear();
     });
     let runtime = Runtime {
         stop,
@@ -264,5 +399,33 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
         Ok(Ok(())) => Ok(runtime),
         Ok(Err(e)) => Err(e),
         Err(e) => Err(format!("Host startup: {e}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn browser_and_android_share_two_slots_and_browser_disconnect_reclaims_a_slot() {
+        let mut sessions = Sessions::default();
+        let native: SocketAddr = "192.168.1.20:45000".parse().unwrap();
+        let web: SocketAddr = "127.0.0.1:0".parse().unwrap();
+        sessions.receive("KL1 CONNECT android", native, Instant::now());
+        let first = reserve_browser(&mut sessions, "browser1", web).unwrap();
+        assert!(reserve_browser(&mut sessions, "browser2", web).is_none());
+        sessions.receive(&format!("KL1 BYE {first}"), web, Instant::now());
+        assert!(reserve_browser(&mut sessions, "browser2", web).is_some());
+    }
+    #[test]
+    fn browser_cannot_send_pcm_for_another_browser_on_the_same_internal_address() {
+        let mut sessions = Sessions::default();
+        let web: SocketAddr = "127.0.0.1:0".parse().unwrap();
+        let first = reserve_browser(&mut sessions, "browser1", web).unwrap();
+        let second = reserve_browser(&mut sessions, "browser2", web).unwrap();
+        let mut bytes = [0; 504];
+        bytes[4..8].copy_from_slice(&second.to_be_bytes());
+        assert_eq!(browser_slot(&sessions, first, &bytes, web), None);
+        bytes[4..8].copy_from_slice(&first.to_be_bytes());
+        assert_eq!(browser_slot(&sessions, first, &bytes, web), Some(0));
     }
 }

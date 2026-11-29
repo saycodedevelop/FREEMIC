@@ -84,3 +84,5 @@ Dịch vụ tiền cảnh của máy phát nhạc giữ âm thanh micro, mạng 
 ## Windows PC Host
 
 Có thêm [máy chủ Windows PC](desktop/README.md) nhận hai micro Android. Khi đẩy lên main, CI dựng và kiểm tra cả hai nền tảng; sau khi thành công, cùng một GitHub Release cung cấp APK, EXE Windows x64, bộ cài và SHA256SUMS.txt với cùng số phiên bản.
+
+Micro web: quét QR trên PC, nhấn bắt đầu và cho phép dùng micro, không cần cài ứng dụng. Internet dùng để mở trang và ghép đôi; âm thanh truyền trực tiếp qua LAN. Điện thoại và PC phải cùng bộ định tuyến; giữ trang ở tiền cảnh. Web và Android dùng chung hai vị trí. Bảng PC cố định kích thước có mức âm, QR và tùy chọn thu nhỏ/đóng vào khay; nhấn biểu tượng để mở lại hoặc chọn Thoát.

@@ -84,3 +84,5 @@ Layanan pemutar latar depan mempertahankan audio mikrofon, jaringan, dan hotspot
 ## Windows PC Host
 
 Tersedia [host Windows PC](desktop/README.md) untuk dua mikrofon Android. Setelah push ke main, CI membangun dan menguji kedua platform; jika berhasil, satu GitHub Release menyediakan APK, EXE Windows x64, pemasang, dan SHA256SUMS.txt dengan nomor versi yang sama.
+
+Mikrofon web: pindai QR PC, ketuk Mulai dan izinkan mikrofon, tanpa memasang aplikasi. Internet untuk membuka halaman dan memasangkan; audio langsung melalui LAN. Ponsel dan PC harus memakai router yang sama; biarkan halaman di depan. Web dan Android berbagi dua slot. Panel PC berukuran tetap menampilkan meter, QR dan opsi tutup/perkecil ke tray; klik ikon untuk memulihkan atau pilih Keluar.

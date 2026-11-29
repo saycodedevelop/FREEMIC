@@ -20,3 +20,8 @@ desktop/src-tauri/target/
 desktop/src-tauri/gen/
 .desktop-tools/
 desktop/release/
+
+web-mic/node_modules/
+web-mic/dist/
+web-mic/.sites-checkout/
+web-mic/.sites-runtime/
