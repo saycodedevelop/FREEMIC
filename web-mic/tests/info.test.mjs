@@ -98,6 +98,6 @@ test('every data-t key in index.html is translated', () => {
   const used = [...html.matchAll(/data-t="([^"]+)"/g)].map(match => match[1]);
   for (const key of ['about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'step6']) assert.ok(used.includes(key), key);
   for (const language of LANGUAGES) for (const key of used) assert.ok(messages[language][key], language + '.' + key);
-  assert.ok(html.includes('<script src="changelog.js" defer></script><script src="mic.js" defer></script>'));
+  assert.ok(html.includes('<script src="changelog.js" defer></script><script src="relay.js" defer></script><script src="mic.js" defer></script>'));
   for (const match of html.matchAll(/<a [^>]*>/g)) assert.match(match[0], /target="_blank" rel="noopener"/);
 });

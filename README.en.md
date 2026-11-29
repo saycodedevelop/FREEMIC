@@ -104,7 +104,7 @@ The new [desktop/](desktop/README.md) Tauri 2 app receives up to 8 microphones (
 
 Build APK + Windows EXE from the repository root: `powershell -File scripts/build.ps1`. Select one with `-Target Android` or `-Target Desktop`. Both platform toolchains are required for the combined build.
 
-Browser microphone: scan the PC QR code, tap Start and allow microphone access; no app installation. Internet opens the page and pairs; audio travels directly over the LAN. Keep phone and PC on the same router and the page in the foreground. Web and Android share the same 8 slots. Pairing runs directly between the page on GitHub Pages and the PC over the LAN, with no central server or database. The fixed-size PC dashboard includes meters, QR and an optional close/minimize-to-tray setting; click its tray icon to restore or use Quit to exit.
+Browser microphone: scan the PC QR code, tap Start and allow microphone access; no app installation. Internet opens the page and pairs; audio travels directly over the LAN. Keep phone and PC on the same router and the page in the foreground. Web and Android share the same 8 slots. Pairing runs directly between the page on GitHub Pages and the PC over the LAN, with no database of our own. iPhone/Safari cannot call the LAN host from an HTTPS page, so it pairs through the public ntfy.sh relay, end-to-end encrypted with the QR key (the relay sees only opaque blobs); this needs internet for a few seconds and the audio still stays in the LAN. The fixed-size PC dashboard includes meters, QR and an optional close/minimize-to-tray setting; click its tray icon to restore or use Quit to exit.
 
 </details>
 

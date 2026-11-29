@@ -4,6 +4,7 @@
 
 ### [th] ไทย
 
+- รองรับเว็บไมค์บน iPhone/Safari: เมื่อเบราว์เซอร์เชื่อม PC ใน LAN ตรงไม่ได้ จะจับคู่ผ่านรีเลย์สาธารณะ ntfy.sh ที่เข้ารหัสต้นทางถึงปลายทางด้วยกุญแจใน QR (AES-256-GCM, กันส่งซ้ำและข้อความเก่า) โดยไม่มีฐานข้อมูลของเราเอง ใช้อินเทอร์เน็ตเพียงไม่กี่วินาทีตอนจับคู่ เสียงยังส่งตรงใน LAN และหากรีเลย์ใช้ไม่ได้ การจับคู่ LAN บน Android ยังทำงานตามปกติ
 - รองรับไมค์พร้อมกันสูงสุด 8 เครื่องต่อเครื่องเล่น (Android และ PC ซึ่งแชร์โควตากับเว็บไมค์) จำกัดไว้เพื่อไม่ให้ Wi-Fi แน่นจนเสียงดีเลย์ เพิ่มหน้าเกี่ยวกับ คู่มือผู้ใช้ และประวัติเวอร์ชันพร้อมเลขเวอร์ชันใน APK, EXE และเว็บไมค์ ย้ายเว็บไมค์ไป GitHub Pages และจับคู่กับ PC ตรงใน LAN โดยไม่ใช้ฐานข้อมูลกลาง
 - เพิ่มเว็บไมค์ 5 ภาษา สแกน QR จาก PC แล้วกดเริ่มไมค์ได้โดยไม่ติดตั้งแอป ใช้ HTTPS จับคู่และส่งเสียง WebRTC ตรงใน LAN แชร์โควตา 2 ไมค์กับ Android; จัดหน้า PC เป็นสัดส่วน ล็อกขนาดหน้าต่าง แสดง QR มิเตอร์และเวลาใช้งาน พร้อมตัวเลือกย่อ/ปิดเข้า system tray และเมนูออกจากโปรแกรม
 - แก้ JavaScript ชนชื่อระหว่างไฟล์ภาษากับหน้าควบคุม ทำให้หน้าจอ PC ไม่เริ่มและปุ่มไม่ทำงาน เปิด Host อัตโนมัติครั้งเดียวเมื่อเปิดแอป ใช้ลำโพงที่จำไว้หรือค่าเริ่มต้น พร้อมแสดงข้อผิดพลาดและรองรับการกดหยุด/ลองเปิดใหม่ ทดสอบโหลดทุก script ร่วมกันตาม HTML จริง
@@ -26,6 +27,7 @@
 
 ### [en] English
 
+- Support the web microphone on iPhone/Safari: when the browser cannot reach the PC directly on the LAN it pairs through the public ntfy.sh relay, end-to-end encrypted with the QR key (AES-256-GCM, replay and stale-message protection) and with no database of our own. Internet is needed only for the few seconds of pairing, audio still flows directly over the LAN, and Android LAN pairing keeps working if the relay is unreachable.
 - Support up to 8 simultaneous microphones per player (Android, and PC shared with browser microphones), capped to keep Wi-Fi from congesting and adding delay. Add About, User manual and version history with the version number to the APK, EXE and web microphone. Move the web microphone to GitHub Pages and pair it with the PC directly over the LAN with no central database.
 - Add a five-language browser microphone opened by scanning the PC QR code: HTTPS pairing and direct LAN WebRTC audio share the two microphone slots with Android. Reorganize the PC dashboard with fixed window dimensions, QR, meters, uptime, and optional minimize/close to tray with Show and Quit actions.
 - Fix a classic-script global name collision that prevented the PC dashboard and buttons from initializing. Start Host automatically once on launch with the remembered or default speaker, show startup errors, and respect manual Stop/retry. Test all scripts together in actual HTML order.
@@ -48,6 +50,7 @@
 
 ### [zh-CN] 简体中文
 
+- 网页麦克风支持 iPhone/Safari：浏览器无法在局域网内直接连接电脑时，会通过公共中继 ntfy.sh 配对，并用二维码中的密钥端到端加密（AES-256-GCM，防重放和过期消息），不使用我们自己的数据库。仅在配对的几秒钟内需要联网，音频仍通过局域网直连；中继不可用时 Android 的局域网配对照常工作。
 - 每台播放器最多同时支持 8 个麦克风（Android，以及与网页麦克风共用名额的 PC），设置上限以免 Wi-Fi 拥堵造成延迟。在 APK、EXE 和网页麦克风中新增关于、用户手册和版本历史并显示版本号。网页麦克风迁移到 GitHub Pages，通过局域网直接与 PC 配对，无需中央数据库。
 - 新增五种语言的网页麦克风：扫描 PC 二维码后点击开始，无需安装应用；通过 HTTPS 配对，音频使用局域网 WebRTC 直连，与 Android 共用两个麦克风位置。重整 PC 面板，固定窗口大小，显示二维码、音量表和运行时间，并支持可选的最小化或关闭到托盘，以及显示和退出菜单。
 - 修复语言脚本与控制界面的全局名称冲突，解决 PC 页面和按钮无法初始化的问题。启动应用时使用已保存或默认扬声器自动启动主机一次，显示启动错误，并支持手动停止和重试；按真实 HTML 顺序共同加载全部脚本进行测试。
@@ -70,6 +73,7 @@
 
 ### [vi] Tiếng Việt
 
+- Hỗ trợ micro web trên iPhone/Safari: khi trình duyệt không kết nối thẳng được PC trong LAN, nó ghép đôi qua relay công cộng ntfy.sh, mã hóa đầu cuối bằng khóa trong QR (AES-256-GCM, chống phát lại và tin nhắn cũ), không có cơ sở dữ liệu riêng. Chỉ cần Internet trong vài giây ghép đôi, âm thanh vẫn truyền thẳng qua LAN và ghép đôi LAN trên Android vẫn hoạt động nếu relay không truy cập được.
 - Hỗ trợ tối đa 8 micrô cùng lúc cho mỗi máy phát (Android và PC, dùng chung với micrô web), giới hạn để Wi-Fi không bị nghẽn gây trễ. Thêm Giới thiệu, Hướng dẫn sử dụng và lịch sử phiên bản kèm số phiên bản trong APK, EXE và micrô web. Chuyển micrô web sang GitHub Pages và ghép đôi trực tiếp với PC qua LAN, không cần cơ sở dữ liệu trung tâm.
 - Thêm micro web năm ngôn ngữ: quét QR trên PC rồi nhấn bắt đầu, không cần cài ứng dụng; ghép đôi HTTPS và truyền âm thanh WebRTC trực tiếp trong LAN, dùng chung hai vị trí micro với Android. Sắp xếp lại bảng PC, cố định kích thước cửa sổ, hiển thị QR, mức âm và thời gian chạy; tùy chọn thu nhỏ/đóng vào khay với menu Hiện và Thoát.
 - Sửa xung đột tên toàn cục giữa các script khiến giao diện PC và nút không khởi tạo. Tự bật máy chủ một lần khi mở ứng dụng bằng loa đã lưu hoặc mặc định, hiển thị lỗi và hỗ trợ dừng/thử lại thủ công; kiểm thử mọi script cùng nhau theo đúng thứ tự HTML.
@@ -92,6 +96,7 @@
 
 ### [id] Bahasa Indonesia
 
+- Dukung mikrofon web di iPhone/Safari: jika browser tidak dapat menjangkau PC langsung di LAN, pemasangan dilakukan lewat relay publik ntfy.sh dengan enkripsi ujung ke ujung memakai kunci di QR (AES-256-GCM, perlindungan pemutaran ulang dan pesan usang) tanpa basis data milik kami. Internet hanya diperlukan beberapa detik saat pemasangan, audio tetap langsung melalui LAN, dan pemasangan LAN Android tetap berjalan jika relay tidak terjangkau.
 - Dukung hingga 8 mikrofon sekaligus per pemutar (Android, serta PC yang berbagi kuota dengan mikrofon web), dibatasi agar Wi-Fi tidak padat dan menambah jeda. Tambahkan Tentang, Panduan pengguna, dan riwayat versi beserta nomor versi di APK, EXE, dan mikrofon web. Pindahkan mikrofon web ke GitHub Pages dan pasangkan langsung dengan PC melalui LAN tanpa basis data pusat.
 - Tambahkan mikrofon web lima bahasa: pindai QR PC lalu mulai tanpa memasang aplikasi; pemasangan HTTPS dan audio WebRTC langsung di LAN berbagi dua slot dengan Android. Rapikan panel PC dengan ukuran jendela tetap, QR, meter dan waktu aktif; opsi perkecil/tutup ke tray dengan menu Tampilkan dan Keluar.
 - Perbaiki benturan nama global antar-script yang membuat dasbor PC dan tombol gagal dimulai. Mulai Host otomatis sekali saat aplikasi dibuka memakai speaker tersimpan atau default, tampilkan kesalahan, dan hormati Stop/coba lagi manual; uji semua script bersama sesuai urutan HTML asli.

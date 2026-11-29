@@ -7,6 +7,7 @@ mod discovery;
 mod host;
 mod mixer;
 mod protocol;
+mod relay;
 mod web_mic;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;

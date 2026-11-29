@@ -19,7 +19,7 @@
   let status = validRoom ? 'ready' : 'scan';
   let problem = '';
   let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0;
-  let media, context, processor, peer, channel, interval, abort, wake, identity;
+  let media, context, processor, peer, channel, interval, abort, wake, identity, relay;
   let build = { version: 'dev', commit: '' }, changelog = null, changelogRequest = null;
   const t = (name) => messages[language][name] || messages.en[name] || name;
   function render() {
@@ -32,10 +32,19 @@
     renderInfo();
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // AbortSignal.any is Safari 17.4+; fall back to a manual combination on older WebKit.
+  function anySignal(signals) {
+    if (AbortSignal.any) return AbortSignal.any(signals);
+    const controller = new AbortController();
+    for (const signal of signals) { if (signal.aborted) { controller.abort(signal.reason); break; } signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true }); }
+    return controller.signal;
+  }
+  function timeoutSignal(ms) { if (AbortSignal.timeout) return AbortSignal.timeout(ms); const controller = new AbortController(); setTimeout(() => controller.abort(), ms); return controller.signal; }
   function token() { return [...crypto.getRandomValues(new Uint8Array(32))].map((value) => value.toString(16).padStart(2, '0')).join(''); }
   async function localRequest(base, path, method = 'GET', value, signal = abort?.signal, secret = identity?.secret) {
-    const timeout = AbortSignal.timeout(method === 'POST' ? 15000 : 5000);
-    const response = await fetch(base + path, { method, mode: 'cors', cache: 'no-store', targetAddressSpace: new URL(base).hostname.startsWith('127.') ? 'loopback' : 'local', headers: { Authorization: 'Bearer ' + key, ...(secret ? { 'X-Peer-Secret': secret } : {}), ...(value ? { 'Content-Type': 'application/json' } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    // Direct probes fail fast (2.5 s) so browsers that cannot reach the LAN host fall back to the relay quickly.
+    const timeout = timeoutSignal(method === 'POST' ? 15000 : method === 'GET' ? 2500 : 5000);
+    const response = await fetch(base + path, { method, mode: 'cors', cache: 'no-store', targetAddressSpace: new URL(base).hostname.startsWith('127.') ? 'loopback' : 'local', headers: { Authorization: 'Bearer ' + key, ...(secret ? { 'X-Peer-Secret': secret } : {}), ...(value ? { 'Content-Type': 'application/json' } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}), signal: signal ? anySignal([signal, timeout]) : timeout });
     const result = await response.json(); if (!response.ok) throw new Error(result.error || 'localNetwork'); return result;
   }
   async function findHost() {
@@ -43,7 +52,7 @@
     try {
       return await Promise.any(hosts.map(async host => {
         const base = 'http://' + host + ':' + port;
-        const result = await localRequest(base, '/health', 'GET', null, AbortSignal.any([abort.signal, probes.signal]));
+        const result = await localRequest(base, '/health', 'GET', null, anySignal([abort.signal, probes.signal]));
         if (!result.ok || result.protocol !== 'KaraokeLink/1') throw new Error('offline');
         return base;
       }));
@@ -55,9 +64,12 @@
     clearInterval(interval); abort?.abort();
     try { if (channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'bye' })); } catch {}
     channel?.close(); peer?.close(); media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
+    // Tell the host before any await so it also goes out from pagehide.
+    relay?.close(); relay = null;
+    if (oldIdentity?.created && oldIdentity.endpoint) { localRequest(oldIdentity.endpoint, '/peers/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
+    else if (oldIdentity?.created && oldIdentity.viaRelay) { KaraokeRelay.send(key, { type: 'bye', id: oldIdentity.id, secret: oldIdentity.secret }).catch(() => {}); }
     const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
     if (wake) { try { await wake.release(); } catch {} wake = null; }
-    if (oldIdentity?.created) { localRequest(oldIdentity.endpoint, '/peers/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
     status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; $('level').value = 0; render();
   }
   function encode(samples) {
@@ -86,7 +98,18 @@
       const Audio = window.AudioContext || window.webkitAudioContext;
       try { context = new Audio({ sampleRate: 48000 }); } catch { context = new Audio(); }
       const resumed = context.resume();
-      endpoint = await findHost(); identity.endpoint = endpoint;
+      // Direct LAN first (Chrome on Android). If the browser cannot reach the host (Safari
+      // blocks https->http LAN requests as mixed content), pair through the encrypted relay;
+      // audio still goes directly over the LAN with WebRTC either way. The relay
+      // subscription is opened before capture so an unreachable relay never starts the mic.
+      try { endpoint = await findHost(); identity.endpoint = endpoint; }
+      catch {
+        if (epoch !== generation) return;
+        endpoint = ''; identity.endpoint = '';
+        let pairing; try { pairing = await KaraokeRelay.session(key, identity.id); } catch { throw new Error('relay'); }
+        if (epoch !== generation) { pairing.close(); return; }
+        relay = pairing; identity.viaRelay = true;
+      }
       if (epoch !== generation) return;
       const capture = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
       if (epoch !== generation) { capture.getTracks().forEach((track) => track.stop()); return; }
@@ -113,7 +136,7 @@
       await peer.setLocalDescription(await peer.createOffer()); await gather(peer);
       if (epoch !== generation) return;
       identity.created = true;
-      const answer = await localRequest(endpoint, '/connect', 'POST', { id: identity.id, secret: identity.secret, offer: peer.localDescription.sdp });
+      const answer = endpoint ? await localRequest(endpoint, '/connect', 'POST', { id: identity.id, secret: identity.secret, offer: peer.localDescription.sdp }) : await relayConnect(peer.localDescription.sdp);
       if (epoch !== generation) return;
       await peer.setRemoteDescription({ type: 'answer', sdp: answer.answer });
       const deadline = Date.now() + 15000;
@@ -121,9 +144,24 @@
       if (epoch === generation && status !== 'live') throw new Error('timeout');
     } catch (error) {
       if (epoch !== generation) return;
-      const reason = ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ['full', 'offline', 'timeout', 'unsupported', 'localNetwork'].includes(error.message) ? error.message : 'connection';
+      const reason = ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'].includes(error.message) ? error.message : 'connection';
       await stop(reason);
     }
+  }
+  async function relayConnect(offer) {
+    const pairing = relay, request = { type: 'connect', id: identity.id, secret: identity.secret, z: KaraokeRelay.canCompress() ? 1 : 0 };
+    let reply;
+    try { reply = await pairing.request({ ...request, offer }); }
+    catch (error) {
+      if (error.message !== 'size') throw error;
+      // Still too large after compression: drop ICE-TCP candidates (the host uses UDP).
+      const udpOnly = offer.split('\r\n').filter(line => !/^a=candidate:\S+ \d+ tcp /i.test(line)).join('\r\n');
+      reply = await pairing.request({ ...request, offer: udpOnly }).catch(error => { throw new Error(error.message === 'size' ? 'connection' : error.message); });
+    }
+    pairing.close(); // the reply topic is only needed for this one answer
+    if (reply.type === 'error') throw new Error(['full', 'offline'].includes(reply.error) ? reply.error : 'connection');
+    if (reply.type !== 'answer' || typeof reply.answer !== 'string') throw new Error('connection');
+    return reply;
   }
   $('start').addEventListener('click', start); $('stop').addEventListener('click', () => stop());
   $('mute').addEventListener('click', () => { muted = !muted; render(); });

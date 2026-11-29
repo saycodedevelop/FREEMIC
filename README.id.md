@@ -102,7 +102,7 @@ Layanan pemutar latar depan mempertahankan audio mikrofon, jaringan, dan hotspot
 
 Tersedia [host Windows PC](desktop/README.md) untuk hingga 8 mikrofon (Android dan web digabung). Setelah push ke main, CI membangun dan menguji kedua platform; jika berhasil, satu GitHub Release menyediakan APK, EXE Windows x64, pemasang, dan SHA256SUMS.txt dengan nomor versi yang sama.
 
-Mikrofon web: pindai QR PC, ketuk Mulai dan izinkan mikrofon, tanpa memasang aplikasi. Internet untuk membuka halaman dan memasangkan; audio langsung melalui LAN. Ponsel dan PC harus memakai router yang sama; biarkan halaman di depan. Web dan Android berbagi 8 slot yang sama. Pemasangan berjalan langsung antara halaman GitHub Pages dan PC melalui LAN tanpa server atau basis data pusat. Panel PC berukuran tetap menampilkan meter, QR dan opsi tutup/perkecil ke tray; klik ikon untuk memulihkan atau pilih Keluar.
+Mikrofon web: pindai QR PC, ketuk Mulai dan izinkan mikrofon, tanpa memasang aplikasi. Internet untuk membuka halaman dan memasangkan; audio langsung melalui LAN. Ponsel dan PC harus memakai router yang sama; biarkan halaman di depan. Web dan Android berbagi 8 slot yang sama. Pemasangan berjalan langsung antara halaman GitHub Pages dan PC melalui LAN tanpa basis data milik kami. iPhone/Safari tidak dapat memanggil PC di LAN dari halaman HTTPS, jadi dipasangkan lewat relay publik ntfy.sh dengan enkripsi ujung ke ujung memakai kunci di QR (relay hanya melihat data yang tidak terbaca); ini perlu internet beberapa detik dan audio tetap di LAN. Panel PC berukuran tetap menampilkan meter, QR dan opsi tutup/perkecil ke tray; klik ikon untuk memulihkan atau pilih Keluar.
 
 </details>
 

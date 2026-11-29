@@ -180,6 +180,19 @@ test('QR invite, web microphone type, meters and uptime render without hiding th
   assert.deepEqual(app.copied, ['https://mic.test/#room=invite']);
 });
 
+test('an unreachable iPhone relay is only a soft note and never hides the ready QR', async () => {
+  const app = boot();
+  app.state.webState = 'ready'; app.state.webUrl = 'https://mic.test/#room=invite';
+  app.state.webQrSvg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'; app.state.webRelay = 'offline';
+  await tick();
+  assert.equal(app.node('web-status').textContent, i18n.messages.th.webReady);
+  assert.equal(app.node('web-qr').hidden, false);
+  assert.equal(app.node('web-error').textContent, i18n.messages.th.webRelayOffline);
+  app.state.webRelay = 'ready'; await app.timers.shift()(); await tick();
+  assert.equal(app.node('web-error').textContent, '');
+  for (const values of Object.values(i18n.messages)) assert.ok(values.webRelayOffline?.trim() && !/iPhone.*(not supported|ไม่รองรับ)/.test(values.manualStep4));
+});
+
 test('about, manual and changelog keys exist in every language', () => {
   const keys = ['helpButton', 'tabAbout', 'tabManual', 'tabChangelog', 'close', 'aboutVersion', 'aboutDescription', 'aboutPrivacy',
     'linkProject', 'linkReleases', 'linkWebMic', 'manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5',

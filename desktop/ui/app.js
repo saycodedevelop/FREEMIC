@@ -82,7 +82,8 @@ function renderState() {
   const hasQr = Boolean(running && state.webQrSvg && state.webUrl);
   $('web-qr').hidden = !hasQr; $('web-placeholder').hidden = hasQr; $('web-placeholder').textContent = t(webKey);
   if (hasQr && lastQr !== state.webQrSvg) { $('web-qr').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(state.webQrSvg); lastQr = state.webQrSvg; }
-  $('web-error').textContent = state.webError ? translateError(language, state.webError) : '';
+  // The iPhone relay is optional: when it is unreachable show a soft note, never an error state.
+  $('web-error').textContent = state.webError ? translateError(language, state.webError) : running && state.webState === 'ready' && state.webRelay === 'offline' ? t('webRelayOffline') : '';
   $('web-error').title = $('web-error').textContent;
   const format = new Intl.NumberFormat(language);
   $('packets').textContent = t('packets', { packets: format.format(state.packets), dropped: format.format(state.dropped) });

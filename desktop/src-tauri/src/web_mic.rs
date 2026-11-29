@@ -28,14 +28,14 @@ use tokio::{
 const PORT: u16 = 40103;
 const ORIGIN: &str = "https://saycodedevelop.github.io";
 const MAX_BODY: usize = 24576;
-struct Active {
-    peer: Peer,
+pub(crate) struct Active {
+    pub(crate) peer: Peer,
     secret: String,
 }
-struct Server {
-    token: String,
-    events: SyncSender<Event>,
-    peers: AsyncMutex<HashMap<String, Active>>,
+pub(crate) struct Server {
+    pub(crate) token: String,
+    pub(crate) events: SyncSender<Event>,
+    pub(crate) peers: AsyncMutex<HashMap<String, Active>>,
 }
 pub struct WebMic {
     stop: watch::Sender<bool>,
@@ -49,17 +49,17 @@ impl Drop for WebMic {
         }
     }
 }
-fn same_token(a: &str, b: &str) -> bool {
+pub(crate) fn same_token(a: &str, b: &str) -> bool {
     a.len() == b.len()
         && a.bytes()
             .zip(b.bytes())
             .fold(0, |different, (a, b)| different | (a ^ b))
             == 0
 }
-fn valid_token(value: &str) -> bool {
+pub(crate) fn valid_token(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
-fn valid_id(value: &str) -> bool {
+pub(crate) fn valid_id(value: &str) -> bool {
     (16..=64).contains(&value.len())
         && value.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
         && value.bytes().filter(|b| b.is_ascii_hexdigit()).count() >= 16
@@ -103,10 +103,100 @@ async fn read_json<B: Body<Data = Bytes> + Unpin>(body: &mut B) -> Result<serde_
     serde_json::from_slice(&bytes).map_err(|_| ())
 }
 #[derive(Deserialize)]
-struct Connect {
-    id: String,
-    secret: String,
-    offer: String,
+pub(crate) struct Connect {
+    pub(crate) id: String,
+    pub(crate) secret: String,
+    pub(crate) offer: String,
+}
+/// Why a pairing request was not answered with an SDP answer. Shared by the LAN HTTP
+/// endpoint and the encrypted relay so both paths apply identical rules.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// Malformed id, secret or offer.
+    Offer,
+    /// The id is already paired with a different secret.
+    Offline,
+    /// All microphone slots are taken.
+    Full,
+    /// WebRTC negotiation failed.
+    Connection,
+}
+impl Refusal {
+    pub(crate) fn code(&self) -> &'static str {
+        match self {
+            Refusal::Offer => "offer",
+            Refusal::Offline => "offline",
+            Refusal::Full => "full",
+            Refusal::Connection => "connection",
+        }
+    }
+    fn status(&self) -> StatusCode {
+        match self {
+            Refusal::Offer | Refusal::Connection => StatusCode::BAD_REQUEST,
+            Refusal::Offline => StatusCode::FORBIDDEN,
+            Refusal::Full => StatusCode::CONFLICT,
+        }
+    }
+}
+pub(crate) fn valid_connect(data: &Connect) -> bool {
+    valid_id(&data.id)
+        && valid_token(&data.secret)
+        && data.offer.len() <= 20000
+        && data.offer.contains("m=application")
+}
+/// Validates a pairing request and returns the SDP answer. Repeating a request with the
+/// same id and secret returns the existing answer instead of creating a second peer.
+pub(crate) async fn connect(server: &Server, data: Connect) -> Result<String, Refusal> {
+    if !valid_connect(&data) {
+        return Err(Refusal::Offer);
+    }
+    let mut peers = server.peers.lock().await;
+    if let Some(active) = peers.get(&data.id) {
+        if !same_token(&active.secret, &data.secret) {
+            return Err(Refusal::Offline);
+        }
+        return Ok(active.peer.answer.clone());
+    }
+    // Pre-check before negotiating WebRTC; the shared Android/browser slot pool in
+    // host.rs is authoritative and replies "full" when Android mics hold the slots.
+    if peers.len() >= MAX_MICS {
+        return Err(Refusal::Full);
+    }
+    match browser_audio::accept(data.offer, data.id.clone(), server.events.clone()).await {
+        Ok(peer) => {
+            let answer = peer.answer.clone();
+            peers.insert(
+                data.id,
+                Active {
+                    peer,
+                    secret: data.secret,
+                },
+            );
+            Ok(answer)
+        }
+        Err(_) => Err(Refusal::Connection),
+    }
+}
+/// Closes the peer when the secret matches; returns whether a peer was closed.
+pub(crate) async fn disconnect(server: &Server, id: &str, secret: &str) -> bool {
+    let active = {
+        let mut peers = server.peers.lock().await;
+        if peers
+            .get(id)
+            .is_some_and(|peer| same_token(secret, &peer.secret))
+        {
+            peers.remove(id)
+        } else {
+            None
+        }
+    };
+    match active {
+        Some(active) => {
+            active.peer.close(&server.events).await;
+            true
+        }
+        None => false,
+    }
 }
 async fn handle<B: Body<Data = Bytes> + Unpin>(
     mut request: Request<B>,
@@ -166,62 +256,21 @@ async fn handle<B: Body<Data = Bytes> + Unpin>(
             .await
             .ok()
             .and_then(|v| serde_json::from_value::<Connect>(v).ok());
-        let Some(data) = data.filter(|v| {
-            valid_id(&v.id)
-                && valid_token(&v.secret)
-                && v.offer.len() <= 20000
-                && v.offer.contains("m=application")
-        }) else {
+        let Some(data) = data else {
             return Ok(json(
                 StatusCode::BAD_REQUEST,
                 serde_json::json!({"error":"offer"}),
                 true,
             ));
         };
-        let mut peers = server.peers.lock().await;
-        if let Some(active) = peers.get(&data.id) {
-            if !same_token(&active.secret, &data.secret) {
-                return Ok(json(
-                    StatusCode::FORBIDDEN,
-                    serde_json::json!({"error":"offline"}),
-                    true,
-                ));
-            }
-            return Ok(json(
-                StatusCode::OK,
-                serde_json::json!({"answer":active.peer.answer}),
+        return Ok(match connect(&server, data).await {
+            Ok(answer) => json(StatusCode::OK, serde_json::json!({"answer":answer}), true),
+            Err(refusal) => json(
+                refusal.status(),
+                serde_json::json!({"error":refusal.code()}),
                 true,
-            ));
-        }
-        // Pre-check before negotiating WebRTC; the shared Android/browser slot pool in
-        // host.rs is authoritative and replies "full" when Android mics hold the slots.
-        if peers.len() >= MAX_MICS {
-            return Ok(json(
-                StatusCode::CONFLICT,
-                serde_json::json!({"error":"full"}),
-                true,
-            ));
-        }
-        return Ok(
-            match browser_audio::accept(data.offer, data.id.clone(), server.events.clone()).await {
-                Ok(peer) => {
-                    let answer = peer.answer.clone();
-                    peers.insert(
-                        data.id,
-                        Active {
-                            peer,
-                            secret: data.secret,
-                        },
-                    );
-                    json(StatusCode::OK, serde_json::json!({"answer":answer}), true)
-                }
-                Err(_) => json(
-                    StatusCode::BAD_REQUEST,
-                    serde_json::json!({"error":"connection"}),
-                    true,
-                ),
-            },
-        );
+            ),
+        });
     }
     if request.method() == Method::DELETE && path.starts_with("/peers/") {
         let id = path.trim_start_matches("/peers/");
@@ -230,20 +279,7 @@ async fn handle<B: Body<Data = Bytes> + Unpin>(
             .get("X-Peer-Secret")
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
-        let active = {
-            let mut peers = server.peers.lock().await;
-            if peers
-                .get(id)
-                .is_some_and(|peer| same_token(secret, &peer.secret))
-            {
-                peers.remove(id)
-            } else {
-                None
-            }
-        };
-        if let Some(active) = active {
-            active.peer.close(&server.events).await;
-        }
+        disconnect(&server, id, secret).await;
         return Ok(json(StatusCode::OK, serde_json::json!({"ok":true}), true));
     }
     Ok(json(
@@ -333,6 +369,15 @@ async fn run(
         events,
         peers: AsyncMutex::new(HashMap::new()),
     });
+    // The relay runs beside the LAN server and never blocks it: it only reports a soft
+    // state for the dashboard and retries on its own when ntfy.sh is unreachable.
+    let (relay_state, relay_watch) = watch::channel("connecting");
+    let relay = tokio::spawn(crate::relay::run(
+        server.clone(),
+        crate::relay::RELAY.to_owned(),
+        relay_state,
+        stop.clone(),
+    ));
     let limit = Arc::new(Semaphore::new(8));
     let mut tasks = JoinSet::new();
     let mut maintenance = tokio::time::interval(Duration::from_secs(1));
@@ -353,6 +398,7 @@ async fn run(
             },
             _ = maintenance.tick() => {
                 refresh_invite(&status,&token);
+                status.lock().unwrap().web_relay = (*relay_watch.borrow()).into();
                 let stale = if let Ok(mut peers) = server.peers.try_lock() {
                     let ids = peers.iter().filter(|(_,p)|p.peer.expired()).map(|(id,_)|id.clone()).collect::<Vec<_>>();
                     ids.into_iter().filter_map(|id|peers.remove(&id)).collect::<Vec<_>>()
@@ -364,6 +410,7 @@ async fn run(
     }
     tasks.abort_all();
     while tasks.join_next().await.is_some() {}
+    let _ = relay.await;
     for (_, active) in std::mem::take(&mut *server.peers.lock().await) {
         active.peer.close(&server.events).await;
     }
@@ -371,6 +418,7 @@ async fn run(
     current.web_url.clear();
     current.web_qr_svg.clear();
     current.web_state = "off".into();
+    current.web_relay = "off".into();
     current.web_error = None;
 }
 pub fn start(status: Arc<Mutex<Status>>, events: SyncSender<Event>) -> WebMic {

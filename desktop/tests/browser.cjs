@@ -5,15 +5,50 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 (async () => {
   const root = path.resolve(__dirname, '../..');
+  // Local stand-in for ntfy.sh: POST /<topic> stores a message, GET /<topic>/sse streams an
+  // "open" event, stored messages and then live ones. CORS is open like the real service.
+  const relayState = { down: false, posts: [], subscribers: new Set() };
+  const relayServer = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    const url = new URL(req.url, 'http://localhost');
+    const topic = url.pathname.split('/')[1];
+    if (relayState.down || !/^kl[0-9a-f]{40}$/.test(topic)) { res.writeHead(503).end(); return; }
+    if (req.method === 'POST' && url.pathname === '/' + topic) {
+      let body = ''; req.setEncoding('utf8'); req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        const message = { id: 'm' + relayState.posts.length, time: Math.floor(Date.now() / 1000), event: 'message', topic, message: body };
+        relayState.posts.push(message);
+        for (const subscriber of relayState.subscribers) if (subscriber.topic === topic) subscriber.res.write('data: ' + JSON.stringify(message) + '\n\n');
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id: message.id }));
+      });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/' + topic + '/sse') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+      res.write('event: open\ndata: ' + JSON.stringify({ event: 'open', topic }) + '\n\n');
+      const since = Number(url.searchParams.get('since') || 0);
+      for (const message of relayState.posts) if (message.topic === topic && message.time >= since) res.write('data: ' + JSON.stringify(message) + '\n\n');
+      const subscriber = { topic, res }; relayState.subscribers.add(subscriber);
+      req.on('close', () => relayState.subscribers.delete(subscriber));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise(resolve => relayServer.listen(0, '127.0.0.1', resolve));
+  const relayBase = 'http://127.0.0.1:' + relayServer.address().port;
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/relay-host') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><title>host</title><script src="/mic/relay.js"></script>'); return; }
       const base = url.pathname.startsWith('/desktop/') ? 'desktop/ui' : 'web-mic/public';
       const name = url.pathname.replace(/^\/(desktop|mic)\//, '') || 'index.html';
       if (name.includes('..')) throw Error('path');
       const file = path.join(root, base, name);
       res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[path.extname(file)] || 'text/plain');
-      res.end(await fs.readFile(file));
+      let content = await fs.readFile(file);
+      // Point the page's relay at the local mock (production code keeps a single constant).
+      if (name === 'relay.js') content = content.toString('utf8').replace("const BASE = 'https://ntfy.sh';", 'const BASE = ' + JSON.stringify(relayBase) + ';');
+      res.end(content);
     } catch { res.writeHead(404).end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -140,12 +175,73 @@ const { chromium } = require('playwright-core');
       await mic.selectOption('#language', language);
       assert.ok(await mic.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
+    assert.equal(relayState.posts.length, 0, 'a reachable LAN host never uses the relay');
+
+    // Direct LAN unreachable (as Safari's mixed-content block makes fetch throw TypeError):
+    // pair through the encrypted relay with an in-browser stand-in for the PC host.
+    const host = await browser.newPage();
+    const hostErrors = []; host.on('pageerror', e => hostErrors.push(e.message));
+    await host.goto(origin + '/relay-host');
+    assert.equal(await host.evaluate(() => KaraokeRelay.BASE), relayBase);
+    await host.evaluate(async key => {
+      const R = KaraokeRelay, keys = await R.derive(key);
+      const qa = window.qa = { packets: 0, audible: 0, connects: 0, byes: 0, invalid: false, receiver: null };
+      const source = new EventSource(R.BASE + '/' + keys.topic + '/sse?since=' + (Math.floor(Date.now() / 1000) - 30));
+      source.onmessage = async event => {
+        const envelope = JSON.parse(event.data); if (envelope.event !== 'message') return;
+        let value; try { value = await R.decode(keys, keys.topic, envelope.message); } catch { qa.invalid = true; return; }
+        if (value.v !== 1 || Math.abs(Date.now() - value.ts) > 30000) { qa.invalid = true; return; }
+        if (value.type === 'bye') { qa.byes++; qa.receiver?.close(); return; }
+        if (value.type !== 'connect' || !/^[0-9a-f]{64}$/.test(value.secret) || !value.offer.includes('m=application')) { qa.invalid = true; return; }
+        qa.connects++;
+        const receiver = qa.receiver = new RTCPeerConnection({ iceServers: [] });
+        receiver.ondatachannel = ({ channel }) => {
+          channel.binaryType = 'arraybuffer';
+          channel.onopen = () => channel.send(JSON.stringify({ session: 7 }));
+          channel.onmessage = message => {
+            if (typeof message.data === 'string') return;
+            const view = new DataView(message.data);
+            if (view.byteLength !== 504 || view.getUint32(0) !== 0x4b4c4131 || view.getUint32(4) !== 7) { qa.invalid = true; return; }
+            qa.packets++; let peak = 0; for (let i = 24; i < 504; i += 2) peak = Math.max(peak, Math.abs(view.getInt16(i)));
+            if (peak) qa.audible++;
+          };
+        };
+        await receiver.setRemoteDescription({ type: 'offer', sdp: value.offer });
+        await receiver.setLocalDescription(await receiver.createAnswer());
+        while (receiver.iceGatheringState !== 'complete') await new Promise(r => setTimeout(r, 20));
+        const reply = await keys.replyTopic(value.id);
+        await fetch(R.BASE + '/' + reply, { method: 'POST', body: await R.encode(keys, reply, { v: 1, type: 'answer', id: value.id, answer: receiver.localDescription.sdp }) });
+      };
+      await new Promise(resolve => source.addEventListener('open', resolve, { once: true }));
+    }, 'b'.repeat(64));
     const trackCount = await mic.evaluate(() => qa.tracks.length);
+    await mic.selectOption('#language', 'en');
     await mic.evaluate(() => { qa.deny = true; }); await mic.click('#start');
-    await mic.waitForFunction(() => document.getElementById('message').textContent === WebMicMessages[document.documentElement.lang].localNetwork);
-    assert.equal(await mic.evaluate(() => qa.tracks.length), trackCount, 'denied LAN must not start capture');
-    assert.deepEqual(mobileErrors, []);
-    console.log('PASS: 10 desktop language/layout cases with 8 microphones and About/manual/changelog dialogs; real microphone capture, AudioWorklet, WebRTC PCM, mute/unmute and stop');
-    await mic.close();
-  } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
+    await mic.waitForFunction(() => document.getElementById('status').textContent === WebMicMessages.en.live, null, { timeout: 30000 });
+    await host.waitForFunction(() => qa.audible > 10, null, { timeout: 30000 });
+    assert.equal(await mic.evaluate(() => qa.tracks.length), trackCount + 1, 'relay pairing captures once');
+    await mic.click('#stop');
+    await host.waitForFunction(() => qa.byes === 1, null, { timeout: 10000 });
+    const relayed = await host.evaluate(() => ({ connects: qa.connects, invalid: qa.invalid }));
+    assert.deepEqual(relayed, { connects: 1, invalid: false });
+    assert.deepEqual(relayState.posts.map(post => post.topic === relayState.posts[0].topic), [true, false, true], 'connect, answer, bye');
+    const sizes = relayState.posts.map(post => post.message.length);
+    for (const post of relayState.posts) {
+      assert.ok(post.message.length <= 4096 && /^[A-Za-z0-9_-]+$/.test(post.message), 'opaque base64url under the ntfy limit');
+      assert.ok(!/m=application|candidate|bbbbbbbb|secret/.test(post.message), 'nothing readable reaches the relay');
+    }
+
+    // Relay unreachable too: show the relay error without ever starting capture.
+    relayState.down = true;
+    await mic.click('#start');
+    await mic.waitForFunction(() => document.getElementById('message').textContent === WebMicMessages.en.relay, null, { timeout: 15000 });
+    assert.equal(await mic.evaluate(() => qa.tracks.length), trackCount + 1, 'no capture when neither LAN nor relay is reachable');
+    assert.deepEqual(mobileErrors, []); assert.deepEqual(hostErrors, []);
+    console.log('PASS: 10 desktop language/layout cases with 8 microphones and About/manual/changelog dialogs; real microphone capture, AudioWorklet, WebRTC PCM, mute/unmute and stop; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes) and no capture when the relay is down');
+    await mic.close(); await host.close();
+  } finally {
+    await browser?.close(); await new Promise(resolve => server.close(resolve));
+    for (const subscriber of relayState.subscribers) subscriber.res.destroy();
+    await new Promise(resolve => relayServer.close(resolve));
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -19,6 +19,15 @@ serde_json = "1"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 bytes = "1"
-hyper = { version = "1", features = ["http1", "server"] }
+hyper = { version = "1", features = ["http1", "server", "client"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
+# Encrypted iPhone/Safari pairing relay (see src/relay.rs). TLS uses rustls with ring and
+# the bundled Mozilla roots: no OpenSSL and no aws-lc build tools needed on Windows MSVC.
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+sha2 = "0.10"
+base64 = "0.22"
+flate2 = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"

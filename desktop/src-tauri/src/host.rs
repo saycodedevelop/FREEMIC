@@ -28,6 +28,8 @@ pub struct Status {
     pub web_qr_svg: String,
     pub web_state: String,
     pub web_error: Option<String>,
+    /// Encrypted iPhone/Safari pairing relay: "off", "connecting", "ready" or "offline".
+    pub web_relay: String,
     pub peers: Vec<PeerInfo>,
     pub output: String,
     pub output_id: String,

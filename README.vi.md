@@ -102,7 +102,7 @@ Dịch vụ tiền cảnh của máy phát nhạc giữ âm thanh micro, mạng 
 
 Có thêm [máy chủ Windows PC](desktop/README.md) nhận tối đa 8 micro (Android và web cộng lại). Khi đẩy lên main, CI dựng và kiểm tra cả hai nền tảng; sau khi thành công, cùng một GitHub Release cung cấp APK, EXE Windows x64, bộ cài và SHA256SUMS.txt với cùng số phiên bản.
 
-Micro web: quét QR trên PC, nhấn bắt đầu và cho phép dùng micro, không cần cài ứng dụng. Internet dùng để mở trang và ghép đôi; âm thanh truyền trực tiếp qua LAN. Điện thoại và PC phải cùng bộ định tuyến; giữ trang ở tiền cảnh. Web và Android dùng chung 8 vị trí. Việc ghép đôi diễn ra trực tiếp giữa trang GitHub Pages và PC qua LAN, không cần máy chủ hay cơ sở dữ liệu trung tâm. Bảng PC cố định kích thước có mức âm, QR và tùy chọn thu nhỏ/đóng vào khay; nhấn biểu tượng để mở lại hoặc chọn Thoát.
+Micro web: quét QR trên PC, nhấn bắt đầu và cho phép dùng micro, không cần cài ứng dụng. Internet dùng để mở trang và ghép đôi; âm thanh truyền trực tiếp qua LAN. Điện thoại và PC phải cùng bộ định tuyến; giữ trang ở tiền cảnh. Web và Android dùng chung 8 vị trí. Việc ghép đôi diễn ra trực tiếp giữa trang GitHub Pages và PC qua LAN, không có cơ sở dữ liệu riêng. iPhone/Safari không gọi được PC trong LAN từ trang HTTPS nên ghép đôi qua relay công cộng ntfy.sh, mã hóa đầu cuối bằng khóa trong QR (relay chỉ thấy dữ liệu không đọc được); cần Internet vài giây và âm thanh vẫn ở trong LAN. Bảng PC cố định kích thước có mức âm, QR và tùy chọn thu nhỏ/đóng vào khay; nhấn biểu tượng để mở lại hoặc chọn Thoát.
 
 </details>
 
