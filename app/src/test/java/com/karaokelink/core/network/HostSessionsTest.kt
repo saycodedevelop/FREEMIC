@@ -33,8 +33,26 @@ class HostSessionsTest {
         val a = connect("a")
         assertEquals(a, connect("a")); assertEquals(1, active.size)
         connect("b", second); assertEquals(2, host.size)
-        command("KL1 CONNECT c", InetAddress.getByName("192.168.1.13"))
-        assertEquals("KL1 FULL c", replies.last().first); assertEquals(2, active.size)
+        assertEquals(connect("b", second), connect("b", second)); assertEquals(2, host.size)
+    }
+    @Test fun eightMicrophonesConnectAndTheNinthIsFull() {
+        assertEquals(8, HostSessions.MAX_MICROPHONES)
+        val ids = (1..HostSessions.MAX_MICROPHONES).map { connect("m$it", InetAddress.getByName("192.168.1.${20 + it}")) }
+        assertEquals(HostSessions.MAX_MICROPHONES, ids.toSet().size)
+        assertEquals(HostSessions.MAX_MICROPHONES, host.size); assertEquals(HostSessions.MAX_MICROPHONES, active.size)
+        val ninth = InetAddress.getByName("192.168.1.99")
+        command("KL1 CONNECT n9", ninth)
+        assertEquals(Triple("KL1 FULL n9", ninth, 50001), replies.last())
+        assertEquals(HostSessions.MAX_MICROPHONES, host.size); assertEquals(HostSessions.MAX_MICROPHONES, active.size)
+        // A retry from an already accepted microphone still succeeds while the player is full.
+        assertEquals(ids.first(), connect("m1", InetAddress.getByName("192.168.1.21")))
+        // Leaving frees exactly one slot for the waiting microphone.
+        command("KL1 BYE ${ids[3]}", InetAddress.getByName("192.168.1.24"))
+        assertEquals(HostSessions.MAX_MICROPHONES - 1, host.size)
+        connect("n9", ninth)
+        assertEquals(HostSessions.MAX_MICROPHONES, host.size)
+        command("KL1 CONNECT n10", InetAddress.getByName("192.168.1.100"))
+        assertEquals("KL1 FULL n10", replies.last().first)
     }
     @Test fun separatePortsOnSameAddressRemainIndependent() {
         assertNotEquals(connect("a"), connect("b", first, 50002))

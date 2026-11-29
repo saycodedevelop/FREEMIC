@@ -7,13 +7,13 @@
 ### ดาวน์โหลดและติดตั้ง
 
 - ดาวน์โหลด `KaraokeLink-{version}.apk` จากไฟล์แนบด้านล่าง รองรับ Android 9 ขึ้นไป
-- Windows x64: ดาวน์โหลด `KaraokeLink-{version}-windows-x64-setup.exe` เพื่อติดตั้ง PC Host หรือ `KaraokeLink-{version}-windows-x64.exe` สำหรับเปิดแอปโดยตรง (ต้องมี WebView2) ใช้มือถือ Android เป็นไมค์ได้สองเครื่องผ่าน Wi-Fi เดียวกัน
-- ติดตั้ง APK เดียวกันบนเครื่องเล่นและเครื่องไมค์ทุกเครื่อง เครื่องเล่นหนึ่งเครื่องรับไมค์พร้อมกันได้ 2 เครื่อง
+- Windows x64: ดาวน์โหลด `KaraokeLink-{version}-windows-x64-setup.exe` เพื่อติดตั้ง PC Host หรือ `KaraokeLink-{version}-windows-x64.exe` สำหรับเปิดแอปโดยตรง (ต้องมี WebView2) ใช้มือถือ (แอป Android หรือเว็บไมค์) เป็นไมค์ได้สูงสุด 8 เครื่องผ่าน Wi-Fi เดียวกัน
+- ติดตั้ง APK เดียวกันบนเครื่องเล่นและเครื่องไมค์ทุกเครื่อง เครื่องเล่นหนึ่งเครื่องรับไมค์พร้อมกันได้สูงสุด 8 เครื่อง
 - ผู้ใช้รุ่น preview เดิมต้องถอนรุ่นเดิมหนึ่งครั้ง เพราะกุญแจเซ็นต่างกัน หลังจากนั้นอัปเดต release ทางการทับได้
 
 ### การตรวจสอบ
 
-ขั้นตอนเผยแพร่ตรวจ Android build/lint, หน้าเล่นเพลง, microphone foreground service, การค้นหาเครื่องและไมค์สองเครื่อง รวมถึงการทดสอบ C++ ด้วย sanitizers และการจำลอง jitter/clock drift
+ขั้นตอนเผยแพร่ตรวจ Android build/lint, หน้าเล่นเพลง, microphone foreground service, การค้นหาเครื่องและไมค์หลายเครื่อง รวมถึงการทดสอบ C++ ด้วย sanitizers และการจำลอง jitter/clock drift
 ยังต้องตรวจคุณภาพ Bluetooth การจัดการแบตเตอรี่ และเสียงพร้อมกันบนอุปกรณ์จริง
 
 ตรวจ build Windows, Rust formatting/Clippy และทดสอบโปรโตคอลกับตัวเชื่อมเสียงก่อนเผยแพร่

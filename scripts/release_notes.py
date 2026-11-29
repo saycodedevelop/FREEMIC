@@ -6,6 +6,9 @@ from pathlib import Path
 from release_version import parse
 
 ROOT = Path(__file__).resolve().parents[1]
+WEB_MIC = "https://saycodedevelop.github.io/FREEMIC/"
+EARLIER = {"th": "การเปลี่ยนแปลงก่อนหน้า", "en": "Earlier changes", "zh-CN": "更早的更改",
+           "vi": "Thay đổi trước đó", "id": "Perubahan sebelumnya"}
 LANGUAGES = {"th": "ไทย", "en": "English", "zh-CN": "简体中文", "vi": "Tiếng Việt", "id": "Bahasa Indonesia"}
 
 
@@ -35,13 +38,24 @@ def render_release(version, root=ROOT, language=None):
     selected = [language] if language else list(LANGUAGES)
     parts = [f"# KaraokeLink v{version}"]
     if language is None:
-        parts.append(" · ".join(f"[{label}](#{code.lower()})" for code, label in LANGUAGES.items()))
+        parts.append(
+            "| 📱 Android | 💻 Windows x64 | 🎤 Web |\n|---|---|---|\n"
+            f"| `KaraokeLink-{version}.apk` | `KaraokeLink-{version}-windows-x64-setup.exe` · "
+            f"`KaraokeLink-{version}-windows-x64.exe` | [{WEB_MIC.split('://', 1)[1].rstrip('/')}]({WEB_MIC}) |"
+        )
+        parts.append("🌐 " + " · ".join(f"**{label}**" for label in LANGUAGES.values()) + " ⬇️")
     for code in selected:
         template = (root / "docs/release-notes" / f"{code}.md").read_text(encoding="utf-8-sig")
         if "{version}" not in template or "{changes}" not in template:
             raise ValueError(f"Release template is missing placeholders: {code}")
-        body = template.replace("{version}", version).replace("{changes}", changes[code]).strip()
-        parts.append(f'<a name="{code.lower()}"></a>\n\n## {LANGUAGES[code]}\n\n{body}')
+        latest, _, earlier = changes[code].partition("\n\n")
+        if earlier.strip():
+            latest += f"\n\n<details>\n<summary>{EARLIER[code]}</summary>\n\n{earlier.strip()}\n\n</details>"
+        body = template.replace("{version}", version).replace("{changes}", latest).strip()
+        if language is None:
+            parts.append(f"<details>\n<summary><b>{LANGUAGES[code]}</b></summary>\n\n{body}\n\n</details>")
+        else:
+            parts.append(f"## {LANGUAGES[code]}\n\n{body}")
     return "\n\n".join(parts) + "\n"
 
 

@@ -68,7 +68,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             lock = wifi.createMulticastLock("KaraokeLink.discovery").apply { setReferenceCounted(false); acquire() }
             if (mode == Mode.HOST) check(native.startHost(output)) { "เปิด audio output ไม่สำเร็จ" }
             lan.start(mode == Mode.HOST)
-            mutable.update { it.copy(status = if (mode == Mode.HOST) "Host พร้อมรับไมค์ 2 เครื่อง • UDP 40102" else "เลือก Host หรือกรอก IPv4") }
+            mutable.update { it.copy(status = if (mode == Mode.HOST) "Host พร้อมรับไมค์ ${HostSessions.MAX_MICROPHONES} เครื่อง • UDP 40102" else "เลือก Host หรือกรอก IPv4") }
             timer = scope.launch {
                 while (isActive) { tick(); delay(500) }
             }
@@ -128,7 +128,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         mutable.update { it.copy(status = "เปิดไมค์ไม่ได้ ตรวจสิทธิ์หรืออุปกรณ์เสียง") }
                     }
                 }
-                "FULL" -> if (p[2] == nonce) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ 2 เครื่องแล้ว") } }
+                "FULL" -> if (p[2] == nonce) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }

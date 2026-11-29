@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+const load = (file, name) => { const context = {}; vm.runInNewContext(read(file), context); return context[name]; };
+const changelog = load('../public/changelog.js', 'WebMicChangelog');
+// Values cross the vm realm boundary; normalize them so deepStrictEqual compares structure only.
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const parse = (text) => plain(changelog.parse(text)), localize = (release, language) => plain(changelog.localize(release, language)), clean = changelog.clean;
+const messages = load('../public/language.js', 'WebMicMessages');
+const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+const SAMPLE = `# Changelog
+
+## [Unreleased]
+
+### [th] ไทย
+
+- รองรับไมค์ 8 เครื่อง
+- ดู [README](README.md) และ \`npm test\`
+
+### [en] English
+
+- Support **8** microphones, see [docs](https://example.com/a_(b))
+- Second line
+  continues here
+
+### [zh-CN] 简体中文
+
+- 支持 8 个麦克风
+
+## [0.3.1]
+
+### เก็บรายละเอียด
+
+- ปรับโทนสี
+
+### การทดสอบ
+
+- เพิ่มการทดสอบ
+
+## [0.1.0] — Preview
+
+- เปิดเพลงในแอป
+`;
+
+test('parses releases, language subsections and free headings', () => {
+  const releases = parse(SAMPLE);
+  assert.deepEqual(releases.map(r => [r.version, r.unreleased, r.title]), [['Unreleased', true, ''], ['0.3.1', false, ''], ['0.1.0', false, 'Preview']]);
+  assert.deepEqual(releases[0].sections.map(s => s.language), ['th', 'en', 'zh-CN']);
+  assert.deepEqual(releases[1].sections.map(s => [s.heading, s.language, s.items]), [['เก็บรายละเอียด', null, ['ปรับโทนสี']], ['การทดสอบ', null, ['เพิ่มการทดสอบ']]]);
+  assert.deepEqual(releases[2].sections, [{ heading: '', language: null, items: ['เปิดเพลงในแอป'] }]);
+});
+
+test('strips markdown links, backticks and emphasis and joins wrapped bullets', () => {
+  const [latest] = parse(SAMPLE);
+  assert.deepEqual(latest.sections[0].items, ['รองรับไมค์ 8 เครื่อง', 'ดู README และ npm test']);
+  assert.equal(latest.sections[1].items[0].startsWith('Support 8 microphones, see docs'), true);
+  assert.equal(latest.sections[1].items[1], 'Second line continues here');
+  assert.equal(clean('<img src=x onerror=alert(1)>`a` [b](c)'), 'a b');
+});
+
+test('localizes the unreleased release with English fallback and keeps Thai-only releases as-is', () => {
+  const [latest, older] = parse(SAMPLE);
+  assert.deepEqual(localize(latest, 'zh-CN'), [{ heading: '', language: 'zh-CN', items: ['支持 8 个麦克风'] }]);
+  assert.equal(localize(latest, 'vi')[0].language, 'en');
+  assert.equal(localize(latest, 'th')[0].items.length, 2);
+  assert.deepEqual(localize(older, 'en'), older.sections);
+});
+
+test('parses the repository CHANGELOG with every web language for the latest release', () => {
+  const releases = parse(read('../../CHANGELOG.md'));
+  assert.ok(releases.length > 1);
+  assert.equal(releases[0].unreleased, true);
+  for (const language of LANGUAGES) {
+    const [part] = localize(releases[0], language);
+    assert.equal(part.language, language);
+    assert.ok(part.items.length > 0);
+    assert.ok(part.items.every(item => !/\]\(|`/.test(item)), language);
+  }
+  assert.deepEqual(parse(''), []);
+  assert.deepEqual(parse('not a changelog'), []);
+});
+
+test('every message key exists and is non-empty in all five languages', () => {
+  assert.deepEqual(Object.keys(messages).sort(), [...LANGUAGES].sort());
+  const keys = new Set(LANGUAGES.flatMap(language => Object.keys(messages[language])));
+  for (const language of LANGUAGES) for (const key of keys) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
+  for (const language of LANGUAGES) {
+    assert.ok(messages[language].latest.includes('{version}'), language + '.latest');
+    assert.match(messages[language].full, /8/, language + '.full');
+    assert.doesNotMatch(messages[language].full, /two|สอง|两|hai|dua/i, language + '.full');
+  }
+});
+
+test('every data-t key in index.html is translated', () => {
+  const html = read('../public/index.html');
+  const used = [...html.matchAll(/data-t="([^"]+)"/g)].map(match => match[1]);
+  for (const key of ['about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'step6']) assert.ok(used.includes(key), key);
+  for (const language of LANGUAGES) for (const key of used) assert.ok(messages[language][key], language + '.' + key);
+  assert.ok(html.includes('<script src="changelog.js" defer></script><script src="mic.js" defer></script>'));
+  for (const match of html.matchAll(/<a [^>]*>/g)) assert.match(match[0], /target="_blank" rel="noopener"/);
+});

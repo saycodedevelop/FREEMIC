@@ -2,6 +2,17 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+/** Bundles the repository CHANGELOG.md as an APK asset for the in-app version history. */
+abstract class BundleChangelog : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val changelog: RegularFileProperty
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+    @TaskAction fun bundle() {
+        val output = outputDirectory.get().asFile
+        output.deleteRecursively(); output.mkdirs()
+        changelog.get().asFile.copyTo(output.resolve("CHANGELOG.md"), overwrite = true)
+    }
+}
 val distributionVersion = providers.gradleProperty("releaseVersionName").orElse(providers.gradleProperty("appVersion")).get()
 val versionParts = distributionVersion.split('.').map { it.toInt() }
 val distributionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1000 + versionParts[2]
@@ -48,6 +59,14 @@ android {
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+}
+androidComponents {
+    onVariants { variant ->
+        val bundle = tasks.register<BundleChangelog>("bundle${variant.name.replaceFirstChar { it.uppercase() }}Changelog") {
+            changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleChangelog::outputDirectory)
+    }
 }
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

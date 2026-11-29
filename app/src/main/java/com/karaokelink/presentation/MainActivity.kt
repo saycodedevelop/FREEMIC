@@ -271,7 +271,22 @@ open class MainActivity : Activity() {
         role(getString(R.string.mic_role), getString(R.string.mic_detail), getString(R.string.mic_step), R.drawable.ic_mic, AppUi.violet, getString(R.string.use_mic)) { chooseMic(null) }
         body.addView(AppUi.textAction(this, getString(R.string.guide_open), accent).apply { setOnClickListener { showGettingStarted() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         text(body, getString(R.string.latency_hint), 12f, muted)
+        val info = card(body).apply { tag = "app-info"; setPadding(dp(6), dp(4), dp(6), dp(4)) }
+        for ((label, tag, open) in listOf<Triple<Int, String, () -> Unit>>(
+            Triple(R.string.info_manual, "user-manual") { showManual() },
+            Triple(R.string.info_changelog, "changelog") { showChangelog() },
+            Triple(R.string.info_about, "about") { showAbout() })) {
+            info.addView(AppUi.textAction(this, getString(label), AppUi.text).apply {
+                this.tag = tag; gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setOnClickListener { open() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
     }
+
+    private fun showManual() = showSettingsSheet(getString(R.string.info_manual), getString(R.string.manual_subtitle),
+        AppInfo.manual(this) { settingsDialog?.dismiss(); showGettingStarted() })
+    private fun showChangelog() = showSettingsSheet(getString(R.string.info_changelog), getString(R.string.changelog_subtitle), AppInfo.changelog(this))
+    private fun showAbout() = showSettingsSheet(getString(R.string.info_about), getString(R.string.about_version, AppInfo.version(this)), AppInfo.about(this))
 
     private fun discovery(parent: LinearLayout) {
         val section = card(parent)

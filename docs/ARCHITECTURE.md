@@ -21,7 +21,7 @@
 Mic input / USB → Oboe 48k float callback → gain + gate + EQ + echo + reverb
        → PCM frame accumulator → SPSC queue → network worker → UDP
 Host UDP worker → validate IP/session/header → per-peer SPSC queue
-       → Oboe callback: 2 mic sum → master gain → extra delay → clip → output
+       → Oboe callback: up to 8 mic sum (MAX_MICROPHONES) → master gain → extra delay → clip → output
 WebView media → Android media stack → Android system mixer → selected system media route
 ```
 

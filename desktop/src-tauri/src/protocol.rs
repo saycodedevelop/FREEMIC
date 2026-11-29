@@ -1,5 +1,8 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
+/// Total microphones (Android + browser) sharing one host. Kept small on purpose:
+/// every microphone adds a 48 kHz stream to the Wi-Fi, which raises congestion and delay.
+pub const MAX_MICS: usize = 8;
 pub struct Peer {
     pub id: u32,
     pub address: SocketAddr,
@@ -8,7 +11,7 @@ pub struct Peer {
 }
 #[derive(Default)]
 pub struct Sessions {
-    pub peers: [Option<Peer>; 2],
+    pub peers: [Option<Peer>; MAX_MICS],
 }
 impl Sessions {
     pub fn expire(&mut self, now: Instant) {
@@ -94,10 +97,13 @@ mod tests {
         let now = Instant::now();
         let first = s.receive("KL1 CONNECT a", address(1), now).unwrap();
         assert_eq!(Some(first), s.receive("KL1 CONNECT a", address(1), now));
-        s.receive("KL1 CONNECT b", address(2), now);
+        for port in 2..=MAX_MICS as u16 {
+            let reply = s.receive(&format!("KL1 CONNECT n{port}"), address(port), now);
+            assert!(reply.unwrap().starts_with("KL1 ACCEPT "));
+        }
         assert_eq!(
-            s.receive("KL1 CONNECT c", address(3), now),
-            Some("KL1 FULL c".into())
+            s.receive("KL1 CONNECT ninth", address(99), now),
+            Some("KL1 FULL ninth".into())
         );
         let id = s.peers[0].as_ref().unwrap().id;
         let ping = format!("KL1 PING {id} 100");

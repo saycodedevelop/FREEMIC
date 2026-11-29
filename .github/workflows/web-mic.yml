@@ -5,6 +5,8 @@ on:
     paths:
       - 'web-mic/**'
       - '.github/workflows/web-mic.yml'
+      - 'CHANGELOG.md'
+      - 'scripts/release_version.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Select release version
+        id: version
+        run: python3 scripts/release_version.py >> "$GITHUB_OUTPUT"
       - name: Test and build static microphone
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           node --test web-mic/tests/*.test.mjs
           node web-mic/scripts/build.mjs

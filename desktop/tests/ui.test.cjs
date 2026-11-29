@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const i18n = require('../ui/i18n.js');
+const changelog = require('../ui/changelog.js');
 const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
 
 test('all five locales cover rendered labels and preserve interpolation parameters', () => {
@@ -36,12 +37,16 @@ function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, sta
   const headline = element(); headline.dataset.i18n = 'headline';
   const state = { running: initialRunning, outputId: '', output: 'Default Speaker', addresses: ['192.168.1.20'], microphones: initialRunning ? ['192.168.1.21', '192.168.1.22'] : [], packets: 100, dropped: 0 };
   let rejectRoute = false;
+  const changelogSource = ['# Changelog', '', '## [Unreleased]', '', '### [en] English', '', '- New <b>thing</b> [docs](https://x.test) `code`', '',
+    '### [th] ไทย', '', '- ของใหม่', '', '## [0.3.1]', '', '### หัวข้อ', '', '- เก่า', ''].join('\n');
   const context = { Intl, navigator: { language: 'en-US', clipboard: { writeText: async (text) => { copied.push(text); } } },
     localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
     document: { getElementById: node, createElement: element, querySelectorAll: () => [headline], documentElement: {}, title: '' },
     window: { addEventListener: (name, handler) => { events[name] = handler; }, __TAURI__: { core: { invoke: async (command, args) => {
       calls.push({ command, args });
       if (command === 'host_status') return { ...state };
+      if (command === 'desktop_info') return { version: '1.2.3', maxMicrophones: 8 };
+      if (command === 'changelog') return changelogSource;
       if (command === 'list_outputs') return [{ id: '0:USB', name: 'USB', supported: true }, { id: '0:HDMI', name: 'HDMI', supported: false }];
       if (command === 'select_output') {
         if (rejectRoute) throw 'OUTPUT_MISSING|USB';
@@ -68,14 +73,14 @@ const tick = () => new Promise(setImmediate);
 
 test('changing language while two microphones are connected does not restart the host', async () => {
   const app = boot(); await tick();
-  assert.equal(app.node('count').textContent, '2 / 2');
+  assert.equal(app.node('count').textContent, '2 / 8');
   const before = app.calls.length;
   app.node('language').events.change({ target: { value: 'en' } });
   assert.equal(app.headline.textContent, i18n.messages.en.headline);
   assert.equal(app.context.document.documentElement.lang, 'en');
   assert.equal(app.saved.get('karaokelink.language'), 'en');
   assert.ok(!app.calls.slice(before).some((call) => ['start_host', 'stop_host', 'select_output'].includes(call.command)));
-  assert.equal(app.node('count').textContent, '2 / 2');
+  assert.equal(app.node('count').textContent, '2 / 8');
 });
 
 test('changing speaker calls the live route command and retains microphone connections', async () => {
@@ -83,7 +88,7 @@ test('changing speaker calls the live route command and retains microphone conne
   await app.node('output-device').events.change({ target: { value: '0:USB' } });
   assert.equal(app.calls.find((call) => call.command === 'select_output').args.outputId, '0:USB');
   assert.equal(app.saved.get('karaokelink.output'), '0:USB');
-  assert.equal(app.node('count').textContent, '2 / 2');
+  assert.equal(app.node('count').textContent, '2 / 8');
   assert.ok(!app.calls.some((call) => ['start_host', 'stop_host'].includes(call.command)));
   assert.equal(app.node('output-device').children.find((option) => option.value === '0:HDMI').disabled, true);
 });
@@ -93,7 +98,7 @@ test('a failed speaker change restores selection and shows a translated device e
   await app.node('output-device').events.change({ target: { value: '0:USB' } });
   assert.equal(app.node('output-device').value, '');
   assert.equal(app.node('message').textContent, i18n.translateError('vi', 'OUTPUT_MISSING|USB'));
-  assert.equal(app.node('count').textContent, '2 / 2');
+  assert.equal(app.node('count').textContent, '2 / 8');
 });
 
 test('an unavailable saved speaker falls back visibly to the default output at launch', async () => {
@@ -147,14 +152,14 @@ test('unexpected script errors are displayed instead of leaving an empty dashboa
   assert.equal(app.node('status').textContent, i18n.messages.en.statusError);
 });
 
-test('tray settings and minimize controls preserve the running host', async () => {
+test('tray setting preserves the running host and there is no separate minimize button', async () => {
   const app = boot(); await tick();
   const before = app.calls.length;
   await app.node('minimize-tray').events.change({ target: { checked: true } });
-  await app.node('tray-now').events.click();
   assert.equal(app.saved.get('karaokelink.tray'), '1');
   assert.ok(app.calls.slice(before).some((call) => call.command === 'configure_tray' && call.args.enabled));
-  assert.ok(app.calls.slice(before).some((call) => call.command === 'minimize_to_tray'));
+  assert.ok(!html.includes('tray-now'));
+  assert.ok(Object.values(i18n.messages).every((values) => !('minimizeNow' in values)));
   assert.ok(!app.calls.slice(before).some((call) => call.command === 'stop_host'));
 });
 
@@ -169,8 +174,70 @@ test('QR invite, web microphone type, meters and uptime render without hiding th
   assert.equal(app.node('web-qr').hidden, false);
   assert.ok(app.node('web-qr').src.startsWith('data:image/svg+xml'));
   assert.equal(app.node('uptime').textContent, '00:01:05');
-  assert.equal(app.node('microphones').children.length, 2);
+  assert.equal(app.node('microphones').children.length, 8);
   assert.equal(app.node('microphones').children[0].children[2].value, 0.7);
   await app.node('copy-web').events.click();
   assert.deepEqual(app.copied, ['https://mic.test/#room=invite']);
+});
+
+test('about, manual and changelog keys exist in every language', () => {
+  const keys = ['helpButton', 'tabAbout', 'tabManual', 'tabChangelog', 'close', 'aboutVersion', 'aboutDescription', 'aboutPrivacy',
+    'linkProject', 'linkReleases', 'linkWebMic', 'manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5',
+    'manualStep6', 'manualTip', 'changelogLatest', 'changelogEmpty', 'errorLink'];
+  for (const [language, values] of Object.entries(i18n.messages)) {
+    for (const key of keys) assert.ok(values[key]?.trim(), `${language}/${key}`);
+    assert.match(values.manualStep6, /8/, language);
+    assert.match(values.manualStep5, /40100/, language);
+    assert.match(values.manualStep5, /40103/, language);
+    assert.equal(i18n.translate(language, 'changelogLatest', { version: '9.9.9' }).includes('v9.9.9'), true, language);
+  }
+  assert.equal(i18n.translateError('en', 'LINK_FAILED|denied'), i18n.translate('en', 'errorLink', { detail: 'denied' }));
+});
+
+test('changelog parser picks the UI language for unreleased notes and keeps older sections', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../../CHANGELOG.md'), 'utf8').replace(/\r?\n/g, '\r\n');
+  for (const language of ['th', 'en', 'zh-CN', 'vi', 'id']) {
+    const entries = changelog.entries(source, language);
+    assert.equal(entries[0].latest, true, language);
+    const localized = changelog.parse(source)[0].groups.find((group) => group.language === language);
+    assert.deepEqual(entries[0].groups[0].items, localized.items, language);
+    assert.ok(entries[0].groups[0].items.length > 0, language);
+    const older = entries.find((entry) => entry.version === '0.3.1');
+    assert.ok(older && older.groups[0].heading && older.groups[0].items.length, language);
+    assert.ok(entries.every((entry) => entry.groups.every((group) => group.items.every((item) => !/[`\r]|\]\(/.test(item)))), language);
+  }
+  const sample = ['## [Unreleased]', '### [en] English', '- See [the docs](https://example.test) and `npm test`', '  continued line',
+    '### [th] ไทย', '- ไทย', '', '## [0.1.0] — Preview', '- First', ''].join('\n');
+  assert.deepEqual(changelog.entries(sample, 'fr'), [
+    { latest: true, version: '', suffix: '', groups: [{ heading: '', items: ['See the docs and npm test continued line'] }] },
+    { latest: false, version: '0.1.0', suffix: '— Preview', groups: [{ heading: '', items: ['First'] }] },
+  ]);
+  assert.equal(changelog.entries(sample, 'th')[0].groups[0].items[0], 'ไทย');
+  assert.deepEqual(changelog.entries('', 'en'), []);
+});
+
+test('help dialog renders version, opens allowlisted links by key and shows changelog as text', async () => {
+  const app = boot('en'); await tick();
+  assert.equal(app.node('help').hidden, undefined);
+  await app.node('help-open').events.click(); await tick();
+  assert.equal(app.node('help').hidden, false);
+  assert.equal(app.node('about-version').textContent, i18n.translate('en', 'aboutVersion', { version: '1.2.3' }));
+  assert.equal(app.node('pane-about').hidden, false);
+  await app.node('link-releases').events.click();
+  assert.deepEqual(app.calls.filter((call) => call.command === 'open_link').map((call) => call.args.key), ['releases']);
+  await app.node('tab-changelog').events.click(); await tick();
+  assert.equal(app.node('pane-changelog').hidden, false);
+  assert.equal(app.node('pane-about').hidden, true);
+  const [latest, older] = app.node('changelog-list').children;
+  assert.equal(latest.children[0].textContent, 'v1.2.3 (latest)');
+  assert.equal(latest.children[1].children[0].textContent, 'New <b>thing</b> docs code');
+  assert.equal(older.children[0].textContent, 'v0.3.1');
+  assert.equal(older.children[1].textContent, 'หัวข้อ');
+  app.node('language').events.change({ target: { value: 'th' } });
+  assert.equal(app.node('changelog-list').children[0].children[0].textContent, 'v1.2.3 (ล่าสุด)');
+  assert.equal(app.node('changelog-list').children[0].children[1].children[0].textContent, 'ของใหม่');
+  assert.equal(app.calls.filter((call) => call.command === 'changelog').length, 1);
+  app.events.keydown({ key: 'Escape' });
+  assert.equal(app.node('help').hidden, true);
+  assert.equal(app.node('microphones').children.length, 8);
 });

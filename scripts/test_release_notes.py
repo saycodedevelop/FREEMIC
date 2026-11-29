@@ -42,13 +42,15 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertTrue(body.startswith("# KaraokeLink v0.4.1\n"))
         self.assertNotIn("{changes}", body)
         self.assertNotIn("{version}", body)
-        self.assertEqual(5, body.count("KaraokeLink-0.4.1.apk"))
-        self.assertEqual(5, body.count("KaraokeLink-0.4.1-windows-x64.exe"))
-        self.assertEqual(5, body.count("KaraokeLink-0.4.1-windows-x64-setup.exe"))
-        for code, label in LANGUAGES.items():
-            self.assertIn(f"[{label}](#{code.lower()})", body)
-            self.assertIn(f'<a name="{code.lower()}"></a>', body)
-            self.assertIn(f"## {label}\n", body)
+        # One quick-download table plus one mention per language section.
+        self.assertEqual(6, body.count("KaraokeLink-0.4.1.apk"))
+        self.assertEqual(6, body.count("KaraokeLink-0.4.1-windows-x64.exe"))
+        self.assertEqual(6, body.count("KaraokeLink-0.4.1-windows-x64-setup.exe"))
+        self.assertIn("| `KaraokeLink-0.4.1.apk` |", body)
+        self.assertGreaterEqual(body.count("<details>"), 5)
+        self.assertEqual(body.count("<details>"), body.count("</details>"))
+        for label in LANGUAGES.values():
+            self.assertIn(f"<summary><b>{label}</b></summary>\n\n", body)
         self.assertNotIn("## [0.3.1]", body)
 
     def test_single_language_has_only_its_own_changes(self):
@@ -56,7 +58,8 @@ class ReleaseNotesTest(unittest.TestCase):
             body = render_release("0.4.1", language=code)
             self.assertEqual(1, body.count("KaraokeLink-0.4.1.apk"))
             changes = read_changes((ROOT / "CHANGELOG.md").read_text(encoding="utf-8-sig"))
-            self.assertIn(changes[code], body)
+            for line in changes[code].splitlines():
+                self.assertIn(line, body)
             for other in set(LANGUAGES) - {code}:
                 self.assertNotIn(changes[other], body)
 

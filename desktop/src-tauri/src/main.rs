@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod about;
 mod audio;
 mod browser_audio;
 mod desktop_window;
@@ -29,7 +30,20 @@ fn desktop_info(
     app: tauri::AppHandle,
 ) -> Result<serde_json::Value, String> {
     dashboard(&window)?;
-    Ok(serde_json::json!({"version": app.package_info().version.to_string()}))
+    Ok(serde_json::json!({
+        "version": app.package_info().version.to_string(),
+        "maxMicrophones": protocol::MAX_MICS,
+    }))
+}
+#[tauri::command]
+fn changelog(window: tauri::WebviewWindow) -> Result<&'static str, String> {
+    dashboard(&window)?;
+    Ok(about::CHANGELOG)
+}
+#[tauri::command]
+fn open_link(window: tauri::WebviewWindow, key: String) -> Result<(), String> {
+    dashboard(&window)?;
+    about::open(&key)
 }
 #[tauri::command]
 fn configure_tray(
@@ -40,11 +54,6 @@ fn configure_tray(
 ) -> Result<(), String> {
     dashboard(&window)?;
     desktop_window::configure(&app, enabled, &language)
-}
-#[tauri::command]
-fn minimize_to_tray(window: tauri::WebviewWindow) -> Result<(), String> {
-    dashboard(&window)?;
-    window.hide().map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn host_status(
@@ -152,8 +161,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             host_status,
             desktop_info,
+            changelog,
+            open_link,
             configure_tray,
-            minimize_to_tray,
             list_outputs,
             select_output,
             start_host,

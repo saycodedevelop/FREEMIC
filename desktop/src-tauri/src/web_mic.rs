@@ -1,6 +1,7 @@
 use crate::{
     browser_audio::{self, Event, Peer},
     host::Status,
+    protocol::MAX_MICS,
 };
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
@@ -143,7 +144,7 @@ async fn handle<B: Body<Data = Bytes> + Unpin>(
     if request.method() == Method::GET && path == "/health" {
         return Ok(json(
             StatusCode::OK,
-            serde_json::json!({"ok":true,"protocol":"KaraokeLink/1","capacity":2}),
+            serde_json::json!({"ok":true,"protocol":"KaraokeLink/1","capacity":MAX_MICS}),
             true,
         ));
     }
@@ -192,7 +193,9 @@ async fn handle<B: Body<Data = Bytes> + Unpin>(
                 true,
             ));
         }
-        if peers.len() >= 2 {
+        // Pre-check before negotiating WebRTC; the shared Android/browser slot pool in
+        // host.rs is authoritative and replies "full" when Android mics hold the slots.
+        if peers.len() >= MAX_MICS {
             return Ok(json(
                 StatusCode::CONFLICT,
                 serde_json::json!({"error":"full"}),

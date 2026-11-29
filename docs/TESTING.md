@@ -17,7 +17,7 @@ CI ใน `.github/workflows/android.yml` ทำ build/lint และทดส�
 | Hotspot ที่ไม่ส่ง broadcast | ใส่ IPv4 ของ Host แล้วเชื่อมต่อได้หาก unicast ไม่ถูก block |
 | ปฏิเสธสิทธิ์ RECORD_AUDIO | ไม่เริ่ม input; Host ยังใช้งานได้ |
 | สลับ Home/Mic/Host หลายรอบ | คืน sockets/streams ไม่มี address-in-use หรือไมค์ค้าง |
-| ไมค์ 2 เครื่อง และเครื่องที่ 3 | ได้ยินทั้งสองไมค์, เครื่องที่ 3 แจ้ง Host เต็ม |
+| ไมค์ 8 เครื่อง และเครื่องที่ 9 | ได้ยินครบทุกไมค์, เครื่องที่ 9 แจ้ง Host เต็ม |
 | ตัด Wi-Fi/ปิด Host | Mic แจ้ง timeout ภายในประมาณ 4–5 s และหยุดส่ง |
 | delay/feedback/reverb/EQ | ผลเสียงเปลี่ยนก่อนส่งโดยไม่ freeze UI |
 | ปล่อยเงียบ/พูดค่อย/พูดดัง | gate ไม่ปิดคำพูดมากเกินและ peak ไม่ clip รุนแรง |

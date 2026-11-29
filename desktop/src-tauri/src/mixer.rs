@@ -1,6 +1,8 @@
+use crate::protocol::MAX_MICS;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 extern "C" {
+    fn kl_desktop_capacity() -> u32;
     fn kl_desktop_new() -> *mut c_void;
     fn kl_desktop_free(p: *mut c_void);
     fn kl_desktop_peer(p: *mut c_void, slot: u32, id: u32);
@@ -15,6 +17,9 @@ unsafe impl Send for Mixer {}
 unsafe impl Sync for Mixer {}
 impl Mixer {
     pub fn new() -> Result<Self, String> {
+        if unsafe { kl_desktop_capacity() } as usize != MAX_MICS {
+            return Err("Audio mixer capacity mismatch".into());
+        }
         NonNull::new(unsafe { kl_desktop_new() })
             .map(Self)
             .ok_or("Audio allocation failed".into())
@@ -86,7 +91,7 @@ mod tests {
         let m = Mixer::new().unwrap();
         m.peer(0, 42);
         assert!(!m.push(0, &packet(43, 0)));
-        assert!(!m.push(2, &packet(42, 0)));
+        assert!(!m.push(MAX_MICS, &packet(42, 0)));
         let mut b = packet(42, 0);
         b[23] = 2;
         assert!(!m.push(0, &b));
@@ -128,6 +133,22 @@ mod tests {
         m.gain(0.0);
         m.render(&mut output, 2);
         assert!(output.iter().all(|x| *x == 0.0));
+    }
+    #[test]
+    fn all_eight_microphone_slots_mix() {
+        let m = Mixer::new().unwrap();
+        for slot in 0..MAX_MICS {
+            m.peer(slot, slot as u32 + 1);
+            for seq in 0..12 {
+                assert!(m.push(slot, &packet(slot as u32 + 1, seq)));
+            }
+        }
+        m.peer(MAX_MICS, 99);
+        assert!(!m.push(MAX_MICS, &packet(99, 0)));
+        let mut output = [0f32; 960];
+        m.gain(0.125);
+        m.render(&mut output, 2);
+        assert!((output[959] - 0.25).abs() < 0.01);
     }
     #[test]
     fn network_queue_is_bounded() {

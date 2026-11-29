@@ -7,19 +7,23 @@ struct Peer {
     std::atomic<uint32_t> desired{0};
     uint32_t current = 0; // audio callback only
 };
-struct Mixer { std::array<Peer, 2> peers; std::atomic<float> gain{1.f}; };
+// Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
+// so 8 peers stay ~2.5 MB; the callback only reads peers with a live session.
+constexpr unsigned MaxPeers = 8;
+struct Mixer { std::array<Peer, MaxPeers> peers; std::atomic<float> gain{1.f}; };
 }
 extern "C" {
+unsigned kl_desktop_capacity() { return MaxPeers; }
 void* kl_desktop_new() { return new (std::nothrow) Mixer(); }
 void kl_desktop_free(void* p) { delete static_cast<Mixer*>(p); }
 void kl_desktop_peer(void* p, unsigned slot, uint32_t id) {
-    if (slot < 2) static_cast<Mixer*>(p)->peers[slot].desired.store(id, std::memory_order_release);
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].desired.store(id, std::memory_order_release);
 }
 void kl_desktop_gain(void* p, float gain) {
     static_cast<Mixer*>(p)->gain.store(std::clamp(gain, 0.f, 2.f), std::memory_order_relaxed);
 }
 bool kl_desktop_push(void* p, unsigned slot, const uint8_t* bytes, size_t length) {
-    if (slot >= 2 || length != kl::PacketBytes) return false;
+    if (slot >= MaxPeers || length != kl::PacketBytes) return false;
     auto& peer = static_cast<Mixer*>(p)->peers[slot];
     kl::Block block;
     return kl::decode(bytes, static_cast<int>(length), block) &&

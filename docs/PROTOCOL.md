@@ -21,7 +21,7 @@ Mic ยังค้นหาด้วย NSD/mDNS และ broadcast ทุก 
 ```text
 Mic → Host     KL1 CONNECT <nonce>
 Host → Mic     KL1 ACCEPT <same-nonce> <session-id>
-Host → Mic     KL1 FULL <same-nonce>       # หากมีไมค์ครบ 2
+Host → Mic     KL1 FULL <same-nonce>       # หากมีไมค์ครบ 8 (MAX_MICROPHONES)
 Mic → Host     KL1 PING <session-id> <monotonic-ms>
 Host → Mic     KL1 PONG <session-id> <same-monotonic-ms>
 Mic → Host     KL1 BYE <session-id>        # best effort; timeout เป็น fallback

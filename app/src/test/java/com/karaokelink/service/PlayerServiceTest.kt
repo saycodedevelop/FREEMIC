@@ -53,6 +53,7 @@ class PlayerServiceTest {
         start(service)
         val notification = shadowOf(service).lastForegroundNotification
         assertNotNull(notification)
+        assertTrue(notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().contains("2/8"))
         assertEquals("หยุดเครื่องเล่น", notification.actions.single().title)
         assertEquals(PlayerService.STOP, shadowOf(notification.actions.single().actionIntent).savedIntent.action)
         val wake = ShadowPowerManager.getLatestWakeLock()

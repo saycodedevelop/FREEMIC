@@ -15,6 +15,10 @@
 using namespace kl;
 static_assert(std::atomic<float>::is_always_lock_free, "audio controls must be lock free");
 
+// Microphone mixer slots. Keep equal to HostSessions.MAX_MICROPHONES (Kotlin).
+// ~125 KB per slot (inbound queue + playout buffer), heap-allocated with the Engine.
+static constexpr size_t MaxPeers = 8;
+
 class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
     struct Peer {
         std::atomic<uint32_t> id{0}, ip{0};
@@ -22,7 +26,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         PlayoutBuffer playout;
         uint32_t playingId=0;
     };
-    std::array<Peer,2> peers;
+    std::array<Peer,MaxPeers> peers;
     Queue<32> captured;
     std::shared_ptr<oboe::AudioStream> stream;
     std::thread worker;
@@ -79,16 +83,20 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
             } else {
                 pollfd fd{socketFd, POLLIN, 0};
                 if (poll(&fd,1,10)<=0) continue;
-                sockaddr_in from{}; socklen_t length=sizeof(from);
-                int count=recvfrom(socketFd, bytes.data(), bytes.size(), MSG_DONTWAIT,
-                    reinterpret_cast<sockaddr*>(&from), &length);
-                Block block;
-                if (!decode(bytes.data(),count,block)) continue;
-                for (auto& peer:peers) {
-                    auto id=peer.id.load(std::memory_order_acquire);
-                    if (!id || id!=block.session || peer.ip.load()!=from.sin_addr.s_addr) continue;
-                    peer.queue.push(block); // Reorder and conceal on the audio consumer.
-                    break;
+                // Drain a bounded burst per wake-up: up to MaxPeers mics each send 200 packets/s.
+                for (int budget=4*int(MaxPeers); budget>0; --budget) {
+                    sockaddr_in from{}; socklen_t length=sizeof(from);
+                    int count=recvfrom(socketFd, bytes.data(), bytes.size(), MSG_DONTWAIT,
+                        reinterpret_cast<sockaddr*>(&from), &length);
+                    if (count<0) break;
+                    Block block;
+                    if (!decode(bytes.data(),count,block)) continue;
+                    for (auto& peer:peers) {
+                        auto id=peer.id.load(std::memory_order_acquire);
+                        if (!id || id!=block.session || peer.ip.load()!=from.sin_addr.s_addr) continue;
+                        peer.queue.push(block); // Reorder and conceal on the audio consumer.
+                        break;
+                    }
                 }
             }
         }

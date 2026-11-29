@@ -90,7 +90,7 @@ open class PlayerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_mic_notification)
             .setContentTitle(getString(R.string.player_notification_title))
-            .setContentText(getString(R.string.player_notification_active, peers))
+            .setContentText(getString(R.string.player_notification_active, peers, com.karaokelink.core.network.HostSessions.MAX_MICROPHONES))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .addAction(Notification.Action.Builder(null, getString(R.string.stop_player), stop).build()).build()

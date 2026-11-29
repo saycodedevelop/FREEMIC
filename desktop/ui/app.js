@@ -18,6 +18,12 @@ let selectedOutput = saved('karaokelink.output', '');
 let notification = null;
 let trayEnabled = saved('karaokelink.tray', '1') !== '0';
 let lastQr = '';
+let maxMicrophones = 8;
+let appVersion = '';
+let helpTab = 'about';
+let changelogText = null;
+const helpTabs = ['about', 'manual', 'changelog'];
+const links = ['project', 'releases', 'webMic'];
 function renderMessage() {
   $('message').textContent = notification ? (notification.error ? translateError(language, notification.error) : t(notification.key, notification.params)) : '';
   $('message').classList.toggle('error', Boolean(notification?.error));
@@ -54,10 +60,10 @@ function renderState() {
   $('status').classList.toggle('live', running);
   $('addresses').textContent = state.addresses.join(' / ') || t('addressesEmpty');
   $('output').textContent = state.output || t('defaultOutput');
-  $('count').textContent = `${state.microphones.length} / 2`;
+  $('count').textContent = `${state.microphones.length} / ${maxMicrophones}`;
   $('microphones').replaceChildren();
   const peers = state.peers || state.microphones.map((ip, index) => ({ slot: index + 1, kind: 'android', address: ip, level: 0 }));
-  for (let slot = 1; slot <= 2; slot++) {
+  for (let slot = 1; slot <= maxMicrophones; slot++) {
     const peer = peers.find((value) => value.slot === slot);
     const card = document.createElement('div'); card.className = `mic-card${peer ? ' connected' : ''}`;
     const heading = document.createElement('div'); heading.className = 'mic-heading';
@@ -90,8 +96,55 @@ function applyLanguage() {
   $('language').value = languageChoice;
   document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
   $('minimize-tray').checked = trayEnabled;
-  renderOutputs(); renderState(); renderMessage();
+  renderOutputs(); renderState(); renderMessage(); renderHelp();
 }
+function renderChangelog() {
+  const list = $('changelog-list');
+  list.replaceChildren();
+  const releases = changelogText ? KaraokeChangelog.entries(changelogText, language) : [];
+  if (!releases.length) {
+    const empty = document.createElement('p'); empty.className = 'hint';
+    empty.textContent = changelogText === null ? t('working') : t('changelogEmpty');
+    list.append(empty); return;
+  }
+  for (const release of releases) {
+    const section = document.createElement('section'); section.className = `release${release.latest ? ' latest' : ''}`;
+    const title = document.createElement('h3');
+    title.textContent = release.latest ? t('changelogLatest', { version: appVersion || '?' }) : `v${release.version}${release.suffix ? ` ${release.suffix}` : ''}`;
+    section.append(title);
+    for (const group of release.groups) {
+      if (group.heading) { const heading = document.createElement('h4'); heading.textContent = group.heading; section.append(heading); }
+      const items = document.createElement('ul');
+      for (const text of group.items) { const item = document.createElement('li'); item.textContent = text; items.append(item); }
+      section.append(items);
+    }
+    list.append(section);
+  }
+}
+function renderHelp() {
+  $('about-version').textContent = t('aboutVersion', { version: appVersion || '?' });
+  for (const tab of helpTabs) {
+    const selected = tab === helpTab;
+    $(`tab-${tab}`).classList.toggle('active', selected);
+    $(`tab-${tab}`).setAttribute?.('aria-selected', String(selected));
+    $(`pane-${tab}`).hidden = !selected;
+  }
+  if (helpTab === 'changelog') renderChangelog();
+}
+async function showHelpTab(tab) {
+  helpTab = helpTabs.includes(tab) ? tab : 'about';
+  $('help-body').scrollTop = 0;
+  renderHelp();
+  if (helpTab === 'changelog' && changelogText === null) {
+    try { changelogText = String(await invoke('changelog')); } catch (error) { changelogText = ''; showError(error); }
+    if (helpTab === 'changelog') renderChangelog();
+  }
+}
+function openHelp(tab = helpTab) {
+  $('help').hidden = false; $('help-message').textContent = '';
+  showHelpTab(tab); $('help-close').focus?.();
+}
+function closeHelp() { $('help').hidden = true; $('help-open').focus?.(); }
 async function refresh() {
   try {
     state = await invoke('host_status'); running = state.running;
@@ -139,13 +192,21 @@ async function syncTray() {
 $('minimize-tray').addEventListener('change', async (event) => {
   trayEnabled = event.target.checked; save('karaokelink.tray', trayEnabled ? '1' : '0'); await syncTray();
 });
-$('tray-now').addEventListener('click', async () => {
-  try { await invoke('minimize_to_tray'); } catch (error) { showError(error); }
-});
 $('copy-web').addEventListener('click', async () => {
   if (!state.webUrl) return;
   try { await navigator.clipboard.writeText(state.webUrl); message('webCopied'); } catch (error) { showError(error); }
 });
+$('help-open').addEventListener('click', () => openHelp());
+$('help-close').addEventListener('click', closeHelp);
+$('help').addEventListener('click', (event) => { if (event.target === $('help')) closeHelp(); });
+window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('help').hidden) closeHelp(); });
+for (const tab of helpTabs) $(`tab-${tab}`).addEventListener('click', () => showHelpTab(tab));
+for (const key of links) {
+  $(`link-${key}`).addEventListener('click', async () => {
+    $('help-message').textContent = '';
+    try { await invoke('open_link', { key }); } catch (error) { $('help-message').textContent = translateError(language, String(error)); }
+  });
+}
 $('refresh-outputs').addEventListener('click', loadOutputs);
 $('start').addEventListener('click', () => action('start_host'));
 $('stop').addEventListener('click', () => action('stop_host'));
@@ -160,7 +221,13 @@ $('music-form').addEventListener('submit', async (event) => {
 async function poll() { await refresh(); setTimeout(poll, 700); }
 async function initialize() {
   await syncTray();
-  try { const info = await invoke('desktop_info'); $('app-version').textContent = info?.version ? `v${info.version}` : ''; } catch (error) { showError(error); }
+  try {
+    const info = await invoke('desktop_info');
+    appVersion = info?.version ? String(info.version) : '';
+    if (Number.isInteger(info?.maxMicrophones) && info.maxMicrophones > 0) maxMicrophones = info.maxMicrophones;
+    $('app-version').textContent = appVersion ? `v${appVersion}` : '';
+    renderState(); renderHelp();
+  } catch (error) { showError(error); }
   const [statusReady, outputsReady] = await Promise.all([refresh(), loadOutputs()]);
   busy = false;
   if (!statusReady || !outputsReady) { renderState(); return; }

@@ -10,7 +10,11 @@ internal class HostSessions(
     private val remove: (Int) -> Unit,
     private val send: (String, InetAddress, Int) -> Unit
 ) {
-    companion object { const val MAX_MICROPHONES = 2; const val TIMEOUT_MS = 4000L }
+    companion object {
+        /** Hard cap: every extra mic adds ~200 UDP packets/s on the Wi-Fi. Keep equal to Engine.cpp MaxPeers. */
+        const val MAX_MICROPHONES = 8
+        const val TIMEOUT_MS = 4000L
+    }
     private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, var seen: Long)
     private val peers = mutableListOf<Peer>()
     private val random = SecureRandom()

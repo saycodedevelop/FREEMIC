@@ -1,4 +1,11 @@
-use crate::{audio, browser_audio::Event, discovery, mixer::Mixer, protocol::Sessions, web_mic};
+use crate::{
+    audio,
+    browser_audio::Event,
+    discovery,
+    mixer::Mixer,
+    protocol::{Sessions, MAX_MICS},
+    web_mic,
+};
 use serde::Serialize;
 use std::{
     collections::HashSet,
@@ -206,7 +213,7 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
             let started = Instant::now();
             let browser_source: SocketAddr = "127.0.0.1:0".parse().unwrap();
             let mut browser_sessions = HashSet::new();
-            let mut levels = [0.0f32; 2];
+            let mut levels = [0.0f32; MAX_MICS];
             let mut sessions = Sessions::default();
             let mut bytes = [0u8; 2048];
             let mut packets = 0u64;
@@ -372,7 +379,7 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
                 }
                 Ok(())
             })();
-            for slot in 0..2 {
+            for slot in 0..MAX_MICS {
                 worker_mixer.peer(slot, 0);
             }
             if let Some(daemon) = mdns {
@@ -406,15 +413,40 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
 mod tests {
     use super::*;
     #[test]
-    fn browser_and_android_share_two_slots_and_browser_disconnect_reclaims_a_slot() {
+    fn browser_and_android_share_eight_slots_and_browser_disconnect_reclaims_a_slot() {
         let mut sessions = Sessions::default();
-        let native: SocketAddr = "192.168.1.20:45000".parse().unwrap();
         let web: SocketAddr = "127.0.0.1:0".parse().unwrap();
-        sessions.receive("KL1 CONNECT android", native, Instant::now());
-        let first = reserve_browser(&mut sessions, "browser1", web).unwrap();
-        assert!(reserve_browser(&mut sessions, "browser2", web).is_none());
+        for phone in 0..4 {
+            let native: SocketAddr = format!("192.168.1.{}:45000", 20 + phone).parse().unwrap();
+            let reply = sessions.receive(
+                &format!("KL1 CONNECT android{phone}"),
+                native,
+                Instant::now(),
+            );
+            assert!(reply.unwrap().starts_with("KL1 ACCEPT "));
+        }
+        let first = reserve_browser(&mut sessions, "browser0", web).unwrap();
+        for browser in 1..MAX_MICS - 4 {
+            assert!(reserve_browser(&mut sessions, &format!("browser{browser}"), web).is_some());
+        }
+        assert!(reserve_browser(&mut sessions, "browser9", web).is_none());
         sessions.receive(&format!("KL1 BYE {first}"), web, Instant::now());
-        assert!(reserve_browser(&mut sessions, "browser2", web).is_some());
+        assert!(reserve_browser(&mut sessions, "browser9", web).is_some());
+    }
+    #[test]
+    fn ninth_microphone_gets_full_for_android_and_browser() {
+        let mut sessions = Sessions::default();
+        let web: SocketAddr = "127.0.0.1:0".parse().unwrap();
+        for browser in 0..MAX_MICS {
+            assert!(reserve_browser(&mut sessions, &format!("browser{browser}"), web).is_some());
+        }
+        assert!(sessions.peers.iter().all(Option::is_some));
+        let native: SocketAddr = "192.168.1.30:45000".parse().unwrap();
+        assert_eq!(
+            sessions.receive("KL1 CONNECT ninth", native, Instant::now()),
+            Some("KL1 FULL ninth".into())
+        );
+        assert!(reserve_browser(&mut sessions, "browser9", web).is_none());
     }
     #[test]
     fn browser_cannot_send_pcm_for_another_browser_on_the_same_internal_address() {

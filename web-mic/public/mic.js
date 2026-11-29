@@ -20,6 +20,7 @@
   let problem = '';
   let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0;
   let media, context, processor, peer, channel, interval, abort, wake, identity;
+  let build = { version: 'dev', commit: '' }, changelog = null, changelogRequest = null;
   const t = (name) => messages[language][name] || messages.en[name] || name;
   function render() {
     document.documentElement.lang = language; $('language').value = language;
@@ -28,6 +29,7 @@
     $('status').classList.toggle('live', status === 'live');
     $('start').disabled = active || !validRoom; $('stop').disabled = !active; $('mute').disabled = status !== 'live';
     $('mute').textContent = t(muted ? 'unmute' : 'mute'); $('message').textContent = problem ? t(problem) : '';
+    renderInfo();
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   function token() { return [...crypto.getRandomValues(new Uint8Array(32))].map((value) => value.toString(16).padStart(2, '0')).join(''); }
@@ -128,5 +130,44 @@
   $('gain').addEventListener('input', (event) => { $('gain-value').textContent = event.target.value + '%'; });
   $('language').addEventListener('change', (event) => { language = messages[event.target.value] ? event.target.value : 'en'; try { localStorage.setItem('karaokelink.webLanguage', language); } catch {} render(); });
   document.addEventListener('visibilitychange', awake); window.addEventListener('pagehide', () => stop());
+  const prefixed = (version) => (/^\d/.test(version) ? 'v' : '') + version;
+  const versionLabel = () => prefixed(build.version);
+  async function bundled(path) { const response = await fetch(path, { cache: 'no-store' }); if (!response.ok) throw new Error(path); return response.text(); }
+  function renderInfo() {
+    $('about-version').textContent = versionLabel() + (build.commit ? ' (' + build.commit + ')' : '');
+    const body = $('changelog-body'); body.replaceChildren();
+    const releases = (changelog || []).filter(release => release.sections.some(section => section.items.length));
+    if (!releases.length) { const note = document.createElement('p'); note.textContent = t(changelog ? 'changelogMissing' : 'changelogLoading'); body.append(note); return; }
+    for (const release of releases) {
+      const section = document.createElement('section'), heading = document.createElement('h3');
+      heading.textContent = release.unreleased ? t('latest').replace('{version}', versionLabel()) : prefixed(release.version) +(release.title ? ' — ' + release.title : '');
+      section.append(heading);
+      for (const part of WebMicChangelog.localize(release, language)) {
+        if (!part.items.length) continue;
+        if (part.heading) { const title = document.createElement('h4'); title.textContent = part.heading; section.append(title); }
+        const list = document.createElement('ul');
+        for (const item of part.items) { const entry = document.createElement('li'); entry.textContent = item; list.append(entry); }
+        section.append(list);
+      }
+      body.append(section);
+    }
+  }
+  function loadChangelog() {
+    changelogRequest ||= bundled('changelog.md').then(text => WebMicChangelog.parse(text)).catch(() => []).then(value => { changelog = value; render(); });
+  }
+  bundled('version.json').then(text => {
+    const value = JSON.parse(text);
+    if (typeof value.version === 'string' && /^[\w.+-]{1,40}$/.test(value.version)) build = { version: value.version, commit: typeof value.commit === 'string' && /^[0-9a-f]{7,12}$/.test(value.commit) ? value.commit : '' };
+    render();
+  }).catch(() => {});
+  document.querySelectorAll('[data-dialog]').forEach(button => button.addEventListener('click', () => {
+    const dialog = $(button.dataset.dialog); if (dialog.id === 'changelog-dialog') loadChangelog();
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+  }));
+  document.querySelectorAll('dialog').forEach(dialog => {
+    const close = () => { if (typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open'); };
+    dialog.querySelector('[data-close]').addEventListener('click', close);
+    dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+  });
   render();
 })();

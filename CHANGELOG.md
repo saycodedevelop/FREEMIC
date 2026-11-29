@@ -4,6 +4,7 @@
 
 ### [th] ไทย
 
+- รองรับไมค์พร้อมกันสูงสุด 8 เครื่องต่อเครื่องเล่น (Android และ PC ซึ่งแชร์โควตากับเว็บไมค์) จำกัดไว้เพื่อไม่ให้ Wi-Fi แน่นจนเสียงดีเลย์ เพิ่มหน้าเกี่ยวกับ คู่มือผู้ใช้ และประวัติเวอร์ชันพร้อมเลขเวอร์ชันใน APK, EXE และเว็บไมค์ ย้ายเว็บไมค์ไป GitHub Pages และจับคู่กับ PC ตรงใน LAN โดยไม่ใช้ฐานข้อมูลกลาง
 - เพิ่มเว็บไมค์ 5 ภาษา สแกน QR จาก PC แล้วกดเริ่มไมค์ได้โดยไม่ติดตั้งแอป ใช้ HTTPS จับคู่และส่งเสียง WebRTC ตรงใน LAN แชร์โควตา 2 ไมค์กับ Android; จัดหน้า PC เป็นสัดส่วน ล็อกขนาดหน้าต่าง แสดง QR มิเตอร์และเวลาใช้งาน พร้อมตัวเลือกย่อ/ปิดเข้า system tray และเมนูออกจากโปรแกรม
 - แก้ JavaScript ชนชื่อระหว่างไฟล์ภาษากับหน้าควบคุม ทำให้หน้าจอ PC ไม่เริ่มและปุ่มไม่ทำงาน เปิด Host อัตโนมัติครั้งเดียวเมื่อเปิดแอป ใช้ลำโพงที่จำไว้หรือค่าเริ่มต้น พร้อมแสดงข้อผิดพลาดและรองรับการกดหยุด/ลองเปิดใหม่ ทดสอบโหลดทุก script ร่วมกันตาม HTML จริง
 - เพิ่มตัวเลือกภาษาบน PC ครบห้าภาษาและจดจำค่า เลือกลำโพงเสียงไมค์ได้ขณะ Host ทำงาน และเพิ่ม unicast สำรองบน Android เพื่อค้นหา PC โดยไม่กรอก IP เมื่อ broadcast/mDNS ไม่ตอบ พร้อมยืนยัน Host ซ้ำก่อนรายชื่อหมดอายุ
@@ -25,6 +26,7 @@
 
 ### [en] English
 
+- Support up to 8 simultaneous microphones per player (Android, and PC shared with browser microphones), capped to keep Wi-Fi from congesting and adding delay. Add About, User manual and version history with the version number to the APK, EXE and web microphone. Move the web microphone to GitHub Pages and pair it with the PC directly over the LAN with no central database.
 - Add a five-language browser microphone opened by scanning the PC QR code: HTTPS pairing and direct LAN WebRTC audio share the two microphone slots with Android. Reorganize the PC dashboard with fixed window dimensions, QR, meters, uptime, and optional minimize/close to tray with Show and Quit actions.
 - Fix a classic-script global name collision that prevented the PC dashboard and buttons from initializing. Start Host automatically once on launch with the remembered or default speaker, show startup errors, and respect manual Stop/retry. Test all scripts together in actual HTML order.
 - Add persistent five-language selection and microphone speaker selection to PC. Switch output while retaining host networking; add bounded Android Wi-Fi unicast discovery when broadcast/mDNS do not answer, and re-probe confirmed players before list expiry.
@@ -46,6 +48,7 @@
 
 ### [zh-CN] 简体中文
 
+- 每台播放器最多同时支持 8 个麦克风（Android，以及与网页麦克风共用名额的 PC），设置上限以免 Wi-Fi 拥堵造成延迟。在 APK、EXE 和网页麦克风中新增关于、用户手册和版本历史并显示版本号。网页麦克风迁移到 GitHub Pages，通过局域网直接与 PC 配对，无需中央数据库。
 - 新增五种语言的网页麦克风：扫描 PC 二维码后点击开始，无需安装应用；通过 HTTPS 配对，音频使用局域网 WebRTC 直连，与 Android 共用两个麦克风位置。重整 PC 面板，固定窗口大小，显示二维码、音量表和运行时间，并支持可选的最小化或关闭到托盘，以及显示和退出菜单。
 - 修复语言脚本与控制界面的全局名称冲突，解决 PC 页面和按钮无法初始化的问题。启动应用时使用已保存或默认扬声器自动启动主机一次，显示启动错误，并支持手动停止和重试；按真实 HTML 顺序共同加载全部脚本进行测试。
 - PC 新增可记忆的五种语言和麦克风扬声器选择，切换输出时保留主机网络；Android 在广播或 mDNS 无响应时通过受限的 Wi-Fi 单播搜索 PC，并在列表过期前重新验证已发现的主机。
@@ -67,6 +70,7 @@
 
 ### [vi] Tiếng Việt
 
+- Hỗ trợ tối đa 8 micrô cùng lúc cho mỗi máy phát (Android và PC, dùng chung với micrô web), giới hạn để Wi-Fi không bị nghẽn gây trễ. Thêm Giới thiệu, Hướng dẫn sử dụng và lịch sử phiên bản kèm số phiên bản trong APK, EXE và micrô web. Chuyển micrô web sang GitHub Pages và ghép đôi trực tiếp với PC qua LAN, không cần cơ sở dữ liệu trung tâm.
 - Thêm micro web năm ngôn ngữ: quét QR trên PC rồi nhấn bắt đầu, không cần cài ứng dụng; ghép đôi HTTPS và truyền âm thanh WebRTC trực tiếp trong LAN, dùng chung hai vị trí micro với Android. Sắp xếp lại bảng PC, cố định kích thước cửa sổ, hiển thị QR, mức âm và thời gian chạy; tùy chọn thu nhỏ/đóng vào khay với menu Hiện và Thoát.
 - Sửa xung đột tên toàn cục giữa các script khiến giao diện PC và nút không khởi tạo. Tự bật máy chủ một lần khi mở ứng dụng bằng loa đã lưu hoặc mặc định, hiển thị lỗi và hỗ trợ dừng/thử lại thủ công; kiểm thử mọi script cùng nhau theo đúng thứ tự HTML.
 - Thêm lựa chọn năm ngôn ngữ và loa micro được ghi nhớ trên PC, đổi đầu ra mà giữ kết nối mạng máy chủ; Android tìm PC bằng unicast Wi-Fi có giới hạn khi broadcast/mDNS không phản hồi và xác minh lại trước khi danh sách hết hạn.
@@ -88,6 +92,7 @@
 
 ### [id] Bahasa Indonesia
 
+- Dukung hingga 8 mikrofon sekaligus per pemutar (Android, serta PC yang berbagi kuota dengan mikrofon web), dibatasi agar Wi-Fi tidak padat dan menambah jeda. Tambahkan Tentang, Panduan pengguna, dan riwayat versi beserta nomor versi di APK, EXE, dan mikrofon web. Pindahkan mikrofon web ke GitHub Pages dan pasangkan langsung dengan PC melalui LAN tanpa basis data pusat.
 - Tambahkan mikrofon web lima bahasa: pindai QR PC lalu mulai tanpa memasang aplikasi; pemasangan HTTPS dan audio WebRTC langsung di LAN berbagi dua slot dengan Android. Rapikan panel PC dengan ukuran jendela tetap, QR, meter dan waktu aktif; opsi perkecil/tutup ke tray dengan menu Tampilkan dan Keluar.
 - Perbaiki benturan nama global antar-script yang membuat dasbor PC dan tombol gagal dimulai. Mulai Host otomatis sekali saat aplikasi dibuka memakai speaker tersimpan atau default, tampilkan kesalahan, dan hormati Stop/coba lagi manual; uji semua script bersama sesuai urutan HTML asli.
 - Tambahkan pilihan lima bahasa dan speaker mikrofon yang diingat pada PC; ganti output sambil mempertahankan jaringan host. Android mencari PC lewat unicast Wi-Fi terbatas saat broadcast/mDNS tidak menjawab dan memeriksa ulang host sebelum daftar kedaluwarsa.
