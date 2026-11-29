@@ -1,3 +1,4 @@
+(() => {
 const $ = (id) => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
 const { resolveLanguage, translate, translateError } = KaraokeI18n;
@@ -8,7 +9,7 @@ let languageChoice = saved('karaokelink.language', 'system');
 if (!languages.includes(languageChoice)) languageChoice = 'system';
 let language = resolveLanguage(languageChoice, navigator.language);
 const t = (key, params) => translate(language, key, params);
-let busy = false;
+let busy = true;
 let loadingOutputs = true;
 let running = false;
 let state = { addresses: [], microphones: [], output: '', packets: 0, dropped: 0 };
@@ -81,15 +82,17 @@ async function refresh() {
     }
     if (state.error) showError(state.error);
     renderState();
-  } catch (error) { showError(error); }
+    return true;
+  } catch (error) { showError(error); return false; }
 }
 async function loadOutputs() {
   loadingOutputs = true; buttons();
-  try { devices = await invoke('list_outputs'); }
-  catch (error) { showError(error); }
+  try { devices = await invoke('list_outputs'); return true; }
+  catch (error) { showError(error); return false; }
   finally { loadingOutputs = false; renderOutputs(); }
 }
 async function action(command) {
+  if (busy) return;
   busy = true; buttons(); message('working');
   try {
     await invoke(command, command === 'start_host' ? { outputId: selectedOutput } : {});
@@ -124,4 +127,31 @@ $('music-form').addEventListener('submit', async (event) => {
   try { await invoke('open_music', { url: $('music-url').value.trim() }); } catch (error) { showError(error); }
 });
 async function poll() { await refresh(); setTimeout(poll, 700); }
-applyLanguage(); loadOutputs(); poll();
+async function initialize() {
+  const [statusReady, outputsReady] = await Promise.all([refresh(), loadOutputs()]);
+  busy = false;
+  if (!statusReady || !outputsReady) { renderState(); return; }
+  if (running) {
+    // A UI reload must not interrupt a running host or overwrite its route.
+    selectedOutput = state.outputId ?? selectedOutput;
+    save('karaokelink.output', selectedOutput);
+    renderOutputs();
+    return;
+  }
+  let fallback = false;
+  if (!validOutput()) {
+    selectedOutput = '';
+    save('karaokelink.output', selectedOutput);
+    fallback = true;
+  }
+  renderOutputs();
+  // Start once per app/UI launch. Polling and a manual Stop never restart Host.
+  await action('start_host');
+  if (fallback && running) message('outputFallback');
+}
+applyLanguage();
+initialize().catch((error) => {
+  busy = false; loadingOutputs = false; showError(error); buttons();
+}).finally(() => { setTimeout(poll, 700); });
+
+})();

@@ -4,6 +4,7 @@
 
 ### [th] ไทย
 
+- แก้ JavaScript ชนชื่อระหว่างไฟล์ภาษากับหน้าควบคุม ทำให้หน้าจอ PC ไม่เริ่มและปุ่มไม่ทำงาน เปิด Host อัตโนมัติครั้งเดียวเมื่อเปิดแอป ใช้ลำโพงที่จำไว้หรือค่าเริ่มต้น พร้อมแสดงข้อผิดพลาดและรองรับการกดหยุด/ลองเปิดใหม่ ทดสอบโหลดทุก script ร่วมกันตาม HTML จริง
 - เพิ่มตัวเลือกภาษาบน PC ครบห้าภาษาและจดจำค่า เลือกลำโพงเสียงไมค์ได้ขณะ Host ทำงาน และเพิ่ม unicast สำรองบน Android เพื่อค้นหา PC โดยไม่กรอก IP เมื่อ broadcast/mDNS ไม่ตอบ พร้อมยืนยัน Host ซ้ำก่อนรายชื่อหมดอายุ
 - เพิ่ม PC Host ด้วย Tauri 2 สำหรับ Windows ใช้ไอคอน Android เดิม และเผยแพร่ APK, EXE และตัวติดตั้งใน Release เดียวกันด้วยเวอร์ชันร่วม หลัง build และทดสอบทั้งสองแพลตฟอร์มผ่าน
 - เพิ่มปุ่มขยายหน้าเว็บเต็มจอโดยไม่โหลดเพลงใหม่ รองรับเต็มจอวิดีโอและท่าย้อนกลับ Android รุ่นใหม่ พร้อมล็อกการสัมผัสที่ต้องกดค้างเพื่อปลดล็อก
@@ -23,6 +24,7 @@
 
 ### [en] English
 
+- Fix a classic-script global name collision that prevented the PC dashboard and buttons from initializing. Start Host automatically once on launch with the remembered or default speaker, show startup errors, and respect manual Stop/retry. Test all scripts together in actual HTML order.
 - Add persistent five-language selection and microphone speaker selection to PC. Switch output while retaining host networking; add bounded Android Wi-Fi unicast discovery when broadcast/mDNS do not answer, and re-probe confirmed players before list expiry.
 - Add a Tauri 2 Windows PC host using the Android icon; publish APK, application EXE and installer in one release with a shared version after both platform builds and tests pass.
 - Add full-page browser expansion without reloading, video full screen, modern Android Back handling, and a touch lock requiring a long press to unlock.
@@ -42,6 +44,7 @@
 
 ### [zh-CN] 简体中文
 
+- 修复语言脚本与控制界面的全局名称冲突，解决 PC 页面和按钮无法初始化的问题。启动应用时使用已保存或默认扬声器自动启动主机一次，显示启动错误，并支持手动停止和重试；按真实 HTML 顺序共同加载全部脚本进行测试。
 - PC 新增可记忆的五种语言和麦克风扬声器选择，切换输出时保留主机网络；Android 在广播或 mDNS 无响应时通过受限的 Wi-Fi 单播搜索 PC，并在列表过期前重新验证已发现的主机。
 - 新增使用 Android 原图标的 Tauri 2 Windows PC 主机；两个平台构建与测试通过后，以相同版本号在一个 Release 中发布 APK、应用 EXE 和安装程序。
 - 增加不重新加载的网页全屏、视频全屏、新版 Android 返回手势处理，以及需长按解锁的触控锁。
@@ -61,6 +64,7 @@
 
 ### [vi] Tiếng Việt
 
+- Sửa xung đột tên toàn cục giữa các script khiến giao diện PC và nút không khởi tạo. Tự bật máy chủ một lần khi mở ứng dụng bằng loa đã lưu hoặc mặc định, hiển thị lỗi và hỗ trợ dừng/thử lại thủ công; kiểm thử mọi script cùng nhau theo đúng thứ tự HTML.
 - Thêm lựa chọn năm ngôn ngữ và loa micro được ghi nhớ trên PC, đổi đầu ra mà giữ kết nối mạng máy chủ; Android tìm PC bằng unicast Wi-Fi có giới hạn khi broadcast/mDNS không phản hồi và xác minh lại trước khi danh sách hết hạn.
 - Thêm máy chủ Windows PC bằng Tauri 2 dùng biểu tượng Android; phát hành APK, EXE và bộ cài trong cùng Release với cùng phiên bản sau khi cả hai nền tảng dựng và kiểm thử thành công.
 - Thêm mở rộng trang web không tải lại, toàn màn hình video, xử lý Quay lại trên Android mới và khóa cảm ứng cần nhấn giữ để mở.
@@ -80,6 +84,7 @@
 
 ### [id] Bahasa Indonesia
 
+- Perbaiki benturan nama global antar-script yang membuat dasbor PC dan tombol gagal dimulai. Mulai Host otomatis sekali saat aplikasi dibuka memakai speaker tersimpan atau default, tampilkan kesalahan, dan hormati Stop/coba lagi manual; uji semua script bersama sesuai urutan HTML asli.
 - Tambahkan pilihan lima bahasa dan speaker mikrofon yang diingat pada PC; ganti output sambil mempertahankan jaringan host. Android mencari PC lewat unicast Wi-Fi terbatas saat broadcast/mDNS tidak menjawab dan memeriksa ulang host sebelum daftar kedaluwarsa.
 - Tambahkan host Windows PC dengan Tauri 2 menggunakan ikon Android; terbitkan APK, EXE aplikasi, dan pemasang dalam satu Release dengan versi yang sama setelah build dan pengujian kedua platform berhasil.
 - Tambahkan perluasan halaman tanpa memuat ulang, layar penuh video, penanganan Kembali Android terbaru, dan kunci sentuhan yang memerlukan tekan lama untuk membuka.

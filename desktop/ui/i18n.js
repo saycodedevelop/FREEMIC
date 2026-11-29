@@ -1,3 +1,4 @@
+(() => {
 const messages = {
   "en": {
     "appTitle": "KaraokeLink · PC Host",
@@ -44,7 +45,10 @@ const messages = {
     "errorTimeout": "Changing audio output timed out. Check the connected devices.",
     "errorRecovery": "The audio output could not be restored. Select a speaker and start Host again.",
     "warningMdns": "Automatic mDNS discovery is unavailable. The updated Android app also searches the local Wi-Fi by unicast. Detail: {detail}",
-    "errorUrl": "Enter a valid HTTPS music link."
+    "errorUrl": "Enter a valid HTTPS music link.",
+    "outputFallback": "The saved speaker is unavailable. Host started with the Windows default output.",
+    "errorStartup": "The app interface encountered an error: {detail}",
+    "statusError": "Interface error"
   },
   "th": {
     "appTitle": "KaraokeLink · PC Host",
@@ -91,7 +95,10 @@ const messages = {
     "errorTimeout": "เปลี่ยนขาออกเสียงไม่สำเร็จในเวลาที่กำหนด กรุณาตรวจอุปกรณ์",
     "errorRecovery": "เปิดขาออกเสียงเดิมกลับไม่ได้ กรุณาเลือกลำโพงแล้วเปิด Host ใหม่",
     "warningMdns": "ค้นหาด้วย mDNS ไม่พร้อมใช้งาน แอป Android รุ่นใหม่จะค้นหาสำรองด้วย unicast ในวง Wi-Fi ด้วย รายละเอียด: {detail}",
-    "errorUrl": "กรุณาใส่ลิงก์เพลง HTTPS ที่ถูกต้อง"
+    "errorUrl": "กรุณาใส่ลิงก์เพลง HTTPS ที่ถูกต้อง",
+    "outputFallback": "ไม่พบลำโพงที่จำไว้ จึงเปิด Host ด้วยอุปกรณ์เริ่มต้นของ Windows",
+    "errorStartup": "หน้าควบคุมมีข้อผิดพลาด: {detail}",
+    "statusError": "หน้าควบคุมขัดข้อง"
   },
   "zh-CN": {
     "appTitle": "KaraokeLink · PC 主机",
@@ -138,7 +145,10 @@ const messages = {
     "errorTimeout": "切换音频输出超时。请检查设备连接。",
     "errorRecovery": "无法恢复音频输出。请选择扬声器并重新启动主机。",
     "warningMdns": "mDNS 自动发现不可用。新版 Android 应用还会通过单播搜索本地 Wi-Fi。详情：{detail}",
-    "errorUrl": "请输入有效的 HTTPS 音乐链接。"
+    "errorUrl": "请输入有效的 HTTPS 音乐链接。",
+    "outputFallback": "保存的扬声器不可用，已使用 Windows 默认输出启动主机。",
+    "errorStartup": "应用界面发生错误：{detail}",
+    "statusError": "界面错误"
   },
   "vi": {
     "appTitle": "KaraokeLink · Máy chủ PC",
@@ -185,7 +195,10 @@ const messages = {
     "errorTimeout": "Đổi đầu ra âm thanh quá thời gian. Hãy kiểm tra thiết bị.",
     "errorRecovery": "Không thể khôi phục đầu ra âm thanh. Hãy chọn loa và bật lại máy chủ.",
     "warningMdns": "Không thể tìm tự động bằng mDNS. Ứng dụng Android mới còn tìm Wi-Fi cục bộ bằng unicast. Chi tiết: {detail}",
-    "errorUrl": "Hãy nhập liên kết nhạc HTTPS hợp lệ."
+    "errorUrl": "Hãy nhập liên kết nhạc HTTPS hợp lệ.",
+    "outputFallback": "Loa đã lưu không khả dụng. Đã bật máy chủ bằng đầu ra mặc định của Windows.",
+    "errorStartup": "Giao diện ứng dụng gặp lỗi: {detail}",
+    "statusError": "Lỗi giao diện"
   },
   "id": {
     "appTitle": "KaraokeLink · Host PC",
@@ -232,7 +245,10 @@ const messages = {
     "errorTimeout": "Penggantian output audio kehabisan waktu. Periksa perangkat yang terhubung.",
     "errorRecovery": "Output audio tidak dapat dipulihkan. Pilih speaker lalu mulai Host kembali.",
     "warningMdns": "Penemuan mDNS otomatis tidak tersedia. Aplikasi Android baru juga mencari Wi-Fi lokal melalui unicast. Detail: {detail}",
-    "errorUrl": "Masukkan tautan musik HTTPS yang valid."
+    "errorUrl": "Masukkan tautan musik HTTPS yang valid.",
+    "outputFallback": "Speaker tersimpan tidak tersedia. Host dimulai dengan output default Windows.",
+    "errorStartup": "Antarmuka aplikasi mengalami kesalahan: {detail}",
+    "statusError": "Kesalahan antarmuka"
   }
 };
 
@@ -263,3 +279,5 @@ function translateError(language, error) {
 const i18n = { messages, resolveLanguage, translate, translateError };
 if (typeof module !== 'undefined' && module.exports) module.exports = i18n;
 else globalThis.KaraokeI18n = i18n;
+
+})();

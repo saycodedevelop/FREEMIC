@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KaraokeLink · PC Host</title><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="style.css"><script src="i18n.js" defer></script><script src="app.js" defer></script>
+<title>KaraokeLink · PC Host</title><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="stylesheet" href="style.css"><script src="boot-error.js" defer></script><script src="i18n.js" defer></script><script src="app.js" defer></script>
 </head>
 <body><main>
 <header><img class="brand" src="icon.svg" alt="KaraokeLink"><div class="heading"><p class="eyebrow">KARAOKELINK / DESKTOP</p><h1 data-i18n="headline">เปลี่ยน PC ให้เป็นเวทีของคุณ</h1><p class="subtitle" data-i18n="subtitle">ใช้มือถือเป็นไมค์ไร้สาย แล้วร้องผ่านลำโพงคอมพิวเตอร์</p></div><div class="language-control"><label for="language" data-i18n="language">ภาษา</label><select id="language"><option value="system" data-i18n="systemLanguage">ตามภาษาระบบ</option><option value="th">ไทย</option><option value="en">English</option><option value="zh-CN">简体中文</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option></select></div></header>
@@ -10,7 +10,7 @@
 <div class="section-heading"><h2 data-i18n="hostTitle">PC Host</h2><span id="status" class="badge"></span></div>
 <p data-i18n="instructions"></p>
 <div class="output-controls"><label for="output-device" data-i18n="outputLabel">ลำโพงเสียงไมค์</label><div class="device-row"><select id="output-device"></select><button id="refresh-outputs" data-i18n="refreshOutputs">ค้นหาอุปกรณ์ใหม่</button></div><p class="hint" data-i18n="outputHint"></p></div>
-<div class="actions"><button id="start" class="primary" data-i18n="start">เปิด Host</button><button id="stop" data-i18n="stop" disabled>หยุด Host</button></div>
+<div class="actions"><button id="start" class="primary" data-i18n="start" disabled>เปิด Host</button><button id="stop" data-i18n="stop" disabled>หยุด Host</button></div>
 <p id="message" role="status" aria-live="polite"></p>
 <div class="details"><div><span class="label" data-i18n="addresses">เชื่อมต่อด้วย IP</span><strong id="addresses"></strong></div><div><span class="label" data-i18n="outputLabel">ลำโพงเสียงไมค์</span><strong id="output"></strong></div></div>
 <p id="warning" class="notice" role="status"></p>

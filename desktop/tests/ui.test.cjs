@@ -22,21 +22,23 @@ test('all five locales cover rendered labels and preserve interpolation paramete
   assert.equal(i18n.resolveLanguage('system', 'fr-FR'), 'en');
 });
 
-function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true) {
+function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, startError = null) {
   const elements = new Map();
   const calls = [];
+  const timers = [];
+  const events = {};
   const saved = new Map([['karaokelink.language', savedLanguage], ['karaokelink.output', savedOutput]]);
   const element = () => ({ textContent: '', disabled: false, value: '', children: [], events: {}, dataset: {},
-    classList: { toggle() {} }, replaceChildren() { this.children = []; }, append(value) { this.children.push(value); },
+    classList: { toggle() {}, add() {} }, replaceChildren() { this.children = []; }, append(value) { this.children.push(value); },
     addEventListener(event, callback) { this.events[event] = callback; } });
   const node = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
   const headline = element(); headline.dataset.i18n = 'headline';
-  const state = { running: initialRunning, outputId: '', output: 'Default Speaker', addresses: ['192.168.1.20'], microphones: ['192.168.1.21', '192.168.1.22'], packets: 100, dropped: 0 };
+  const state = { running: initialRunning, outputId: '', output: 'Default Speaker', addresses: ['192.168.1.20'], microphones: initialRunning ? ['192.168.1.21', '192.168.1.22'] : [], packets: 100, dropped: 0 };
   let rejectRoute = false;
-  const context = { KaraokeI18n: i18n, Intl, navigator: { language: 'en-US' },
+  const context = { Intl, navigator: { language: 'en-US' },
     localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
     document: { getElementById: node, createElement: element, querySelectorAll: () => [headline], documentElement: {}, title: '' },
-    window: { __TAURI__: { core: { invoke: async (command, args) => {
+    window: { addEventListener: (name, handler) => { events[name] = handler; }, __TAURI__: { core: { invoke: async (command, args) => {
       calls.push({ command, args });
       if (command === 'host_status') return { ...state };
       if (command === 'list_outputs') return [{ id: '0:USB', name: 'USB', supported: true }, { id: '0:HDMI', name: 'HDMI', supported: false }];
@@ -44,10 +46,22 @@ function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true) {
         if (rejectRoute) throw 'OUTPUT_MISSING|USB';
         state.outputId = args.outputId; state.output = 'USB';
       }
-      if (command === 'stop_host') state.running = false;
-    } } } }, setTimeout() {} };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8'), context);
-  return { node, calls, saved, state, headline, context, failRoute() { rejectRoute = true; } };
+      if (command === 'start_host') {
+        if (startError) throw startError;
+        state.running = true;
+        state.outputId = args.outputId;
+      }
+      if (command === 'stop_host') { state.running = false; state.microphones = []; }
+    } } } }, setTimeout(callback) { timers.push(callback); } };
+  vm.createContext(context);
+  // Classic scripts share one global lexical environment in WebView2. Loading only app.js
+  // with an imported i18n object misses duplicate declarations between actual scripts.
+  for (const [, source] of html.matchAll(/<script src="([^"]+)" defer><\/script>/g)) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../ui', source), 'utf8'), context, { filename: source });
+  }
+  return { node, calls, saved, state, headline, context, events, timers,
+    failRoute() { rejectRoute = true; }, clearStartError() { startError = null; } };
+
 }
 const tick = () => new Promise(setImmediate);
 
@@ -81,12 +95,53 @@ test('a failed speaker change restores selection and shows a translated device e
   assert.equal(app.node('count').textContent, '2 / 2');
 });
 
-test('an unavailable saved speaker is not silently replaced by another device', async () => {
+test('an unavailable saved speaker falls back visibly to the default output at launch', async () => {
   const app = boot('en', '0:Unplugged', false); await tick();
-  assert.equal(app.node('output-device').value, '0:Unplugged');
-  assert.equal(app.node('start').disabled, true);
-  await app.node('output-device').events.change({ target: { value: '0:USB' } });
+  assert.equal(app.node('output-device').value, '');
+  assert.equal(app.saved.get('karaokelink.output'), '');
+  assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 1);
+  assert.equal(app.calls.find((call) => call.command === 'start_host').args.outputId, '');
+  assert.equal(app.node('message').textContent, i18n.messages.en.outputFallback);
+});
+
+test('all scripts load in HTML order in a shared browser global and bind the controls', async () => {
+  const app = boot(); await tick();
+  assert.ok(app.context.KaraokeI18n);
+  assert.equal(app.node('status').textContent, i18n.messages.th.statusLive);
+  assert.ok(app.node('output-device').children.length > 1);
+  assert.equal(typeof app.node('start').events.click, 'function');
+  assert.equal(typeof app.node('language').events.change, 'function');
+  assert.ok(!app.calls.some((call) => call.command === 'start_host'));
+});
+
+test('a stopped host starts automatically once using its remembered supported speaker', async () => {
+  const app = boot('th', '0:USB', false); await tick();
+  const starts = app.calls.filter((call) => call.command === 'start_host');
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].args.outputId, '0:USB');
+  assert.equal(app.node('status').textContent, i18n.messages.th.statusLive);
+  await app.node('stop').events.click();
+  await app.timers.shift()();
+  assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 1);
+  assert.equal(app.node('status').textContent, i18n.messages.th.statusOff);
   assert.equal(app.node('start').disabled, false);
+});
+
+test('automatic startup errors stay visible without retry loops and manual Start can recover', async () => {
+  const app = boot('th', '', false, 'AUDIO_ERROR|device busy'); await tick();
+  assert.equal(app.node('message').textContent, i18n.translateError('th', 'AUDIO_ERROR|device busy'));
+  assert.equal(app.node('start').disabled, false);
+  await app.timers.shift()();
+  assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 1);
+  app.clearStartError();
   await app.node('start').events.click();
-  assert.equal(app.calls.find((call) => call.command === 'start_host').args.outputId, '0:USB');
+  assert.equal(app.node('status').textContent, i18n.messages.th.statusLive);
+  assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 2);
+});
+
+test('unexpected script errors are displayed instead of leaving an empty dashboard', async () => {
+  const app = boot('en'); await tick();
+  app.events.error({ message: 'test script failed' });
+  assert.equal(app.node('message').textContent, i18n.translate('en', 'errorStartup', { detail: 'test script failed' }));
+  assert.equal(app.node('status').textContent, i18n.messages.en.statusError);
 });
