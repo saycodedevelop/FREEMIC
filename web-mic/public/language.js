@@ -17,13 +17,14 @@ globalThis.WebMicMessages = {
     "timeout": "The connection timed out. Check that the PC and phone are on the same LAN.",
     "connection": "Could not connect. Check the PC host and local network access, then try again.",
     "foreground": "Keep this page open while singing.",
-    "privacy": "Only pairing details use the server. Encrypted voice travels directly to your PC over the LAN.",
+    "privacy": "GitHub Pages serves this screen only. Pairing and encrypted audio go directly to your PC in the LAN.",
     "start": "Start microphone",
     "stop": "Stop",
     "mute": "Mute",
     "unmute": "Unmute",
     "gain": "Microphone gain",
-    "unsupported": "This browser does not support the required audio features. Use a current Chrome, Edge or Safari."
+    "unsupported": "Use current Chrome on Android (Chrome 142+). This LAN connection is not verified for Safari or older browsers.",
+    "localNetwork": "Allow Local Network in this site's Chrome settings, connect to the same router, and allow KaraokeLink through Windows Firewall (TCP 40103). Use current Chrome on Android."
   },
   "th": {
     "title": "ไมโครโฟนไร้สายของคุณ",
@@ -43,13 +44,14 @@ globalThis.WebMicMessages = {
     "timeout": "เชื่อมต่อหมดเวลา ตรวจว่า PC และมือถืออยู่ใน LAN เดียวกัน",
     "connection": "เชื่อมต่อไม่ได้ ตรวจ Host และสิทธิ์เครือข่ายภายในแล้วลองใหม่",
     "foreground": "เปิดหน้านี้ค้างไว้ขณะร้องเพลง",
-    "privacy": "เซิร์ฟเวอร์ใช้เฉพาะจับคู่ เสียงเข้ารหัสส่งตรงไปยัง PC ผ่าน LAN",
+    "privacy": "GitHub Pages ส่งเฉพาะหน้าเว็บ การจับคู่และเสียงเข้ารหัสส่งตรงถึง PC ใน LAN",
     "start": "เริ่มไมโครโฟน",
     "stop": "หยุด",
     "mute": "ปิดเสียง",
     "unmute": "เปิดเสียง",
     "gain": "ระดับเสียงไมค์",
-    "unsupported": "เบราว์เซอร์นี้ไม่รองรับระบบเสียงที่ต้องใช้ กรุณาใช้ Chrome, Edge หรือ Safari รุ่นปัจจุบัน"
+    "unsupported": "ใช้ Chrome บน Android รุ่นปัจจุบัน (Chrome 142+) การจับคู่ LAN แบบนี้ยังไม่ยืนยันบน Safari หรือเบราว์เซอร์เก่า",
+    "localNetwork": "อนุญาต Local Network ในการตั้งค่าเว็บไซต์ของ Chrome ต่อเราเตอร์เดียวกัน และอนุญาต KaraokeLink ใน Firewall (TCP 40103) ใช้ Chrome Android รุ่นปัจจุบัน"
   },
   "zh-CN": {
     "title": "你的无线麦克风",
@@ -69,13 +71,14 @@ globalThis.WebMicMessages = {
     "timeout": "连接超时，请确认电脑和手机在同一局域网。",
     "connection": "无法连接，请检查电脑主机和本地网络权限后重试。",
     "foreground": "唱歌时请保持本页打开。",
-    "privacy": "服务器仅用于配对，加密声音通过局域网直接传到电脑。",
+    "privacy": "GitHub Pages 仅提供网页。配对与加密音频直接通过局域网连接电脑。",
     "start": "启动麦克风",
     "stop": "停止",
     "mute": "静音",
     "unmute": "取消静音",
     "gain": "麦克风增益",
-    "unsupported": "此浏览器不支持所需音频功能，请使用最新版 Chrome、Edge 或 Safari。"
+    "unsupported": "请使用新版 Android Chrome（142+）。尚未验证 Safari 或旧浏览器的此类局域网配对。",
+    "localNetwork": "在 Chrome 网站设置中允许本地网络，连接同一路由器，并在 Windows 防火墙允许 KaraokeLink（TCP 40103）。请使用新版 Android Chrome。"
   },
   "vi": {
     "title": "Micro không dây của bạn",
@@ -95,13 +98,14 @@ globalThis.WebMicMessages = {
     "timeout": "Kết nối hết thời gian. Kiểm tra PC và điện thoại ở cùng LAN.",
     "connection": "Không thể kết nối. Kiểm tra Host và quyền mạng nội bộ rồi thử lại.",
     "foreground": "Giữ trang này mở khi hát.",
-    "privacy": "Máy chủ chỉ dùng để ghép nối. Giọng nói được mã hóa truyền trực tiếp đến PC trong LAN.",
+    "privacy": "GitHub Pages chỉ tải giao diện. Ghép đôi và âm thanh mã hóa kết nối thẳng đến PC trong LAN.",
     "start": "Bật micro",
     "stop": "Dừng",
     "mute": "Tắt tiếng",
     "unmute": "Bật tiếng",
     "gain": "Độ khuếch đại micro",
-    "unsupported": "Trình duyệt không hỗ trợ tính năng âm thanh cần thiết. Hãy dùng Chrome, Edge hoặc Safari hiện tại."
+    "unsupported": "Dùng Chrome Android hiện tại (142+). Chưa xác minh cách ghép LAN này trên Safari hoặc trình duyệt cũ.",
+    "localNetwork": "Cho phép Mạng cục bộ trong cài đặt trang Chrome, dùng cùng bộ định tuyến và cho phép KaraokeLink qua Windows Firewall (TCP 40103). Dùng Chrome Android mới."
   },
   "id": {
     "title": "Mikrofon nirkabel Anda",
@@ -121,12 +125,13 @@ globalThis.WebMicMessages = {
     "timeout": "Koneksi habis waktu. Pastikan PC dan ponsel berada pada LAN yang sama.",
     "connection": "Tidak dapat terhubung. Periksa Host dan izin jaringan lokal lalu coba lagi.",
     "foreground": "Biarkan halaman ini terbuka saat bernyanyi.",
-    "privacy": "Server hanya untuk pemasangan. Suara terenkripsi langsung ke PC melalui LAN.",
+    "privacy": "GitHub Pages hanya memuat halaman. Pemasangan dan audio terenkripsi langsung ke PC di LAN.",
     "start": "Mulai mikrofon",
     "stop": "Hentikan",
     "mute": "Bisukan",
     "unmute": "Bunyikan",
     "gain": "Gain mikrofon",
-    "unsupported": "Browser ini tidak mendukung fitur audio yang diperlukan. Gunakan Chrome, Edge atau Safari terbaru."
+    "unsupported": "Gunakan Chrome Android terbaru (142+). Pemasangan LAN ini belum diverifikasi pada Safari atau browser lama.",
+    "localNetwork": "Izinkan Jaringan Lokal di setelan situs Chrome, gunakan router yang sama, dan izinkan KaraokeLink di Windows Firewall (TCP 40103). Gunakan Chrome Android terbaru."
   }
 };

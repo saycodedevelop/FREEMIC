@@ -91,7 +91,7 @@ fn socket(port: u16) -> Result<UdpSocket, String> {
     socket.set_nonblocking(true).map_err(|e| e.to_string())?;
     Ok(socket)
 }
-fn interfaces() -> Result<Vec<String>, String> {
+pub(crate) fn interfaces() -> Result<Vec<String>, String> {
     let mut addresses: Vec<_> = if_addrs::get_if_addrs()
         .map_err(|e| e.to_string())?
         .into_iter()

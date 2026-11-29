@@ -62,7 +62,10 @@ const { chromium } = require('playwright-core');
       navigator.mediaDevices.getUserMedia = async options => { const stream = await capture(options); qa.tracks.push(...stream.getTracks()); return stream; };
       let receiver, answer;
       window.fetch = async (url, options = {}) => {
-        if (!String(url).startsWith('/api/')) return realFetch(url, options);
+        if (!String(url).startsWith('http://127.0.0.1:40103/')) return realFetch(url, options);
+        if (qa.deny) throw new TypeError('Local network denied');
+        if (options.targetAddressSpace !== 'loopback') qa.invalid = true;
+        if (String(url).endsWith('/health')) return new Response(JSON.stringify({ ok: true, protocol: 'KaraokeLink/1' }));
         if (options.method === 'POST') {
           receiver = new RTCPeerConnection({ iceServers: [] });
           receiver.ondatachannel = event => {
@@ -82,10 +85,10 @@ const { chromium } = require('playwright-core');
           answer = receiver.localDescription.sdp;
         }
         if (options.method === 'DELETE') receiver?.close();
-        return new Response(JSON.stringify(options.method === 'POST' ? { ok: true } : { state: 'answer', answer }), { headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ answer }), { headers: { 'Content-Type': 'application/json' } });
       };
     });
-    await mic.goto(origin + '/mic/#room=' + 'a'.repeat(32) + '&key=' + 'b'.repeat(64));
+    await mic.goto(origin + '/mic/#hosts=127.0.0.1&port=40103&key=' + 'b'.repeat(64));
     assert.equal(await mic.evaluate(() => qa.tracks.length), 0, 'no capture before Start');
     await mic.click('#start');
     await mic.waitForFunction(() => qa.audible > 10, null, { timeout: 30000 });
@@ -100,6 +103,10 @@ const { chromium } = require('playwright-core');
       await mic.selectOption('#language', language);
       assert.ok(await mic.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
+    const trackCount = await mic.evaluate(() => qa.tracks.length);
+    await mic.evaluate(() => { qa.deny = true; }); await mic.click('#start');
+    await mic.waitForFunction(() => document.getElementById('message').textContent === WebMicMessages[document.documentElement.lang].localNetwork);
+    assert.equal(await mic.evaluate(() => qa.tracks.length), trackCount, 'denied LAN must not start capture');
     assert.deepEqual(mobileErrors, []);
     console.log('PASS: 10 desktop language/layout cases; real microphone capture, AudioWorklet, WebRTC PCM, mute/unmute and stop');
     await mic.close();

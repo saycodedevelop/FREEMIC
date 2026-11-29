@@ -2,10 +2,16 @@
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.hash.slice(1));
   const previous = history.state || {};
-  const room = params.get('room') || previous.room || '';
+  const hosts = (params.get('hosts') || previous.hosts || '').split(',').filter(Boolean).slice(0, 8);
+  const port = Number(params.get('port') || previous.port || 40103);
   const key = params.get('key') || previous.key || '';
-  if (room && key) history.replaceState({ room, key }, '', location.pathname);
-  const validRoom = /^[0-9a-f]{32}$/.test(room) && /^[0-9a-f]{64}$/.test(key);
+  function privateIPv4(host) {
+    const parts = host.split('.'); if (parts.length !== 4 || !parts.every(v => /^\d{1,3}$/.test(v) && Number(v) <= 255 && String(Number(v)) === v)) return false;
+    const [a,b] = parts.map(Number); return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  }
+  const validRoom = hosts.length > 0 && hosts.every(privateIPv4) && Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[0-9a-f]{64}$/.test(key);
+  if (validRoom) history.replaceState({ hosts: hosts.join(','), port, key }, '', location.pathname);
+  let endpoint = '';
   const messages = WebMicMessages;
   let language = (navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh-CN' : (navigator.language || 'en').split('-')[0];
   try { language = localStorage.getItem('karaokelink.webLanguage') || language; } catch {}
@@ -25,9 +31,21 @@
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   function token() { return [...crypto.getRandomValues(new Uint8Array(32))].map((value) => value.toString(16).padStart(2, '0')).join(''); }
-  async function request(path, method = 'GET', value, signal = abort?.signal, secret = identity?.secret) {
-    const response = await fetch(`/api/rooms/${room}/peers${path}`, { method, headers: { Authorization: `Bearer ${key}`, ...(secret ? { 'X-Peer-Secret': secret } : {}), ...(value ? { 'Content-Type': 'application/json' } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}), signal });
-    const result = await response.json(); if (!response.ok) throw new Error(result.error || 'network'); return result;
+  async function localRequest(base, path, method = 'GET', value, signal = abort?.signal, secret = identity?.secret) {
+    const timeout = AbortSignal.timeout(method === 'POST' ? 15000 : 5000);
+    const response = await fetch(base + path, { method, mode: 'cors', cache: 'no-store', targetAddressSpace: new URL(base).hostname.startsWith('127.') ? 'loopback' : 'local', headers: { Authorization: 'Bearer ' + key, ...(secret ? { 'X-Peer-Secret': secret } : {}), ...(value ? { 'Content-Type': 'application/json' } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    const result = await response.json(); if (!response.ok) throw new Error(result.error || 'localNetwork'); return result;
+  }
+  async function findHost() {
+    const probes = new AbortController();
+    try {
+      return await Promise.any(hosts.map(async host => {
+        const base = 'http://' + host + ':' + port;
+        const result = await localRequest(base, '/health', 'GET', null, AbortSignal.any([abort.signal, probes.signal]));
+        if (!result.ok || result.protocol !== 'KaraokeLink/1') throw new Error('offline');
+        return base;
+      }));
+    } catch { throw new Error('localNetwork'); } finally { probes.abort(); }
   }
   async function awake() { if (wake && !wake.released) return; if (active && navigator.wakeLock && document.visibilityState === 'visible') { try { wake = await navigator.wakeLock.request('screen'); } catch {} } }
   async function stop(reason = '') {
@@ -37,7 +55,7 @@
     channel?.close(); peer?.close(); media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
     const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
     if (wake) { try { await wake.release(); } catch {} wake = null; }
-    if (oldIdentity?.created) { request('/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
+    if (oldIdentity?.created) { localRequest(oldIdentity.endpoint, '/peers/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
     status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; $('level').value = 0; render();
   }
   function encode(samples) {
@@ -66,6 +84,8 @@
       const Audio = window.AudioContext || window.webkitAudioContext;
       try { context = new Audio({ sampleRate: 48000 }); } catch { context = new Audio(); }
       const resumed = context.resume();
+      endpoint = await findHost(); identity.endpoint = endpoint;
+      if (epoch !== generation) return;
       const capture = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
       if (epoch !== generation) { capture.getTracks().forEach((track) => track.stop()); return; }
       media = capture; await resumed;
@@ -90,19 +110,16 @@
       peer.onconnectionstatechange = () => { if (epoch === generation && peer.connectionState === 'failed') stop('connection'); };
       await peer.setLocalDescription(await peer.createOffer()); await gather(peer);
       if (epoch !== generation) return;
-      await request('', 'POST', { id: identity.id, secret: identity.secret, offer: peer.localDescription.sdp }); identity.created = true;
-      const deadline = Date.now() + 20000;
-      while (epoch === generation && Date.now() < deadline) {
-        const answer = await request('/' + identity.id);
-        if (answer.state === 'error') throw new Error(answer.error || 'connection');
-        if (answer.state === 'answer') { await peer.setRemoteDescription({ type: 'answer', sdp: answer.answer }); break; }
-        await sleep(700);
-      }
+      identity.created = true;
+      const answer = await localRequest(endpoint, '/connect', 'POST', { id: identity.id, secret: identity.secret, offer: peer.localDescription.sdp });
+      if (epoch !== generation) return;
+      await peer.setRemoteDescription({ type: 'answer', sdp: answer.answer });
+      const deadline = Date.now() + 15000;
       while (epoch === generation && status !== 'live' && Date.now() < deadline) await sleep(100);
       if (epoch === generation && status !== 'live') throw new Error('timeout');
     } catch (error) {
       if (epoch !== generation) return;
-      const reason = ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ['full', 'offline', 'timeout', 'unsupported'].includes(error.message) ? error.message : 'connection';
+      const reason = ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ['full', 'offline', 'timeout', 'unsupported', 'localNetwork'].includes(error.message) ? error.message : 'connection';
       await stop(reason);
     }
   }
