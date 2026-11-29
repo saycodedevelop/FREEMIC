@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Validate and test native host
         run: |
+          npm run test:ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings

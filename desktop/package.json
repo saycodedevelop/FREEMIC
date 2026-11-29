@@ -11,7 +11,8 @@
     "icons": "node scripts/generate-icons.cjs",
     "predev": "npm run icons",
     "prebuild": "npm run icons",
-    "prebuild:exe": "npm run icons"
+    "prebuild:exe": "npm run icons",
+    "test:ui": "node --test tests/ui.test.cjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"

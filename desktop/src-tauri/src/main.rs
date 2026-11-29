@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod audio;
+mod discovery;
 mod host;
 mod mixer;
 mod protocol;
@@ -30,6 +32,7 @@ fn host_status(
 async fn start_host(
     window: tauri::WebviewWindow,
     state: tauri::State<'_, AppState>,
+    output_id: Option<String>,
 ) -> Result<(), String> {
     dashboard(&window)?;
     let mut runtime = state.runtime.lock().unwrap();
@@ -38,7 +41,11 @@ async fn start_host(
     }
     *runtime = None;
     let gain = *state.gain.lock().unwrap();
-    *runtime = Some(host::start(state.status.clone(), gain)?);
+    *runtime = Some(host::start(
+        state.status.clone(),
+        gain,
+        output_id.unwrap_or_default(),
+    )?);
     Ok(())
 }
 #[tauri::command]
@@ -49,6 +56,24 @@ async fn stop_host(
     dashboard(&window)?;
     *state.runtime.lock().unwrap() = None;
     Ok(())
+}
+#[tauri::command]
+async fn list_outputs(window: tauri::WebviewWindow) -> Result<Vec<audio::DeviceOption>, String> {
+    dashboard(&window)?;
+    audio::list_outputs()
+}
+#[tauri::command]
+async fn select_output(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, AppState>,
+    output_id: String,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let runtime = state.runtime.lock().unwrap();
+    runtime
+        .as_ref()
+        .ok_or("HOST_STOPPED|")?
+        .select_output(output_id)
 }
 #[tauri::command]
 fn set_gain(
@@ -73,9 +98,9 @@ async fn open_music(
     url: String,
 ) -> Result<(), String> {
     dashboard(&window)?;
-    let url: tauri::Url = url.parse().map_err(|_| "Invalid HTTPS URL")?;
+    let url: tauri::Url = url.parse().map_err(|_| "URL_INVALID|")?;
     if url.scheme() != "https" || url.host_str().is_none() {
-        return Err("Use an HTTPS music URL".into());
+        return Err("URL_INVALID|".into());
     }
     if let Some(previous) = app.get_webview_window("music") {
         previous.navigate(url).map_err(|e| e.to_string())?;
@@ -98,6 +123,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             host_status,
+            list_outputs,
+            select_output,
             start_host,
             stop_host,
             set_gain,

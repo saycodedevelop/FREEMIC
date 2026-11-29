@@ -11,6 +11,7 @@ cd desktop
 npm ci
 npm run dev       # development build
 npm test          # protocol and native audio bridge tests
+npm run test:ui   # language, output selection and UI regressions
 npm run build     # release EXE plus NSIS setup EXE
 # or: npm run build:exe  # application EXE only
 ```
@@ -26,13 +27,13 @@ From the repository root, `powershell -File scripts/build.ps1` builds both the d
 ## Use
 
 1. Connect the PC and Android microphone phones to the same trusted Wi-Fi/LAN.
-2. Select the desired speaker in Windows before starting. This first desktop version requires a mono/stereo output supporting 48 kHz float audio. Wired/USB speakers are preferable for live singing.
+2. Choose a language in the dashboard (System, Thai, English, Simplified Chinese, Vietnamese, Indonesian) and select **Microphone speaker**. Both choices are remembered. Output devices must support mono/stereo 48 kHz float audio; unsupported devices are marked. Use **Refresh devices** after connecting a USB speaker.
 3. Start KaraokeLink Desktop, press **เปิด Host**, and allow the app through Windows Firewall on your private network when Windows prompts. Discovery/control/audio use inbound UDP 40101/40100/40102; mDNS uses UDP 5353.
-4. In the Android app choose microphone mode and **KaraokeLink PC**. Up to two microphones can connect. If discovery fails, enter an IPv4 address shown in the PC dashboard using Android's Connect by IP.
+4. Update both the PC host and Android APK. In microphone mode, select **KaraokeLink PC**. The phone uses mDNS and broadcast plus a bounded Wi-Fi subnet unicast fallback, so allow about six seconds for a PC that does not answer broadcast. Confirmed players are re-probed every 1.5 seconds to stay in the list. Two microphones can connect. Manual IP remains available.
 5. Open an HTTPS music page using the dashboard. Music has a separate window and site volume; Windows mixes it with native microphone output. Browser/site/DRM policies still apply; another browser can also play music through the same output.
 6. Stop Host or close the dashboard to release audio, sockets, discovery, and microphone sessions. Closing only the music window keeps microphones running.
 
-After changing Windows audio output, unplugging a device, or switching networks, stop and restart Host. The PC does not create a hotspot; use your router or Windows Mobile Hotspot. No microphone permission is needed on the PC because it only receives audio. Microphone gain/effects remain in the Android app; the desktop slider controls the combined microphone bus.
+Change the microphone speaker in the dashboard while Host runs; its network sockets and session table are retained while the audio stream is replaced. There may be a brief audio pause. An unavailable selection leaves the previous stream running; a failed start attempts to restore it. Language changes update the dashboard immediately without restarting Host. Web music uses the Windows audio output, independently of the microphone selector. After an output device error or network change, choose an available device and restart Host. The PC does not create a hotspot; use your router or Windows Mobile Hotspot. No microphone permission is needed on the PC because it only receives audio. Microphone gain/effects remain in the Android app; the desktop slider controls the combined microphone bus.
 
 ## Architecture and validation
 
@@ -45,3 +46,9 @@ Rust tests cover Android-compatible handshake retries, full/timeout/BYE, spoofed
 ## App icon
 
 The Android launcher at `app/src/main/res/drawable/ic_launcher.xml` is the source of truth. `npm run icons` converts its exact paths and colors to SVG and uses the Tauri CLI to generate the Windows ICO and 256 px PNG. The dashboard and favicon use the same SVG. Development and release build commands regenerate the icons automatically. Generated intermediate platform icons stay in the ignored `.desktop-tools/desktop-icons/` folder.
+
+## Discovery fallback
+
+PC responds to `KL1 DISCOVER` on both UDP 40101 and 40100, always returning `KL1 HOST KaraokeLink PC` to the microphone's ephemeral source port. mDNS address advertisement follows the current interfaces. Android's fallback probes only IPv4 peers on its connected Wi-Fi, at most the local /24 per interface (smaller prefixes are respected); it excludes its own address and network/broadcast addresses, spaces probes 15 ms apart, and runs less often once players are known. No Internet service or manual IP is used for this path. A player is listed only after its actual reply, and stale confirmed addresses expire after five seconds.
+
+Automated checks include five-locale key/placeholder coverage, language changes with connected microphones, live output IPC, failed/missing-device selection, Rust route identity, and real UDP probes to both PC channels. Android regressions simulate a PC with broadcast and discovery-port replies unavailable, discover it through the control port, and confirm that it continues replying before the list expiry. Physical phone-to-PC discovery and actual Windows speaker switching still require hardware validation.

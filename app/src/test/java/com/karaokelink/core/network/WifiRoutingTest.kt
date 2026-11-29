@@ -35,7 +35,7 @@ class WifiRoutingTest {
         val cell = ShadowNetwork.newInstance(11); val wifi = ShadowNetwork.newInstance(12)
         FakeConnectivity.networks[cell] = capabilities(NetworkCapabilities.TRANSPORT_CELLULAR)
         FakeConnectivity.networks[wifi] = capabilities(NetworkCapabilities.TRANSPORT_WIFI)
-        val transport = LanTransport(nsdTestContext()) { emptySet() }
+        val transport = LanTransport(nsdTestContext(), controlPort = 0, discoveryPort = 0) { emptySet() }
         try {
             transport.start(false)
             assertEquals(2, shadowOf(wifi).boundSocketCount())
@@ -47,7 +47,7 @@ class WifiRoutingTest {
     @Test fun playerNeverBindsItsListeningSocketsToTheUpstreamWifi() {
         val wifi = ShadowNetwork.newInstance(12)
         FakeConnectivity.networks[wifi] = capabilities(NetworkCapabilities.TRANSPORT_WIFI)
-        val transport = LanTransport(nsdTestContext()) { emptySet() }
+        val transport = LanTransport(nsdTestContext(), controlPort = 0, discoveryPort = 0) { emptySet() }
         try {
             transport.start(true)
             assertEquals(0, shadowOf(wifi).boundSocketCount()); assertEquals(0L, transport.networkHandle)
@@ -56,7 +56,7 @@ class WifiRoutingTest {
     @Test fun vpnWifiIsNotSelectedAsDirectMicrophoneNetwork() {
         val vpn = ShadowNetwork.newInstance(13)
         FakeConnectivity.networks[vpn] = capabilities(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_VPN)
-        val transport = LanTransport(nsdTestContext()) { emptySet() }
+        val transport = LanTransport(nsdTestContext(), controlPort = 0, discoveryPort = 0) { emptySet() }
         try {
             transport.start(false)
             assertEquals(0, shadowOf(vpn).boundSocketCount()); assertEquals(0L, transport.networkHandle)

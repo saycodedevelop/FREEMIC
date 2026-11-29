@@ -3,17 +3,33 @@ package com.karaokelink.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Network
+import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
 import java.net.*
 import java.util.Collections
 
 /** Discovery 40101, control 40100, native PCM 40102. One owner per APK process. */
-class LanTransport(context: Context, private val broadcastTargets: () -> Set<InetAddress> = ::lanBroadcasts) {
+class LanTransport(
+    context: Context,
+    private val controlPort: Int = CONTROL,
+    private val discoveryPort: Int = DISCOVERY,
+    private val broadcastTargets: () -> Set<InetAddress> = ::lanBroadcasts
+) {
     companion object { const val CONTROL = 40100; const val DISCOVERY = 40101 }
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     var networkHandle: Long = 0
         private set
+    private var microphoneWifi: Network? = null
+    private val confirmedHosts = ConcurrentHashMap<InetAddress, Long>()
+    internal var probeTargets: () -> Set<InetAddress> = {
+        microphoneWifi?.let { network ->
+            connectivity?.getLinkProperties(network)?.linkAddresses.orEmpty().flatMap { link ->
+                (link.address as? Inet4Address)?.let { discoveryPeers(it, link.prefixLength) }.orEmpty()
+            }.toSet()
+        }.orEmpty()
+    }
     private val candidates = ConcurrentHashMap<String, Set<InetAddress>>()
     private val nsd = NsdDiscovery(context) { name, addresses ->
         if (addresses.isEmpty()) candidates.remove(name) else candidates[name] = addresses
@@ -30,10 +46,10 @@ class LanTransport(context: Context, private val broadcastTargets: () -> Set<Ine
         val owner = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = owner
         try {
-            control = DatagramSocket(if (host) CONTROL else 0).apply { soTimeout = 500 }
+            control = DatagramSocket(if (host) controlPort else 0).apply { soTimeout = 500 }
             discovery = DatagramSocket(null).apply {
                 reuseAddress = true; broadcast = true
-                bind(InetSocketAddress(if (host) DISCOVERY else 0)); soTimeout = 500
+                bind(InetSocketAddress(if (host) discoveryPort else 0)); soTimeout = 500
             }
             // A hotspot without Internet may not be Android's default network. Bind only
             // microphone UDP sockets to Wi-Fi; keep WebView free to use cellular Internet.
@@ -43,6 +59,7 @@ class LanTransport(context: Context, private val broadcastTargets: () -> Set<Ine
                     caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
                         !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
                 }?.let { network ->
+                    microphoneWifi = network
                     network.bindSocket(control!!); network.bindSocket(discovery!!)
                     networkHandle = network.networkHandle
                 }
@@ -55,10 +72,24 @@ class LanTransport(context: Context, private val broadcastTargets: () -> Set<Ine
             if (!host) owner.launch {
                 while (isActive) {
                     nsd.refresh()
-                    // NSD candidates are probed by unicast, so blocked broadcasts do not hide the player.
-                    for (address in broadcastTargets() + candidates.values.flatten())
-                        send(discoverySocket, "KL1 DISCOVER", address, DISCOVERY)
+                    // Keep confirmed fallback hosts fresh before the UI's five-second expiry.
+                    val now = SystemClock.elapsedRealtime()
+                    confirmedHosts.entries.removeIf { now - it.value > 5000 }
+                    for (address in broadcastTargets() + candidates.values.flatten() + confirmedHosts.keys)
+                        probe(discoverySocket, address)
                     delay(1500)
+                }
+            }
+            if (!host) owner.launch {
+                // Give mDNS/broadcast first chance, then probe a bounded subnet at low rate.
+                // Finish the sweep so one responding player cannot hide another PC.
+                delay(2000)
+                while (isActive) {
+                    for (address in probeTargets()) {
+                        probe(discoverySocket, address)
+                        delay(15)
+                    }
+                    delay(if (confirmedHosts.isEmpty()) 7000 else 30000)
                 }
             }
         } catch (e: Exception) { stop(); throw e }
@@ -74,8 +105,12 @@ class LanTransport(context: Context, private val broadcastTargets: () -> Set<Ine
                     if (host && message == "KL1 DISCOVER") {
                         send(socket, "KL1 HOST ${DeviceName.current()}", packet.address, packet.port)
                     } else if (!host && message.startsWith("KL1 HOST ")) {
+                        if (confirmedHosts.size < 64 || confirmedHosts.containsKey(packet.address))
+                            confirmedHosts[packet.address] = SystemClock.elapsedRealtime()
                         onHost(packet.address.hostAddress!!, message.removePrefix("KL1 HOST "))
                     }
+                } else if (host && message == "KL1 DISCOVER") {
+                    send(socket, "KL1 HOST ${DeviceName.current()}", packet.address, packet.port)
                 } else onControl(message, packet.address, packet.port)
             } catch (_: SocketTimeoutException) {
             } catch (e: Exception) {
@@ -83,7 +118,11 @@ class LanTransport(context: Context, private val broadcastTargets: () -> Set<Ine
             }
         }
     }
-    fun command(message: String, ip: InetAddress, port: Int = CONTROL) {
+    private fun probe(socket: DatagramSocket, address: InetAddress) {
+        send(socket, "KL1 DISCOVER", address, discoveryPort)
+        send(socket, "KL1 DISCOVER", address, controlPort)
+    }
+    fun command(message: String, ip: InetAddress, port: Int = controlPort) {
         val socket = control ?: return
         scope?.launch { send(socket, message, ip, port) }
     }
@@ -94,10 +133,10 @@ class LanTransport(context: Context, private val broadcastTargets: () -> Set<Ine
         } catch (e: Exception) { if (socket?.isClosed == false) onError(e.message ?: "UDP send failed") }
     }
     fun stop() {
-        nsd.stop(); candidates.clear()
+        nsd.stop(); candidates.clear(); confirmedHosts.clear()
         scope?.cancel(); scope = null
         discovery?.close(); control?.close()
-        discovery = null; control = null; networkHandle = 0
+        discovery = null; control = null; networkHandle = 0; microphoneWifi = null
     }
 }
 private fun lanBroadcasts(): Set<InetAddress> = buildSet {

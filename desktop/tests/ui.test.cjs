@@ -1,0 +1,92 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const i18n = require('../ui/i18n.js');
+const html = fs.readFileSync(path.join(__dirname, '../ui/index.html'), 'utf8');
+
+test('all five locales cover rendered labels and preserve interpolation parameters', () => {
+  const english = i18n.messages.en;
+  const placeholders = (value) => [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const [language, values] of Object.entries(i18n.messages)) {
+    assert.deepEqual(Object.keys(values).sort(), Object.keys(english).sort(), language);
+    for (const [key, value] of Object.entries(values)) {
+      assert.ok(value.length, `${language}/${key}`);
+      assert.deepEqual(placeholders(value), placeholders(english[key]), `${language}/${key}`);
+    }
+    for (const [, key] of html.matchAll(/data-i18n="([^"]+)"/g)) assert.ok(values[key], `${language}/${key}`);
+  }
+  assert.equal(i18n.resolveLanguage('system', 'vi-VN'), 'vi');
+  assert.equal(i18n.resolveLanguage('system', 'zh-TW'), 'zh-CN');
+  assert.equal(i18n.resolveLanguage('system', 'fr-FR'), 'en');
+});
+
+function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true) {
+  const elements = new Map();
+  const calls = [];
+  const saved = new Map([['karaokelink.language', savedLanguage], ['karaokelink.output', savedOutput]]);
+  const element = () => ({ textContent: '', disabled: false, value: '', children: [], events: {}, dataset: {},
+    classList: { toggle() {} }, replaceChildren() { this.children = []; }, append(value) { this.children.push(value); },
+    addEventListener(event, callback) { this.events[event] = callback; } });
+  const node = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+  const headline = element(); headline.dataset.i18n = 'headline';
+  const state = { running: initialRunning, outputId: '', output: 'Default Speaker', addresses: ['192.168.1.20'], microphones: ['192.168.1.21', '192.168.1.22'], packets: 100, dropped: 0 };
+  let rejectRoute = false;
+  const context = { KaraokeI18n: i18n, Intl, navigator: { language: 'en-US' },
+    localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
+    document: { getElementById: node, createElement: element, querySelectorAll: () => [headline], documentElement: {}, title: '' },
+    window: { __TAURI__: { core: { invoke: async (command, args) => {
+      calls.push({ command, args });
+      if (command === 'host_status') return { ...state };
+      if (command === 'list_outputs') return [{ id: '0:USB', name: 'USB', supported: true }, { id: '0:HDMI', name: 'HDMI', supported: false }];
+      if (command === 'select_output') {
+        if (rejectRoute) throw 'OUTPUT_MISSING|USB';
+        state.outputId = args.outputId; state.output = 'USB';
+      }
+      if (command === 'stop_host') state.running = false;
+    } } } }, setTimeout() {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8'), context);
+  return { node, calls, saved, state, headline, context, failRoute() { rejectRoute = true; } };
+}
+const tick = () => new Promise(setImmediate);
+
+test('changing language while two microphones are connected does not restart the host', async () => {
+  const app = boot(); await tick();
+  assert.equal(app.node('count').textContent, '2 / 2');
+  const before = app.calls.length;
+  app.node('language').events.change({ target: { value: 'en' } });
+  assert.equal(app.headline.textContent, i18n.messages.en.headline);
+  assert.equal(app.context.document.documentElement.lang, 'en');
+  assert.equal(app.saved.get('karaokelink.language'), 'en');
+  assert.equal(app.calls.length, before);
+  assert.equal(app.node('count').textContent, '2 / 2');
+});
+
+test('changing speaker calls the live route command and retains microphone connections', async () => {
+  const app = boot(); await tick();
+  await app.node('output-device').events.change({ target: { value: '0:USB' } });
+  assert.equal(app.calls.find((call) => call.command === 'select_output').args.outputId, '0:USB');
+  assert.equal(app.saved.get('karaokelink.output'), '0:USB');
+  assert.equal(app.node('count').textContent, '2 / 2');
+  assert.ok(!app.calls.some((call) => ['start_host', 'stop_host'].includes(call.command)));
+  assert.equal(app.node('output-device').children.find((option) => option.value === '0:HDMI').disabled, true);
+});
+
+test('a failed speaker change restores selection and shows a translated device error', async () => {
+  const app = boot('vi'); await tick(); app.failRoute();
+  await app.node('output-device').events.change({ target: { value: '0:USB' } });
+  assert.equal(app.node('output-device').value, '');
+  assert.equal(app.node('message').textContent, i18n.translateError('vi', 'OUTPUT_MISSING|USB'));
+  assert.equal(app.node('count').textContent, '2 / 2');
+});
+
+test('an unavailable saved speaker is not silently replaced by another device', async () => {
+  const app = boot('en', '0:Unplugged', false); await tick();
+  assert.equal(app.node('output-device').value, '0:Unplugged');
+  assert.equal(app.node('start').disabled, true);
+  await app.node('output-device').events.change({ target: { value: '0:USB' } });
+  assert.equal(app.node('start').disabled, false);
+  await app.node('start').events.click();
+  assert.equal(app.calls.find((call) => call.command === 'start_host').args.outputId, '0:USB');
+});

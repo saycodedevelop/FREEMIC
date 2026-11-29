@@ -10,6 +10,12 @@
 
 Host ประกาศบริการ `_karaokelink._udp.` ที่ control port 40100 ส่วน Mic ค้นหาบริการและ resolve IPv4 จากนั้นส่ง `KL1 DISCOVER` แบบ unicast ไปยัง discovery port 40101 ควบคู่กับ broadcast ทุก 1.5 วินาที รายการ Host จะอัปเดตเมื่อได้รับ `KL1 HOST` จริงเท่านั้น จึงไม่แสดงเครื่องจาก NSD cache ที่ติดต่อไม่ได้ Mic ใช้ discovery source port แบบ ephemeral แยกกัน และ Host ตอบกลับไปยัง source port นั้น รุ่นเดิมที่มีเฉพาะ broadcast ยังใช้งานร่วมกันได้
 
+## PC discovery และ unicast สำรอง
+
+PC และ Android Host รุ่นใหม่ตอบ `KL1 DISCOVER` ได้ทั้ง discovery port 40101 และ control port 40100 โดยตอบ `KL1 HOST <model>` กลับ source port ของ Mic เดิม ไม่สร้าง session จากคำขอค้นหา
+
+Mic ยังค้นหาด้วย NSD/mDNS และ broadcast ทุก 1.5 วินาที และเริ่ม unicast สำรองหลังรอ 2 วินาที ส่งเฉพาะ IPv4 ที่ต่อโดยตรงใน Wi-Fi ไม่เกินวง /24 ต่อ interface (วงที่เล็กกว่านั้นใช้ prefix จริง) เว้น IP ตัวเอง, network และ broadcast ห่างกัน 15 ms ต่อ IP และเว้นระหว่างรอบเพิ่มเมื่อพบ Host แล้ว เครื่องที่ตอบจริงถูก unicast ซ้ำทุก 1.5 วินาทีเพื่อคงรายการและลบทิ้งเมื่อไม่ตอบเกิน 5 วินาที Host รุ่นเก่ายังรับที่ 40101 ได้ตามเดิม
+
 ## Control
 
 ```text
@@ -23,7 +29,7 @@ Mic → Host     KL1 BYE <session-id>        # best effort; timeout เป็น
 
 CONNECT retry ทุกประมาณ 500 ms สูงสุด 4 s ใช้ nonce เดิม Host ตอบ session เดิมสำหรับ source IP/port/nonce เดิม จึงทน ACCEPT สูญหายได้ PING/PONG ทุก 500 ms, timeout 4 s ใช้ monotonic time ไม่ใช้ wall clock, ไม่วัด one-way latency ด้วยนาฬิกาสองเครื่องที่ไม่ได้ sync
 
-ACCEPT ต้องมาจาก IPv4/port ของ Host ที่เลือกและ nonce ตรงกัน Audio ต้องมี session ตรงกับ Host peer table และ source IP ตรงกัน การกลับ Home/เปลี่ยนขาออก Host ทำให้ session เดิมสิ้นสุด ต้อง reconnect
+ACCEPT ต้องมาจาก IPv4/port ของ Host ที่เลือกและ nonce ตรงกัน Audio ต้องมี session ตรงกับ Host peer table และ source IP ตรงกัน การกลับ Home หรือหยุด Host ทำให้ session เดิมสิ้นสุด ต้อง reconnect; Android Host ยังเริ่ม session ใหม่เมื่อเปลี่ยนขาออก ส่วน PC เปลี่ยนลำโพงโดยเก็บ peer table และ socket เดิม
 
 ## Audio header
 

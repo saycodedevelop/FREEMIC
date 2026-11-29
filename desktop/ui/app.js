@@ -1,62 +1,127 @@
 const $ = (id) => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
+const { resolveLanguage, translate, translateError } = KaraokeI18n;
+function saved(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
+function save(key, value) { try { localStorage.setItem(key, value); } catch { /* Storage may be unavailable. */ } }
+const languages = ['system', 'th', 'en', 'zh-CN', 'vi', 'id'];
+let languageChoice = saved('karaokelink.language', 'system');
+if (!languages.includes(languageChoice)) languageChoice = 'system';
+let language = resolveLanguage(languageChoice, navigator.language);
+const t = (key, params) => translate(language, key, params);
 let busy = false;
+let loadingOutputs = true;
 let running = false;
-function message(text, error = false) {
-  $("message").textContent = text;
-  $("message").classList.toggle("error", error);
+let state = { addresses: [], microphones: [], output: '', packets: 0, dropped: 0 };
+let devices = [];
+let selectedOutput = saved('karaokelink.output', '');
+let notification = null;
+function renderMessage() {
+  $('message').textContent = notification ? (notification.error ? translateError(language, notification.error) : t(notification.key, notification.params)) : '';
+  $('message').classList.toggle('error', Boolean(notification?.error));
 }
+function message(key, params) { notification = { key, params }; renderMessage(); }
+function showError(error) { notification = { error: String(error) }; renderMessage(); }
+function validOutput() { return !selectedOutput || devices.some((d) => d.id === selectedOutput && d.supported); }
 function buttons() {
-  $("start").disabled = busy || running;
-  $("stop").disabled = busy || !running;
+  $('start').disabled = busy || loadingOutputs || running || !validOutput();
+  $('stop').disabled = busy || !running;
+  $('output-device').disabled = busy || loadingOutputs;
+  $('refresh-outputs').disabled = busy || loadingOutputs;
+}
+function renderOutputs() {
+  const select = $('output-device');
+  select.replaceChildren();
+  const add = (value, text, disabled = false) => {
+    const option = document.createElement('option');
+    option.value = value; option.textContent = text; option.disabled = disabled;
+    select.append(option);
+  };
+  add('', t('defaultOutput'));
+  devices.forEach((d) => add(d.id, d.supported ? d.name : `${d.name} (${t('outputUnsupportedSuffix')})`, !d.supported));
+  if (selectedOutput && !devices.some((d) => d.id === selectedOutput)) {
+    add(selectedOutput, t('outputMissing', { name: selectedOutput.slice(selectedOutput.indexOf(':') + 1) }), true);
+  }
+  select.value = selectedOutput;
+  buttons();
+}
+function renderState() {
+  $('status').textContent = t(running ? 'statusLive' : 'statusOff');
+  $('status').classList.toggle('live', running);
+  $('addresses').textContent = state.addresses.join(' / ') || t('addressesEmpty');
+  $('output').textContent = state.output || t('defaultOutput');
+  $('count').textContent = `${state.microphones.length} / 2`;
+  $('microphones').replaceChildren();
+  if (!state.microphones.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty'; empty.textContent = t('microphonesEmpty');
+    $('microphones').append(empty);
+  }
+  state.microphones.forEach((ip, index) => {
+    const mic = document.createElement('div'); mic.className = 'mic';
+    mic.textContent = t('micLabel', { number: index + 1, ip }); $('microphones').append(mic);
+  });
+  const format = new Intl.NumberFormat(language);
+  $('packets').textContent = t('packets', { packets: format.format(state.packets), dropped: format.format(state.dropped) });
+  $('warning').textContent = state.warning ? translateError(language, state.warning) : '';
+  buttons();
+}
+function applyLanguage() {
+  language = resolveLanguage(languageChoice, navigator.language);
+  document.documentElement.lang = language;
+  document.title = t('appTitle');
+  $('language').value = languageChoice;
+  document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
+  renderOutputs(); renderState(); renderMessage();
 }
 async function refresh() {
   try {
-    const s = await invoke("host_status");
-    running = s.running;
-    $("status").textContent = running ? "พร้อมรับเสียง" : "ยังไม่เริ่ม";
-    $("status").classList.toggle("live", running);
-    $("addresses").textContent = s.addresses.join(" / ") || "แสดงเมื่อเปิด Host";
-    $("output").textContent = s.output || "อุปกรณ์เริ่มต้นของ Windows";
-    $("count").textContent = `${s.microphones.length} / 2`;
-    $("microphones").replaceChildren();
-    if (!s.microphones.length) {
-      const empty = document.createElement("p");
-      empty.className = "empty";
-      empty.textContent = "รอเชื่อมต่อไมค์จากมือถือ";
-      $("microphones").append(empty);
+    state = await invoke('host_status'); running = state.running;
+    if (running && !busy && typeof state.outputId === 'string' && state.outputId !== selectedOutput) {
+      selectedOutput = state.outputId; save('karaokelink.output', selectedOutput); renderOutputs();
     }
-    s.microphones.forEach((ip, index) => {
-      const mic = document.createElement("div");
-      mic.className = "mic";
-      mic.textContent = `● ไมค์ ${index + 1} · ${ip}`;
-      $("microphones").append(mic);
-    });
-    $("packets").textContent = `${s.packets.toLocaleString()} แพ็กเก็ต · ทิ้ง ${s.dropped.toLocaleString()}`;
-    $("warning").textContent = s.warning || "";
-    if (s.error) message(s.error, true);
-    buttons();
-  } catch (e) { message(String(e), true); }
+    if (state.error) showError(state.error);
+    renderState();
+  } catch (error) { showError(error); }
+}
+async function loadOutputs() {
+  loadingOutputs = true; buttons();
+  try { devices = await invoke('list_outputs'); }
+  catch (error) { showError(error); }
+  finally { loadingOutputs = false; renderOutputs(); }
 }
 async function action(command) {
-  busy = true; buttons(); message("กำลังดำเนินการ…");
+  busy = true; buttons(); message('working');
   try {
-    await invoke(command);
-    message(command === "start_host" ? "เปิดแอปบนมือถือแล้วเลือก KaraokeLink PC" : "หยุด Host แล้ว");
-  } catch (e) { message(String(e), true); }
+    await invoke(command, command === 'start_host' ? { outputId: selectedOutput } : {});
+    message(command === 'start_host' ? 'started' : 'stopped');
+  } catch (error) { showError(error); }
   finally { busy = false; await refresh(); buttons(); }
 }
-$("start").addEventListener("click", () => action("start_host"));
-$("stop").addEventListener("click", () => action("stop_host"));
-$("gain").addEventListener("input", async (event) => {
-  const value = Number(event.target.value);
-  $("gain-value").textContent = `${value}%`;
-  try { await invoke("set_gain", { gain: value / 100 }); } catch (e) { message(String(e), true); }
+$('language').addEventListener('change', (event) => {
+  languageChoice = languages.includes(event.target.value) ? event.target.value : 'system';
+  save('karaokelink.language', languageChoice); applyLanguage();
 });
-$("music-form").addEventListener("submit", async (event) => {
+$('output-device').addEventListener('change', async (event) => {
+  const previous = selectedOutput;
+  const requested = event.target.value;
+  if (!running) { selectedOutput = requested; save('karaokelink.output', requested); buttons(); return; }
+  busy = true; buttons(); message('working');
+  try {
+    await invoke('select_output', { outputId: requested });
+    selectedOutput = requested; save('karaokelink.output', requested); message('outputChanged');
+  } catch (error) { selectedOutput = previous; showError(error); }
+  finally { busy = false; renderOutputs(); await refresh(); }
+});
+$('refresh-outputs').addEventListener('click', loadOutputs);
+$('start').addEventListener('click', () => action('start_host'));
+$('stop').addEventListener('click', () => action('stop_host'));
+$('gain').addEventListener('input', async (event) => {
+  const value = Number(event.target.value); $('gain-value').textContent = `${value}%`;
+  try { await invoke('set_gain', { gain: value / 100 }); } catch (error) { showError(error); }
+});
+$('music-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  try { await invoke("open_music", { url: $("music-url").value.trim() }); }
-  catch (e) { message(String(e), true); }
+  try { await invoke('open_music', { url: $('music-url').value.trim() }); } catch (error) { showError(error); }
 });
 async function poll() { await refresh(); setTimeout(poll, 700); }
-poll();
+applyLanguage(); loadOutputs(); poll();
