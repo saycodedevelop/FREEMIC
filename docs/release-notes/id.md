@@ -1,21 +1,22 @@
-Mikrofon nirkabel dan pemutar karaoke untuk ponsel Android pada Wi-Fi yang sama.
+Ubah ponsel menjadi mikrofon karaoke nirkabel. Satu ponsel Android atau PC Windows memutar musik, dan hingga 8 ponsel bernyanyi lewat Wi-Fi yang sama.
 
-### Perubahan
+### Yang berubah
 
 {changes}
 
 ### Unduh dan pasang
 
-- Unduh `KaraokeLink-{version}.apk` dari berkas di bawah. Memerlukan Android 9 atau lebih baru.
-- Windows x64: pasang host PC dengan `KaraokeLink-{version}-windows-x64-setup.exe`, atau jalankan `KaraokeLink-{version}-windows-x64.exe` setelah memasang WebView2. Hubungkan hingga 8 mikrofon (aplikasi Android atau browser) pada Wi-Fi yang sama.
-- Pasang APK yang sama pada pemutar dan semua mikrofon. Satu pemutar mendukung hingga 8 mikrofon sekaligus.
-- Versi pratinjau lama memakai kunci tanda tangan berbeda sehingga perlu dihapus sekali; rilis resmi berikutnya dapat diperbarui langsung.
+- **Android (pemutar dan setiap ponsel mikrofon):** `KaraokeLink-{version}.apk`, perlu Android 9 atau lebih baru. Pasang APK yang sama di semua ponsel.
+- **PC Windows x64 (pemutar):** pasang dengan `KaraokeLink-{version}-windows-x64-setup.exe`, atau jalankan langsung `KaraokeLink-{version}-windows-x64.exe` jika Microsoft Edge WebView2 sudah terpasang.
+- **Mikrofon web (iPhone atau Android, hanya untuk PC):** tanpa instalasi. Pindai kode QR yang tampil di aplikasi PC.
+- Perbarui PC dan semua ponsel ke versi yang sama.
+- Pernah memasang versi pratinjau lama? Copot sekali (kunci tanda tangan berbeda). Rilis berikutnya bisa diperbarui langsung.
 
-### Validasi
+### Perlu diketahui
 
-Alur penerbitan memeriksa build/Lint Android, antarmuka pemutar, layanan mikrofon latar depan, pencarian perangkat dan banyak mikrofon, serta pengujian C++ dengan sanitizer dan simulasi jitter/pergeseran clock.
-Kualitas Bluetooth, pengelolaan baterai, dan audio bersamaan masih perlu diuji pada perangkat nyata.
+- Satu pemutar menerima hingga 8 mikrofon sekaligus. Di PC, mikrofon Android dan mikrofon web berbagi 8 tempat ini.
+- iPhone/Safari dipasangkan dengan PC lewat relay terenkripsi ujung ke ujung, jadi perlu internet beberapa detik saat pemasangan. Audionya tetap di jaringan lokal Anda.
+- Semua perangkat harus di Wi-Fi/router yang sama. Wi-Fi tamu atau isolasi AP bisa membuat perangkat tidak saling terhubung.
+- Di PC, izinkan KaraokeLink melalui Windows Firewall di jaringan Pribadi (Private) saat diminta.
 
-Penerbitan juga memerlukan build Windows, pemformatan Rust/Clippy, serta pengujian protokol dan audio native.
-
-Gunakan `SHA256SUMS.txt` untuk memverifikasi APK dan kedua berkas EXE.
+Periksa unduhan dengan `SHA256SUMS.txt` (mencakup APK dan kedua file EXE).

@@ -1,21 +1,22 @@
-Micro không dây và trình phát karaoke cho điện thoại Android trên cùng Wi-Fi.
+Biến điện thoại thành micro karaoke không dây. Một điện thoại Android hoặc một PC Windows phát nhạc, và tối đa 8 điện thoại cùng hát qua chung một Wi-Fi.
 
-### Thay đổi
+### Có gì mới
 
 {changes}
 
-### Tải và cài đặt
+### Tải về và cài đặt
 
-- Tải `KaraokeLink-{version}.apk` từ các tệp đính kèm bên dưới. Yêu cầu Android 9 trở lên.
-- Windows x64: cài máy chủ PC bằng `KaraokeLink-{version}-windows-x64-setup.exe`, hoặc chạy `KaraokeLink-{version}-windows-x64.exe` khi đã cài WebView2. Kết nối tối đa 8 micro (ứng dụng Android hoặc trình duyệt) trên cùng Wi-Fi.
-- Cài cùng APK trên máy phát nhạc và mọi máy micro. Một máy phát nhạc hỗ trợ tối đa 8 micro cùng lúc.
-- Bản xem trước cũ dùng khóa ký khác nên cần gỡ một lần; các bản chính thức sau có thể cập nhật trực tiếp.
+- **Android (máy phát nhạc và mọi điện thoại micro):** `KaraokeLink-{version}.apk`, cần Android 9 trở lên. Cài cùng một APK trên tất cả điện thoại.
+- **PC Windows x64 (máy phát nhạc):** cài bằng `KaraokeLink-{version}-windows-x64-setup.exe`, hoặc chạy trực tiếp `KaraokeLink-{version}-windows-x64.exe` nếu máy đã có Microsoft Edge WebView2.
+- **Micro web (iPhone hoặc Android, chỉ dùng với PC):** không cần cài đặt. Quét mã QR hiển thị trong ứng dụng PC.
+- Cập nhật PC và mọi điện thoại lên cùng một phiên bản.
+- Nếu đã cài bản xem trước cũ, hãy gỡ một lần (khóa ký khác nhau). Các bản sau cập nhật đè bình thường.
 
-### Kiểm tra
+### Cần biết
 
-Quy trình phát hành kiểm tra bản dựng Android/Lint, giao diện phát nhạc, dịch vụ micro tiền cảnh, tìm thiết bị và nhiều micro, cùng kiểm thử C++ bằng sanitizer và mô phỏng jitter/trôi đồng hồ.
-Chất lượng Bluetooth, quản lý pin và âm thanh đồng thời vẫn cần kiểm tra trên thiết bị thật.
+- Một máy phát nhận tối đa 8 micro cùng lúc. Trên PC, micro Android và micro web dùng chung 8 chỗ này.
+- iPhone/Safari ghép đôi với PC qua relay mã hóa đầu cuối, nên cần Internet vài giây khi ghép đôi. Âm thanh vẫn ở trong mạng nội bộ của bạn.
+- Mọi thiết bị phải dùng cùng Wi-Fi/router. Wi-Fi khách hoặc chế độ cách ly AP có thể chặn các thiết bị nhìn thấy nhau.
+- Trên PC, khi Windows Firewall hỏi, hãy cho phép KaraokeLink trên mạng Riêng tư (Private).
 
-Việc phát hành còn yêu cầu bản dựng Windows, định dạng Rust/Clippy và kiểm thử giao thức, âm thanh native.
-
-Dùng `SHA256SUMS.txt` để kiểm tra APK và cả hai tệp EXE.
+Kiểm tra tệp tải về bằng `SHA256SUMS.txt` (gồm APK và cả hai tệp EXE).

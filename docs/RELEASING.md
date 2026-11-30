@@ -18,7 +18,7 @@ Published release assets are immutable; reruns only repair unpublished drafts.
 
 Update the Unreleased section in `CHANGELOG.md` before pushing. Keep all five translation blocks: `### [th]`, `### [en]`, `### [zh-CN]`, `### [vi]`, and `### [id]`. Each block must contain the same changes in its own language. Historical release sections remain unchanged.
 
-The generator combines those changes with the installation and validation templates in `docs/release-notes/`. Missing, empty, duplicate, or unknown translation blocks fail generation. Review all five translations whenever release content changes; generation does not translate new prose automatically.
+The generator combines those changes with the per-language templates in `docs/release-notes/` (what changed, download and install, good to know). Each language is rendered in a collapsible section below a shared download table, and changes after the first group fold under "Earlier changes". Missing, empty, duplicate, or unknown translation blocks fail generation. Review all five translations whenever release content changes; generation does not translate new prose automatically.
 
 Preview all languages with `python scripts/release_notes.py 0.4.1 --output release-notes-preview.md`. Use `--language en` (or `th`, `zh-CN`, `vi`, `id`) for a single-language preview. The workflow uses `--output` to write UTF-8 Markdown and publishes all five languages in one release with language navigation links.
 

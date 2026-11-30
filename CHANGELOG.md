@@ -4,123 +4,99 @@
 
 ### [th] ไทย
 
-- PC: แสดง QR เว็บไมค์ครบทั้งรูป ปรับปุ่มเกี่ยวกับ & ความช่วยเหลือให้เข้ากับตัวเลือกภาษา และเปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิม (รวมที่ซ่อนใน tray) แทนการเปิดโปรแกรมซ้อน
-- รองรับเว็บไมค์บน iPhone/Safari: เมื่อเบราว์เซอร์เชื่อม PC ใน LAN ตรงไม่ได้ จะจับคู่ผ่านรีเลย์สาธารณะ ntfy.sh ที่เข้ารหัสต้นทางถึงปลายทางด้วยกุญแจใน QR (AES-256-GCM, กันส่งซ้ำและข้อความเก่า) โดยไม่มีฐานข้อมูลของเราเอง ใช้อินเทอร์เน็ตเพียงไม่กี่วินาทีตอนจับคู่ เสียงยังส่งตรงใน LAN และหากรีเลย์ใช้ไม่ได้ การจับคู่ LAN บน Android ยังทำงานตามปกติ
-- รองรับไมค์พร้อมกันสูงสุด 8 เครื่องต่อเครื่องเล่น (Android และ PC ซึ่งแชร์โควตากับเว็บไมค์) จำกัดไว้เพื่อไม่ให้ Wi-Fi แน่นจนเสียงดีเลย์ เพิ่มหน้าเกี่ยวกับ คู่มือผู้ใช้ และประวัติเวอร์ชันพร้อมเลขเวอร์ชันใน APK, EXE และเว็บไมค์ ย้ายเว็บไมค์ไป GitHub Pages และจับคู่กับ PC ตรงใน LAN โดยไม่ใช้ฐานข้อมูลกลาง
-- เพิ่มเว็บไมค์ 5 ภาษา สแกน QR จาก PC แล้วกดเริ่มไมค์ได้โดยไม่ติดตั้งแอป ใช้ HTTPS จับคู่และส่งเสียง WebRTC ตรงใน LAN แชร์โควตา 2 ไมค์กับ Android; จัดหน้า PC เป็นสัดส่วน ล็อกขนาดหน้าต่าง แสดง QR มิเตอร์และเวลาใช้งาน พร้อมตัวเลือกย่อ/ปิดเข้า system tray และเมนูออกจากโปรแกรม
-- แก้ JavaScript ชนชื่อระหว่างไฟล์ภาษากับหน้าควบคุม ทำให้หน้าจอ PC ไม่เริ่มและปุ่มไม่ทำงาน เปิด Host อัตโนมัติครั้งเดียวเมื่อเปิดแอป ใช้ลำโพงที่จำไว้หรือค่าเริ่มต้น พร้อมแสดงข้อผิดพลาดและรองรับการกดหยุด/ลองเปิดใหม่ ทดสอบโหลดทุก script ร่วมกันตาม HTML จริง
-- เพิ่มตัวเลือกภาษาบน PC ครบห้าภาษาและจดจำค่า เลือกลำโพงเสียงไมค์ได้ขณะ Host ทำงาน และเพิ่ม unicast สำรองบน Android เพื่อค้นหา PC โดยไม่กรอก IP เมื่อ broadcast/mDNS ไม่ตอบ พร้อมยืนยัน Host ซ้ำก่อนรายชื่อหมดอายุ
-- เพิ่ม PC Host ด้วย Tauri 2 สำหรับ Windows ใช้ไอคอน Android เดิม และเผยแพร่ APK, EXE และตัวติดตั้งใน Release เดียวกันด้วยเวอร์ชันร่วม หลัง build และทดสอบทั้งสองแพลตฟอร์มผ่าน
-- เพิ่มปุ่มขยายหน้าเว็บเต็มจอโดยไม่โหลดเพลงใหม่ รองรับเต็มจอวิดีโอและท่าย้อนกลับ Android รุ่นใหม่ พร้อมล็อกการสัมผัสที่ต้องกดค้างเพื่อปลดล็อก
-- เพิ่มบริการเครื่องเล่นเบื้องหลังเพื่อรักษาการเชื่อมต่อไมค์และ hotspot เมื่อปิดจอหรือสลับแอป โดยหยุดผ่านการแจ้งเตือนหรือยืนยันกลับหน้าแรก เพลงบางเว็บไซต์ยังขึ้นกับนโยบายการเล่นเบื้องหลัง
+- PC: แสดง QR เว็บไมค์ครบทั้งรูป
+- PC: ปรับปุ่ม เกี่ยวกับและวิธีใช้ ให้เข้าชุดกับตัวเลือกภาษา
+- PC: เปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมา (รวมถึงตอนซ่อนอยู่ใน tray) แทนการเปิดซ้อนอีกตัว
 
-- เพิ่ม QR เชื่อมต่อ Wi-Fi ในหน้า hotspot ของเครื่องเล่น ให้เครื่องไมค์สแกนผ่านการตั้งค่า Wi-Fi โดยไม่ต้องพิมพ์รหัสผ่าน พร้อมอัปเดต/ซ่อนโค้ดตามสถานะ hotspot
-
-- เพิ่ม hotspot Wi-Fi จากเครื่องเล่น แสดงชื่อและรหัสผ่าน พร้อมทางลัดการตั้งค่า hotspot ของระบบ และจัดการสิทธิ์ตามรุ่น Android
-- เพิ่มโหมดหน่วงต่ำที่เปิดเป็นค่าเริ่มต้น ลดบัฟเฟอร์รับเริ่มต้นเป็น 15 ms และขาออกเป็น 2 bursts พร้อมสลับกลับโหมดเสถียรได้ ผูก UDP ของไมค์กับ Wi-Fi แม้เครือข่ายไม่แชร์อินเทอร์เน็ต
-
-- ค้นหาเครื่องเล่นด้วย Android NSD/mDNS ควบคู่กับ UDP broadcast และยืนยันด้วย unicast พร้อมแสดงยี่ห้อ รุ่น และ IP ของเครื่องเล่น
-- แยกพอร์ตค้นหาและเซสชันของไมค์ 2 เครื่อง ให้เชื่อมต่อพร้อมกันและหยุดแต่ละเครื่องได้อย่างอิสระ
-- เปิดระบบเครือข่ายกลับมาก่อนเชื่อมต่อซ้ำหลังล้มเหลว และคืนช่องไมค์ที่หมดเวลาทันทีเมื่อมีคำขอเชื่อมต่อใหม่
-- เพิ่มการทดสอบวงจร NSD, UDP จริงสำหรับไมค์สองเครื่อง, การลองเชื่อมต่อซ้ำ และการตัดการเชื่อมต่อแยกเครื่อง
-- รองรับภาษาไทย อังกฤษ จีนตัวย่อ เวียดนาม และอินโดนีเซียในปุ่ม คู่มือ การแจ้งเตือน และข้อความเชื่อมต่อ โดยใช้ภาษาตามมือถือหรือเลือกเองจากหน้าแรกและการตั้งค่า Android 13 ขึ้นไป
-- เพิ่ม README ครบห้าภาษาพร้อมลิงก์สลับภาษา และสร้าง Release จากรายการเปลี่ยนแปลงที่แปลครบทั้งห้าภาษา
+- Android: เครื่องเล่น 1 เครื่องรับไมค์พร้อมกันได้สูงสุด 8 เครื่อง แต่ละเครื่องเชื่อมต่อและหยุดได้แยกกัน
+- Android: ค้นหาเครื่องเล่นและ PC ใน Wi-Fi เดียวกันให้อัตโนมัติ แสดงยี่ห้อ รุ่น และ IP ถ้าหาไม่เจอใช้ เชื่อมต่อด้วย IP ได้
+- Android: เครื่องเล่นสร้าง Wi-Fi hotspot ของตัวเองได้ พร้อม QR ให้เครื่องไมค์สแกนเข้า Wi-Fi
+- Android: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น ถ้าเสียงแตกหรือขาดหายให้ปิดใน ตั้งค่าเสียง
+- Android: เครื่องเล่นคงการเชื่อมต่อไมค์และ hotspot ไว้เมื่อปิดจอหรือสลับแอป หยุดได้จากการแจ้งเตือน
+- Android: ขยายหน้าเพลงเต็มจอได้โดยไม่โหลดใหม่ และมี ล็อกการสัมผัส กันแตะพลาด
+- Android: หน้าแรกมี คู่มือการใช้งาน ประวัติเวอร์ชัน และเกี่ยวกับ KaraokeLink
+- PC: เพิ่มโปรแกรม Windows (ตัวติดตั้ง หรือ EXE เปิดใช้ได้ทันที) รับเสียงไมค์ Android และเว็บไมค์ออกลำโพงที่เลือก พร้อมปรับระดับเสียงไมค์รวม
+- PC: เปิด Host ให้อัตโนมัติ จำภาษาและลำโพงที่เลือก และทำงานต่อใน system tray ได้
+- เว็บไมค์: ไม่ต้องลงแอป สแกน QR บน PC แล้วกด เริ่มไมโครโฟน Chrome บน Android จับคู่ตรงในวง LAN ส่วน iPhone/Safari จับคู่ผ่านรีเลย์ที่เข้ารหัสต้นทางถึงปลายทาง ต้องใช้อินเทอร์เน็ตไม่กี่วินาที เสียงอยู่ในวง LAN เสมอ และใช้โควตา 8 ไมค์ร่วมกับ Android
+- แอป Android, โปรแกรม PC และเว็บไมค์ ใช้ได้ 5 ภาษา: ไทย อังกฤษ จีนตัวย่อ เวียดนาม อินโดนีเซีย
+- แต่ละรุ่นมี APK, ตัวติดตั้ง Windows, EXE เปิดใช้ทันที และ SHA256SUMS.txt ใช้เลขเวอร์ชันเดียวกัน
 
 ### [en] English
 
-- PC: show the whole web microphone QR code, restyle About & help to match the language picker, and focus the running window (including one hidden in the tray) instead of starting a second copy when launched again.
-- Support the web microphone on iPhone/Safari: when the browser cannot reach the PC directly on the LAN it pairs through the public ntfy.sh relay, end-to-end encrypted with the QR key (AES-256-GCM, replay and stale-message protection) and with no database of our own. Internet is needed only for the few seconds of pairing, audio still flows directly over the LAN, and Android LAN pairing keeps working if the relay is unreachable.
-- Support up to 8 simultaneous microphones per player (Android, and PC shared with browser microphones), capped to keep Wi-Fi from congesting and adding delay. Add About, User manual and version history with the version number to the APK, EXE and web microphone. Move the web microphone to GitHub Pages and pair it with the PC directly over the LAN with no central database.
-- Add a five-language browser microphone opened by scanning the PC QR code: HTTPS pairing and direct LAN WebRTC audio share the two microphone slots with Android. Reorganize the PC dashboard with fixed window dimensions, QR, meters, uptime, and optional minimize/close to tray with Show and Quit actions.
-- Fix a classic-script global name collision that prevented the PC dashboard and buttons from initializing. Start Host automatically once on launch with the remembered or default speaker, show startup errors, and respect manual Stop/retry. Test all scripts together in actual HTML order.
-- Add persistent five-language selection and microphone speaker selection to PC. Switch output while retaining host networking; add bounded Android Wi-Fi unicast discovery when broadcast/mDNS do not answer, and re-probe confirmed players before list expiry.
-- Add a Tauri 2 Windows PC host using the Android icon; publish APK, application EXE and installer in one release with a shared version after both platform builds and tests pass.
-- Add full-page browser expansion without reloading, video full screen, modern Android Back handling, and a touch lock requiring a long press to unlock.
-- Add a foreground player service that retains microphone connections and hotspot while screen-off or backgrounded; stop through the notification or confirmed Home action. Website background playback still depends on the site.
+- PC: the web microphone QR code is now shown in full.
+- PC: the About & help button now matches the language picker.
+- PC: opening the app again brings the running window to the front (even from the tray) instead of starting a second copy.
 
-- Show a locally generated Wi-Fi QR code on the player hotspot screen so microphones can join using the system Wi-Fi scanner; update or hide the code with hotspot state.
-
-- Add a player-created local Wi-Fi hotspot with credentials, system hotspot settings, and Android-version-specific permissions.
-- Enable low latency by default with a 15 ms initial receive reserve and two-burst output buffer, with a stable-mode fallback; bind microphone UDP to Wi-Fi even without Internet access.
-
-- Discover players with Android NSD/mDNS alongside UDP broadcast and confirm them by unicast; show the player's manufacturer, model, and IP.
-- Give two microphones independent discovery ports and sessions for simultaneous connections and separate disconnects.
-- Reopen transport before retrying a failed connection, and reclaim expired microphone slots immediately on a new connection request.
-- Add regression coverage for NSD lifecycle, two microphones over real UDP, retries, and independent disconnects.
-- Support Thai, English, Simplified Chinese, Vietnamese, and Indonesian across controls, guidance, notifications, and connection messages; follow the phone language or choose an override on Home or in Android 13+ app settings.
-- Add five README translations with language links and generate releases from changes translated into all five languages.
+- Android: one player takes up to 8 microphone phones at once; each connects and stops on its own.
+- Android: finds players and the PC on the same Wi-Fi automatically and shows maker, model and IP; Connect by IP is the fallback.
+- Android: the player can create its own Wi-Fi hotspot and show a Wi-Fi QR code for microphone phones to scan.
+- Android: Low latency mode is on by default; turn it off in Sound settings if voices crackle or drop out.
+- Android: the player keeps microphones and the hotspot connected with the screen off or another app open; stop it from the notification.
+- Android: full-screen music page without reloading, and Lock touch against accidental taps.
+- Android: the Home screen has User manual, Version history and About KaraokeLink.
+- PC: new Windows host (installer or portable EXE) that plays Android and web microphones through the speaker you choose, with one combined microphone volume.
+- PC: starts Host automatically, remembers language and speaker, and can keep running in the system tray.
+- Web microphone: nothing to install; scan the QR code on the PC and tap Start microphone. Android Chrome pairs directly on the LAN; iPhone/Safari pairs through an end-to-end encrypted relay and needs internet for a few seconds. Audio always stays on your local network, and web and Android microphones share the 8 places.
+- The Android app, PC app and web microphone are available in Thai, English, Simplified Chinese, Vietnamese and Indonesian.
+- Every release has the APK, the Windows installer, the portable EXE and SHA256SUMS.txt under one shared version number.
 
 ### [zh-CN] 简体中文
 
-- PC：完整显示网页麦克风二维码，调整“关于和帮助”按钮样式与语言选择一致；再次启动时显示已运行的窗口（包括隐藏在托盘中的），不再重复打开程序。
-- 网页麦克风支持 iPhone/Safari：浏览器无法在局域网内直接连接电脑时，会通过公共中继 ntfy.sh 配对，并用二维码中的密钥端到端加密（AES-256-GCM，防重放和过期消息），不使用我们自己的数据库。仅在配对的几秒钟内需要联网，音频仍通过局域网直连；中继不可用时 Android 的局域网配对照常工作。
-- 每台播放器最多同时支持 8 个麦克风（Android，以及与网页麦克风共用名额的 PC），设置上限以免 Wi-Fi 拥堵造成延迟。在 APK、EXE 和网页麦克风中新增关于、用户手册和版本历史并显示版本号。网页麦克风迁移到 GitHub Pages，通过局域网直接与 PC 配对，无需中央数据库。
-- 新增五种语言的网页麦克风：扫描 PC 二维码后点击开始，无需安装应用；通过 HTTPS 配对，音频使用局域网 WebRTC 直连，与 Android 共用两个麦克风位置。重整 PC 面板，固定窗口大小，显示二维码、音量表和运行时间，并支持可选的最小化或关闭到托盘，以及显示和退出菜单。
-- 修复语言脚本与控制界面的全局名称冲突，解决 PC 页面和按钮无法初始化的问题。启动应用时使用已保存或默认扬声器自动启动主机一次，显示启动错误，并支持手动停止和重试；按真实 HTML 顺序共同加载全部脚本进行测试。
-- PC 新增可记忆的五种语言和麦克风扬声器选择，切换输出时保留主机网络；Android 在广播或 mDNS 无响应时通过受限的 Wi-Fi 单播搜索 PC，并在列表过期前重新验证已发现的主机。
-- 新增使用 Android 原图标的 Tauri 2 Windows PC 主机；两个平台构建与测试通过后，以相同版本号在一个 Release 中发布 APK、应用 EXE 和安装程序。
-- 增加不重新加载的网页全屏、视频全屏、新版 Android 返回手势处理，以及需长按解锁的触控锁。
-- 增加播放器前台服务，在熄屏或后台保留麦克风连接和热点，可通过通知或确认返回主页停止；网页后台播放仍取决于网站。
+- PC：网页麦克风二维码现在完整显示。
+- PC：“关于和帮助”按钮的样式与语言选择保持一致。
+- PC：再次打开程序时会把正在运行的窗口（包括隐藏在托盘中的）调到前面，不会再开第二个。
 
-- 在播放器热点页面显示本地生成的 Wi-Fi 二维码，麦克风可使用系统 Wi-Fi 扫码连接；二维码随热点状态更新或隐藏。
-
-- 增加播放器本地 Wi-Fi 热点，显示连接信息，提供系统热点设置入口，并按 Android 版本处理权限。
-- 默认启用低延迟模式，初始接收缓冲为 15 ms、输出缓冲为两个 burst，可切换回稳定模式；即使 Wi-Fi 没有互联网，也将麦克风 UDP 绑定到 Wi-Fi。
-
-- 使用 Android NSD/mDNS 和 UDP 广播搜索播放器，通过单播确认，并显示播放器的品牌、型号和 IP。
-- 为两台麦克风分配独立搜索端口和会话，支持同时连接及单独断开。
-- 连接失败后重试前重新开启网络传输，并在收到新连接请求时立即回收已超时的麦克风位置。
-- 增加 NSD 生命周期、真实 UDP 双麦克风连接、重试及独立断开的回归测试。
-- 控件、指南、通知和连接信息支持泰语、英语、简体中文、越南语和印度尼西亚语；可跟随手机语言，或在主页及 Android 13 以上的应用设置中选择语言。
-- 提供五种语言的 README 和切换链接，并根据五种语言的更新日志生成发布说明。
+- Android：一台播放器最多可同时连接 8 部麦克风手机，每部可单独连接和停止。
+- Android：在同一 Wi-Fi 中自动找到播放器和电脑，并显示品牌、型号和 IP；找不到时可用“通过 IP 连接”。
+- Android：播放器可以自己创建 Wi-Fi 热点，并显示 Wi-Fi 二维码供麦克风手机扫码连接。
+- Android：低延迟模式默认开启；如果人声有爆音或断续，可在“声音设置”中关闭。
+- Android：熄屏或切换到其他应用时，播放器仍保持麦克风和热点连接；可在通知中停止。
+- Android：音乐页面可全屏且不重新加载，并提供“锁定触控”防止误触。
+- Android：首页提供用户手册、版本历史和关于 KaraokeLink。
+- PC：新增 Windows 主机（安装程序或免安装 EXE），通过你选择的扬声器播放 Android 和网页麦克风的声音，并可调整麦克风总音量。
+- PC：自动启动主机，记住语言和扬声器，并可在系统托盘中继续运行。
+- 网页麦克风：无需安装，扫描电脑上的二维码并点“启动麦克风”。Android 上的 Chrome 在局域网内直接配对；iPhone/Safari 通过端到端加密的中继配对，需要联网几秒钟。音频始终留在本地网络中，网页麦克风与 Android 麦克风共用 8 个名额。
+- Android 应用、PC 程序和网页麦克风支持泰语、英语、简体中文、越南语和印度尼西亚语。
+- 每个版本都包含 APK、Windows 安装程序、免安装 EXE 和 SHA256SUMS.txt，并使用同一个版本号。
 
 ### [vi] Tiếng Việt
 
-- PC: hiển thị đầy đủ mã QR micro web, chỉnh nút Giới thiệu & trợ giúp cho đồng bộ với ô chọn ngôn ngữ, và khi mở lại sẽ hiện cửa sổ đang chạy (kể cả trong khay) thay vì mở thêm một bản.
-- Hỗ trợ micro web trên iPhone/Safari: khi trình duyệt không kết nối thẳng được PC trong LAN, nó ghép đôi qua relay công cộng ntfy.sh, mã hóa đầu cuối bằng khóa trong QR (AES-256-GCM, chống phát lại và tin nhắn cũ), không có cơ sở dữ liệu riêng. Chỉ cần Internet trong vài giây ghép đôi, âm thanh vẫn truyền thẳng qua LAN và ghép đôi LAN trên Android vẫn hoạt động nếu relay không truy cập được.
-- Hỗ trợ tối đa 8 micrô cùng lúc cho mỗi máy phát (Android và PC, dùng chung với micrô web), giới hạn để Wi-Fi không bị nghẽn gây trễ. Thêm Giới thiệu, Hướng dẫn sử dụng và lịch sử phiên bản kèm số phiên bản trong APK, EXE và micrô web. Chuyển micrô web sang GitHub Pages và ghép đôi trực tiếp với PC qua LAN, không cần cơ sở dữ liệu trung tâm.
-- Thêm micro web năm ngôn ngữ: quét QR trên PC rồi nhấn bắt đầu, không cần cài ứng dụng; ghép đôi HTTPS và truyền âm thanh WebRTC trực tiếp trong LAN, dùng chung hai vị trí micro với Android. Sắp xếp lại bảng PC, cố định kích thước cửa sổ, hiển thị QR, mức âm và thời gian chạy; tùy chọn thu nhỏ/đóng vào khay với menu Hiện và Thoát.
-- Sửa xung đột tên toàn cục giữa các script khiến giao diện PC và nút không khởi tạo. Tự bật máy chủ một lần khi mở ứng dụng bằng loa đã lưu hoặc mặc định, hiển thị lỗi và hỗ trợ dừng/thử lại thủ công; kiểm thử mọi script cùng nhau theo đúng thứ tự HTML.
-- Thêm lựa chọn năm ngôn ngữ và loa micro được ghi nhớ trên PC, đổi đầu ra mà giữ kết nối mạng máy chủ; Android tìm PC bằng unicast Wi-Fi có giới hạn khi broadcast/mDNS không phản hồi và xác minh lại trước khi danh sách hết hạn.
-- Thêm máy chủ Windows PC bằng Tauri 2 dùng biểu tượng Android; phát hành APK, EXE và bộ cài trong cùng Release với cùng phiên bản sau khi cả hai nền tảng dựng và kiểm thử thành công.
-- Thêm mở rộng trang web không tải lại, toàn màn hình video, xử lý Quay lại trên Android mới và khóa cảm ứng cần nhấn giữ để mở.
-- Thêm dịch vụ tiền cảnh giữ kết nối micro và điểm phát khi tắt màn hình/chạy nền; dừng từ thông báo hoặc xác nhận về trang chủ. Nhạc web chạy nền vẫn tùy trang.
+- PC: mã QR micro web nay hiển thị đầy đủ.
+- PC: nút Giới thiệu & trợ giúp nay đồng bộ với ô chọn ngôn ngữ.
+- PC: mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở thêm một bản.
 
-- Hiển thị mã QR Wi-Fi tạo cục bộ trên màn hình điểm phát để micro kết nối bằng trình quét Wi-Fi của hệ thống; cập nhật hoặc ẩn mã theo trạng thái điểm phát.
-
-- Thêm điểm phát Wi-Fi cục bộ từ máy phát nhạc với thông tin kết nối, lối tắt cài đặt hệ thống và quyền theo phiên bản Android.
-- Mặc định bật độ trễ thấp với bộ đệm nhận ban đầu 15 ms và đầu ra hai burst, có thể trở về chế độ ổn định; gắn UDP micro với Wi-Fi ngay cả khi mạng không có Internet.
-
-- Tìm máy phát nhạc bằng Android NSD/mDNS cùng UDP broadcast, xác nhận bằng unicast và hiển thị hãng, mẫu máy cùng IP.
-- Hai micro có cổng tìm kiếm và phiên riêng để kết nối đồng thời và ngắt từng máy độc lập.
-- Mở lại truyền tải mạng trước khi thử kết nối lại sau lỗi và thu hồi ngay vị trí micro đã hết thời gian khi có yêu cầu kết nối mới.
-- Thêm kiểm thử hồi quy cho vòng đời NSD, hai micro qua UDP thật, thử lại và ngắt kết nối độc lập.
-- Hỗ trợ tiếng Thái, Anh, Trung giản thể, Việt và Indonesia cho điều khiển, hướng dẫn, thông báo và kết nối; theo ngôn ngữ điện thoại hoặc chọn tại trang chủ hay cài đặt ứng dụng Android 13 trở lên.
-- Thêm README năm ngôn ngữ với liên kết chuyển ngôn ngữ và tạo ghi chú phát hành từ nhật ký đã dịch đủ năm ngôn ngữ.
+- Android: một máy phát nhận tối đa 8 điện thoại micro cùng lúc; mỗi máy kết nối và dừng riêng.
+- Android: tự tìm máy phát và PC trong cùng Wi-Fi, hiện hãng, mẫu máy và IP; nếu không thấy thì dùng Kết nối bằng IP.
+- Android: máy phát có thể tự tạo điểm phát Wi-Fi và hiện mã QR Wi-Fi để điện thoại micro quét.
+- Android: Chế độ độ trễ thấp bật sẵn; nếu tiếng bị rè hoặc ngắt quãng, hãy tắt trong Cài đặt âm thanh.
+- Android: máy phát giữ kết nối micro và điểm phát khi tắt màn hình hoặc mở ứng dụng khác; dừng từ thông báo.
+- Android: trang nhạc toàn màn hình mà không tải lại, và Khóa cảm ứng để tránh chạm nhầm.
+- Android: Trang chủ có Hướng dẫn sử dụng, Lịch sử phiên bản và Giới thiệu KaraokeLink.
+- PC: thêm ứng dụng Windows (bộ cài hoặc EXE chạy trực tiếp) phát tiếng micro Android và micro web qua loa bạn chọn, có âm lượng micro tổng.
+- PC: tự bật máy chủ, nhớ ngôn ngữ và loa đã chọn, có thể chạy tiếp trong khay hệ thống.
+- Micro web: không cần cài đặt; quét mã QR trên PC rồi nhấn Bật micro. Chrome trên Android ghép đôi trực tiếp trong mạng LAN; iPhone/Safari ghép đôi qua relay mã hóa đầu cuối và cần Internet vài giây. Âm thanh luôn ở trong mạng nội bộ, micro web và micro Android dùng chung 8 chỗ.
+- Ứng dụng Android, ứng dụng PC và micro web có tiếng Thái, Anh, Trung giản thể, Việt và Indonesia.
+- Mỗi bản phát hành có APK, bộ cài Windows, EXE chạy trực tiếp và SHA256SUMS.txt với cùng một số phiên bản.
 
 ### [id] Bahasa Indonesia
 
-- PC: tampilkan kode QR mikrofon web secara utuh, samakan gaya tombol Tentang & bantuan dengan pemilih bahasa, dan saat dibuka lagi tampilkan jendela yang sedang berjalan (termasuk yang tersembunyi di tray) alih-alih membuka salinan kedua.
-- Dukung mikrofon web di iPhone/Safari: jika browser tidak dapat menjangkau PC langsung di LAN, pemasangan dilakukan lewat relay publik ntfy.sh dengan enkripsi ujung ke ujung memakai kunci di QR (AES-256-GCM, perlindungan pemutaran ulang dan pesan usang) tanpa basis data milik kami. Internet hanya diperlukan beberapa detik saat pemasangan, audio tetap langsung melalui LAN, dan pemasangan LAN Android tetap berjalan jika relay tidak terjangkau.
-- Dukung hingga 8 mikrofon sekaligus per pemutar (Android, serta PC yang berbagi kuota dengan mikrofon web), dibatasi agar Wi-Fi tidak padat dan menambah jeda. Tambahkan Tentang, Panduan pengguna, dan riwayat versi beserta nomor versi di APK, EXE, dan mikrofon web. Pindahkan mikrofon web ke GitHub Pages dan pasangkan langsung dengan PC melalui LAN tanpa basis data pusat.
-- Tambahkan mikrofon web lima bahasa: pindai QR PC lalu mulai tanpa memasang aplikasi; pemasangan HTTPS dan audio WebRTC langsung di LAN berbagi dua slot dengan Android. Rapikan panel PC dengan ukuran jendela tetap, QR, meter dan waktu aktif; opsi perkecil/tutup ke tray dengan menu Tampilkan dan Keluar.
-- Perbaiki benturan nama global antar-script yang membuat dasbor PC dan tombol gagal dimulai. Mulai Host otomatis sekali saat aplikasi dibuka memakai speaker tersimpan atau default, tampilkan kesalahan, dan hormati Stop/coba lagi manual; uji semua script bersama sesuai urutan HTML asli.
-- Tambahkan pilihan lima bahasa dan speaker mikrofon yang diingat pada PC; ganti output sambil mempertahankan jaringan host. Android mencari PC lewat unicast Wi-Fi terbatas saat broadcast/mDNS tidak menjawab dan memeriksa ulang host sebelum daftar kedaluwarsa.
-- Tambahkan host Windows PC dengan Tauri 2 menggunakan ikon Android; terbitkan APK, EXE aplikasi, dan pemasang dalam satu Release dengan versi yang sama setelah build dan pengujian kedua platform berhasil.
-- Tambahkan perluasan halaman tanpa memuat ulang, layar penuh video, penanganan Kembali Android terbaru, dan kunci sentuhan yang memerlukan tekan lama untuk membuka.
-- Tambahkan layanan pemutar latar depan yang mempertahankan koneksi mikrofon dan hotspot saat layar mati/berada di latar belakang; hentikan lewat notifikasi atau konfirmasi Beranda. Pemutaran web di latar belakang tetap bergantung pada situs.
+- PC: kode QR mikrofon web kini tampil utuh.
+- PC: tombol Tentang & bantuan kini serasi dengan pemilih bahasa.
+- PC: membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan (termasuk yang tersembunyi di tray), bukan membuka salinan kedua.
 
-- Tampilkan kode QR Wi-Fi yang dibuat secara lokal pada layar hotspot agar mikrofon dapat bergabung lewat pemindai Wi-Fi sistem; perbarui atau sembunyikan kode sesuai status hotspot.
+- Android: satu pemutar menerima hingga 8 ponsel mikrofon sekaligus; masing-masing terhubung dan berhenti sendiri.
+- Android: menemukan pemutar dan PC di Wi-Fi yang sama secara otomatis serta menampilkan merek, model, dan IP; jika tidak ketemu, gunakan Hubungkan lewat IP.
+- Android: pemutar bisa membuat hotspot Wi-Fi sendiri dan menampilkan kode QR Wi-Fi untuk dipindai ponsel mikrofon.
+- Android: Mode latensi rendah aktif secara bawaan; matikan di Pengaturan suara jika suara pecah atau putus-putus.
+- Android: pemutar tetap menjaga koneksi mikrofon dan hotspot saat layar mati atau aplikasi lain dibuka; hentikan dari notifikasi.
+- Android: halaman musik layar penuh tanpa memuat ulang, dan Kunci sentuhan agar tidak tersentuh tanpa sengaja.
+- Android: layar Beranda memiliki Panduan pengguna, Riwayat versi, dan Tentang KaraokeLink.
+- PC: aplikasi Windows baru (pemasang atau EXE portabel) yang memutar mikrofon Android dan mikrofon web lewat speaker pilihan Anda, dengan satu volume gabungan mikrofon.
+- PC: Host berjalan otomatis, bahasa dan speaker diingat, dan aplikasi bisa tetap berjalan di system tray.
+- Mikrofon web: tanpa instalasi; pindai kode QR di PC lalu ketuk Mulai mikrofon. Chrome di Android dipasangkan langsung di LAN; iPhone/Safari dipasangkan lewat relay terenkripsi ujung ke ujung dan perlu internet beberapa detik. Audio selalu tetap di jaringan lokal, dan mikrofon web berbagi 8 tempat dengan mikrofon Android.
+- Aplikasi Android, aplikasi PC, dan mikrofon web tersedia dalam bahasa Thai, Inggris, Mandarin Sederhana, Vietnam, dan Indonesia.
+- Setiap rilis berisi APK, pemasang Windows, EXE portabel, dan SHA256SUMS.txt dengan satu nomor versi yang sama.
 
-- Tambahkan hotspot Wi-Fi lokal dari pemutar dengan informasi koneksi, pintasan pengaturan sistem, dan izin sesuai versi Android.
-- Aktifkan latensi rendah secara bawaan dengan buffer penerima awal 15 ms dan keluaran dua burst serta pilihan mode stabil; ikat UDP mikrofon ke Wi-Fi meskipun tanpa Internet.
-
-- Temukan pemutar dengan Android NSD/mDNS bersama siaran UDP, konfirmasi lewat unicast, serta tampilkan merek, model, dan IP.
-- Berikan port pencarian dan sesi terpisah untuk dua mikrofon agar dapat terhubung bersamaan dan diputus secara mandiri.
-- Buka kembali transport jaringan sebelum mencoba ulang koneksi yang gagal dan segera kosongkan slot mikrofon kedaluwarsa saat ada permintaan koneksi baru.
-- Tambahkan pengujian regresi untuk siklus NSD, dua mikrofon melalui UDP nyata, percobaan ulang, dan pemutusan terpisah.
-- Dukung bahasa Thai, Inggris, Mandarin Sederhana, Vietnam, dan Indonesia pada kontrol, panduan, notifikasi, dan pesan koneksi; ikuti bahasa ponsel atau pilih di beranda maupun pengaturan aplikasi Android 13 ke atas.
-- Tambahkan README dalam lima bahasa beserta tautan pilihan bahasa dan buat catatan rilis dari perubahan yang telah diterjemahkan ke kelima bahasa.
 ## [0.3.1]
 
 ### เก็บรายละเอียดหน้าตาและการใช้งาน

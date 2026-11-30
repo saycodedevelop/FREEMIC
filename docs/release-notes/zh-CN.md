@@ -1,4 +1,4 @@
-通过同一 Wi-Fi，将 Android 手机用作无线麦克风和卡拉 OK 播放器。
+把手机变成无线卡拉 OK 麦克风。用一部 Android 手机或一台 Windows 电脑播放音乐，最多 8 部手机通过同一 Wi-Fi 一起唱。
 
 ### 更新内容
 
@@ -6,16 +6,17 @@
 
 ### 下载和安装
 
-- 从下方附件下载 `KaraokeLink-{version}.apk`，支持 Android 9 及以上版本。
-- Windows x64：下载 `KaraokeLink-{version}-windows-x64-setup.exe` 安装 PC 主机，或在已安装 WebView2 时直接运行 `KaraokeLink-{version}-windows-x64.exe`。可在同一 Wi-Fi 上连接最多 8 台麦克风（Android 应用或浏览器）。
-- 在播放器和所有麦克风手机上安装同一个 APK。一台播放器最多支持 8 台麦克风同时使用。
-- 旧预览版的签名密钥不同，需要先卸载一次；之后可直接覆盖更新正式版。
+- **Android（播放器和每部麦克风手机）：**`KaraokeLink-{version}.apk`，需要 Android 9 或更高版本。所有手机安装同一个 APK。
+- **Windows x64 电脑（播放器）：**用 `KaraokeLink-{version}-windows-x64-setup.exe` 安装；如果电脑已安装 Microsoft Edge WebView2，也可以直接运行 `KaraokeLink-{version}-windows-x64.exe`。
+- **网页麦克风（iPhone 或 Android，仅配合电脑使用）：**无需安装，扫描电脑程序中显示的二维码即可。
+- 请把电脑和所有手机更新到同一版本。
+- 如果装过旧的预览版，需要先卸载一次（签名密钥不同），之后的版本可直接覆盖更新。
 
-### 验证
+### 须知
 
-发布流程检查 Android 构建和 Lint、播放器界面、麦克风前台服务、设备搜索及多麦克风连接，并运行 C++ sanitizer 测试和抖动/时钟漂移模拟。
-蓝牙音质、电池管理及多台设备同时发声仍需真机验证。
+- 一台播放器最多同时连接 8 个麦克风。在电脑上，Android 麦克风和网页麦克风共用这 8 个名额。
+- iPhone/Safari 通过端到端加密的中继与电脑配对，配对时需要联网几秒钟；音频本身仍留在本地网络中。
+- 所有设备必须连接同一个 Wi-Fi/路由器。访客 Wi-Fi 或 AP 隔离可能使设备互相无法连接。
+- 在电脑上，当 Windows 防火墙询问时，请允许 KaraokeLink 使用专用网络。
 
-发布前还会检查 Windows 构建、Rust 格式与 Clippy，以及协议和原生音频测试。
-
-使用 `SHA256SUMS.txt` 校验 APK 和两个 EXE 文件。
+可用 `SHA256SUMS.txt` 校验下载的文件（包括 APK 和两个 EXE 文件）。
