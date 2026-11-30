@@ -75,8 +75,9 @@ static void simulatedWifi(double clockPpm, int callbackFrames=48, bool fast=fals
     }
     std::cout<<"clock "<<clockPpm<<" ppm, callback="<<callbackFrames<<": underruns="<<buffer.underruns()<<", silent="<<silent<<", max queue="<<maxQueued<<" frames"<<std::endl;
     // The fast profile trades reserve for latency under adversarial Wi-Fi jitter.
-    // Permit at most 0.2% briefly concealed blocks; stable and clean fast runs must have none.
-    assert(buffer.underruns() <= (fast && stress ? 24u : 0u));
+    // Permit at most ~0.13% briefly concealed blocks (recurring bursts must back off the faster
+    // low-latency decay); stable and clean fast runs must have none.
+    assert(buffer.underruns() <= (fast && stress ? 16u : 0u));
     assert(silent==0);
     assert(maxQueued<Frames*16);
 }
@@ -95,10 +96,33 @@ static void fastStartupAndSwitching() {
     buffer.configureLowLatency(true); buffer.reserveForCallback(1920);
     assert(buffer.targetMs()>=45);
 }
+static void decayAfterJitter(bool fast) {
+    // One missing datagram raises the reserve by a block; a clean run lowers it again,
+    // after 400 good blocks (2 s) in the low-latency profile and 1000 (5 s) when stable.
+    PlayoutBuffer buffer; buffer.configureLowLatency(fast); buffer.reset(7); buffer.reserveForCallback(192);
+    const int base=fast ? 15 : 30, decay=fast ? 400 : 1000;
+    assert(buffer.targetMs()==base);
+    uint32_t sequence=0;
+    for (;sequence<uint32_t(base/5);++sequence) buffer.push(block(sequence));
+    const uint32_t lost=sequence+2;
+    int afterLoss=-1;
+    for (int i=0;i<(decay+200)*Frames;++i) {
+        if (i%Frames==0) { if (sequence!=lost) buffer.push(block(sequence)); ++sequence; }
+        assert(std::isfinite(buffer.read()));
+        if (afterLoss<0 && buffer.underruns()==1) { afterLoss=0; assert(buffer.targetMs()==base+5); }
+        else if (afterLoss>=0) {
+            ++afterLoss;
+            if (afterLoss==(decay-20)*Frames) assert(buffer.targetMs()==base+5);
+            if (afterLoss==(decay+20)*Frames) assert(buffer.targetMs()==base);
+        }
+    }
+    assert(afterLoss>(decay+20)*Frames);
+    assert(buffer.underruns()==1);
+}
 int main() {
-    reordered(); lossAndRestart(); fastStartupAndSwitching();
+    reordered(); lossAndRestart(); fastStartupAndSwitching(); decayAfterJitter(true); decayAfterJitter(false);
     simulatedWifi(0); simulatedWifi(-1500); simulatedWifi(1500); simulatedWifi(-1500,1920); simulatedWifi(1500,1920);
     simulatedWifi(0,192,true); simulatedWifi(-1500,192,true); simulatedWifi(1500,192,true); simulatedWifi(1500,1920,true);
     simulatedWifi(-1500,192,true,false); simulatedWifi(1500,192,true,false);
-    std::cout<<"Reordering, duplicate/session rejection, wraparound, loss concealment, restart and 60-second clock drift simulations passed\n";
+    std::cout<<"Reordering, duplicate/session rejection, wraparound, loss concealment, restart and 60-second clock drift simulations and jitter-reserve decay (2 s fast, 5 s stable) passed\n";
 }

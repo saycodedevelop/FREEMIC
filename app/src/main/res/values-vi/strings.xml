@@ -197,6 +197,7 @@
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_description">Biến điện thoại thành micrô karaoke không dây. Một điện thoại (hoặc PC Windows) phát nhạc ra loa và trộn tối đa %1$d micrô qua Wi-Fi nội bộ.</string>
     <string name="about_privacy">Quyền riêng tư: âm thanh micrô chỉ truyền trong Wi-Fi nội bộ. Không cần tài khoản, không qua máy chủ.</string>
+    <string name="about_developer">Phát triển bởi saycode development</string>
     <string name="about_project">Trang dự án (GitHub)</string>
     <string name="about_downloads">Tải xuống (APK và PC)</string>
     <string name="about_web_mic">Micrô web</string>

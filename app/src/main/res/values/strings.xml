@@ -197,6 +197,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Turn phones into wireless karaoke microphones. One phone (or a Windows PC) plays music to the speaker and mixes up to %1$d microphones over your local Wi-Fi.</string>
     <string name="about_privacy">Privacy: microphone audio stays on your local Wi-Fi. No account and no server are needed.</string>
+    <string name="about_developer">Developed by saycode development</string>
     <string name="about_project">Project page (GitHub)</string>
     <string name="about_downloads">Downloads (APK and PC)</string>
     <string name="about_web_mic">Web microphone</string>

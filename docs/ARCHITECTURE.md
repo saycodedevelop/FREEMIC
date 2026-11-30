@@ -107,7 +107,7 @@ queue. It reorders datagrams, rejects duplicates/foreign sessions, fades short l
 30-60 ms reserve (larger for large device callbacks), and uses bounded fractional resampling with a
 filtered PI fill controller to compensate clock drift. Long gaps re-prime; large backlogs are bounded
 and faded. No locks, heap allocation, JVM calls, or socket calls run in the audio callback.
-Current output buffering defaults to two hardware bursts in low latency mode; stable mode uses four, and input remains two. The initial playout reserve is 15 ms in low latency mode and 30 ms in stable mode, increasing for jitter and large callbacks. Bluetooth radio/driver latency
+Current output buffering defaults to two hardware bursts in low latency mode; stable mode uses four, and input remains two. The initial playout reserve is 15 ms in low latency mode and 30 ms in stable mode, increasing for jitter and large callbacks. After a clean run it shrinks by 5 ms every 2 s in low latency mode (backing off to 5 s when loss bursts recur within 30 s) and every 5 s in stable mode. The Windows host uses the same playout buffer with a dashboard low-latency switch (on by default). Bluetooth radio/driver latency
 and quality still depend on actual devices. Noise gate defaults to off to preserve quiet syllables.
 ## Player hotspot and Wi-Fi routing
 

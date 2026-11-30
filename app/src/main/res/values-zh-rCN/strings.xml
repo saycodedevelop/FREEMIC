@@ -197,6 +197,7 @@
     <string name="about_version">版本 %1$s</string>
     <string name="about_description">把手机变成无线卡拉 OK 麦克风。一台手机（或 Windows 电脑）向音箱播放音乐，并通过本地 Wi-Fi 混合最多 %1$d 个麦克风。</string>
     <string name="about_privacy">隐私：麦克风音频只在本地 Wi-Fi 内传输，无需账号，也不经过服务器。</string>
+    <string name="about_developer">开发者：saycode development</string>
     <string name="about_project">项目主页（GitHub）</string>
     <string name="about_downloads">下载（APK 和 PC）</string>
     <string name="about_web_mic">网页麦克风</string>

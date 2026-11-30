@@ -4,6 +4,7 @@
 
 ### [th] ไทย
 
+- PC: ไมค์หน่วงต่ำเปิดเป็นค่าเริ่มต้น ลดดีเลย์เสียงไมค์ออกลำโพง PC โดยเฉพาะเว็บไมค์ และกลับมาหน่วงต่ำเร็วขึ้นหลังเครือข่ายกระตุก ถ้าเสียงแตกให้ปิดในการตั้งค่า แต่ละไมค์แสดงบัฟเฟอร์โดยประมาณ
 - PC: แสดง QR เว็บไมค์ครบทั้งรูป
 - PC: ปรับปุ่ม เกี่ยวกับและวิธีใช้ ให้เข้าชุดกับตัวเลือกภาษา
 - PC: เปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมา (รวมถึงตอนซ่อนอยู่ใน tray) แทนการเปิดซ้อนอีกตัว
@@ -23,6 +24,7 @@
 
 ### [en] English
 
+- PC: Low-latency microphones is on by default, cutting the delay from microphone to PC speaker (especially for web microphones) and recovering faster after network hiccups; turn it off in settings if voices crackle. Each microphone shows its approximate buffer.
 - PC: the web microphone QR code is now shown in full.
 - PC: the About & help button now matches the language picker.
 - PC: opening the app again brings the running window to the front (even from the tray) instead of starting a second copy.
@@ -42,6 +44,7 @@
 
 ### [zh-CN] 简体中文
 
+- PC：麦克风低延迟模式默认开启，缩短麦克风到电脑扬声器的延迟（网页麦克风尤其明显），网络抖动后也能更快恢复低延迟；如有爆音可在设置中关闭。每个麦克风会显示大致的缓冲时长。
 - PC：网页麦克风二维码现在完整显示。
 - PC：“关于和帮助”按钮的样式与语言选择保持一致。
 - PC：再次打开程序时会把正在运行的窗口（包括隐藏在托盘中的）调到前面，不会再开第二个。
@@ -61,6 +64,7 @@
 
 ### [vi] Tiếng Việt
 
+- PC: Micro độ trễ thấp bật sẵn, giảm độ trễ từ micro tới loa PC (nhất là micro trình duyệt) và phục hồi nhanh hơn sau khi mạng chập chờn; tắt trong cài đặt nếu tiếng bị rè. Mỗi micro hiển thị bộ đệm ước tính.
 - PC: mã QR micro web nay hiển thị đầy đủ.
 - PC: nút Giới thiệu & trợ giúp nay đồng bộ với ô chọn ngôn ngữ.
 - PC: mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở thêm một bản.
@@ -80,6 +84,7 @@
 
 ### [id] Bahasa Indonesia
 
+- PC: Mikrofon latensi rendah aktif secara bawaan, memangkas jeda dari mikrofon ke speaker PC (terutama mikrofon web) dan pulih lebih cepat setelah jaringan tersendat; matikan di pengaturan jika suara pecah. Setiap mikrofon menampilkan perkiraan buffer.
 - PC: kode QR mikrofon web kini tampil utuh.
 - PC: tombol Tentang & bantuan kini serasi dengan pemilih bahasa.
 - PC: membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan (termasuk yang tersembunyi di tray), bukan membuka salinan kedua.

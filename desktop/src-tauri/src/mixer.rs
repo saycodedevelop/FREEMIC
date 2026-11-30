@@ -7,6 +7,9 @@ extern "C" {
     fn kl_desktop_free(p: *mut c_void);
     fn kl_desktop_peer(p: *mut c_void, slot: u32, id: u32);
     fn kl_desktop_gain(p: *mut c_void, gain: f32);
+    fn kl_desktop_low_latency(p: *mut c_void, enabled: bool);
+    fn kl_desktop_buffer_ms(p: *mut c_void, slot: u32) -> i32;
+    fn kl_desktop_callback_frames(p: *mut c_void) -> u32;
     fn kl_desktop_push(p: *mut c_void, slot: u32, bytes: *const u8, length: usize) -> bool;
     fn kl_desktop_render(p: *mut c_void, output: *mut f32, frames: usize, channels: usize);
 }
@@ -29,6 +32,22 @@ impl Mixer {
     }
     pub fn gain(&self, gain: f32) {
         unsafe { kl_desktop_gain(self.0.as_ptr(), gain) }
+    }
+    /// Low-latency playout (15 ms minimum reserve) or the stable profile (30 ms).
+    /// The audio callback applies it, so it is safe while a stream is running.
+    pub fn low_latency(&self, enabled: bool) {
+        unsafe { kl_desktop_low_latency(self.0.as_ptr(), enabled) }
+    }
+    /// Current playout reserve of a slot in milliseconds (0 when idle), as of the last callback.
+    pub fn buffer_ms(&self, slot: usize) -> u32 {
+        if slot >= MAX_MICS {
+            return 0;
+        }
+        unsafe { kl_desktop_buffer_ms(self.0.as_ptr(), slot as u32) }.max(0) as u32
+    }
+    /// Frames the output device asked for in its last callback (0 before the first one).
+    pub fn callback_frames(&self) -> u32 {
+        unsafe { kl_desktop_callback_frames(self.0.as_ptr()) }
     }
     // Only the network worker calls push.
     pub fn push(&self, slot: usize, bytes: &[u8]) -> bool {
@@ -115,7 +134,9 @@ mod tests {
         let m = Mixer::new().unwrap();
         m.peer(0, 1);
         m.peer(1, 2);
-        for seq in 0..12 {
+        // 8 blocks (40 ms) cover the three renders below without exceeding the low-latency
+        // backlog limit (target + 6 blocks), which would trim the queue by design.
+        for seq in 0..8 {
             assert!(m.push(0, &packet(1, seq)));
             assert!(m.push(1, &packet(2, seq)));
         }
@@ -149,6 +170,45 @@ mod tests {
         m.gain(0.125);
         m.render(&mut output, 2);
         assert!((output[959] - 0.25).abs() < 0.01);
+    }
+    #[test]
+    fn low_latency_toggle_changes_the_reported_slot_buffer() {
+        let m = Mixer::new().unwrap();
+        assert_eq!(m.callback_frames(), 0);
+        m.peer(0, 7);
+        let mut output = [0f32; 480];
+        m.render(&mut output, 2);
+        // Default: low latency, 240-frame callback -> 2 blocks + 1 spare = 15 ms.
+        assert_eq!(m.callback_frames(), 240);
+        assert_eq!(m.buffer_ms(0), 15);
+        assert_eq!(m.buffer_ms(1), 0);
+        assert_eq!(m.buffer_ms(MAX_MICS), 0);
+        m.low_latency(false);
+        m.render(&mut output, 2);
+        assert_eq!(m.buffer_ms(0), 30);
+        m.low_latency(true);
+        m.render(&mut output, 2);
+        assert_eq!(m.buffer_ms(0), 15);
+        let mut large = [0f32; 1920];
+        m.render(&mut large, 2);
+        assert_eq!(m.callback_frames(), 960);
+        assert!(m.buffer_ms(0) >= 25);
+        m.peer(0, 0);
+        m.render(&mut output, 2);
+        assert_eq!(m.buffer_ms(0), 0);
+    }
+    #[test]
+    fn stable_mode_still_plays_audio() {
+        let m = Mixer::new().unwrap();
+        m.low_latency(false);
+        m.peer(0, 5);
+        for seq in 0..12 {
+            assert!(m.push(0, &packet(5, seq)));
+        }
+        let mut output = [0f32; 480];
+        m.render(&mut output, 2);
+        assert!(output.iter().any(|x| *x > 0.1));
+        assert_eq!(m.buffer_ms(0), 30);
     }
     #[test]
     fn network_queue_is_bounded() {

@@ -21,6 +21,15 @@
   let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0;
   let media, context, processor, peer, channel, interval, abort, wake, identity, relay;
   let build = { version: 'dev', commit: '' }, changelog = null, changelogRequest = null;
+  // The per-packet path (200/s) does no DOM work: gain is cached and the meter is drawn at most
+  // once per animation frame, so main-thread layout cannot delay sending audio.
+  let gain = Number($('gain').value) / 100, levelPeak = 0, levelFrame = 0;
+  function drawLevel() { levelFrame = 0; $('level').value = muted ? 0 : Math.min(levelPeak, 1); levelPeak = 0; }
+  function showLevel(peak) {
+    levelPeak = Math.max(levelPeak, peak);
+    if (!levelFrame && window.requestAnimationFrame) levelFrame = requestAnimationFrame(drawLevel);
+  }
+  function clearLevel() { if (levelFrame) cancelAnimationFrame(levelFrame); levelFrame = 0; levelPeak = 0; $('level').value = 0; }
   const t = (name) => messages[language][name] || messages.en[name] || name;
   function render() {
     document.documentElement.lang = language; $('language').value = language;
@@ -70,12 +79,12 @@
     else if (oldIdentity?.created && oldIdentity.viaRelay) { KaraokeRelay.send(key, { type: 'bye', id: oldIdentity.id, secret: oldIdentity.secret }).catch(() => {}); }
     const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
     if (wake) { try { await wake.release(); } catch {} wake = null; }
-    status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; $('level').value = 0; render();
+    status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; clearLevel(); render();
   }
   function encode(samples) {
-    let peak = 0; const gain = Number($('gain').value) / 100;
+    let peak = 0;
     for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
-    $('level').value = muted ? 0 : Math.min(peak, 1);
+    showLevel(muted ? 0 : peak);
     const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
     if (!session || channel?.readyState !== 'open' || channel.bufferedAmount > 8192) return;
     const bytes = new ArrayBuffer(504), view = new DataView(bytes);
@@ -96,7 +105,10 @@
     abort = new AbortController(); identity = { id: crypto.randomUUID(), secret: token(), created: false };
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
-      try { context = new Audio({ sampleRate: 48000 }); } catch { context = new Audio(); }
+      // 'interactive' asks for the smallest safe audio buffers (the default on most browsers,
+      // explicit so none picks a larger 'balanced'/'playback' one).
+      try { context = new Audio({ sampleRate: 48000, latencyHint: 'interactive' }); }
+      catch { try { context = new Audio({ latencyHint: 'interactive' }); } catch { context = new Audio(); } }
       const resumed = context.resume();
       // Direct LAN first (Chrome on Android). If the browser cannot reach the host (Safari
       // blocks https->http LAN requests as mixed content), pair through the encrypted relay;
@@ -165,7 +177,7 @@
   }
   $('start').addEventListener('click', start); $('stop').addEventListener('click', () => stop());
   $('mute').addEventListener('click', () => { muted = !muted; render(); });
-  $('gain').addEventListener('input', (event) => { $('gain-value').textContent = event.target.value + '%'; });
+  $('gain').addEventListener('input', (event) => { gain = Number(event.target.value) / 100; $('gain-value').textContent = event.target.value + '%'; });
   $('language').addEventListener('change', (event) => { language = messages[event.target.value] ? event.target.value : 'en'; try { localStorage.setItem('karaokelink.webLanguage', language); } catch {} render(); });
   document.addEventListener('visibilitychange', awake); window.addEventListener('pagehide', () => stop());
   const prefixed = (version) => (/^\d/.test(version) ? 'v' : '') + version;

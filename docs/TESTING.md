@@ -91,7 +91,8 @@ WifiRoutingTest verifies microphone sockets use Wi-Fi without Internet rather th
 VPN transports, and leave Host listening sockets unbound. ControlPanelTest verifies the latency switch
 is remembered and does not restart the player. Native playout tests cover 15 ms startup, profile
 switching, large callbacks, and clean/stressed 60-second +/-1500 ppm clock simulations with sanitizers.
-The low-latency stress case permits at most 24 briefly concealed packets per 12,000 generated (0.2%);
+The low-latency stress case permits at most 16 briefly concealed packets per 12,000 generated (~0.13%;
+recurring bursts must back off the faster 2 s reserve decay);
 stable and clean low-latency cases require zero underruns. All simulated cases require no sustained silence.
 
 On real Samsung A56 (microphone) and vivo V29 (player), follow LATENCY.md. Record Android versions,

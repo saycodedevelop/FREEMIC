@@ -32,6 +32,36 @@ fn config(device: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
         .max_by_key(|c| c.channels())
         .map(|c| c.with_sample_rate(cpal::SampleRate(48000)))
 }
+/// About 5 ms at 48 kHz: one network block. Requested only when the device reports a
+/// buffer range that includes it; WASAPI shared mode rounds it up to the engine period.
+const OUTPUT_FRAMES: u32 = 240;
+fn fixed_buffer(range: &cpal::SupportedBufferSize) -> Option<u32> {
+    match *range {
+        cpal::SupportedBufferSize::Range { min, max } if min <= max => {
+            // Never ask for more than ~10 ms: a larger fixed size would add delay, not remove it.
+            Some(OUTPUT_FRAMES.clamp(min, max)).filter(|frames| *frames <= 2 * OUTPUT_FRAMES)
+        }
+        _ => None,
+    }
+}
+fn build(
+    device: &cpal::Device,
+    config: &cpal::StreamConfig,
+    mixer: Arc<Mixer>,
+    failure: Arc<Mutex<Option<String>>>,
+) -> Result<cpal::Stream, cpal::BuildStreamError> {
+    let channels = config.channels as usize;
+    device.build_output_stream(
+        config,
+        move |data: &mut [f32], _| {
+            mixer.render(data, channels);
+        },
+        move |error| {
+            *failure.lock().unwrap() = Some(format!("AUDIO_ERROR|{error}"));
+        },
+        None,
+    )
+}
 fn devices() -> Result<Vec<(String, String, cpal::Device)>, String> {
     let mut counts = HashMap::new();
     let mut result = Vec::new();
@@ -90,22 +120,22 @@ pub fn open(id: &str, mixer: Arc<Mixer>) -> Result<Output, String> {
             })?
     };
     let name = device.name().map_err(|e| format!("AUDIO_ERROR|{e}"))?;
-    let config = config(&device).ok_or_else(|| format!("OUTPUT_UNSUPPORTED|{name}"))?;
-    let channels = config.channels() as usize;
+    let supported = config(&device).ok_or_else(|| format!("OUTPUT_UNSUPPORTED|{name}"))?;
+    let mut config = supported.config();
     let failure = Arc::new(Mutex::new(None));
-    let stream_failure = failure.clone();
-    let stream = device
-        .build_output_stream(
-            &config.into(),
-            move |data: &mut [f32], _| {
-                mixer.render(data, channels);
-            },
-            move |error| {
-                *stream_failure.lock().unwrap() = Some(format!("AUDIO_ERROR|{error}"));
-            },
-            None,
-        )
-        .map_err(|e| format!("AUDIO_ERROR|{e}"))?;
+    // Prefer a small fixed buffer; some drivers reject it, so fall back to the device default.
+    let fixed = fixed_buffer(supported.buffer_size()).and_then(|frames| {
+        config.buffer_size = cpal::BufferSize::Fixed(frames);
+        build(&device, &config, mixer.clone(), failure.clone()).ok()
+    });
+    let stream = match fixed {
+        Some(stream) => stream,
+        None => {
+            config.buffer_size = cpal::BufferSize::Default;
+            build(&device, &config, mixer, failure.clone())
+                .map_err(|e| format!("AUDIO_ERROR|{e}"))?
+        }
+    };
     Ok(Output {
         stream,
         id: id.into(),
@@ -131,5 +161,33 @@ mod tests {
             keys(&["HDMI", "USB Speaker"])[1]
         );
         assert_eq!(keys(&["USB", "USB"]), vec!["0:USB", "1:USB"]);
+    }
+    #[test]
+    fn fixed_output_buffer_is_requested_only_when_the_range_allows_a_small_one() {
+        use cpal::SupportedBufferSize::{Range, Unknown};
+        // WASAPI software mixing reports 0..=u32::MAX.
+        assert_eq!(
+            fixed_buffer(&Range {
+                min: 0,
+                max: u32::MAX
+            }),
+            Some(240)
+        );
+        assert_eq!(fixed_buffer(&Range { min: 64, max: 128 }), Some(128));
+        assert_eq!(
+            fixed_buffer(&Range {
+                min: 288,
+                max: 4096
+            }),
+            Some(288)
+        );
+        assert_eq!(
+            fixed_buffer(&Range {
+                min: 1024,
+                max: 4096
+            }),
+            None
+        );
+        assert_eq!(fixed_buffer(&Unknown), None);
     }
 }

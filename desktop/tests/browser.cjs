@@ -67,13 +67,16 @@ const { chromium } = require('playwright-core');
         if (command === 'changelog') return changelogText;
         if (command === 'open_link') { window.openedLinks.push(args.key); return null; }
         if (command === 'list_outputs') return [{ id: 'usb', name: 'USB Audio Device with a long name', supported: true }];
-        if (command === 'host_status') return { running: true, addresses: ['192.168.1.20', '10.0.0.4'], output: 'USB Audio Device', outputId: '', microphones: ['192.168.1.21', 'Browser', '192.168.1.23', '192.168.1.24', 'Browser', '192.168.1.26', '192.168.1.27'], peers: [{ slot: 1, kind: 'android', address: '192.168.1.21', level: 0.4 }, { slot: 2, kind: 'browser', address: 'Web microphone', level: 0.7 }, ...[3, 4, 6, 7].map(slot => ({ slot, kind: 'android', address: '192.168.1.2' + slot, level: 0.2 })), { slot: 5, kind: 'browser', address: '', level: 0.5 }], packets: 2400, dropped: 0, uptimeMs: 62000, webState: 'ready', webUrl: 'https://example.test/#room=1', webQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/></svg>' };
+        if (command === 'set_low_latency') { window.lowLatencyCalls = [...(window.lowLatencyCalls || []), args.enabled]; return null; }
+        if (command === 'host_status') return { running: true, outputBufferMs: 10, addresses: ['192.168.1.20', '10.0.0.4'], output: 'USB Audio Device', outputId: '', microphones: ['192.168.1.21', 'Browser', '192.168.1.23', '192.168.1.24', 'Browser', '192.168.1.26', '192.168.1.27'], peers: [{ slot: 1, kind: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15 }, { slot: 2, kind: 'browser', address: 'Web microphone', level: 0.7, bufferMs: 45 }, ...[3, 4, 6, 7].map(slot => ({ slot, kind: 'android', address: '192.168.1.2' + slot, level: 0.2, bufferMs: 60 })), { slot: 5, kind: 'browser', address: '', level: 0.5, bufferMs: 15 }], packets: 2400, dropped: 0, uptimeMs: 62000, webState: 'ready', webUrl: 'https://example.test/#room=1', webQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/></svg>' };
       } } };
     }, changelogText);
     for (const size of [{ width: 1100, height: 720 }, { width: 900, height: 600 }]) {
       await page.setViewportSize(size); await page.goto(origin + '/desktop/');
       await page.waitForFunction(() => document.querySelectorAll('.mic-card').length === 8);
       assert.equal(await page.textContent('#count'), '7 / 8');
+      assert.equal(await page.textContent('.mic-card:nth-child(2) .mic-latency'), '≈45 ms');
+      assert.deepEqual(await page.evaluate(() => window.lowLatencyCalls), [true]);
       for (const language of ['th', 'en', 'zh-CN', 'vi', 'id']) {
         await page.selectOption('#language', language);
         const overflow = await page.evaluate(() => {
@@ -81,11 +84,17 @@ const { chromium } = require('playwright-core');
           for (const element of document.querySelectorAll('.panel, .app-header, .mic-card')) {
             if (element.scrollHeight > element.clientHeight + 2 || element.scrollWidth > element.clientWidth + 2) failures.push(element.className + ':' + element.scrollWidth + '/' + element.clientWidth + ',' + element.scrollHeight + '/' + element.clientHeight);
           }
-          for (const id of ['start', 'stop', 'output-device', 'refresh-outputs', 'gain', 'music-url', 'copy-web', 'web-qr', 'minimize-tray', 'help-open']) {
+          for (const id of ['start', 'stop', 'output-device', 'refresh-outputs', 'gain', 'music-url', 'copy-web', 'web-qr', 'minimize-tray', 'low-latency', 'help-open']) {
             const r = document.getElementById(id).getBoundingClientRect();
             if (r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight || r.height < 1) failures.push(id + ':outside');
           }
-          for (const element of document.querySelectorAll('.mic-meta')) { if (element.getBoundingClientRect().height < 10) failures.push('hidden microphone address'); } return failures;
+          for (const element of document.querySelectorAll('.mic-meta')) { if (element.getBoundingClientRect().height < 10) failures.push('hidden microphone address'); }
+          for (const element of document.querySelectorAll('.mic-latency, #output-buffer')) {
+            const r = element.getBoundingClientRect(), card = element.closest('.mic-card, .app-footer').getBoundingClientRect();
+            if (r.width < 10 || r.right > card.right + 1 || element.scrollWidth > element.clientWidth + 2) failures.push('hidden latency ' + element.textContent);
+          }
+          if (document.querySelectorAll('.mic-latency').length !== 7) failures.push('latency count');
+          return failures;
         });
         if (overflow.length) await page.screenshot({ path: path.join(root, '.desktop-tools/fail.png') });
         assert.deepEqual(overflow, [], size.width + 'x' + size.height + '/' + language);

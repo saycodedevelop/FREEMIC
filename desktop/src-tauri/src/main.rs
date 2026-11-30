@@ -16,6 +16,7 @@ struct AppState {
     runtime: Mutex<Option<host::Runtime>>,
     status: Arc<Mutex<host::Status>>,
     gain: Mutex<f32>,
+    low_latency: Mutex<bool>,
     tray: desktop_window::TrayState,
 }
 fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
@@ -78,9 +79,11 @@ async fn start_host(
     }
     *runtime = None;
     let gain = *state.gain.lock().unwrap();
+    let low_latency = *state.low_latency.lock().unwrap();
     *runtime = Some(host::start(
         state.status.clone(),
         gain,
+        low_latency,
         output_id.unwrap_or_default(),
     )?);
     Ok(())
@@ -128,6 +131,21 @@ fn set_gain(
     }
     Ok(())
 }
+/// Low-latency playout (default) or the stable 30 ms profile if audio crackles.
+/// Applied live; remembered for later Host starts and kept across output changes.
+#[tauri::command]
+fn set_low_latency(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    enabled: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    *state.low_latency.lock().unwrap() = enabled;
+    if let Some(runtime) = state.runtime.lock().unwrap().as_ref() {
+        runtime.mixer.low_latency(enabled);
+    }
+    Ok(())
+}
 #[tauri::command]
 async fn open_music(
     window: tauri::WebviewWindow,
@@ -161,6 +179,7 @@ fn main() {
         }))
         .manage(AppState {
             gain: Mutex::new(1.0),
+            low_latency: Mutex::new(true),
             ..AppState::default()
         })
         .setup(desktop_window::setup)
@@ -175,6 +194,7 @@ fn main() {
             start_host,
             stop_host,
             set_gain,
+            set_low_latency,
             open_music
         ])
         .on_window_event(|window, event| {

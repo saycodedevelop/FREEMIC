@@ -42,7 +42,10 @@ object AppInfo {
         val content = column(activity)
         content.addView(AppUi.label(activity, "KaraokeLink", 24f, bold = true))
         content.addView(AppUi.label(activity, activity.getString(R.string.about_version, version(activity)), 14f, AppUi.mint, true).apply {
-            tag = "about-version"; setPadding(0, dp(activity, 6), 0, dp(activity, 12))
+            tag = "about-version"; setPadding(0, dp(activity, 6), 0, dp(activity, 2))
+        })
+        content.addView(AppUi.label(activity, activity.getString(R.string.about_developer), 14f, AppUi.muted).apply {
+            tag = "about-developer"; setPadding(0, 0, 0, dp(activity, 12))
         })
         paragraph(activity, content, activity.getString(R.string.about_description, HostSessions.MAX_MICROPHONES))
         paragraph(activity, content, activity.getString(R.string.about_privacy), AppUi.muted)

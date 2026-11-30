@@ -9,6 +9,8 @@ Turn phones into wireless karaoke microphones for a party at home.
 One Android phone or a Windows PC plays the music through the speaker, and up to **8 phones** sing at once over the same Wi-Fi.
 No account and no server of our own: the microphone audio stays on your local network.
 
+Developed by **saycode development**
+
 **[Download the latest release](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Version history](CHANGELOG.md)
 
 | Use on | Download / open |
@@ -137,6 +139,8 @@ On each microphone phone, open Wi-Fi settings, tap the QR scanner, scan the code
 <summary><b>Low latency mode (Android player)</b></summary>
 
 **Low latency mode** is on by default (in the player's **Sound settings**). It starts the receive buffer at 15 ms instead of 30 ms and uses a 2-burst output buffer instead of 4. Buffers still grow automatically when the network is unsteady. These are buffer sizes, not the total delay from mouth to speaker.
+
+The PC app has the same option, **Low-latency microphones** in its settings (on by default); turn it off if voices crackle on the PC speaker.
 
 If voices crackle or drop out, turn it off. To compare delay, set **Added mic delay** to 0 and turn off echo/reverb on the microphone. More tips: [delay testing guide (Thai)](docs/LATENCY.md).
 

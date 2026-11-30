@@ -33,6 +33,8 @@ pub struct Status {
     pub peers: Vec<PeerInfo>,
     pub output: String,
     pub output_id: String,
+    /// Length of the output device's last audio callback in ms (0 until it runs).
+    pub output_buffer_ms: f32,
     pub addresses: Vec<String>,
     pub microphones: Vec<String>,
     pub packets: u64,
@@ -47,6 +49,8 @@ pub struct PeerInfo {
     pub kind: String,
     pub address: String,
     pub level: f32,
+    /// PC playout reserve for this microphone in ms.
+    pub buffer_ms: u32,
 }
 fn reserve_browser(sessions: &mut Sessions, nonce: &str, source: SocketAddr) -> Option<u32> {
     sessions
@@ -173,11 +177,17 @@ fn receive(
         Err(e) => Err(e.to_string()),
     }
 }
-pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result<Runtime, String> {
+pub fn start(
+    status: Arc<Mutex<Status>>,
+    gain: f32,
+    low_latency: bool,
+    output_id: String,
+) -> Result<Runtime, String> {
     *status.lock().unwrap() = Status::default();
     let stop = Arc::new(AtomicBool::new(false));
     let mixer = Arc::new(Mixer::new()?);
     mixer.gain(gain);
+    mixer.low_latency(low_latency);
     let worker_stop = stop.clone();
     let worker_mixer = mixer.clone();
     let (ready_tx, ready_rx) = mpsc::sync_channel(1);
@@ -366,9 +376,11 @@ pub fn start(status: Arc<Mutex<Status>>, gain: f32, output_id: String) -> Result
                                         peer.address.ip().to_string()
                                     },
                                     level: levels[slot],
+                                    buffer_ms: worker_mixer.buffer_ms(slot),
                                 })
                             })
                             .collect();
+                        s.output_buffer_ms = worker_mixer.callback_frames() as f32 / 48.0;
                         s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
                         s.dropped = dropped;

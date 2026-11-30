@@ -9,6 +9,8 @@ Ubah ponsel menjadi mikrofon karaoke nirkabel untuk bernyanyi di rumah atau saat
 Satu ponsel Android atau PC Windows memutar musik ke speaker, dan hingga **8 ponsel** bisa bernyanyi bersamaan lewat Wi-Fi yang sama.
 Tanpa akun dan tanpa server milik kami: suara mikrofon tetap di jaringan lokal Anda.
 
+Dikembangkan oleh **saycode development**
+
 **[Unduh rilis terbaru](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Riwayat versi](CHANGELOG.md)
 
 | Untuk | Unduh / buka |
@@ -137,6 +139,8 @@ Di setiap ponsel mikrofon, buka pengaturan Wi-Fi, ketuk pemindai QR, pindai kode
 <summary><b>Mode latensi rendah (pemutar Android)</b></summary>
 
 **Mode latensi rendah** aktif secara bawaan (di **Pengaturan suara** pemutar). Buffer penerima dimulai dari 15 ms, bukan 30 ms, dan buffer keluaran memakai 2 burst, bukan 4. Buffer tetap membesar otomatis saat jaringan tidak stabil. Angka ini adalah ukuran buffer, bukan total jeda dari mulut ke speaker.
+
+Aplikasi PC juga punya opsi **Mikrofon latensi rendah** di pengaturannya (aktif secara bawaan); matikan jika suara di speaker PC pecah.
 
 Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, setel **Tambahan jeda mikrofon** ke 0 dan matikan echo/reverb di mikrofon. Tips lain: [panduan uji jeda (bahasa Thai)](docs/LATENCY.md).
 

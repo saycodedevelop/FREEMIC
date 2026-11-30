@@ -17,6 +17,8 @@ let devices = [];
 let selectedOutput = saved('karaokelink.output', '');
 let notification = null;
 let trayEnabled = saved('karaokelink.tray', '1') !== '0';
+// Low-latency PC playout is the default; stable mode is the fallback if audio crackles.
+let lowLatency = saved('karaokelink.lowLatency', '1') !== '0';
 let lastQr = '';
 let maxMicrophones = 8;
 let appVersion = '';
@@ -69,7 +71,14 @@ function renderState() {
     const heading = document.createElement('div'); heading.className = 'mic-heading';
     const name = document.createElement('span'); name.textContent = t('micSlot', { number: slot }); heading.append(name);
     const kind = document.createElement('span'); kind.className = 'mic-kind'; kind.textContent = peer ? t(peer.kind === 'browser' ? 'webDevice' : 'androidDevice') : ''; heading.append(kind);
-    const meta = document.createElement('div'); meta.className = 'mic-meta'; meta.textContent = peer ? (peer.address || t('connected')) : t('waitingMic'); meta.title = meta.textContent;
+    const meta = document.createElement('div'); meta.className = 'mic-meta';
+    const where = document.createElement('span'); where.textContent = peer ? (peer.address || t('connected')) : t('waitingMic'); meta.append(where);
+    meta.title = where.textContent;
+    if (peer && peer.bufferMs > 0) {
+      const latency = document.createElement('span'); latency.className = 'mic-latency';
+      latency.textContent = t('micBuffer', { ms: peer.bufferMs }); meta.append(latency);
+      meta.title = `${where.textContent} · ${t('micBufferTitle', { ms: peer.bufferMs })}`;
+    }
     const level = document.createElement('progress'); level.max = 1; level.value = peer ? Math.max(0, Math.min(1, peer.level || 0)) : 0;
     card.append(heading); card.append(meta); card.append(level); $('microphones').append(card);
   }
@@ -87,6 +96,7 @@ function renderState() {
   $('web-error').title = $('web-error').textContent;
   const format = new Intl.NumberFormat(language);
   $('packets').textContent = t('packets', { packets: format.format(state.packets), dropped: format.format(state.dropped) });
+  $('output-buffer').textContent = running && state.outputBufferMs > 0 ? t('outputBuffer', { ms: format.format(Math.round(state.outputBufferMs * 10) / 10) }) : '';
   $('warning').textContent = state.warning ? translateError(language, state.warning) : '';
   buttons();
 }
@@ -97,6 +107,7 @@ function applyLanguage() {
   $('language').value = languageChoice;
   document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
   $('minimize-tray').checked = trayEnabled;
+  $('low-latency').checked = lowLatency;
   renderOutputs(); renderState(); renderMessage(); renderHelp();
 }
 function renderChangelog() {
@@ -193,6 +204,12 @@ async function syncTray() {
 $('minimize-tray').addEventListener('change', async (event) => {
   trayEnabled = event.target.checked; save('karaokelink.tray', trayEnabled ? '1' : '0'); await syncTray();
 });
+async function syncLatency() {
+  try { await invoke('set_low_latency', { enabled: lowLatency }); } catch (error) { showError(error); }
+}
+$('low-latency').addEventListener('change', async (event) => {
+  lowLatency = event.target.checked; save('karaokelink.lowLatency', lowLatency ? '1' : '0'); await syncLatency();
+});
 $('copy-web').addEventListener('click', async () => {
   if (!state.webUrl) return;
   try { await navigator.clipboard.writeText(state.webUrl); message('webCopied'); } catch (error) { showError(error); }
@@ -222,6 +239,7 @@ $('music-form').addEventListener('submit', async (event) => {
 async function poll() { await refresh(); setTimeout(poll, 700); }
 async function initialize() {
   await syncTray();
+  await syncLatency();
   try {
     const info = await invoke('desktop_info');
     appVersion = info?.version ? String(info.version) : '';

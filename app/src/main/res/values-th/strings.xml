@@ -197,6 +197,7 @@
     <string name="about_version">เวอร์ชัน %1$s</string>
     <string name="about_description">เปลี่ยนมือถือให้เป็นไมค์คาราโอเกะไร้สาย เครื่องหนึ่ง (หรือคอมพิวเตอร์ Windows) เปิดเพลงออกลำโพงและรวมเสียงไมค์ได้สูงสุด %1$d เครื่องผ่าน Wi-Fi วงเดียวกัน</string>
     <string name="about_privacy">ความเป็นส่วนตัว: เสียงไมค์ส่งกันภายใน Wi-Fi วงเดียวกันเท่านั้น ไม่ต้องมีบัญชีและไม่ผ่านเซิร์ฟเวอร์</string>
+    <string name="about_developer">พัฒนาโดย saycode development</string>
     <string name="about_project">หน้าโปรเจกต์ (GitHub)</string>
     <string name="about_downloads">ดาวน์โหลด (APK และ PC)</string>
     <string name="about_web_mic">เว็บไมค์</string>

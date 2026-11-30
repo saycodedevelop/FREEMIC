@@ -197,6 +197,7 @@
     <string name="about_version">Versi %1$s</string>
     <string name="about_description">Ubah ponsel menjadi mikrofon karaoke nirkabel. Satu ponsel (atau PC Windows) memutar musik ke speaker dan mencampur hingga %1$d mikrofon melalui Wi-Fi lokal.</string>
     <string name="about_privacy">Privasi: audio mikrofon hanya berada di Wi-Fi lokal Anda. Tanpa akun dan tanpa server.</string>
+    <string name="about_developer">Dikembangkan oleh saycode development</string>
     <string name="about_project">Halaman proyek (GitHub)</string>
     <string name="about_downloads">Unduhan (APK dan PC)</string>
     <string name="about_web_mic">Mikrofon web</string>

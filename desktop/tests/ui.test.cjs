@@ -23,13 +23,13 @@ test('all five locales cover rendered labels and preserve interpolation paramete
   assert.equal(i18n.resolveLanguage('system', 'fr-FR'), 'en');
 });
 
-function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, startError = null) {
+function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, startError = null, extraSaved = {}) {
   const elements = new Map();
   const calls = [];
   const timers = [];
   const copied = [];
   const events = {};
-  const saved = new Map([['karaokelink.language', savedLanguage], ['karaokelink.output', savedOutput]]);
+  const saved = new Map([['karaokelink.language', savedLanguage], ['karaokelink.output', savedOutput], ...Object.entries(extraSaved)]);
   const element = () => ({ textContent: '', disabled: false, value: '', children: [], events: {}, dataset: {},
     classList: { toggle() {}, add() {} }, replaceChildren() { this.children = []; }, append(value) { this.children.push(value); },
     addEventListener(event, callback) { this.events[event] = callback; } });
@@ -161,6 +161,35 @@ test('tray setting preserves the running host and there is no separate minimize 
   assert.ok(!html.includes('tray-now'));
   assert.ok(Object.values(i18n.messages).every((values) => !('minimizeNow' in values)));
   assert.ok(!app.calls.slice(before).some((call) => call.command === 'stop_host'));
+});
+
+test('low-latency setting defaults on, applies live without restarting Host and is remembered', async () => {
+  const app = boot(); await tick();
+  assert.deepEqual(app.calls.filter((call) => call.command === 'set_low_latency').map((call) => call.args.enabled), [true]);
+  assert.equal(app.node('low-latency').checked, true);
+  const before = app.calls.length;
+  await app.node('low-latency').events.change({ target: { checked: false } });
+  assert.equal(app.saved.get('karaokelink.lowLatency'), '0');
+  assert.deepEqual(app.calls.slice(before).map((call) => call.command), ['set_low_latency']);
+  assert.equal(app.calls.at(-1).args.enabled, false);
+  const again = boot('th', '', false, null, { 'karaokelink.lowLatency': '0' }); await tick();
+  const order = again.calls.map((call) => call.command);
+  assert.ok(order.indexOf('set_low_latency') < order.indexOf('start_host'));
+  assert.equal(again.calls.find((call) => call.command === 'set_low_latency').args.enabled, false);
+  assert.equal(again.node('low-latency').checked, false);
+});
+
+test('each microphone shows its PC buffer and the footer shows the speaker buffer', async () => {
+  const app = boot('en');
+  app.state.outputBufferMs = 10;
+  app.state.peers = [{ slot: 1, kind: 'browser', address: '', level: 0.2, bufferMs: 45 }, { slot: 2, kind: 'android', address: '192.168.1.22', level: 0.3, bufferMs: 0 }];
+  await tick();
+  const [first, second] = app.node('microphones').children;
+  assert.equal(first.children[1].children[1].textContent, '≈45 ms');
+  assert.equal(first.children[1].title, `${i18n.messages.en.connected} · PC buffer ≈45 ms`);
+  assert.equal(second.children[1].children.length, 1);
+  assert.equal(app.node('output-buffer').textContent, 'Speaker buffer ≈10 ms');
+  for (const values of Object.values(i18n.messages)) assert.ok(values.lowLatency && values.lowLatencyHelp && values.micBuffer.includes('{ms}'));
 });
 
 test('QR invite, web microphone type, meters and uptime render without hiding the Android mic', async () => {

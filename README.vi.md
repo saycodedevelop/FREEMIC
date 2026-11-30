@@ -9,6 +9,8 @@ Biến điện thoại thành micro karaoke không dây cho những buổi hát 
 Một điện thoại Android hoặc một PC Windows phát nhạc ra loa, và tối đa **8 điện thoại** cùng hát qua chung một Wi-Fi.
 Không cần tài khoản, không có máy chủ riêng của chúng tôi: tiếng micro chỉ ở trong mạng nội bộ của bạn.
 
+Phát triển bởi **saycode development**
+
 **[Tải bản mới nhất](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Lịch sử phiên bản](CHANGELOG.md)
 
 | Dùng trên | Tải về / mở |
@@ -137,6 +139,8 @@ Trên từng điện thoại micro, mở cài đặt Wi-Fi, nhấn nút quét QR
 <summary><b>Chế độ độ trễ thấp (máy phát Android)</b></summary>
 
 **Chế độ độ trễ thấp** bật sẵn (trong **Cài đặt âm thanh** của máy phát). Bộ đệm nhận bắt đầu ở 15 ms thay vì 30 ms và bộ đệm đầu ra dùng 2 burst thay vì 4. Bộ đệm vẫn tự tăng khi mạng không ổn định. Đây là kích thước bộ đệm, không phải tổng độ trễ từ miệng tới loa.
+
+Ứng dụng PC cũng có tùy chọn **Micro độ trễ thấp** trong phần cài đặt (bật sẵn); hãy tắt nếu tiếng trên loa PC bị rè.
 
 Nếu tiếng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Khi so sánh độ trễ, đặt **Thêm độ trễ micrô** về 0 và tắt vọng/vang trên micro. Mẹo khác: [hướng dẫn kiểm tra độ trễ (tiếng Thái)](docs/LATENCY.md).
 

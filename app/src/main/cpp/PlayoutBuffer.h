@@ -7,11 +7,17 @@ namespace kl {
  */
 class PlayoutBuffer {
     static constexpr int Slots = 64;
+    static constexpr int StableDecayBlocks = 1000, LowLatencyDecayBlocks = 400;
     struct Slot { Block block{}; bool valid = false; };
     std::array<Slot, Slots> slots{};
     Block playing{}, lastGood{};
     uint32_t session = 0, nextSequence = 0;
     int count = 0, offset = Frames, target = 6, minimum = 6, losses = 0, stable = 0;
+    // Low-latency reserve decay starts at 400 blocks (2 s). A new loss burst within 30 s of the
+    // previous one doubles it (up to the stable 1000), so recurring jitter is not probed
+    // more often than in the stable profile; 30 quiet seconds restore the fast decay.
+    static constexpr int LossBurstBlocks = 400, QuietBlocks = 6000;
+    int decayBlocks = LowLatencyDecayBlocks, sinceLoss = QuietBlocks;
     uint32_t missing = 0;
     bool based = false, primed = false, interpolating = false;
     float a = 0, b = 0, fraction = 0, speed = 1, output = 0;
@@ -29,9 +35,18 @@ class PlayoutBuffer {
                 lastGood = playing;
                 if (losses) transition();
                 losses = 0;
-                if (++stable >= 1000) { target = std::max(minimum, target - 1); stable = 0; }
+                // Shrink the reserve again after a clean run: from 2 s in the low-latency profile so
+                // one burst of browser/Wi-Fi jitter does not keep extra delay for long, 5 s when stable.
+                sinceLoss = std::min(sinceLoss + 1, QuietBlocks);
+                if (++stable >= (lowLatency ? decayBlocks : StableDecayBlocks)) {
+                    target = std::max(minimum, target - 1); stable = 0;
+                }
             } else {
                 ++missing; ++losses; stable = 0; target = std::min(std::max(12, minimum), target + 1);
+                if (sinceLoss >= LossBurstBlocks)
+                    decayBlocks = sinceLoss < QuietBlocks ? std::min(decayBlocks * 2, StableDecayBlocks)
+                                                          : LowLatencyDecayBlocks;
+                sinceLoss = 0;
                 transition();
                 const float attenuation = std::pow(0.65f, float(losses));
                 for (int i = 0; i < Frames; ++i) playing.samples[i] = lastGood.samples[i] * attenuation;
@@ -55,6 +70,7 @@ public:
     void reset(uint32_t id) {
         clearPackets(); session = id; based = primed = interpolating = false;
         offset = Frames; target = minimum = lowLatency ? 3 : 6; losses = stable = 0; missing = 0;
+        decayBlocks = LowLatencyDecayBlocks; sinceLoss = QuietBlocks;
         a = b = fraction = output = previousSource = blendFrom = 0; speed = 1; fillError = clockEstimate = 0; blend = 0;
         lastGood.samples.fill(0);
     }
