@@ -26,6 +26,8 @@ open class MusicCaptureService : Service() {
         /** Starts capturing; [ended] runs on the main thread if the system stops the projection. */
         fun start(ended: () -> Unit): Boolean
         fun stop()
+        /** RMS (0..1) of the latest ~100 ms of captured audio; drives [SpeakerSilencer]. */
+        fun level(): Float = 0f
     }
     /** MediaProjection consent returned to the Activity; each grant is used once. */
     class Grant(val resultCode: Int, val data: Intent)
@@ -34,6 +36,8 @@ open class MusicCaptureService : Service() {
         const val STOP = "com.karaokelink.STOP_MUSIC"
         const val CHANNEL = "live-music"
         const val NOTIFICATION = 43
+        /** How often the speaker silencer reads the capture level. */
+        const val SPEAKER_TICK_MS = 100L
         var running = false
             private set
         /** Main thread: set by the Activity right before connecting, consumed by the next start. */
@@ -51,7 +55,17 @@ open class MusicCaptureService : Service() {
     private var lease: Job? = null
     private var cpu: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
+    private lateinit var speaker: SpeakerSilencer
+    private lateinit var speakerStore: SpeakerSilencer.Store
+    private var speakerTicker: Job? = null
+    private var live = false
+    // Held strongly: SharedPreferences keeps listeners in a weak map.
+    private val settingListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == SpeakerPreferences.ENABLED) speaker.settingChanged(SystemClock.elapsedRealtime())
+    }
     protected open fun createRepository(): SessionRepository = SessionRuntime.get(this)
+    protected open fun createVolume(): SpeakerSilencer.Volume = AndroidVolume(this)
+    protected open fun createSpeakerStore(): SpeakerSilencer.Store = SpeakerPreferences(this)
     @RequiresApi(29)
     protected open fun createCapture(grant: Grant): Capture? = PlaybackCapture.open(this, grant.resultCode, grant.data)
 
@@ -61,6 +75,12 @@ open class MusicCaptureService : Service() {
     override fun onCreate() {
         super.onCreate()
         repository = createRepository()
+        val volume = createVolume()
+        speakerStore = createSpeakerStore()
+        // A previous music session that did not end cleanly (process killed) left the volume at 0.
+        SpeakerSilencer.restoreAfterCrash(volume, speakerStore)
+        speaker = SpeakerSilencer(volume, speakerStore) { repository.reportSpeaker(it) }
+        (speakerStore as? SpeakerPreferences)?.preferences?.registerOnSharedPreferenceChangeListener(settingListener)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.music_notification_channel), NotificationManager.IMPORTANCE_LOW).apply {
                 description = getString(R.string.music_notification_description)
@@ -102,7 +122,8 @@ open class MusicCaptureService : Service() {
             updates = scope.launch {
                 var previous = ""
                 repository.state.collect { state ->
-                    if (state.mode != Mode.MIC || !repository.continuesInBackground) { stopSelf(); return@collect }
+                    if (state.mode != Mode.MIC || !repository.continuesInBackground) { setLive(false); stopSelf(); return@collect }
+                    setLive(state.peers > 0)
                     val message = if (state.peers > 0) getString(if (state.micMuted) R.string.music_notification_muted else R.string.music_notification_streaming)
                         else com.karaokelink.presentation.SessionPresenter.describe(this@MusicCaptureService, state, true).detail
                     if (message != previous) {
@@ -119,7 +140,22 @@ open class MusicCaptureService : Service() {
         // Never resume capturing automatically after a process kill: consent is per session.
         return START_NOT_STICKY
     }
+    /** Live: the silencer may mute this phone; not live: it restores the volume at once. */
+    private fun setLive(value: Boolean) {
+        if (live == value) return
+        live = value
+        speakerTicker?.cancel(); speakerTicker = null
+        if (!value) { speaker.stop(); return }
+        speaker.start(SystemClock.elapsedRealtime())
+        speakerTicker = scope.launch {
+            while (isActive) {
+                delay(SPEAKER_TICK_MS)
+                speaker.sample(capture?.level() ?: 0f, SystemClock.elapsedRealtime())
+            }
+        }
+    }
     private fun onCaptureEnded(issue: CaptureIssue) {
+        setLive(false)
         capture?.stop(); capture = null
         running = false
         scope.launch { repository.captureEnded(issue); stopSelf() }
@@ -146,6 +182,9 @@ open class MusicCaptureService : Service() {
     override fun onDestroy() {
         running = false
         updates?.cancel(); lease?.cancel()
+        setLive(false)
+        speaker.stop()
+        (speakerStore as? SpeakerPreferences)?.preferences?.unregisterOnSharedPreferenceChangeListener(settingListener)
         capture?.stop(); capture = null
         val state = repository.state.value
         // Only end the session this service fed (a switch to the microphone keeps its own).

@@ -97,8 +97,8 @@ Máy gửi **Nhạc/nhạc cụ** gửi âm thanh mà các ứng dụng khác tr
 
 - Android hỏi quyền chia sẻ hoặc ghi màn hình **mỗi lần kết nối**. Chạm **Bắt đầu ngay**. Ứng dụng chỉ dùng âm thanh và không bao giờ ghi màn hình.
 - Một số ứng dụng (thường là ứng dụng phát trực tuyến hoặc có DRM) chặn thu âm thanh nên kênh sẽ im lặng. Ứng dụng sẽ cảnh báo khi một lúc lâu không có âm thanh; hãy thử ứng dụng khác.
-- Âm thanh cuộc gọi không bao giờ được thu, và loa của máy gửi vẫn phát, nên hãy giảm âm lượng máy nếu cần.
-- Nhạc được gửi dạng **mono** trong phiên bản này.
+- Âm thanh cuộc gọi không bao giờ được thu. **Tắt tiếng máy này khi gửi** (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 khi gửi; trên máy tắt tiếng cả âm thanh được thu, ứng dụng trả lại âm lượng và gợi ý dùng tai nghe.
+- Nhạc được gửi dạng **stereo** (dùng Wi-Fi khoảng gấp đôi micrô); máy chính 0.5.0 nhận mono.
 - Máy chính phải chạy KaraokeLink 0.5 trở lên. Với máy chính 0.4, ứng dụng sẽ nhắc cập nhật máy chính sau khi kết nối hết thời gian chờ.
 - Android 9 không gửi nhạc được (nút bị tắt kèm giải thích) nhưng vẫn làm máy chính hoặc máy gửi micrô được.
 - Dừng chia sẻ từ thông báo hệ thống sẽ dừng gửi nhạc. Chọn lại máy chính để tiếp tục.
@@ -188,7 +188,7 @@ Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để 
 - Hát trực tiếp nên dùng loa có dây hoặc USB. **Bluetooth có độ trễ** tùy thiết bị và không thể loại bỏ; **Thêm độ trễ micrô** chỉ có thể thêm độ trễ.
 - Máy chính giảm ảnh hưởng của mạng chập chờn (sắp xếp lại gói, bộ đệm thích ứng, che lỗi ngắn, bù lệch đồng hồ), nhưng Wi-Fi đông vẫn có thể gây ngắt tiếng.
 - Giá trị RTT và hàng đợi trong cài đặt nâng cao là thông tin mạng, không phải độ trễ từ miệng tới loa.
-- Mọi kênh đều là mono 48 kHz, kể cả Nhạc/nhạc cụ.
+- Micrô là mono 48 kHz; Nhạc/nhạc cụ là stereo 48 kHz (mono khi gửi đến máy chính 0.5.0).
 - **Âm thanh từ máy gửi Android không được mã hóa** trong LAN (UDP thường); hãy dùng mạng đáng tin cậy. Âm thanh micro web được WebRTC (DTLS) mã hóa.
 - Wi-Fi khách, cách ly AP/client và VPN có thể khiến không tìm thấy thiết bị hoặc không có tiếng.
 

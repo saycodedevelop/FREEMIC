@@ -14,6 +14,24 @@ enum class CaptureIssue {
     /** Playback capture could not be opened on this phone. */
     FAILED
 }
+/**
+ * Music sender: whether this phone's own speaker is kept quiet while its playback is captured
+ * (setting "Silence this phone while sending"; see service/SpeakerSilencer).
+ */
+enum class SpeakerSilence {
+    /** Not managing the volume (setting off, not live, or the phone was already silent). */
+    OFF,
+    /** Live and waiting for audible music, or checking that capture survives volume 0. */
+    CHECKING,
+    /** Media volume is 0 and the captured music is still audible. */
+    SILENCED,
+    /** This phone captures after the volume: muting would silence the stream, so it was restored. */
+    CAPTURE_MUTED,
+    /** The phone refused the volume change (fixed volume, Do Not Disturb policy). */
+    UNAVAILABLE,
+    /** The user changed the volume during the session; KaraokeLink no longer touches it. */
+    MANUAL
+}
 /** One connected sender on this main device's mixer (host role only). */
 data class Channel(
     /** Session id; the key for [SessionRepository.setChannelGain] / [SessionRepository.setChannelMuted]. */
@@ -28,7 +46,9 @@ data class Channel(
     /** Channel fader 0..2, default 1. Reset for every new session. */
     val gain: Float = 1f,
     /** Channel mute, default off; the sender stays connected. */
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    /** Music channel that negotiated stereo (L/R kept on the main device's output). */
+    val stereo: Boolean = false
 )
 data class SessionState(
     val mode: Mode = Mode.HOME,
@@ -47,7 +67,11 @@ data class SessionState(
     /** Sender role: what the current or last connection sends. */
     val kind: ChannelKind = ChannelKind.MIC,
     /** Sender role: set when music capture ended on its own; cleared by the next connect. */
-    val captureIssue: CaptureIssue? = null
+    val captureIssue: CaptureIssue? = null,
+    /** Sender role: the live music session sends stereo (the main device accepted STEREO). */
+    val stereo: Boolean = false,
+    /** Music sender: this phone's own speaker while sending. */
+    val speaker: SpeakerSilence = SpeakerSilence.OFF
 )
 data class MicEffects(
     val gain: Float = 1f, val gate: Float = 0f,
@@ -70,6 +94,8 @@ interface SessionRepository {
     fun setChannelGain(id: Int, gain: Float) {}
     /** Host role: mute the channel with session [id] without disconnecting it. */
     fun setChannelMuted(id: Int, muted: Boolean) {}
+    /** Music sender: the speaker silencer's state, shown on the live screen. */
+    fun reportSpeaker(value: SpeakerSilence) {}
     /** Music sender: playback capture ended without the user stopping it; ends the session. */
     suspend fun captureEnded(issue: CaptureIssue) { pause() }
     fun hostMix(gain: Float, delayMs: Int)

@@ -18,12 +18,14 @@ using namespace kl;
 static_assert(std::atomic<float>::is_always_lock_free, "audio controls must be lock free");
 
 // Microphone mixer slots. Keep equal to HostSessions.MAX_MICROPHONES (Kotlin).
-// ~125 KB per slot (inbound queue + playout buffer), heap-allocated with the Engine.
+// ~125 KB per slot (inbound queue + playout buffer), heap-allocated with the Engine; stereo
+// music sessions use the same blocks (PCM16, see AudioCore.h), so the size is unchanged.
 static constexpr size_t MaxPeers = 8;
 
 class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
     struct Peer {
         std::atomic<uint32_t> id{0}, ip{0};
+        std::atomic<int> channels{1}; // 2 for a stereo music session; stored before `id`
         Queue<64> queue;
         PlayoutBuffer playout;
         ChannelControl control; // Per-channel fader/mute, reset when the slot gets a new session.
@@ -40,6 +42,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     std::atomic<int> underruns{0}, queuedMs{0}, delayMs{0};
     bool mic=false;
     bool external=false; // Sender fed by pushExternal (music capture) instead of an Oboe input.
+    bool stereo=false; // Music sender whose host accepted STEREO: 984-byte L/R packets.
+    int outputChannels=2; // Host: channel count of the opened output stream (set before start).
     std::atomic<bool> fast{true};
     std::atomic<bool> muted{false}; // Mic only: written by JNI, read by the audio callback.
     MuteRamp muteRamp;
@@ -50,16 +54,19 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     Dsp dsp;
     Block capture{};
     int captureOffset=0;
-    std::array<float, Rate/2+1> delayLine{};
+    std::array<float, Rate/2+1> delayLeft{}, delayRight{};
     size_t delayPos=0;
     float smoothHostGain=1;
 
     bool openAudio(int deviceId) {
         oboe::AudioStreamBuilder builder;
+        // The host renders a stereo bus; the microphone stays mono. Oboe converts the channel
+        // count when a route cannot (mono Bluetooth SCO, mono speakers); the callback follows
+        // whatever count the stream finally reports.
         builder.setDirection(mic ? oboe::Direction::Input : oboe::Direction::Output)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
             ->setSharingMode(oboe::SharingMode::Exclusive)
-            ->setSampleRate(Rate)->setChannelCount(1)->setFormat(oboe::AudioFormat::Float)
+            ->setSampleRate(Rate)->setChannelCount(mic ? 1 : 2)->setFormat(oboe::AudioFormat::Float)
             ->setFormatConversionAllowed(true)->setChannelConversionAllowed(true)
             ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
             ->setDataCallback(this)->setErrorCallback(this);
@@ -71,7 +78,13 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
             builder.setSharingMode(oboe::SharingMode::Shared);
             result=builder.openStream(stream);
         }
+        if (result != oboe::Result::OK && !mic) {
+            // Last resort for outputs that refuse stereo entirely: the 0.5.0 mono stream.
+            builder.setChannelCount(1);
+            result=builder.openStream(stream);
+        }
         if (result != oboe::Result::OK || !stream || stream->getSampleRate()!=Rate) return false;
+        outputChannels=std::max(1, stream->getChannelCount());
         stream->setBufferSizeInFrames(stream->getFramesPerBurst()*((mic || fast.load()) ? 2 : 4));
         return stream->requestStart()==oboe::Result::OK;
     }
@@ -83,8 +96,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                 Block b;
                 int budget=8;
                 while (budget-- && captured.pop(b)) {
-                    encode(b, bytes.data());
-                    sendto(socketFd, bytes.data(), PacketBytes, MSG_DONTWAIT,
+                    const int length=encode(b, bytes.data()); // 504 mono, 984 stereo
+                    sendto(socketFd, bytes.data(), length, MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&destination), sizeof(destination));
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -102,7 +115,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                     for (auto& peer:peers) {
                         auto id=peer.id.load(std::memory_order_acquire);
                         if (!id || id!=block.session || peer.ip.load()!=from.sin_addr.s_addr) continue;
-                        peer.queue.push(block); // Reorder and conceal on the audio consumer.
+                        // Stereo packets only from sessions that negotiated STEREO, mono otherwise.
+                        if (block.channels==peer.channels.load(std::memory_order_relaxed))
+                            peer.queue.push(block); // Reorder and conceal on the audio consumer.
                         break;
                     }
                 }
@@ -111,7 +126,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     }
     void preparePeer(Peer& p) {
         const auto id=p.id.load(std::memory_order_acquire);
-        if (p.playingId!=id) { p.playingId=id; p.playout.reset(id); p.control.snap(); }
+        if (p.playingId!=id) {
+            p.playingId=id; p.playout.reset(id,p.channels.load(std::memory_order_relaxed)); p.control.snap();
+        }
         Block block;
         int budget=64;
         while (budget-- && p.queue.pop(block)) if (id && block.session==id) p.playout.push(block);
@@ -122,8 +139,10 @@ public:
         fast.store(enabled);
         if (stream && !mic) stream->setBufferSizeInFrames(stream->getFramesPerBurst()*(enabled ? 2 : 4));
     }
-    bool start(bool isMic, const char* ip, uint32_t id, int deviceId, uint64_t network=0, bool externalSource=false) {
-        mic=isMic; external=isMic && externalSource; session=id; capture.session=id;
+    bool start(bool isMic, const char* ip, uint32_t id, int deviceId, uint64_t network=0, bool externalSource=false,
+               bool stereoSource=false) {
+        mic=isMic; external=isMic && externalSource; stereo=external && stereoSource; session=id;
+        capture.session=id; capture.channels=stereo ? 2 : 1;
         socketFd=socket(AF_INET,SOCK_DGRAM,0);
         if (socketFd<0) return false;
         if (mic && network && android_setsocknetwork(network, socketFd) != 0) { stop(); return false; }
@@ -149,12 +168,12 @@ public:
         if (worker.joinable()) worker.join();
         if (socketFd>=0) { close(socketFd); socketFd=-1; }
     }
-    bool allow(uint32_t id, const char* ip) {
+    bool allow(uint32_t id, const char* ip, bool stereoPeer) {
         in_addr address{};
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
-            p.control.resetControls(); p.level.store(0);
+            p.control.resetControls(); p.level.store(0); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -181,18 +200,34 @@ public:
         return out;
     }
     /** External sender (music capture thread, the single producer): interleaved PCM16 at
-     *  48 kHz, any channel count, downmixed to mono and cut into 240-frame packets. Applies
-     *  only the mute ramp (no microphone DSP). Lock and allocation free. */
+     *  48 kHz, any channel count, cut into 240-frame packets. Stereo sessions keep the first
+     *  two channels as L/R (a mono source is copied to both); mono sessions downmix as in
+     *  0.5.0. Applies only the mute ramp (no microphone DSP). Lock and allocation free. */
     void pushExternal(const int16_t* pcm, int frames, int channels) {
         if (!mic || !external || channels<1) return;
         const bool silent=muted.load(std::memory_order_relaxed);
-        const float scale=1.f/(32768.f*static_cast<float>(channels));
         float peak=0;
+        if (stereo) {
+            constexpr float scale=1.f/32768.f;
+            const int right=channels>1 ? 1 : 0;
+            for (int i=0;i<frames;++i) {
+                const float g=muteRamp.next(silent);
+                const float l=pcm[i*channels]*scale*g, r=pcm[i*channels+right]*scale*g;
+                peak=std::max(peak,std::max(std::abs(l),std::abs(r)));
+                capture.set(captureOffset*2,l); capture.set(captureOffset*2+1,r);
+                if (++captureOffset==Frames) {
+                    captured.push(capture); capture.sequence++; capture.timestamp+=Frames; captureOffset=0;
+                }
+            }
+            vu.store(peak);
+            return;
+        }
+        const float scale=1.f/(32768.f*static_cast<float>(channels));
         for (int i=0;i<frames;++i) {
             int sum=0;
             for (int c=0;c<channels;++c) sum+=pcm[i*channels+c];
             const float x=static_cast<float>(sum)*scale*muteRamp.next(silent);
-            peak=std::max(peak,std::abs(x)); capture.samples[captureOffset++]=x;
+            peak=std::max(peak,std::abs(x)); capture.set(captureOffset++,x);
             if (captureOffset==Frames) {
                 captured.push(capture); capture.sequence++; capture.timestamp+=Frames; captureOffset=0;
             }
@@ -213,7 +248,7 @@ public:
             for (int i=0;i<frames;++i) {
                 const float g=muteRamp.next(silent);
                 float x=dsp.process(samples[i]*g,effects)*g;
-                peak=std::max(peak,std::abs(x)); capture.samples[captureOffset++]=x;
+                peak=std::max(peak,std::abs(x)); capture.set(captureOffset++,x);
                 if (captureOffset==Frames) {
                     captured.push(capture); capture.sequence++; capture.timestamp+=Frames; captureOffset=0;
                 }
@@ -224,21 +259,33 @@ public:
             const size_t delay=static_cast<size_t>(delayMs.load())*48;
             const float gain=hostGain.load();
             std::array<float,MaxPeers> peaks{};
+            const int out=outputChannels;
             for (int i=0;i<frames;++i) {
-                float x=0;
+                // Stereo bus: mono channels centered (same sample both sides, 0.5.0 loudness),
+                // stereo music keeps L/R. Channel level = max of L/R.
+                float left=0, right=0;
                 for (size_t n=0;n<MaxPeers;++n) {
                     auto& p=peers[n];
                     if (!p.playingId) continue;
-                    const float s=p.playout.read();
-                    peaks[n]=std::max(peaks[n],std::abs(s));
-                    x+=s*p.control.next();
+                    float l=0, r=0;
+                    p.playout.read(l,r);
+                    peaks[n]=std::max(peaks[n],std::max(std::abs(l),std::abs(r)));
+                    const float g=p.control.next();
+                    left+=l*g; right+=r*g;
                 }
                 smoothHostGain+=0.001f*(gain-smoothHostGain);
-                x*=smoothHostGain;
-                delayLine[delayPos]=x;
-                x=delayLine[(delayPos+delayLine.size()-delay)%delayLine.size()];
-                delayPos=(delayPos+1)%delayLine.size();
-                samples[i]=std::clamp(x,-1.f,1.f); peak=std::max(peak,std::abs(samples[i]));
+                left*=smoothHostGain; right*=smoothHostGain;
+                delayLeft[delayPos]=left; delayRight[delayPos]=right;
+                const size_t from=(delayPos+delayLeft.size()-delay)%delayLeft.size();
+                left=std::clamp(delayLeft[from],-1.f,1.f); right=std::clamp(delayRight[from],-1.f,1.f);
+                delayPos=(delayPos+1)%delayLeft.size();
+                float* frame=samples+static_cast<size_t>(i)*out;
+                if (out==1) frame[0]=0.5f*(left+right); // Mono route: downmix (L+R)/2.
+                else {
+                    frame[0]=left; frame[1]=right;
+                    for (int c=2;c<out;++c) frame[c]=0.5f*(left+right);
+                }
+                peak=std::max(peak,std::max(std::abs(left),std::abs(right)));
             }
             for (size_t n=0;n<MaxPeers;++n) {
                 auto& p=peers[n];
@@ -296,12 +343,12 @@ JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startMic(
     if (!ok) engine.reset();
     return ok ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startSender(JNIEnv* env,jobject,jstring ip,jint session) {
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startSender(JNIEnv* env,jobject,jstring ip,jint session,jboolean stereo) {
     std::lock_guard<std::mutex> guard(engineLock);
     engine.reset(); engine=std::make_unique<Engine>(); engine->setMuted(savedMuted);
     const char* address=env->GetStringUTFChars(ip,nullptr);
     if (!address) { engine.reset(); return JNI_FALSE; }
-    bool ok=engine->start(true,address,static_cast<uint32_t>(session),0,savedMicNetwork,true);
+    bool ok=engine->start(true,address,static_cast<uint32_t>(session),0,savedMicNetwork,true,stereo==JNI_TRUE);
     env->ReleaseStringUTFChars(ip,address);
     if (!ok) engine.reset();
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -314,10 +361,10 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_pushCapture(J
     std::lock_guard<std::mutex> guard(engineLock);
     if (engine) engine->pushExternal(pcm,frames,channels);
 }
-JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_allowPeer(JNIEnv* env,jobject,jint id,jstring ip) {
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_allowPeer(JNIEnv* env,jobject,jint id,jstring ip,jboolean stereo) {
     const char* address=env->GetStringUTFChars(ip,nullptr);
     if (!address) return JNI_FALSE;
-    bool ok=engine && engine->allow(id,address);
+    bool ok=engine && engine->allow(id,address,stereo==JNI_TRUE);
     env->ReleaseStringUTFChars(ip,address); return ok ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_removePeer(JNIEnv*,jobject,jint id) { if(engine) engine->remove(id); }

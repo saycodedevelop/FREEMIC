@@ -97,8 +97,8 @@ A **Music & instruments** sender sends what other apps on the phone are playing 
 
 - Android asks to share or record the screen **on every connection**. Tap **Start now**. Only the audio is used; the screen is never recorded.
 - Some apps (often streaming and DRM apps) block audio capture and stay silent. The app warns you when no sound arrives for a while; try another app.
-- Phone calls are never captured, and the sender's own speaker keeps playing, so turn its volume down if needed.
-- Music is sent in **mono** in this version.
+- Phone calls are never captured. **Silence this phone while sending** (on by default) sets the sender's media volume to 0 while it sends; on phones that also mute the captured audio, the app restores the volume and suggests earphones.
+- Music is sent in **stereo** (about twice a microphone's Wi-Fi use); a 0.5.0 main device receives mono.
 - The main device must run KaraokeLink 0.5 or newer. With a 0.4 main device the app asks you to update the main device after the connection attempt times out.
 - Android 9 cannot send music (the button is disabled with an explanation), but it can still be a main device or a microphone sender.
 - Stopping the share from the system notification stops the music. Choose the main device again to continue.
@@ -188,7 +188,7 @@ If voices crackle or drop out, turn the mode off. To compare delay, set **Added 
 - For live singing, use a wired or USB speaker. **Bluetooth adds delay** that depends on the device and cannot be removed; **Added mic delay** can only add delay.
 - The main device smooths over network hiccups (packet reordering, adaptive buffer, short concealment, clock drift correction), but a crowded Wi-Fi can still cause dropouts.
 - RTT and queue values in the advanced settings are network information, not mouth-to-speaker delay.
-- Every channel is 48 kHz mono, including Music & instruments.
+- Microphones are 48 kHz mono; Music & instruments is 48 kHz stereo (mono to a 0.5.0 main device).
 - **Audio from Android senders is not encrypted** on the LAN (plain UDP); use a network you trust. Web microphone audio is encrypted by WebRTC (DTLS).
 - Guest Wi-Fi, AP/client isolation and VPNs can prevent discovery or audio.
 

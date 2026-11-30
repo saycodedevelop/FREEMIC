@@ -28,7 +28,10 @@ import com.karaokelink.data.AndroidSessionRepository
 import com.karaokelink.data.SessionRuntime
 import com.karaokelink.domain.*
 import com.karaokelink.presentation.ui.KlTheme
+import com.karaokelink.service.AndroidVolume
 import com.karaokelink.service.MusicCaptureService
+import com.karaokelink.service.SpeakerPreferences
+import com.karaokelink.service.SpeakerSilencer
 import kotlinx.coroutines.*
 import java.net.NetworkInterface
 import java.util.Collections
@@ -50,6 +53,8 @@ open class MainActivity : ComponentActivity(), AppActions {
     private var lowLatencyOn by mutableStateOf(true)
     private var senderKind by mutableStateOf(ChannelKind.MIC)
     private var captureDenied by mutableStateOf(false)
+    private val speakerSettings by lazy { SpeakerPreferences(applicationContext) }
+    private var silencePhoneOn by mutableStateOf(true)
     private var fx by mutableStateOf(SessionSettings.fx)
     private var masterGain by mutableFloatStateOf(SessionSettings.masterVolume)
     private var delayMs by mutableIntStateOf(SessionSettings.delayMs)
@@ -92,6 +97,10 @@ open class MainActivity : ComponentActivity(), AppActions {
         pendingCaptureIp = savedInstanceState?.getString("pendingCaptureIp")
         captureDenied = savedInstanceState?.getBoolean("captureDenied") ?: false
         repository = createRepository()
+        // A music session that did not end cleanly (process killed) may have left the media
+        // volume at 0; a live one still owns it.
+        if (!MusicCaptureService.running) SpeakerSilencer.restoreAfterCrash(AndroidVolume(applicationContext), speakerSettings)
+        silencePhoneOn = speakerSettings.enabled
         lowLatencyOn = preferences.getBoolean("lowLatency", true)
         repository.lowLatency(lowLatencyOn)
         hotspotState = hotspot.state
@@ -109,7 +118,7 @@ open class MainActivity : ComponentActivity(), AppActions {
                 KaraokeLinkApp(AppUiState(
                     session = session, background = repository.continuesInBackground, senderKind = senderKind,
                     hotspot = hotspotState, lowLatency = lowLatencyOn, masterVolume = masterGain, delayMs = delayMs, fx = fx,
-                    captureDenied = captureDenied, musicSupported = MusicCaptureService.supported,
+                    captureDenied = captureDenied, silencePhone = silencePhoneOn, musicSupported = MusicCaptureService.supported,
                     androidRelease = Build.VERSION.RELEASE ?: "", deviceName = DeviceName.current(), localIps = ips,
                     deviceChoice = deviceChoice
                 ), this, offerGuide)
@@ -182,6 +191,11 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun searchAgain() { ui.launch { repository.select(Mode.MIC) } }
     override fun disconnect() { ui.launch { repository.select(Mode.MIC) } }
     override fun toggleMute() { repository.setMicMuted(!repository.state.value.micMuted) }
+    override fun setSilencePhone(enabled: Boolean) {
+        // The music service listens to this preference and applies it to the live session.
+        silencePhoneOn = enabled
+        speakerSettings.choose(enabled)
+    }
     override fun goHome() { ui.launch { repository.select(Mode.HOME) } }
     override fun effects(value: MicEffects) { fx = value; SessionSettings.fx = value; repository.effects(value) }
 

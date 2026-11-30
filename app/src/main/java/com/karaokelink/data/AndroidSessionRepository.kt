@@ -9,6 +9,7 @@ import android.os.SystemClock
 import com.karaokelink.core.audio.NativeAudio
 import com.karaokelink.core.network.LanTransport
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.SenderHandshake
 import com.karaokelink.domain.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -46,7 +47,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var output = 0
     private var target: InetAddress? = null
     private var session = 0
-    private var nonce = ""
+    /** Sender role: CONNECT/ACCEPT state of the current connection (stereo negotiation). */
+    private var handshake: SenderHandshake? = null
     /** Sender role: what this phone sends; chosen by [connect]. */
     private var kind = ChannelKind.MIC
     private var lastReply = 0L
@@ -119,12 +121,19 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         disconnectMic(false)
         this.kind = kind
         target = InetAddress.getByAddress(parts.map { it.toInt().toByte() }.toByteArray()) as Inet4Address
-        nonce = java.lang.Long.toUnsignedString(random.nextLong(), 16)
+        handshake = SenderHandshake(kind, now()) { java.lang.Long.toUnsignedString(random.nextLong(), 16) }
         lastConnect = now(); lastReply = now()
-        mutable.update { it.copy(status = "กำลังเชื่อมต่อ ${target!!.hostAddress}", rttMs = null) }
-        sendConnect()
+        mutable.update { it.copy(status = "กำลังเชื่อมต่อ ${target!!.hostAddress}", rttMs = null, stereo = false) }
+        sendConnect(now())
     }
-    private fun sendConnect() { target?.let { lan.command(HostSessions.connectMessage(nonce, kind), it) } }
+    private fun sendConnect(time: Long) {
+        val current = handshake ?: return
+        val target = target ?: return
+        val stereoPhase = !current.fellBack
+        lan.command(current.message(time), target)
+        // A 0.5.0 host ignored the stereo request: the mono fallback gets the full reply timeout.
+        if (stereoPhase && current.fellBack) lastReply = time
+    }
     private fun control(message: String, ip: InetAddress, port: Int) {
         val p = message.split(' ')
         if (p.size < 3 || p[0] != "KL1") return
@@ -133,22 +142,28 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             mutable.update { it.copy(peers = peers.size, channels = channels.update(peers.sessions, null)) }
         } else if (state.value.mode == Mode.MIC && ip == target && port == LanTransport.CONTROL) {
             when (p[1]) {
-                "ACCEPT" -> if (p.size == 4 && p[2] == nonce && session == 0) {
-                    val id = p[3].toIntOrNull()?.takeIf { it > 0 } ?: return
+                "ACCEPT" -> {
+                    val accepted = handshake?.accept(p) ?: return
+                    if (session != 0) {
+                        // A late answer to the other request (stereo vs mono fallback): free that slot.
+                        if (accepted.id != session) lan.command("KL1 BYE ${accepted.id}", ip)
+                        return
+                    }
+                    val id = accepted.id
                     native.setMicNetwork(lan.networkHandle)
-                    val started = if (kind == ChannelKind.MUSIC) native.startSender(ip.hostAddress!!, id)
+                    val started = if (kind == ChannelKind.MUSIC) native.startSender(ip.hostAddress!!, id, accepted.stereo)
                         else native.startMic(ip.hostAddress!!, id, input)
                     if (started) {
                         session = id; lastReply = now()
                         // A player change keeps the current mute choice (native restores it on start).
-                        mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1) }
+                        mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1, stereo = accepted.stereo) }
                     } else {
                         lan.command("KL1 BYE $id", ip)
                         target = null; stopBackgroundMicrophone()
                         mutable.update { it.copy(status = "เปิดไมค์ไม่ได้ ตรวจสิทธิ์หรืออุปกรณ์เสียง") }
                     }
                 }
-                "FULL" -> if (p[2] == nonce) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
+                "FULL" -> if (session == 0 && handshake?.owns(p[2]) == true) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }
@@ -164,7 +179,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) }
             } else if (session != 0) {
                 pendingPing = time.toString(); lan.command("KL1 PING $session $pendingPing", target!!)
-            } else if (time - lastConnect > 500) { lastConnect = time; sendConnect() }
+            } else if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
         }
         val m = native.metrics()
         val hostChannels = if (state.value.mode == Mode.HOST) channels.update(peers.sessions, native.peers()) else emptyList()
@@ -180,7 +195,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        native.stop(); target = null; session = 0
+        native.stop(); target = null; session = 0; handshake = null
         if (stopService) {
             clearMute()
             stopBackgroundMicrophone()
@@ -198,7 +213,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         stopBackgroundMicrophone()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0
+        lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
         kind = ChannelKind.MIC
         clearMute()
         lock?.let { if (it.isHeld) it.release() }; lock = null
@@ -217,6 +232,9 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         reset()
         mutable.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, captureIssue = issue,
             status = "การจับเสียงเพลงหยุดแล้ว")
+    }
+    override fun reportSpeaker(value: SpeakerSilence) {
+        if (state.value.speaker != value) mutable.update { it.copy(speaker = value) }
     }
     override fun setChannelGain(id: Int, gain: Float) {
         if (state.value.mode != Mode.HOST || !channels.setGain(id, gain)) return

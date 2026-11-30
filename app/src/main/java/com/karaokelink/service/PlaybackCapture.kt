@@ -19,8 +19,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * AudioPlaybackCapture of media/game/unknown usages at 48 kHz PCM16, fed to the native sender
- * in 10 ms reads. Apps that disallow capture (allowAudioPlaybackCapture=false or
+ * AudioPlaybackCapture of media/game/unknown usages at 48 kHz stereo PCM16, fed to the native
+ * sender in 10 ms reads (sent as L/R when the main device accepted stereo, otherwise downmixed). Apps that disallow capture (allowAudioPlaybackCapture=false or
  * ALLOW_CAPTURE_BY_NONE) are simply absent from the mix, which then stays silent.
  */
 @RequiresApi(29)
@@ -31,6 +31,8 @@ internal class PlaybackCapture private constructor(
     companion object {
         const val RATE = 48_000
         private const val READ_FRAMES = 480
+        /** Frames per published level (100 ms). */
+        private const val LEVEL_SAMPLES = RATE / 10
 
         /** Returns null when the consent is no longer valid or capture cannot be opened. */
         fun open(context: Context, resultCode: Int, data: Intent): PlaybackCapture? {
@@ -53,15 +55,18 @@ internal class PlaybackCapture private constructor(
                 .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
                 .build()
             val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
-            val minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()
+            val minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             return AudioRecord.Builder().setAudioFormat(format)
-                .setBufferSizeInBytes(maxOf(minimum, READ_FRAMES * 2 * 4))
+                .setBufferSizeInBytes(maxOf(minimum, READ_FRAMES * 2 * 2 * 4))
                 .setAudioPlaybackCaptureConfig(config).build()
         }
     }
     private val native = NativeAudio()
     @Volatile private var active = false
+    /** RMS (0..1, all channels) of the latest ~100 ms of raw capture, before the sender's mute. */
+    @Volatile private var rms = 0f
+    override fun level(): Float = rms
     private var worker: Thread? = null
     private val callback = object : MediaProjection.Callback() {
         var ended: () -> Unit = {}
@@ -81,11 +86,25 @@ internal class PlaybackCapture private constructor(
             // Allocated once: the loop itself never allocates.
             val buffer = ByteBuffer.allocateDirect(READ_FRAMES * channels * 2).order(ByteOrder.nativeOrder())
             val frameBytes = channels * 2
+            var squares = 0.0
+            var counted = 0
             while (active) {
                 buffer.clear()
                 val bytes = record.read(buffer, buffer.capacity(), AudioRecord.READ_BLOCKING)
                 if (bytes < 0) break
-                if (bytes >= frameBytes) native.pushCapture(buffer, bytes / frameBytes, channels)
+                if (bytes >= frameBytes) {
+                    native.pushCapture(buffer, bytes / frameBytes, channels)
+                    // Level for the speaker silencer: primitive math only, no allocation.
+                    for (index in 0 until bytes / 2) {
+                        val value = buffer.getShort(index * 2) / 32768.0
+                        squares += value * value
+                    }
+                    counted += bytes / 2
+                    if (counted >= LEVEL_SAMPLES * channels) {
+                        rms = kotlin.math.sqrt(squares / counted).toFloat()
+                        squares = 0.0; counted = 0
+                    }
+                }
             }
         }, "KaraokeLink-music-capture").apply { start() }
         return true

@@ -51,6 +51,17 @@ class MixerTest {
         rule.waitForIdle()
     }
 
+    @Test fun stereoMusicChannelsAreMarked() {
+        val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21"),
+            Channel(2, ChannelKind.MUSIC, "192.168.1.22", stereo = true), Channel(3, ChannelKind.MUSIC, "192.168.1.23"))
+        val controller = mixer(channels)
+        rule.onNodeWithTag("channel-stereo-2").performScrollTo().assertExists()
+        rule.onNodeWithTag("channel-stereo-1").assertDoesNotExist()
+        rule.onNodeWithTag("channel-stereo-3").assertDoesNotExist()
+        assertEquals(1, rule.onAllNodesWithText(s(R.string.channel_stereo)).fetchSemanticsNodes().size)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun eightStripsShowKindAddressBufferAndMute() {
         val controller = mixer()
         rule.onNodeWithText(s(R.string.channels_connected, 8, 8)).assertExists()

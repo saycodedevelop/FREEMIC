@@ -8,8 +8,9 @@ import java.net.InetAddress
 class HostSessionsTest {
     private var time = 100L
     private val active = mutableMapOf<Int, String>()
+    private val stereoSlots = mutableSetOf<Int>()
     private val replies = mutableListOf<Triple<String, InetAddress, Int>>()
-    private val host = HostSessions({ time }, { id, ip -> active[id] = ip; true }, { active.remove(it) }) { m, ip, port -> replies += Triple(m, ip, port) }
+    private val host = HostSessions({ time }, { id, ip, stereo -> active[id] = ip; if (stereo) stereoSlots += id; true }, { active.remove(it) }) { m, ip, port -> replies += Triple(m, ip, port) }
     private val first = InetAddress.getByName("192.168.1.11")
     private val second = InetAddress.getByName("192.168.1.12")
     private fun command(text: String, ip: InetAddress = first, port: Int = 50001) = host.receive(text.split(' '), ip, port)
@@ -111,8 +112,38 @@ class HostSessionsTest {
         command(HostSessions.connectMessage("z", ChannelKind.MUSIC))
         assertEquals(ChannelKind.MUSIC, host.sessions.single().kind)
     }
+    @Test fun stereoIsAcceptedAndRepliedOnlyWhenAsked() {
+        command("KL1 CONNECT st MUSIC STEREO", second)
+        val stereo = host.sessions.single()
+        assertEquals("KL1 ACCEPT st ${stereo.id} STEREO", replies.last().first)
+        assertTrue(stereo.stereo); assertEquals(ChannelKind.MUSIC, stereo.kind)
+        assertEquals(setOf(stereo.id), stereoSlots)
+        // Retries keep the session and the answer.
+        command("KL1 CONNECT st MUSIC STEREO", second)
+        assertEquals("KL1 ACCEPT st ${stereo.id} STEREO", replies.last().first)
+        assertEquals(1, host.size)
+        // 4-part MUSIC (0.5.0 senders and the mono fallback) is mono and never hears STEREO,
+        // even with the nonce of an earlier stereo request from the same socket.
+        command("KL1 CONNECT mono MUSIC"); val mono = replies.last().first
+        assertEquals(4, mono.split(' ').size); assertTrue(mono.startsWith("KL1 ACCEPT mono "))
+        command("KL1 CONNECT st MUSIC", second); val reused = replies.last().first
+        assertEquals(4, reused.split(' ').size)
+        // 3-part microphone: mono.
+        val mic = connect("mic", InetAddress.getByName("192.168.1.13"))
+        assertEquals("KL1 ACCEPT mic $mic", replies.last().first)
+        assertEquals(listOf(true, false, false, false), host.sessions.map { it.stereo })
+        assertEquals(1, stereoSlots.size)
+        // Microphones cannot ask for stereo; other 5-part variants are ignored.
+        val count = replies.size
+        for (message in listOf("KL1 CONNECT x STEREO", "KL1 CONNECT x MIC STEREO", "KL1 CONNECT x STEREO MUSIC",
+                "KL1 CONNECT x MUSIC SURROUND", "KL1 CONNECT x MUSIC stereo", "KL1 CONNECT x MUSIC STEREO more"))
+            command(message, InetAddress.getByName("192.168.1.40"))
+        assertEquals(count, replies.size); assertEquals(4, host.size)
+        assertEquals("KL1 CONNECT ab MUSIC STEREO", HostSessions.connectMessage("ab", ChannelKind.MUSIC, stereo = true))
+        assertEquals("KL1 CONNECT ab", HostSessions.connectMessage("ab", ChannelKind.MIC, stereo = true))
+    }
     @Test fun failedNativeSlotNeverCreatesPhantomPeer() {
-        val failed = HostSessions({ time }, { _, _ -> false }, {}) { _, _, _ -> fail("Should not accept failed native slot") }
+        val failed = HostSessions({ time }, { _, _, _ -> false }, {}) { _, _, _ -> fail("Should not accept failed native slot") }
         failed.receive("KL1 CONNECT a".split(' '), first, 50001)
         assertEquals(0, failed.size)
     }

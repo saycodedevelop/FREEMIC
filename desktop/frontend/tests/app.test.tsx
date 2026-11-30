@@ -162,6 +162,10 @@ describe('mixer', () => {
     expect(strip(2).querySelector('[data-slot=channel-address]')).toHaveAttribute('title', 'Browser · Main-device buffer ≈45 ms');
     expect(within(strip(3)).getByText(messages.en.kindMusic)).toBeInTheDocument();
     expect(within(strip(3)).getByText('80%')).toBeInTheDocument();
+    // Stereo music is labelled; mono music (slot 6) and microphones are not.
+    expect(strip(3).querySelector('[data-slot=channel-stereo]')).toHaveTextContent(messages.en.channelStereo);
+    expect(strip(6).querySelector('[data-slot=channel-stereo]')).toBeNull();
+    expect(strip(1).querySelector('[data-slot=channel-stereo]')).toBeNull();
     expect(strip(4)).toHaveAttribute('data-muted', 'true');
     expect(within(strip(4)).getByText(messages.en.channelMuted)).toBeInTheDocument();
     expect(within(strip(4)).getByRole('button', { name: 'Unmute channel 4' })).toHaveAttribute('aria-pressed', 'true');

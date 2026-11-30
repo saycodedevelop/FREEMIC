@@ -127,6 +127,53 @@ class SenderTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun musicLiveScreenOffersSilencingThePhoneAndShowsTheResult() {
+        val settings = com.karaokelink.service.SpeakerPreferences(app)
+        settings.preferences.edit().clear().commit()
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, peers = 1, vu = 0.4f,
+            stereo = true, speaker = SpeakerSilence.CHECKING)
+        rule.waitForIdle()
+        rule.onNodeWithTag("music-stereo").assertExists()
+        rule.onNodeWithTag("silence-phone").performScrollTo().assertIsOn()
+        rule.onNodeWithText(s(R.string.speaker_toggle)).assertExists()
+        rule.onNodeWithTag("speaker-checking").assertTextEquals(s(R.string.speaker_checking))
+        for ((state, text) in listOf(SpeakerSilence.SILENCED to R.string.speaker_silenced,
+                SpeakerSilence.CAPTURE_MUTED to R.string.speaker_capture_muted,
+                SpeakerSilence.UNAVAILABLE to R.string.speaker_unavailable, SpeakerSilence.MANUAL to R.string.speaker_manual)) {
+            fake.state.value = fake.state.value.copy(speaker = state)
+            rule.waitForIdle()
+            rule.onNodeWithTag("speaker-" + state.name.lowercase()).assertTextEquals(s(text))
+        }
+        // Switching it off persists, hides the result and lets the service restore the volume.
+        rule.clickTag("silence-phone")
+        rule.onNodeWithTag("silence-phone").assertIsOff()
+        rule.onNodeWithTag("speaker-manual").assertDoesNotExist()
+        assertFalse(settings.enabled)
+        // Switching it on again means: check this phone again.
+        settings.verdict = com.karaokelink.service.SpeakerSilencer.Verdict.CAPTURE_MUTED
+        rule.clickTag("silence-phone")
+        rule.onNodeWithTag("silence-phone").assertIsOn()
+        assertTrue(settings.enabled)
+        assertEquals(com.karaokelink.service.SpeakerSilencer.Verdict.UNKNOWN, settings.verdict)
+        // The choice survives recreation.
+        rule.clickTag("silence-phone")
+        controller.recreate()
+        controller.get().fake.background = true
+        controller.get().fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, peers = 1, vu = 0.4f)
+        rule.waitForIdle()
+        rule.onNodeWithTag("silence-phone").performScrollTo().assertIsOff()
+        // Microphones and mono sessions show neither the toggle nor the stereo badge.
+        controller.get().fake.state.value = SessionState(mode = Mode.MIC, peers = 1)
+        rule.waitForIdle()
+        rule.onNodeWithTag("silence-phone").assertDoesNotExist()
+        rule.onNodeWithTag("music-stereo").assertDoesNotExist()
+        controller.pause().stop().destroy()
+        settings.preferences.edit().clear().commit()
+    }
+
     @Test fun musicToAnOldMainDeviceAsksToUpdateIt() {
         val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
         val fake = controller.get().fake

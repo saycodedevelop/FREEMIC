@@ -12,6 +12,8 @@ export interface PeerInfo {
   bufferMs?: number;
   gain?: number;
   muted?: boolean;
+  /** Music channel that negotiated stereo (984-byte packets). */
+  stereo?: boolean;
 }
 
 export interface HostStatus {
@@ -48,7 +50,7 @@ export function invoke<T = unknown>(command: string, args?: Record<string, unkno
 }
 
 /** A normalized mixer channel. */
-export interface Channel { slot: number; kind: 'mic' | 'music'; transport: 'android' | 'browser'; address: string; level: number; bufferMs: number; gain: number; muted: boolean }
+export interface Channel { slot: number; kind: 'mic' | 'music'; transport: 'android' | 'browser'; address: string; level: number; bufferMs: number; gain: number; muted: boolean; stereo: boolean }
 
 export function channels(status: HostStatus): Channel[] {
   return (status.peers ?? []).map((peer) => ({
@@ -60,5 +62,6 @@ export function channels(status: HostStatus): Channel[] {
     bufferMs: Number(peer.bufferMs) || 0,
     gain: Number.isFinite(peer.gain) ? Math.max(0, Math.min(2, Number(peer.gain))) : 1,
     muted: peer.muted === true,
+    stereo: peer.stereo === true,
   }));
 }

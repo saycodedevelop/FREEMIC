@@ -44,6 +44,7 @@ class MusicCaptureServiceTest {
             state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, captureIssue = issue)
         }
         override fun setMicMuted(muted: Boolean) { state.value = state.value.copy(micMuted = muted) }
+        override fun reportSpeaker(value: SpeakerSilence) { state.value = state.value.copy(speaker = value) }
         override suspend fun select(mode: Mode) { state.value = SessionState(mode = mode) }
         override fun effects(value: MicEffects) {}
         override fun hostMix(gain: Float, delayMs: Int) {}
@@ -56,15 +57,21 @@ class MusicCaptureServiceTest {
         var started = 0
         var stopped = 0
         var ended: () -> Unit = {}
+        var level = 0f
         override fun start(ended: () -> Unit): Boolean { started++; this.ended = ended; return starts }
         override fun stop() { stopped++ }
+        override fun level() = level
     }
     class TestService : MusicCaptureService() {
         val fake = FakeRepository()
         var capture: FakeCapture? = FakeCapture()
         var opened = 0
+        val volume = SpeakerSilencerTest.FakeVolume()
+        val store = SpeakerSilencerTest.FakeStore()
         override fun createRepository(): SessionRepository = fake
         override fun createCapture(grant: Grant): Capture? { opened++; return capture }
+        override fun createVolume(): SpeakerSilencer.Volume = volume
+        override fun createSpeakerStore(): SpeakerSilencer.Store = store
     }
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
     private fun grantPermissions() = shadowOf(RuntimeEnvironment.getApplication())
@@ -101,6 +108,71 @@ class MusicCaptureServiceTest {
         assertEquals(1, service.capture!!.stopped)
         assertFalse(wake.isHeld)
         assertFalse(MusicCaptureService.running)
+    }
+
+    private fun advance(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+
+    @Test fun liveMusicSilencesThePhoneOnlyWhileCaptureStaysAudible() {
+        grantPermissions(); consent()
+        val controller = Robolectric.buildService(TestService::class.java).create()
+        val service = controller.get()
+        service.onStartCommand(startIntent(), 0, 1)
+        idle()
+        assertEquals(SpeakerSilence.CHECKING, service.fake.state.value.speaker)
+        assertEquals(9, service.volume.value)
+        service.capture!!.level = 0.1f // Music plays and stays audible at volume 0.
+        advance(SpeakerSilencer.BEFORE_MS + 200)
+        assertEquals(0, service.volume.value)
+        assertEquals(9, service.store.savedVolume)
+        advance(SpeakerSilencer.SETTLE_MS + 300)
+        assertEquals(SpeakerSilence.SILENCED, service.fake.state.value.speaker)
+        // Stop from the notification: the volume comes back.
+        service.onStartCommand(Intent().setAction(MusicCaptureService.STOP), 0, 2)
+        idle()
+        assertEquals(9, service.volume.value)
+        assertEquals(-1, service.store.savedVolume)
+        controller.destroy()
+        assertEquals(9, service.volume.value)
+    }
+
+    @Test fun phoneThatMutesTheCaptureGetsItsVolumeBackAndAHint() {
+        grantPermissions(); consent()
+        val controller = Robolectric.buildService(TestService::class.java).create()
+        val service = controller.get()
+        service.onStartCommand(startIntent(), 0, 1)
+        idle()
+        service.capture!!.level = 0.1f
+        advance(SpeakerSilencer.BEFORE_MS + 200)
+        assertEquals(0, service.volume.value)
+        service.capture!!.level = 0f // This phone captures after the volume.
+        advance(SpeakerSilencer.SETTLE_MS + SpeakerSilencer.VERIFY_MS + 300)
+        assertEquals(9, service.volume.value)
+        assertEquals(SpeakerSilence.CAPTURE_MUTED, service.fake.state.value.speaker)
+        assertEquals(SpeakerSilencer.Verdict.CAPTURE_MUTED, service.store.verdict)
+        controller.destroy()
+    }
+
+    @Test fun destroyAndRevokedConsentRestoreTheVolume() {
+        grantPermissions(); consent()
+        val controller = Robolectric.buildService(TestService::class.java).create()
+        val service = controller.get()
+        service.store.verdict = SpeakerSilencer.Verdict.WORKS
+        service.onStartCommand(startIntent(), 0, 1)
+        idle()
+        assertEquals(0, service.volume.value)
+        // Android ends the projection (consent revoked from the status bar).
+        service.capture!!.ended()
+        idle()
+        assertEquals(9, service.volume.value)
+        controller.destroy()
+        // A new service after a killed process restores a volume left at 0.
+        val next = Robolectric.buildService(TestService::class.java)
+        next.get().store.savedVolume = 6
+        next.get().volume.value = 0
+        next.create()
+        assertEquals(6, next.get().volume.value)
+        assertEquals(-1, next.get().store.savedVolume)
+        next.destroy()
     }
 
     @Test fun withoutConsentNothingIsCaptured() {

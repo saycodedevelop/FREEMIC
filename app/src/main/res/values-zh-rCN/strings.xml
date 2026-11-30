@@ -179,7 +179,7 @@
     <string name="music_streaming">在任意应用中播放音乐 • 可以关闭屏幕</string>
     <string name="music_muted">音乐已静音</string>
     <string name="music_muted_detail">仍连接主设备 • 点“取消音乐静音”继续</string>
-    <string name="music_hint">在本机任意应用中播放音乐，声音会发送到主设备。部分应用禁止录制音频，会保持无声。本机扬声器也会继续播放，可按需调低音量。</string>
+    <string name="music_hint">在本机任意应用中播放音乐，声音会以立体声发送到主设备。部分应用禁止录制音频，会保持无声。</string>
     <string name="music_silent">尚未采集到声音。请在其他应用中开始播放。如果仍然无声，说明该应用禁止采集，请换一个应用。</string>
     <string name="capture_denied">未允许共享，无法发送音乐。请再次选择主设备并允许共享（立即开始）。</string>
     <string name="capture_ended">音乐采集已停止</string>
@@ -239,5 +239,13 @@
     <string name="manual_main_title">主设备（连接音箱）</string>
     <string name="manual_main">1. 点“用作主设备”。\n2. 保持应用打开，关闭屏幕后仍会继续混音。最多可连接 %1$d 个声道。\n3. 每个声道都有电平表、音量滑块（0–200%%）和静音按钮。总音量和低延迟模式位于声道上方。\n4. “连接”页显示 IP 地址、Wi-Fi 热点及其二维码。“设置”页用于选择音箱输出。\n5. “停止主设备”会断开所有连接。</string>
     <string name="manual_music_title">发送设备：音乐/乐器（Android 10+）</string>
-    <string name="manual_music">1. 点“用作发送设备”，再点“发送音乐/乐器”。\n2. 选择主设备，然后允许 Android 共享屏幕（立即开始）。应用只使用声音，每次连接 Android 都会再次询问。\n3. 在任意应用中播放：音乐播放器、钢琴或架子鼓应用。主设备会在单独的声道接收。\n4. 限制：部分应用（常见于流媒体和 DRM 应用）禁止采集并保持无声；通话声音不会被采集；音乐以单声道发送；主设备需要 KaraokeLink 0.5 或更高版本。</string>
+    <string name="manual_music">1. 点“用作发送设备”，再点“发送音乐/乐器”。\n2. 选择主设备，然后允许 Android 共享屏幕（立即开始）。应用只使用声音，每次连接 Android 都会再次询问。\n3. 在任意应用中播放：音乐播放器、钢琴或架子鼓应用。主设备会在单独的声道以立体声接收。\n4. “发送时让本机静音”（默认开启）会在发送期间把本机媒体音量设为 0，停止后恢复。应用会先确认音乐仍能送到主设备；如果本机连采集到的声音也一起静音，应用会恢复音量并建议使用耳机。关闭再打开此选项可重新检查。\n5. 限制：部分应用（常见于流媒体和 DRM 应用）禁止采集并保持无声；通话声音不会被采集；旧版主设备（0.5.0）接收单声道；主设备需要 KaraokeLink 0.5 或更高版本。</string>
+    <string name="speaker_toggle">发送时让本机静音</string>
+    <string name="speaker_toggle_detail">发送期间将本机媒体音量设为 0，停止后恢复原音量。</string>
+    <string name="speaker_checking">正在检查本机能否保持安静…请播放一段音乐。</string>
+    <string name="speaker_silenced">本机扬声器已静音</string>
+    <string name="speaker_capture_muted">本机静音时采集到的声音也会被静音。请使用耳机（或调低音量）让本机保持安静。</string>
+    <string name="speaker_unavailable">本机不允许 KaraokeLink 更改音量。请自行调低音量或使用耳机。</string>
+    <string name="speaker_manual">你已手动调整音量，KaraokeLink 将保持你的设置。</string>
+    <string name="channel_stereo">立体声</string>
 </resources>

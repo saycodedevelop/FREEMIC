@@ -18,6 +18,7 @@ import com.karaokelink.R
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.Host
 import com.karaokelink.domain.MicEffects
+import com.karaokelink.domain.SpeakerSilence
 import com.karaokelink.presentation.ui.*
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -94,6 +95,7 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
                 }
                 Text(copy.detail, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 2.dp))
             }
+            if (music && live && session.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("music-stereo"))
         }
         val levelLabel = stringResource(when {
             music && silenced -> R.string.music_level_muted
@@ -106,6 +108,7 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
         LevelMeter(if (silenced) 0f else session.vu, Modifier.testTag("level-meter"), color = if (silenced) Kl.subtle else Kl.live, description = levelLabel)
         if (silentTooLong) Text(stringResource(R.string.music_silent), style = MaterialTheme.typography.bodySmall, color = Kl.warning,
             modifier = Modifier.padding(top = 10.dp).testTag("music-silent"))
+        if (music && live) SpeakerControl(ui, actions)
         if (live) Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val muteLabel = stringResource(when {
                 music && silenced -> R.string.unmute_music
@@ -123,6 +126,25 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
         if (live || ui.background) KlButton(stringResource(if (live) R.string.disconnect_mic else R.string.cancel_connection), actions::disconnect,
             Modifier.fillMaxWidth().padding(top = 4.dp).testTag("disconnect"), ButtonVariant.GHOST, contentColor = Kl.danger)
     }
+}
+
+/** Music sender: "Silence this phone while sending" and what the silencer found out. */
+@Composable
+private fun SpeakerControl(ui: AppUiState, actions: AppActions) {
+    KlSwitchRow(stringResource(R.string.speaker_toggle), ui.silencePhone, actions::setSilencePhone,
+        Modifier.padding(top = 12.dp).testTag("silence-phone"), stringResource(R.string.speaker_toggle_detail))
+    if (!ui.silencePhone) return
+    val (text, color) = when (ui.session.speaker) {
+        SpeakerSilence.OFF -> return
+        SpeakerSilence.CHECKING -> R.string.speaker_checking to Kl.muted
+        SpeakerSilence.SILENCED -> R.string.speaker_silenced to Kl.live
+        SpeakerSilence.CAPTURE_MUTED -> R.string.speaker_capture_muted to Kl.warning
+        SpeakerSilence.UNAVAILABLE -> R.string.speaker_unavailable to Kl.warning
+        SpeakerSilence.MANUAL -> R.string.speaker_manual to Kl.muted
+    }
+    Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = color,
+        modifier = Modifier.padding(top = 4.dp).testTag("speaker-" + ui.session.speaker.name.lowercase())
+            .semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @Composable

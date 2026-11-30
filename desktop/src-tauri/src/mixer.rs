@@ -5,7 +5,7 @@ extern "C" {
     fn kl_desktop_capacity() -> u32;
     fn kl_desktop_new() -> *mut c_void;
     fn kl_desktop_free(p: *mut c_void);
-    fn kl_desktop_peer(p: *mut c_void, slot: u32, id: u32);
+    fn kl_desktop_peer(p: *mut c_void, slot: u32, id: u32, channels: u32);
     fn kl_desktop_gain(p: *mut c_void, gain: f32);
     fn kl_desktop_channel_gain(p: *mut c_void, slot: u32, gain: f32);
     fn kl_desktop_channel_muted(p: *mut c_void, slot: u32, muted: bool);
@@ -33,8 +33,15 @@ impl Mixer {
             .ok_or("Audio allocation failed".into())
     }
     /// Only the host worker calls this. A changed session resets the slot's fader and mute.
+    /// Mono session (microphones, browser channels, music from 0.5.0 senders).
     pub fn peer(&self, slot: usize, id: u32) {
-        unsafe { kl_desktop_peer(self.0.as_ptr(), slot as u32, id) }
+        self.session(slot, id, false)
+    }
+    /// Like [`Mixer::peer`]; `stereo` for a music session that negotiated STEREO, whose
+    /// 984-byte packets are then the only ones the slot accepts (and mono 504 otherwise).
+    pub fn session(&self, slot: usize, id: u32, stereo: bool) {
+        let channels = if stereo { 2 } else { 1 };
+        unsafe { kl_desktop_peer(self.0.as_ptr(), slot as u32, id, channels) }
     }
     pub fn gain(&self, gain: f32) {
         unsafe { kl_desktop_gain(self.0.as_ptr(), gain) }
@@ -85,7 +92,9 @@ impl Mixer {
     pub fn push(&self, slot: usize, bytes: &[u8]) -> bool {
         unsafe { kl_desktop_push(self.0.as_ptr(), slot as u32, bytes.as_ptr(), bytes.len()) }
     }
-    // Only the audio callback calls render.
+    /// Only the audio callback calls render. Stereo bus: mono channels centered, stereo music
+    /// L/R; a mono device gets (L+R)/2, devices with more than two channels get L/R on the
+    /// first pair and (L+R)/2 on the rest.
     pub fn render(&self, output: &mut [f32], channels: usize) {
         unsafe {
             kl_desktop_render(
@@ -355,6 +364,112 @@ mod tests {
         m.render(&mut output, 2);
         // (A ramp from 0 would still be below 0.11 at frame 100.)
         assert!(output[120..200].iter().all(|x| (*x - 0.25).abs() < 0.001));
+    }
+    /// Stereo music packet: every left sample `left`, every right sample `right`.
+    fn stereo(id: u32, seq: u32, left: i16, right: i16) -> [u8; 984] {
+        let mut b = [0u8; 984];
+        b[..24].copy_from_slice(&packet(id, seq)[..24]);
+        b[22] = 2;
+        for frame in b[24..].as_chunks_mut::<4>().0 {
+            frame[..2].copy_from_slice(&left.to_be_bytes());
+            frame[2..].copy_from_slice(&right.to_be_bytes());
+        }
+        b
+    }
+    #[test]
+    fn stereo_packets_only_reach_stereo_sessions() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.session(1, 2, true);
+        assert!(m.push(0, &packet(1, 0)));
+        assert!(!m.push(0, &stereo(1, 1, 100, 100)));
+        assert!(m.push(1, &stereo(2, 0, 100, 100)));
+        assert!(!m.push(1, &packet(2, 1)));
+        // A stereo header with a mono length (and the reverse) is malformed.
+        let mut truncated = stereo(2, 2, 1, 1).to_vec();
+        truncated.truncate(504);
+        assert!(!m.push(1, &truncated));
+        let mut padded = packet(1, 3).to_vec();
+        padded.resize(984, 0);
+        assert!(!m.push(0, &padded));
+        assert!(!m.push(1, &stereo(2, 3, 1, 1)[..983]));
+        // The slot's next session decides the layout again.
+        m.session(1, 3, false);
+        assert!(m.push(1, &packet(3, 0)));
+        assert!(!m.push(1, &stereo(3, 1, 1, 1)));
+    }
+    #[test]
+    fn stereo_bus_centers_mono_and_keeps_stereo_sides() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1); // microphone: 8192 = 0.25 on both sides
+        m.session(1, 2, true); // music: L 0.5, R -0.125
+        for seq in 0..8 {
+            assert!(m.push(0, &packet(1, seq)));
+            assert!(m.push(1, &stereo(2, seq, 16384, -4096)));
+        }
+        let mut output = [0f32; 960];
+        m.render(&mut output, 2);
+        let [left, right] = output.as_chunks::<2>().0[479];
+        assert!((left - 0.75).abs() < 0.001, "{left}");
+        assert!((right - 0.125).abs() < 0.001, "{right}");
+        // Muting the music leaves the centered microphone, equal on both sides (0.5.0 level).
+        m.set_channel_muted(1, true);
+        for seq in 8..12 {
+            m.push(0, &packet(1, seq));
+            m.push(1, &stereo(2, seq, 16384, -4096));
+        }
+        m.render(&mut output, 2);
+        let [left, right] = output.as_chunks::<2>().0[479];
+        assert!((left - 0.25).abs() < 0.001 && (right - 0.25).abs() < 0.001);
+        // Per-channel gain scales both sides of a stereo channel.
+        m.set_channel_muted(1, false);
+        m.set_channel_gain(1, 2.0);
+        m.set_channel_muted(0, true);
+        for seq in 12..16 {
+            m.push(0, &packet(1, seq));
+            m.push(1, &stereo(2, seq, 16384, -4096));
+        }
+        m.render(&mut output, 2);
+        let [left, right] = output.as_chunks::<2>().0[479];
+        assert!((left - 1.0).abs() < 0.001 && (right + 0.25).abs() < 0.001);
+    }
+    #[test]
+    fn mono_and_multichannel_devices_get_a_sensible_layout() {
+        let feed = |m: &Mixer, from: u32| {
+            for seq in from..from + 8 {
+                m.push(0, &stereo(2, seq, 16384, -8192));
+            }
+        };
+        // Mono device: (L+R)/2.
+        let m = Mixer::new().unwrap();
+        m.session(0, 2, true);
+        feed(&m, 0);
+        let mut mono = [0f32; 480];
+        m.render(&mut mono, 1);
+        assert!((mono[479] - 0.125).abs() < 0.001, "{}", mono[479]);
+        // Four channels: L/R on the first pair, the centered mix on the rest.
+        let m = Mixer::new().unwrap();
+        m.session(0, 2, true);
+        feed(&m, 0);
+        let mut quad = [0f32; 960];
+        m.render(&mut quad, 4);
+        let frame = quad.as_chunks::<4>().0[239];
+        assert!((frame[0] - 0.5).abs() < 0.001 && (frame[1] + 0.25).abs() < 0.001);
+        assert!((frame[2] - 0.125).abs() < 0.001 && frame[2] == frame[3]);
+        // A microphone alone stays identical on every channel of every device, as in 0.5.0.
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        for seq in 0..8 {
+            m.push(0, &packet(1, seq));
+        }
+        let mut quad = [0f32; 960];
+        m.render(&mut quad, 4);
+        assert!(quad
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|f| f[0] == f[1] && f[1] == f[2] && f[2] == f[3]));
+        assert!((quad[959] - 0.25).abs() < 0.001);
     }
     #[test]
     fn network_queue_is_bounded() {

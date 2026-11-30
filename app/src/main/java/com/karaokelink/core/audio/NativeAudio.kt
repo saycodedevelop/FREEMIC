@@ -7,12 +7,15 @@ class NativeAudio {
     companion object { init { System.loadLibrary("karaokelink") } }
     external fun startHost(deviceId: Int): Boolean
     external fun startMic(ip: String, session: Int, deviceId: Int): Boolean
-    /** Music sender: like [startMic] but without an audio input; PCM arrives via [pushCapture]. */
-    external fun startSender(ip: String, session: Int): Boolean
-    /** Music capture thread: [frames] interleaved little-endian PCM16 frames at 48 kHz in a
-     *  direct [pcm] buffer, downmixed to mono and packetized. Ignored without a music sender. */
+    /** Music sender: like [startMic] but without an audio input; PCM arrives via [pushCapture].
+     *  [stereo] only when the host answered ACCEPT ... STEREO: 984-byte L/R packets. */
+    external fun startSender(ip: String, session: Int, stereo: Boolean): Boolean
+    /** Music capture thread: [frames] interleaved native-order PCM16 frames at 48 kHz in a
+     *  direct [pcm] buffer, packetized as L/R for a stereo sender, otherwise downmixed to
+     *  mono. Ignored without a music sender. */
     external fun pushCapture(pcm: java.nio.ByteBuffer, frames: Int, channels: Int)
-    external fun allowPeer(session: Int, ip: String): Boolean
+    /** Host: reserve a mixer slot; [stereo] for a music session that negotiated STEREO. */
+    external fun allowPeer(session: Int, ip: String, stereo: Boolean): Boolean
     external fun removePeer(session: Int)
     external fun stop()
     external fun metrics(): FloatArray

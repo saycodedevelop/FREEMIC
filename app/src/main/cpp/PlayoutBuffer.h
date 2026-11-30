@@ -4,14 +4,18 @@
 namespace kl {
 /** Audio-thread-owned, bounded reorder/playout buffer. Network enters via the SPSC queue.
  * 30-60 ms adaptive reserve, short loss concealment, and fractional clock correction.
+ * Mono (microphones) or stereo (music) per session; packets of the other layout are refused.
+ * The slots hold PCM16 blocks, so stereo support does not grow the 64-slot ring.
  */
 class PlayoutBuffer {
     static constexpr int Slots = 64;
     static constexpr int StableDecayBlocks = 1000, LowLatencyDecayBlocks = 400;
     struct Slot { Block block{}; bool valid = false; };
     std::array<Slot, Slots> slots{};
-    Block playing{}, lastGood{};
+    // Decoded current block and the last good one (for concealment), interleaved like the wire.
+    std::array<float, Frames * MaxChannels> playing{}, lastGood{};
     uint32_t session = 0, nextSequence = 0;
+    int channels = 1;
     int count = 0, offset = Frames, target = 6, minimum = 6, losses = 0, stable = 0;
     // Low-latency reserve decay starts at 400 blocks (2 s). A new loss burst within 30 s of the
     // previous one doubles it (up to the stable 1000), so recurring jitter is not probed
@@ -20,18 +24,22 @@ class PlayoutBuffer {
     int decayBlocks = LowLatencyDecayBlocks, sinceLoss = QuietBlocks;
     uint32_t missing = 0;
     bool based = false, primed = false, interpolating = false;
-    float a = 0, b = 0, fraction = 0, speed = 1, output = 0;
+    // Per channel (index 1 unused for mono sessions).
+    std::array<float, MaxChannels> a{}, b{}, output{}, previousSource{}, blendFrom{};
+    float fraction = 0, speed = 1;
     float fillError = 0, clockEstimate = 0;
-    float previousSource = 0, blendFrom = 0;
     int blend = 0;
     bool lowLatency = false;
     void clearPackets() { for (auto& slot : slots) slot.valid = false; count = 0; }
     void transition() { blendFrom = previousSource; blend = 48; }
-    float source() {
+    /** Next source frame into out[0..channels-1]. */
+    void source(std::array<float, MaxChannels>& out) {
+        const int values = Frames * channels;
         if (offset >= Frames) {
             auto& slot = slots[nextSequence & (Slots - 1)];
             if (slot.valid && slot.block.sequence == nextSequence) {
-                playing = slot.block; slot.valid = false; --count;
+                for (int i = 0; i < values; ++i) playing[i] = slot.block.sample(i);
+                slot.valid = false; --count;
                 lastGood = playing;
                 if (losses) transition();
                 losses = 0;
@@ -49,30 +57,34 @@ class PlayoutBuffer {
                 sinceLoss = 0;
                 transition();
                 const float attenuation = std::pow(0.65f, float(losses));
-                for (int i = 0; i < Frames; ++i) playing.samples[i] = lastGood.samples[i] * attenuation;
+                for (int i = 0; i < values; ++i) playing[i] = lastGood[i] * attenuation;
                 if (losses >= 4) {
                     // A real interruption: fade out and prime from the next arriving packet.
                     clearPackets(); based = false; primed = false;
-                    playing.samples.fill(0);
+                    playing.fill(0);
                 }
             }
             ++nextSequence; offset = 0;
         }
-        float sample = playing.samples[offset++];
-        if (blend > 0) {
-            const float mix = float(49 - blend) / 48.f;
-            sample = blendFrom + (sample - blendFrom) * mix; --blend;
+        const float mix = blend > 0 ? float(49 - blend) / 48.f : 1.f;
+        for (int c = 0; c < channels; ++c) {
+            float sample = playing[offset * channels + c];
+            if (blend > 0) sample = blendFrom[c] + (sample - blendFrom[c]) * mix;
+            previousSource[c] = sample;
+            out[c] = sample;
         }
-        previousSource = sample;
-        return sample;
+        if (blend > 0) --blend;
+        ++offset;
     }
 public:
-    void reset(uint32_t id) {
-        clearPackets(); session = id; based = primed = interpolating = false;
+    /** New session (0 = idle). [layout] 2 for a stereo music session, otherwise mono. */
+    void reset(uint32_t id, int layout = 1) {
+        clearPackets(); session = id; channels = layout == 2 ? 2 : 1; based = primed = interpolating = false;
         offset = Frames; target = minimum = lowLatency ? 3 : 6; losses = stable = 0; missing = 0;
         decayBlocks = LowLatencyDecayBlocks; sinceLoss = QuietBlocks;
-        a = b = fraction = output = previousSource = blendFrom = 0; speed = 1; fillError = clockEstimate = 0; blend = 0;
-        lastGood.samples.fill(0);
+        a.fill(0); b.fill(0); output.fill(0); previousSource.fill(0); blendFrom.fill(0);
+        fraction = 0; speed = 1; fillError = clockEstimate = 0; blend = 0;
+        lastGood.fill(0);
     }
     void configureLowLatency(bool enabled) {
         if (lowLatency == enabled) return;
@@ -81,7 +93,7 @@ public:
         fillError = clockEstimate = 0;
     }
     bool push(const Block& block) {
-        if (!session || block.session != session) return false;
+        if (!session || block.session != session || block.channels != channels) return false;
         if (!based) { nextSequence = block.sequence; based = true; }
         const int32_t distance = static_cast<int32_t>(block.sequence - nextSequence);
         if (distance < 0) {
@@ -97,9 +109,14 @@ public:
         slot.block = block; slot.valid = true;
         return true;
     }
-    float read() {
+    int channelCount() const { return channels; }
+    /** One output frame. Mono sessions return the same sample on both sides (centered). */
+    void read(float& left, float& right) {
         if (!primed) {
-            if (!based || count < target) { output *= 0.99f; return output; }
+            if (!based || count < target) {
+                output[0] *= 0.99f; output[1] *= 0.99f;
+                left = output[0]; right = output[channels - 1]; return;
+            }
             primed = true; interpolating = false; offset = Frames; losses = 0; transition();
         }
         if (count > target + (lowLatency ? 6 : 12)) {
@@ -116,11 +133,17 @@ public:
         clockEstimate = std::clamp(clockEstimate + fillError * 0.00000000001f, -0.003f, 0.003f);
         const float desired = 1.f + std::clamp(clockEstimate + fillError * 0.00001f, -0.004f, 0.004f);
         speed += 0.0001f * (desired - speed);
-        if (!interpolating) { a = source(); b = source(); fraction = 0; interpolating = true; }
-        output = a + (b - a) * fraction;
+        if (!interpolating) { source(a); source(b); fraction = 0; interpolating = true; }
+        for (int c = 0; c < channels; ++c) output[c] = a[c] + (b[c] - a[c]) * fraction;
         fraction += speed;
-        while (fraction >= 1.f) { fraction -= 1.f; a = b; b = source(); }
-        return output;
+        while (fraction >= 1.f) { fraction -= 1.f; a = b; source(b); }
+        left = output[0]; right = output[channels - 1];
+    }
+    /** Mono view: the sample for mono sessions, (L+R)/2 for stereo. */
+    float read() {
+        float left = 0, right = 0;
+        read(left, right);
+        return channels == 1 ? left : 0.5f * (left + right);
     }
     void reserveForCallback(int frames) {
         minimum = std::clamp((frames + Frames - 1) / Frames + (lowLatency ? 1 : 2), lowLatency ? 3 : 6, 24);

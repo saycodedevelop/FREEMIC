@@ -179,7 +179,7 @@
     <string name="music_streaming">Phát nhạc trong bất kỳ ứng dụng nào • Có thể tắt màn hình</string>
     <string name="music_muted">Đã tắt tiếng nhạc</string>
     <string name="music_muted_detail">Vẫn kết nối máy chính • Chạm Bật tiếng nhạc để tiếp tục</string>
-    <string name="music_hint">Phát nhạc trong bất kỳ ứng dụng nào trên máy này; âm thanh được gửi đến máy chính. Một số ứng dụng chặn thu âm thanh và sẽ im lặng. Loa của máy này vẫn phát, hãy giảm âm lượng nếu cần.</string>
+    <string name="music_hint">Phát nhạc trong bất kỳ ứng dụng nào trên máy này; âm thanh được gửi đến máy chính dạng stereo. Một số ứng dụng chặn thu âm thanh và sẽ im lặng.</string>
     <string name="music_silent">Chưa thu được âm thanh. Hãy bắt đầu phát trong ứng dụng khác. Nếu vẫn im lặng, ứng dụng đó chặn thu âm; hãy thử ứng dụng khác.</string>
     <string name="capture_denied">Chưa cho phép chia sẻ nên không thể gửi nhạc. Chọn lại máy chính và cho phép chia sẻ (Bắt đầu ngay).</string>
     <string name="capture_ended">Đã dừng thu nhạc</string>
@@ -239,5 +239,13 @@
     <string name="manual_main_title">Máy chính (nối với loa)</string>
     <string name="manual_main">1. Chạm Dùng làm máy chính.\n2. Giữ ứng dụng mở; vẫn trộn âm khi tắt màn hình. Tối đa %1$d kênh có thể kết nối.\n3. Mỗi kênh có đồng hồ mức, thanh âm lượng (0–200%%) và nút Tắt tiếng. Âm lượng tổng và Chế độ độ trễ thấp nằm phía trên các kênh.\n4. Thẻ Kết nối hiển thị địa chỉ IP, điểm phát Wi-Fi và mã QR. Thẻ Cài đặt chọn đầu ra loa.\n5. Dừng máy chính sẽ ngắt mọi kết nối.</string>
     <string name="manual_music_title">Máy gửi: Nhạc/nhạc cụ (Android 10+)</string>
-    <string name="manual_music">1. Chạm Dùng làm máy gửi âm thanh, rồi Gửi nhạc/nhạc cụ.\n2. Chọn máy chính, rồi cho phép Android chia sẻ màn hình (Bắt đầu ngay). Chỉ âm thanh được dùng, và Android hỏi lại mỗi lần kết nối.\n3. Phát nhạc trong bất kỳ ứng dụng nào: trình phát nhạc, ứng dụng piano hoặc trống. Máy chính nhận trên kênh riêng.\n4. Giới hạn: một số ứng dụng (thường là ứng dụng phát trực tuyến và DRM) chặn thu và sẽ im lặng; cuộc gọi không bao giờ bị thu; nhạc được gửi dạng mono; máy chính phải chạy KaraokeLink 0.5 trở lên.</string>
+    <string name="manual_music">1. Chạm Dùng làm máy gửi âm thanh, rồi Gửi nhạc/nhạc cụ.\n2. Chọn máy chính, rồi cho phép Android chia sẻ màn hình (Bắt đầu ngay). Chỉ âm thanh được dùng, và Android hỏi lại mỗi lần kết nối.\n3. Phát nhạc trong bất kỳ ứng dụng nào: trình phát nhạc, ứng dụng piano hoặc trống. Máy chính nhận dạng stereo trên kênh riêng.\n4. Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy này về 0 và trả lại khi bạn dừng. Ứng dụng kiểm tra trước rằng nhạc vẫn đến máy chính; trên máy tắt tiếng cả âm thanh được thu, ứng dụng trả lại âm lượng và gợi ý dùng tai nghe. Tắt rồi bật lại tùy chọn để kiểm tra lại.\n5. Giới hạn: một số ứng dụng (thường là ứng dụng phát trực tuyến và DRM) chặn thu và sẽ im lặng; cuộc gọi không bao giờ bị thu; máy chính cũ (0.5.0) nhận mono; máy chính phải chạy KaraokeLink 0.5 trở lên.</string>
+    <string name="speaker_toggle">Tắt tiếng máy này khi gửi</string>
+    <string name="speaker_toggle_detail">Đặt âm lượng phương tiện của máy này về 0 khi gửi và trả lại khi bạn dừng.</string>
+    <string name="speaker_checking">Đang kiểm tra máy này có thể im lặng không… Hãy phát nhạc.</string>
+    <string name="speaker_silenced">Đã tắt loa máy này</string>
+    <string name="speaker_capture_muted">Máy này cũng tắt tiếng âm thanh được thu. Hãy dùng tai nghe (hoặc giảm âm lượng) để máy này im lặng.</string>
+    <string name="speaker_unavailable">Máy này không cho KaraokeLink đổi âm lượng. Hãy tự giảm âm lượng hoặc dùng tai nghe.</string>
+    <string name="speaker_manual">Bạn đã tự đổi âm lượng, KaraokeLink sẽ giữ nguyên như bạn đặt.</string>
+    <string name="channel_stereo">Stereo</string>
 </resources>

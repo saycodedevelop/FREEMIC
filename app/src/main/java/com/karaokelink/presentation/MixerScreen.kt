@@ -98,6 +98,7 @@ private fun ChannelStrip(number: Int, channel: Channel, actions: AppActions) {
                 Text(channel.address, style = MaterialTheme.typography.bodySmall, color = Kl.muted, maxLines = 1)
             }
             if (channel.muted) KlBadge(stringResource(R.string.channel_muted), color = Kl.warning, filled = true, modifier = Modifier.padding(end = 6.dp))
+            if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.padding(end = 6.dp).testTag("channel-stereo-${channel.id}"))
             KlBadge(stringResource(R.string.channel_buffer, channel.bufferMs))
         }
         LevelMeter(if (channel.muted) 0f else channel.level, Modifier.padding(top = 10.dp),

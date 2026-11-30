@@ -32,7 +32,7 @@ internal class HostChannels(
                 id = session.id, kind = session.kind, address = session.address,
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
                 bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0,
-                gain = control.gain, muted = control.muted
+                gain = control.gain, muted = control.muted, stereo = session.stereo
             )
         }
         return channels

@@ -22,11 +22,16 @@ Mic input / USB → Oboe 48k float callback → gain + gate + EQ + echo + reverb
        → PCM frame accumulator → SPSC queue → network worker → UDP
 Host UDP worker → validate IP/session/header → per-peer SPSC queue
        → Oboe callback: up to 8 channels (MAX_MICROPHONES, mic or music) × per-channel gain/mute
-       → sum → master gain → extra delay → clip → output
+       → stereo bus (mono centered, stereo music L/R) → master gain → extra delay → clip
+       → output (stereo stream; mono route = (L+R)/2)
+Music sender: AudioPlaybackCapture stereo PCM16 → pushExternal → L/R blocks (STEREO accepted)
+       or mono downmix (older host) → SPSC queue → network worker → UDP 984/504 bytes
 WebView media → Android media stack → Android system mixer → selected system media route
 ```
 
 มิกเซอร์ต่อช่อง (0.5): ทั้ง Android `Engine.cpp` และ PC `desktop/native/mixer.cpp` ใช้ `kl::ChannelControl` (AudioCore.h) ต่อ slot: gain/mute เป็น atomics ที่ UI เขียน ส่วน callback ไล่ค่าที่ใช้จริงเข้าหาเป้าหมายแบบ linear ramp (5 ms ต่อ gain 1.0) จึงไม่มีเสียงคลิก เมื่อ slot ได้ session ใหม่ ค่าจะรีเซ็ตเป็น gain 1/ไม่ mute ก่อน publish session id และ callback ใช้ค่าใหม่ทันทีโดยไม่ ramp ระดับเสียง (pre-fader peak) และ buffer ms ต่อช่องอ่านได้จาก `NativeAudio.peerStats()` (Android) และ `host_status().peers[]` (PC) master gain/master mute/low-latency ทำงานเหมือนเดิม
+
+Stereo (หลัง 0.5.0): `kl::Block` เก็บ PCM16 ตาม wire (สูงสุด 480 ค่า interleaved) แทน float 240 ค่า หน่วยความจำต่อ slot จึงเท่าเดิม `PlayoutBuffer` เป็น mono หรือ stereo ต่อ session (กำหนดตอน `reset(id, channels)` และปฏิเสธแพ็กเก็ตอีกแบบ) concealment/drift correction ทำทั้งสองข้างด้วย clock เดียวกัน การตกลง STEREO อยู่ใน `core/network/SenderHandshake` (ผู้ส่ง) และ `HostSessions`/`protocol.rs` (Host) ดู docs/PROTOCOL.md เครื่องส่งเพลงมี `service/SpeakerSilencer` ที่ตั้งเสียงสื่อเป็น 0 ระหว่างส่งหลังตรวจว่าเสียงที่จับได้ยังไม่เงียบ ดู docs/MIXER.md
 
 Callbacks ไม่มี socket calls, JVM calls, locks, dynamic allocations หรือ disk IO ใช้ preallocated queue และ atomics ส่วน open/close/เปลี่ยนบทบาทถูก serialize บน Main และมีการ join network worker เมื่อจบ session การเปิดอุปกรณ์อาจทำให้ Main รอช่วงสั้น ควรย้าย lifecycle ไป dedicated serialized dispatcher ก่อน production
 

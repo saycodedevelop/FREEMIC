@@ -7,32 +7,54 @@
 
 namespace kl {
 constexpr int Rate = 48000, Frames = 240, AudioPort = 40102;
-constexpr int Header = 24, PacketBytes = Header + Frames * 2;
+/** KLA1 carries mono (channels=1: microphones, music to older hosts) or interleaved L/R
+ *  stereo (channels=2: music senders, only after a STEREO handshake; docs/PROTOCOL.md). */
+constexpr int MaxChannels = 2;
+constexpr int Header = 24;
+constexpr int packetBytes(int channels) { return Header + Frames * channels * 2; }
+constexpr int PacketBytes = packetBytes(1);       // 504: mono, unchanged since 0.4
+constexpr int StereoPacketBytes = packetBytes(2); // 984: stereo music
+static_assert(PacketBytes == 504 && StereoPacketBytes == 984, "KLA1 wire sizes");
 inline void put16(uint8_t* b, uint16_t v) { b[0] = v >> 8; b[1] = v & 255; }
 inline void put32(uint8_t* b, uint32_t v) { put16(b, v >> 16); put16(b + 2, v & 65535); }
 inline uint16_t get16(const uint8_t* b) { return uint16_t(b[0]) << 8 | b[1]; }
 inline uint32_t get32(const uint8_t* b) { return uint32_t(get16(b)) << 16 | get16(b + 2); }
+/** One 5 ms packet. Samples are kept as the wire's PCM16 (interleaved L/R when stereo), so a
+ *  stereo-capable block is no larger than the 0.5.0 mono float block (960 bytes of audio). */
 struct Block {
     uint32_t session = 0, sequence = 0, timestamp = 0;
-    std::array<float, Frames> samples{};
+    int channels = 1; // 1 or 2
+    std::array<int16_t, Frames * MaxChannels> pcm{};
+    /** Interleaved values in use: Frames * channels. */
+    int count() const { return Frames * channels; }
+    /** Same quantization as the 0.5.0 encoder: clamp to -1..1, scale by 32767, truncate. */
+    void set(int index, float value) {
+        pcm[index] = static_cast<int16_t>(std::clamp(value, -1.f, 1.f) * 32767.f);
+    }
+    /** Exactly what the 0.5.0 decoder produced: value / 32768. */
+    float sample(int index) const { return pcm[index] * (1.f / 32768.f); }
+    void fill(float value) { for (int i = 0; i < count(); ++i) set(i, value); }
 };
-inline void encode(const Block& block, uint8_t* b) {
+/** Writes packetBytes(block.channels) bytes and returns that length. */
+inline int encode(const Block& block, uint8_t* b) {
+    const int channels = block.channels == 2 ? 2 : 1;
     b[0]='K'; b[1]='L'; b[2]='A'; b[3]='1';
     put32(b+4, block.session); put32(b+8, block.sequence); put32(b+12, block.timestamp);
-    put32(b+16, Rate); put16(b+20, Frames); b[22]=1; b[23]=1; // mono, PCM16-BE
-    for (int i=0; i<Frames; ++i) {
-        auto pcm = static_cast<int16_t>(std::clamp(block.samples[i], -1.f, 1.f) * 32767.f);
-        put16(b+Header+i*2, static_cast<uint16_t>(pcm));
-    }
+    put32(b+16, Rate); put16(b+20, Frames); b[22]=static_cast<uint8_t>(channels); b[23]=1; // PCM16-BE
+    for (int i=0; i<Frames*channels; ++i) put16(b+Header+i*2, static_cast<uint16_t>(block.pcm[i]));
+    return packetBytes(channels);
 }
+/** Accepts exactly 504 bytes with channels=1 or 984 bytes with channels=2. Callers must still
+ *  check block.channels against what the session negotiated. */
 inline bool decode(const uint8_t* b, int length, Block& block) {
-    if (length != PacketBytes || b[0]!='K' || b[1]!='L' || b[2]!='A' || b[3]!='1' ||
-        get32(b+16) != Rate || get16(b+20) != Frames || b[22]!=1 || b[23]!=1) return false;
+    if (length < Header) return false;
+    const int channels = b[22];
+    if ((channels != 1 && channels != 2) || length != packetBytes(channels) ||
+        b[0]!='K' || b[1]!='L' || b[2]!='A' || b[3]!='1' ||
+        get32(b+16) != Rate || get16(b+20) != Frames || b[23]!=1) return false;
     block.session=get32(b+4); block.sequence=get32(b+8); block.timestamp=get32(b+12);
-    for (int i=0; i<Frames; ++i) {
-        const int value = get16(b+Header+i*2);
-        block.samples[i] = (value < 32768 ? value : value - 65536) / 32768.f;
-    }
+    block.channels=channels;
+    for (int i=0; i<Frames*channels; ++i) block.pcm[i] = static_cast<int16_t>(get16(b+Header+i*2));
     return block.session != 0;
 }
 /** One producer / one consumer. Each side exclusively owns its index. Never reset live. */

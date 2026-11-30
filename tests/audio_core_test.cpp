@@ -3,16 +3,52 @@
 #include <thread>
 #include <iostream>
 using namespace kl;
+static void stereoWireFormat() {
+    // Stereo music: 240 interleaved L/R frames, 24+960 = 984 bytes, channels byte 2.
+    static_assert(StereoPacketBytes==984 && PacketBytes==504 && packetBytes(2)==984, "sizes");
+    Block stereo; stereo.session=77; stereo.sequence=5; stereo.timestamp=1200; stereo.channels=2;
+    for(int i=0;i<Frames;++i) { stereo.set(i*2,0.25f); stereo.set(i*2+1,-0.5f+i/480.f); }
+    std::array<uint8_t,MaxChannels*Frames*2+Header> packet{};
+    assert(encode(stereo,packet.data())==StereoPacketBytes);
+    assert(packet[22]==2 && packet[23]==1 && get16(packet.data()+20)==Frames);
+    Block decoded;
+    assert(decode(packet.data(),StereoPacketBytes,decoded));
+    assert(decoded.channels==2 && decoded.session==77 && decoded.sequence==5 && decoded.timestamp==1200);
+    for(int i=0;i<Frames;++i) {
+        assert(std::abs(decoded.sample(i*2)-0.25f)<0.00007f);
+        assert(std::abs(decoded.sample(i*2+1)-(-0.5f+i/480.f))<0.00007f);
+    }
+    assert(decoded.pcm==stereo.pcm);
+    // The length must match the channel byte exactly: stereo header with mono length and back.
+    assert(!decode(packet.data(),PacketBytes,decoded));
+    for(int n: {0,23,24,503,505,983,985,1024}) assert(!decode(packet.data(),n,decoded));
+    auto mono=packet; mono[22]=1;
+    assert(!decode(mono.data(),StereoPacketBytes,decoded));
+    assert(decode(mono.data(),PacketBytes,decoded) && decoded.channels==1);
+    for(int channels: {0,3,255}) { auto bad=packet; bad[22]=uint8_t(channels); assert(!decode(bad.data(),StereoPacketBytes,decoded)); }
+    auto badFormat=packet; badFormat[23]=2; assert(!decode(badFormat.data(),StereoPacketBytes,decoded));
+    auto badFrames=packet; badFrames[21]=120; assert(!decode(badFrames.data(),StereoPacketBytes,decoded));
+    // A decoded mono packet after a stereo one is mono again (no stale right channel in use).
+    Block one; one.session=9; one.fill(0.5f);
+    std::array<uint8_t,PacketBytes> small{};
+    assert(encode(one,small.data())==PacketBytes);
+    assert(decode(small.data(),PacketBytes,decoded) && decoded.channels==1 && decoded.count()==Frames);
+    // Stereo blocks keep the 0.5.0 per-block footprint (PCM16 instead of float samples).
+    static_assert(sizeof(Block)<=sizeof(float)*Frames+32, "Block must not double in size");
+}
 int main() {
     Block original; original.session=123; original.sequence=0xfffffffe; original.timestamp=42;
-    for(int i=0;i<Frames;++i) original.samples[i]=(i%5-2)*0.5f;
+    for(int i=0;i<Frames;++i) original.set(i,(i%5-2)*0.5f);
     std::array<uint8_t,PacketBytes> packet{};
-    encode(original,packet.data());
+    assert(encode(original,packet.data())==PacketBytes);
     assert(packet[4]==0 && packet[7]==123 && packet[8]==255);
     Block decoded;
     assert(decode(packet.data(),packet.size(),decoded));
-    assert(decoded.session==123 && decoded.sequence==0xfffffffe && decoded.timestamp==42);
-    for(int i=0;i<Frames;++i) assert(std::abs(original.samples[i]-decoded.samples[i])<0.00007f);
+    assert(decoded.session==123 && decoded.sequence==0xfffffffe && decoded.timestamp==42 && decoded.channels==1);
+    for(int i=0;i<Frames;++i) assert(std::abs((i%5-2)*0.5f-decoded.sample(i))<0.00007f);
+    // Byte-exact 0.5.0 mono layout: header bytes 22/23 and big-endian PCM16 (0.5 -> 16383).
+    assert(packet[22]==1 && packet[23]==1 && packet[Header+2*3]==0x3f && packet[Header+2*3+1]==0xff);
+    assert(decoded.sample(3)==16383/32768.f && decoded.sample(0)==-32767/32768.f);
     for(int n=0;n<PacketBytes;++n) assert(!decode(packet.data(),n,decoded));
     assert(!decode(packet.data(),PacketBytes+1,decoded));
     for(int offset: {0,16,20,22,23}) {
@@ -20,6 +56,7 @@ int main() {
     }
     auto noSession=original; noSession.session=0; encode(noSession,packet.data());
     assert(!decode(packet.data(),packet.size(),decoded));
+    stereoWireFormat();
     Queue<8> queue;
     Block empty;
     assert(!queue.pop(empty));
@@ -29,11 +66,14 @@ int main() {
     constexpr uint32_t Count=100000;
     std::thread producer([&] {
         Block b;
-        for(uint32_t i=0;i<Count;++i) { b.sequence=i; b.samples[0]=float(i); while(!queue.push(b)) std::this_thread::yield(); }
+        for(uint32_t i=0;i<Count;++i) {
+            b.sequence=i; b.timestamp=i*240; b.channels=1+int(i%2); b.pcm[0]=int16_t(i); b.pcm[479]=int16_t(~i);
+            while(!queue.push(b)) std::this_thread::yield();
+        }
     });
     for(uint32_t i=0;i<Count;++i) {
         Block b; while(!queue.pop(b)) std::this_thread::yield();
-        assert(b.sequence==i && b.samples[0]==float(i));
+        assert(b.sequence==i && b.timestamp==i*240 && b.channels==1+int(i%2) && b.pcm[0]==int16_t(i) && b.pcm[479]==int16_t(~i));
     }
     producer.join();
     Dsp dsp; Effects effects;
@@ -89,5 +129,5 @@ int main() {
     channel.setMuted(true); for(int i=0;i<4*MuteRamp::RampFrames;++i) (void)channel.next();
     channel.resetControls(); channel.snap();
     assert(channel.gainValue()==1.f && !channel.mutedValue() && channel.next()==1.f);
-    std::cout << "PCM validation, wire format, SPSC stress, DSP bounds, mute ramp and channel controls passed\n";
+    std::cout << "PCM validation, mono 504 / stereo 984 wire format, SPSC stress, DSP bounds, mute ramp and channel controls passed\n";
 }

@@ -24,6 +24,8 @@ internal data class AppUiState(
     val fx: MicEffects = MicEffects(),
     /** The user declined the MediaProjection (audio capture) consent for the last connect. */
     val captureDenied: Boolean = false,
+    /** Music sender setting: keep this phone's own speaker at volume 0 while sending. */
+    val silencePhone: Boolean = true,
     val musicSupported: Boolean = true,
     val androidRelease: String = "",
     val deviceName: String = "",
@@ -43,6 +45,7 @@ internal interface AppActions {
     fun searchAgain()
     fun disconnect()
     fun toggleMute()
+    fun setSilencePhone(enabled: Boolean)
     fun goHome()
     fun effects(value: MicEffects)
     fun pickInput()

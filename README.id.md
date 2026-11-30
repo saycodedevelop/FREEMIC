@@ -97,8 +97,8 @@ Pengirim **Musik/instrumen** mengirim suara yang sedang diputar aplikasi lain di
 
 - Android meminta izin berbagi atau merekam layar **setiap kali terhubung**. Ketuk **Mulai sekarang**. Hanya audio yang dipakai; layar tidak pernah direkam.
 - Sebagian aplikasi (sering kali aplikasi streaming dan ber-DRM) memblokir perekaman audio sehingga kanal tetap senyap. Aplikasi memberi peringatan jika lama tidak ada suara; coba aplikasi lain.
-- Suara panggilan telepon tidak pernah direkam, dan speaker pengirim tetap berbunyi, jadi kecilkan volumenya bila perlu.
-- Musik dikirim dalam **mono** di versi ini.
+- Suara panggilan telepon tidak pernah direkam. **Senyapkan ponsel ini saat mengirim** (aktif secara bawaan) mengatur volume media pengirim ke 0 selama mengirim; pada ponsel yang ikut membisukan audio yang direkam, aplikasi mengembalikan volume dan menyarankan earphone.
+- Musik dikirim dalam **stereo** (pemakaian Wi-Fi sekitar dua kali mikrofon); perangkat utama 0.5.0 menerima mono.
 - Perangkat utama harus menjalankan KaraokeLink 0.5 atau lebih baru. Dengan perangkat utama 0.4, aplikasi meminta Anda memperbarui perangkat utama setelah koneksi habis waktu.
 - Android 9 tidak bisa mengirim musik (tombolnya dinonaktifkan dengan penjelasan), tetapi tetap bisa menjadi perangkat utama atau pengirim mikrofon.
 - Menghentikan berbagi dari notifikasi sistem akan menghentikan pengiriman musik. Pilih perangkat utama lagi untuk melanjutkan.
@@ -188,7 +188,7 @@ Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, a
 - Untuk bernyanyi langsung, gunakan speaker kabel atau USB. **Bluetooth menambah jeda** yang bergantung pada perangkat dan tidak bisa dihilangkan; **Tambahan jeda mikrofon** hanya bisa menambah jeda.
 - Perangkat utama meredam gangguan jaringan (pengurutan ulang paket, buffer adaptif, penyamaran kehilangan singkat, koreksi selisih jam), tetapi Wi-Fi yang padat tetap bisa membuat suara putus.
 - Nilai RTT dan antrean di pengaturan lanjutan adalah informasi jaringan, bukan jeda dari mulut ke speaker.
-- Setiap kanal adalah mono 48 kHz, termasuk Musik/instrumen.
+- Mikrofon adalah mono 48 kHz; Musik/instrumen adalah stereo 48 kHz (mono ke perangkat utama 0.5.0).
 - **Audio dari pengirim Android tidak dienkripsi** di LAN (UDP biasa); gunakan jaringan yang Anda percayai. Audio mikrofon web dienkripsi oleh WebRTC (DTLS).
 - Wi-Fi tamu, isolasi AP/klien, dan VPN dapat mencegah pencarian atau membuat tidak ada suara.
 

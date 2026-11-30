@@ -29,7 +29,7 @@ class LanTransportTest {
         val sessions = ConcurrentHashMap<Int, Int>()
         val names = ConcurrentHashMap<Int, String>()
         val discoveryPorts = mutableSetOf<Int>()
-        val table = HostSessions({ System.nanoTime() / 1_000_000 }, { _, _ -> true }, {}) { message, ip, port -> host.command(message, ip, port) }
+        val table = HostSessions({ System.nanoTime() / 1_000_000 }, { _, _, _ -> true }, {}) { message, ip, port -> host.command(message, ip, port) }
         host.onControl = { message, ip, port -> table.receive(message.split(' '), ip, port) }
         try {
             NsdDiscoveryTest.FakeNsd.requests.clear()

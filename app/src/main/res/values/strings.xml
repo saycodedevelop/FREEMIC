@@ -179,7 +179,7 @@
     <string name="music_streaming">Play music in any app • You can turn the screen off</string>
     <string name="music_muted">Music muted</string>
     <string name="music_muted_detail">Still connected to the main device • Tap Unmute music to continue</string>
-    <string name="music_hint">Play music in any app on this phone; it is sent to the main device. Some apps block audio capture and stay silent. The phone’s own speaker keeps playing too, so turn its volume down if needed.</string>
+    <string name="music_hint">Play music in any app on this phone; it is sent to the main device in stereo. Some apps block audio capture and stay silent.</string>
     <string name="music_silent">No sound captured yet. Start playback in another app. If it stays silent, that app blocks capture; try another app.</string>
     <string name="capture_denied">Sharing was not allowed, so no music can be sent. Choose the main device again and allow sharing (Start now).</string>
     <string name="capture_ended">Music capture stopped</string>
@@ -239,5 +239,13 @@
     <string name="manual_main_title">Main device (connected to the speaker)</string>
     <string name="manual_main">1. Tap Use as main device.\n2. Keep the app open; it keeps mixing with the screen off. Up to %1$d channels can connect.\n3. Each channel has a level meter, a volume slider (0–200%%) and Mute. The master volume and Low latency mode are above the channels.\n4. The Connect tab shows the IP address, the Wi-Fi hotspot and its QR code. Settings selects the speaker output.\n5. Stop main device ends every connection.</string>
     <string name="manual_music_title">Sender: Music &amp; instruments (Android 10+)</string>
-    <string name="manual_music">1. Tap Use as sender, then Send music &amp; instruments.\n2. Pick the main device, then allow Android to share the screen (Start now). Only the audio is used, and Android asks again for every connection.\n3. Play music in any app: a music player, a piano or drum app. The main device receives it on its own channel.\n4. Limits: some apps (often streaming and DRM apps) block capture and stay silent; voice calls are never captured; music is sent in mono; the main device must run KaraokeLink 0.5 or newer.</string>
+    <string name="manual_music">1. Tap Use as sender, then Send music &amp; instruments.\n2. Pick the main device, then allow Android to share the screen (Start now). Only the audio is used, and Android asks again for every connection.\n3. Play music in any app: a music player, a piano or drum app. The main device receives it in stereo on its own channel.\n4. Silence this phone while sending (on by default) sets this phone’s media volume to 0 and restores it when you stop. KaraokeLink first checks that the music still reaches the main device; on phones that mute the captured audio too, it puts the volume back and suggests earphones. Switch the setting off and on to check again.\n5. Limits: some apps (often streaming and DRM apps) block capture and stay silent; voice calls are never captured; older main devices (0.5.0) receive mono; the main device must run KaraokeLink 0.5 or newer.</string>
+    <string name="speaker_toggle">Silence this phone while sending</string>
+    <string name="speaker_toggle_detail">Sets this phone’s media volume to 0 while it sends and puts it back when you stop.</string>
+    <string name="speaker_checking">Checking that this phone can stay quiet… Play some music.</string>
+    <string name="speaker_silenced">Phone speaker silenced</string>
+    <string name="speaker_capture_muted">This phone mutes the captured audio too. Use earphones (or turn the volume down) to keep this phone quiet.</string>
+    <string name="speaker_unavailable">This phone does not let KaraokeLink change its volume. Turn the volume down yourself or use earphones.</string>
+    <string name="speaker_manual">You changed the volume, so KaraokeLink leaves it as you set it.</string>
+    <string name="channel_stereo">Stereo</string>
 </resources>

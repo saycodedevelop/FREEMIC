@@ -5,12 +5,14 @@ struct Peer {
     kl::Queue<256> queue;
     kl::PlayoutBuffer playout;
     std::atomic<uint32_t> desired{0};
+    std::atomic<int> channels{1}; // 2 for a stereo music session; written before `desired`
     std::atomic<int> bufferMs{0}; // written by the audio callback, read for status
     kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
-// so 8 peers stay ~2.5 MB; the callback only reads peers with a live session.
+// so 8 peers stay ~2.5 MB with or without stereo music (blocks hold PCM16, see AudioCore.h);
+// the callback only reads peers with a live session.
 constexpr unsigned MaxPeers = 8;
 struct Mixer {
     std::array<Peer, MaxPeers> peers;
@@ -27,11 +29,13 @@ extern "C" {
 unsigned kl_desktop_capacity() { return MaxPeers; }
 void* kl_desktop_new() { return new (std::nothrow) Mixer(); }
 void kl_desktop_free(void* p) { delete static_cast<Mixer*>(p); }
-// Only the host worker calls this (single writer of `desired`).
-void kl_desktop_peer(void* p, unsigned slot, uint32_t id) {
+// Only the host worker calls this (single writer of `desired`). `channels` is 2 for a session
+// that negotiated stereo music (KL1 ... STEREO), otherwise 1.
+void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     if (slot >= MaxPeers) return;
     auto& peer = static_cast<Mixer*>(p)->peers[slot];
     if (peer.desired.load(std::memory_order_relaxed) == id) return;
+    peer.channels.store(channels == 2 ? 2 : 1, std::memory_order_relaxed);
     // A new session (or an empty slot) starts at the default fader and unmuted. Reset first:
     // the release store below makes the defaults visible to the callback with the new id.
     peer.control.resetControls();
@@ -64,12 +68,15 @@ void kl_desktop_mute(void* p, bool muted) {
 unsigned kl_desktop_callback_frames(void* p) {
     return static_cast<Mixer*>(p)->callbackFrames.load(std::memory_order_relaxed);
 }
+// Same thread as kl_desktop_peer. Mono 504-byte packets for mono sessions, 984-byte stereo
+// packets only for stereo sessions.
 bool kl_desktop_push(void* p, unsigned slot, const uint8_t* bytes, size_t length) {
-    if (slot >= MaxPeers || length != kl::PacketBytes) return false;
+    if (slot >= MaxPeers || (length != kl::PacketBytes && length != kl::StereoPacketBytes)) return false;
     auto& peer = static_cast<Mixer*>(p)->peers[slot];
     kl::Block block;
     return kl::decode(bytes, static_cast<int>(length), block) &&
-        block.session == peer.desired.load(std::memory_order_acquire) && peer.queue.push(block);
+        block.session == peer.desired.load(std::memory_order_acquire) &&
+        block.channels == peer.channels.load(std::memory_order_relaxed) && peer.queue.push(block);
 }
 void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     auto& mixer = *static_cast<Mixer*>(p);
@@ -78,7 +85,10 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     for (auto& peer : mixer.peers) {
         const auto id = peer.desired.load(std::memory_order_acquire);
         peer.playout.configureLowLatency(lowLatency);
-        if (peer.current != id) { peer.playout.reset(id); peer.current = id; peer.control.snap(); }
+        if (peer.current != id) {
+            peer.playout.reset(id, peer.channels.load(std::memory_order_relaxed));
+            peer.current = id; peer.control.snap();
+        }
         peer.playout.reserveForCallback(static_cast<int>(frames));
         kl::Block block;
         // Bound callback work. Never reset SPSC queue indices while live.
@@ -88,10 +98,25 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     }
     const float gain = mixer.muted.load(std::memory_order_relaxed) ? 0.f : mixer.gain.load(std::memory_order_relaxed);
     for (size_t frame = 0; frame < frames; ++frame) {
-        float sample = 0.f;
-        for (auto& peer : mixer.peers) if (peer.current) sample += peer.playout.read() * peer.control.next();
-        sample = std::clamp(sample * gain, -1.f, 1.f);
-        for (size_t channel = 0; channel < channels; ++channel) output[frame * channels + channel] = sample;
+        // Stereo bus: a mono channel is centered (the same sample on both sides, as loud as
+        // in 0.5.0); a stereo music channel keeps its left and right.
+        float left = 0.f, right = 0.f;
+        for (auto& peer : mixer.peers) {
+            if (!peer.current) continue;
+            float l = 0.f, r = 0.f;
+            peer.playout.read(l, r);
+            const float g = peer.control.next();
+            left += l * g; right += r * g;
+        }
+        left = std::clamp(left * gain, -1.f, 1.f);
+        right = std::clamp(right * gain, -1.f, 1.f);
+        float* out = output + frame * channels;
+        if (channels == 1) { out[0] = 0.5f * (left + right); continue; } // mono device: downmix
+        out[0] = left; out[1] = right;
+        // Surround/multichannel devices: L/R on the first pair, the centered mix on the rest
+        // (0.5.0 duplicated the mono mix to every channel).
+        const float center = 0.5f * (left + right);
+        for (size_t channel = 2; channel < channels; ++channel) out[channel] = center;
     }
 }
 }

@@ -7,7 +7,8 @@ import java.security.SecureRandom
 /** Main-thread host control table; each microphone owns a distinct native mixer slot. */
 internal class HostSessions(
     private val now: () -> Long,
-    private val allow: (Int, String) -> Boolean,
+    /** Reserves a native mixer slot: session id, sender IPv4, stereo music layout. */
+    private val allow: (Int, String, Boolean) -> Boolean,
     private val remove: (Int) -> Unit,
     private val send: (String, InetAddress, Int) -> Unit
 ) {
@@ -15,41 +16,50 @@ internal class HostSessions(
         /** Hard cap: every extra mic adds ~200 UDP packets/s on the Wi-Fi. Keep equal to Engine.cpp MaxPeers. */
         const val MAX_MICROPHONES = 8
         const val TIMEOUT_MS = 4000L
-        /** Sender CONNECT. A microphone keeps the exact 0.4 message, so 0.4.x hosts accept it. */
-        fun connectMessage(nonce: String, kind: ChannelKind) =
-            if (kind == ChannelKind.MUSIC) "KL1 CONNECT $nonce MUSIC" else "KL1 CONNECT $nonce"
+        /** Sender CONNECT. A microphone keeps the exact 0.4 message, so 0.4.x hosts accept it.
+         *  [stereo] asks a 0.6+ host for 984-byte stereo music packets (docs/PROTOCOL.md). */
+        fun connectMessage(nonce: String, kind: ChannelKind, stereo: Boolean = false) = when {
+            kind != ChannelKind.MUSIC -> "KL1 CONNECT $nonce"
+            stereo -> "KL1 CONNECT $nonce MUSIC STEREO"
+            else -> "KL1 CONNECT $nonce MUSIC"
+        }
     }
-    private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind, var seen: Long)
-    /** A live channel as the mixer UI needs it. */
-    data class Session(val id: Int, val kind: ChannelKind, val address: String)
+    private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind,
+                            val stereo: Boolean, var seen: Long)
+    /** A live channel as the mixer UI needs it. [stereo]: music that negotiated stereo. */
+    data class Session(val id: Int, val kind: ChannelKind, val address: String, val stereo: Boolean = false)
     private val peers = mutableListOf<Peer>()
     private val random = SecureRandom()
     val size get() = peers.size
     /** Live channels in connection order. */
-    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "") }
+    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo) }
 
     fun receive(parts: List<String>, ip: InetAddress, port: Int) {
         if (parts.size < 3 || parts[0] != "KL1") return
         expire()
+        // STEREO is only answered to a sender that asked for it: 0.5.0 senders accept exactly
+        // `KL1 ACCEPT <nonce> <id>` and never send the 5-part CONNECT.
+        val stereo = parts.size == 5 && parts[3] == "MUSIC" && parts[4] == "STEREO"
         val kind = when {
             parts[1] != "CONNECT" -> null
             parts.size == 3 -> ChannelKind.MIC
             parts.size == 4 && parts[3] == "MUSIC" -> ChannelKind.MUSIC
+            stereo -> ChannelKind.MUSIC
             else -> null
         }
         if (parts[1] == "CONNECT") {
             if (kind == null || parts[2].length !in 1..32) return
-            // A retry (same address, port, nonce and kind) gets the same session back.
-            var peer = peers.find { it.ip == ip && it.port == port && it.nonce == parts[2] && it.kind == kind }
+            // A retry (same address, port, nonce, kind and layout) gets the same session back.
+            var peer = peers.find { it.ip == ip && it.port == port && it.nonce == parts[2] && it.kind == kind && it.stereo == stereo }
             if (peer == null) {
                 if (peers.size >= MAX_MICROPHONES) { send("KL1 FULL ${parts[2]}", ip, port); return }
                 var id: Int
                 do { id = random.nextInt(Int.MAX_VALUE - 1) + 1 } while (peers.any { it.id == id })
-                if (!allow(id, ip.hostAddress!!)) return
-                peer = Peer(id, ip, port, parts[2], kind, now()); peers += peer
+                if (!allow(id, ip.hostAddress!!, stereo)) return
+                peer = Peer(id, ip, port, parts[2], kind, stereo, now()); peers += peer
             }
             peer.seen = now()
-            send("KL1 ACCEPT ${peer.nonce} ${peer.id}", ip, port)
+            send("KL1 ACCEPT ${peer.nonce} ${peer.id}" + if (peer.stereo) " STEREO" else "", ip, port)
         } else {
             val id = parts[2].toIntOrNull() ?: return
             val peer = peers.find { it.id == id && it.ip == ip && it.port == port } ?: return

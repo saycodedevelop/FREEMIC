@@ -179,7 +179,7 @@
     <string name="music_streaming">Putar musik di aplikasi apa saja • Layar boleh dimatikan</string>
     <string name="music_muted">Musik dibisukan</string>
     <string name="music_muted_detail">Masih terhubung ke perangkat utama • Ketuk Bunyikan musik untuk lanjut</string>
-    <string name="music_hint">Putar musik di aplikasi apa saja di ponsel ini; suaranya dikirim ke perangkat utama. Beberapa aplikasi memblokir perekaman audio dan akan tetap senyap. Speaker ponsel ini juga tetap berbunyi, kecilkan volumenya bila perlu.</string>
+    <string name="music_hint">Putar musik di aplikasi apa saja di ponsel ini; suaranya dikirim ke perangkat utama dalam stereo. Beberapa aplikasi memblokir perekaman audio dan akan tetap senyap.</string>
     <string name="music_silent">Belum ada suara yang tertangkap. Mulai putar di aplikasi lain. Jika tetap senyap, aplikasi itu memblokir perekaman; coba aplikasi lain.</string>
     <string name="capture_denied">Berbagi tidak diizinkan, jadi musik tidak bisa dikirim. Pilih lagi perangkat utama dan izinkan berbagi (Mulai sekarang).</string>
     <string name="capture_ended">Perekaman musik berhenti</string>
@@ -239,5 +239,13 @@
     <string name="manual_main_title">Perangkat utama (terhubung ke speaker)</string>
     <string name="manual_main">1. Ketuk Gunakan sebagai perangkat utama.\n2. Biarkan aplikasi terbuka; mixer tetap berjalan saat layar mati. Hingga %1$d kanal dapat terhubung.\n3. Setiap kanal punya meter level, slider volume (0–200%%) dan Bisukan. Volume utama dan mode Latensi rendah ada di atas daftar kanal.\n4. Tab Hubungkan menampilkan alamat IP, hotspot Wi-Fi dan kode QR-nya. Tab Pengaturan memilih output speaker.\n5. Hentikan perangkat utama memutus semua koneksi.</string>
     <string name="manual_music_title">Pengirim: Musik/instrumen (Android 10+)</string>
-    <string name="manual_music">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim musik/instrumen.\n2. Pilih perangkat utama, lalu izinkan Android berbagi layar (Mulai sekarang). Hanya audio yang dipakai, dan Android bertanya lagi setiap kali terhubung.\n3. Putar musik di aplikasi apa saja: pemutar musik, aplikasi piano atau drum. Perangkat utama menerimanya di kanal tersendiri.\n4. Batasan: beberapa aplikasi (sering aplikasi streaming dan DRM) memblokir perekaman dan tetap senyap; panggilan suara tidak pernah direkam; musik dikirim mono; perangkat utama harus memakai KaraokeLink 0.5 atau lebih baru.</string>
+    <string name="manual_music">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim musik/instrumen.\n2. Pilih perangkat utama, lalu izinkan Android berbagi layar (Mulai sekarang). Hanya audio yang dipakai, dan Android bertanya lagi setiap kali terhubung.\n3. Putar musik di aplikasi apa saja: pemutar musik, aplikasi piano atau drum. Perangkat utama menerimanya dalam stereo di kanal tersendiri.\n4. Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media ponsel ini ke 0 dan mengembalikannya saat Anda berhenti. Aplikasi memeriksa dulu bahwa musik tetap sampai ke perangkat utama; pada ponsel yang ikut membisukan audio yang direkam, volume dikembalikan dan disarankan memakai earphone. Matikan lalu nyalakan pengaturan ini untuk memeriksa lagi.\n5. Batasan: beberapa aplikasi (sering aplikasi streaming dan DRM) memblokir perekaman dan tetap senyap; panggilan suara tidak pernah direkam; perangkat utama lama (0.5.0) menerima mono; perangkat utama harus memakai KaraokeLink 0.5 atau lebih baru.</string>
+    <string name="speaker_toggle">Senyapkan ponsel ini saat mengirim</string>
+    <string name="speaker_toggle_detail">Mengatur volume media ponsel ini ke 0 selama mengirim dan mengembalikannya saat Anda berhenti.</string>
+    <string name="speaker_checking">Memeriksa apakah ponsel ini bisa tetap senyap… Putar musik sebentar.</string>
+    <string name="speaker_silenced">Speaker ponsel ini disenyapkan</string>
+    <string name="speaker_capture_muted">Ponsel ini juga membisukan audio yang direkam. Gunakan earphone (atau kecilkan volume) agar ponsel ini tetap senyap.</string>
+    <string name="speaker_unavailable">Ponsel ini tidak mengizinkan KaraokeLink mengubah volume. Kecilkan volume sendiri atau gunakan earphone.</string>
+    <string name="speaker_manual">Anda mengubah volume sendiri, jadi KaraokeLink membiarkannya seperti yang Anda atur.</string>
+    <string name="channel_stereo">Stereo</string>
 </resources>

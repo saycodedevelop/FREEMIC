@@ -81,6 +81,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       </div>
       <div className="flex min-w-0 items-center justify-between gap-1 text-xs" title={kind}>
         <span className="truncate text-foreground/85" data-slot="channel-kind">{kind}</span>
+        {channel.stereo && <span className="shrink-0 text-muted-foreground" data-slot="channel-stereo">{t('channelStereo')}</span>}
         {channel.muted && <span className="shrink-0 font-medium text-warn" data-slot="channel-muted">{t('channelMuted')}</span>}
       </div>
       <p

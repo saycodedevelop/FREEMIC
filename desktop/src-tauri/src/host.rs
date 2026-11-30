@@ -3,7 +3,7 @@ use crate::{
     browser_audio::Event,
     discovery,
     mixer::Mixer,
-    protocol::{Kind, Sessions, MAX_MICS},
+    protocol::{Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
     web_mic,
 };
 use serde::Serialize;
@@ -62,6 +62,8 @@ pub struct PeerInfo {
     pub gain: f32,
     /// Channel mute (default false); the sender stays connected.
     pub muted: bool,
+    /// Music channel that negotiated stereo (984-byte packets); false for mono channels.
+    pub stereo: bool,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -93,6 +95,7 @@ fn peer_infos(
                 buffer_ms: mixer.buffer_ms(slot),
                 gain: mixer.channel_gain(slot),
                 muted: mixer.channel_muted(slot),
+                stereo: !browser && peer.stereo,
             })
         })
         .collect()
@@ -119,8 +122,9 @@ fn browser_slot(
     }
     sessions.audio_slot(bytes, source)
 }
+/// Peak of a mono packet, or the max of L/R of a stereo one.
 fn peak(packet: &[u8]) -> f32 {
-    if packet.len() != 504 {
+    if packet.len() != MONO_PACKET && packet.len() != STEREO_PACKET {
         return 0.0;
     }
     packet[24..]
@@ -378,7 +382,8 @@ pub fn start(
                         }
                     }
                     for (slot, peer) in sessions.peers.iter().enumerate() {
-                        worker_mixer.peer(slot, peer.as_ref().map_or(0, |p| p.id));
+                        let (id, stereo) = peer.as_ref().map_or((0, false), |p| (p.id, p.stereo));
+                        worker_mixer.session(slot, id, stereo);
                     }
                     for _ in 0..256 {
                         let Some((length, source)) = receive(&pcm, &mut bytes)? else {
@@ -533,7 +538,7 @@ mod tests {
             serde_json::json!({
                 "slot": 2, "kind": "music", "transport": "android",
                 "address": "192.168.1.22", "level": 0.0, "bufferMs": 0,
-                "gain": 1.5, "muted": false
+                "gain": 1.5, "muted": false, "stereo": false
             })
         );
         // The slot's next session starts at the defaults again.
@@ -546,6 +551,26 @@ mod tests {
             (peers[1].kind, peers[1].gain, peers[1].muted),
             ("mic", 1.0, false)
         );
+    }
+    #[test]
+    fn stereo_music_channel_reports_stereo_and_its_level_is_the_louder_side() {
+        let mut sessions = Sessions::default();
+        let mixer = Mixer::new().unwrap();
+        let player: SocketAddr = "192.168.1.22:45000".parse().unwrap();
+        let reply = sessions
+            .receive("KL1 CONNECT song MUSIC STEREO", player, Instant::now())
+            .unwrap();
+        assert!(reply.ends_with(" STEREO"));
+        let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer);
+        assert!(peers[0].stereo);
+        assert_eq!(peers[0].kind, "music");
+        let mut packet = [0u8; STEREO_PACKET];
+        packet[24..26].copy_from_slice(&1000i16.to_be_bytes());
+        // Right side of frame 200 (beyond the first 504 bytes).
+        packet[24 + 200 * 4 + 2..24 + 200 * 4 + 4].copy_from_slice(&(-16384i16).to_be_bytes());
+        assert_eq!(peak(&packet), 0.5);
+        assert_eq!(peak(&packet[..MONO_PACKET]), 1000.0 / 32768.0);
+        assert_eq!(peak(&packet[..500]), 0.0);
     }
     #[test]
     fn browser_cannot_send_pcm_for_another_browser_on_the_same_internal_address() {

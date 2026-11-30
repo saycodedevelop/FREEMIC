@@ -3,8 +3,14 @@ use std::time::{Duration, Instant};
 /// Total microphones (Android + browser) sharing one host. Kept small on purpose:
 /// every microphone adds a 48 kHz stream to the Wi-Fi, which raises congestion and delay.
 pub const MAX_MICS: usize = 8;
+/// Mono KLA1 packet (24-byte header + 240 PCM16 samples): microphones and mono music.
+pub const MONO_PACKET: usize = 504;
+/// Stereo KLA1 packet (24 + 240 interleaved L/R PCM16 frames): only for music sessions that
+/// asked for `STEREO` in their CONNECT and got it back in ACCEPT.
+pub const STEREO_PACKET: usize = 984;
 /// What a channel carries. `KL1 CONNECT <nonce>` is a microphone (unchanged since 0.4);
-/// `KL1 CONNECT <nonce> MUSIC` is an Android music/instrument sender (0.5+).
+/// `KL1 CONNECT <nonce> MUSIC` is an Android music/instrument sender (0.5+), and
+/// `KL1 CONNECT <nonce> MUSIC STEREO` the same in stereo (0.6+, docs/PROTOCOL.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Mic,
@@ -22,6 +28,8 @@ pub struct Peer {
     pub id: u32,
     pub address: SocketAddr,
     pub kind: Kind,
+    /// Negotiated stereo music: sends 984-byte packets only.
+    pub stereo: bool,
     nonce: String,
     seen: Instant,
 }
@@ -46,16 +54,23 @@ impl Sessions {
         if parts.len() < 3 || parts[0] != "KL1" {
             return None;
         }
-        let kind = match (parts[1], parts.len(), parts.get(3)) {
-            ("CONNECT", 3, _) => Some(Kind::Mic),
-            ("CONNECT", 4, Some(&"MUSIC")) => Some(Kind::Music),
-            _ => None,
+        // STEREO is only ever answered to a sender that asked for it: 0.5.0 senders parse
+        // exactly `KL1 ACCEPT <nonce> <id>` and never send the 5-part CONNECT.
+        let (kind, stereo) = match (parts[1], parts.len(), parts.get(3), parts.get(4)) {
+            ("CONNECT", 3, _, _) => (Some(Kind::Mic), false),
+            ("CONNECT", 4, Some(&"MUSIC"), _) => (Some(Kind::Music), false),
+            ("CONNECT", 5, Some(&"MUSIC"), Some(&"STEREO")) => (Some(Kind::Music), true),
+            _ => (None, false),
         };
         if let Some(kind) = kind.filter(|_| (1..=32).contains(&parts[2].len())) {
-            // A retry (same source, nonce and kind) gets the same session back.
+            // A retry (same source, nonce, kind and layout) gets the same session back.
             let existing = self.peers.iter().position(|p| {
-                p.as_ref()
-                    .is_some_and(|p| p.address == source && p.nonce == parts[2] && p.kind == kind)
+                p.as_ref().is_some_and(|p| {
+                    p.address == source
+                        && p.nonce == parts[2]
+                        && p.kind == kind
+                        && p.stereo == stereo
+                })
             });
             let slot = existing.or_else(|| self.peers.iter().position(Option::is_none));
             let Some(slot) = slot else {
@@ -74,13 +89,15 @@ impl Sessions {
                     id,
                     address: source,
                     kind,
+                    stereo,
                     nonce: parts[2].into(),
                     seen: now,
                 });
             }
             let peer = self.peers[slot].as_mut()?;
             peer.seen = now;
-            return Some(format!("KL1 ACCEPT {} {}", peer.nonce, peer.id));
+            let layout = if peer.stereo { " STEREO" } else { "" };
+            return Some(format!("KL1 ACCEPT {} {}{layout}", peer.nonce, peer.id));
         }
         let id: u32 = parts[2].parse().ok()?;
         let slot = self.peers.iter().position(|p| {
@@ -97,14 +114,18 @@ impl Sessions {
             None
         }
     }
+    /// Slot of a live session for an audio packet from `source`: 504 bytes for mono sessions,
+    /// 984 bytes only for sessions that negotiated stereo.
     pub fn audio_slot(&self, packet: &[u8], source: SocketAddr) -> Option<usize> {
-        if packet.len() != 504 {
+        if packet.len() != MONO_PACKET && packet.len() != STEREO_PACKET {
             return None;
         }
         let id = u32::from_be_bytes(packet[4..8].try_into().ok()?);
+        let expected = |stereo: bool| if stereo { STEREO_PACKET } else { MONO_PACKET };
         self.peers.iter().position(|p| {
-            p.as_ref()
-                .is_some_and(|p| p.id == id && p.address.ip() == source.ip())
+            p.as_ref().is_some_and(|p| {
+                p.id == id && p.address.ip() == source.ip() && packet.len() == expected(p.stereo)
+            })
         })
     }
 }
@@ -201,6 +222,98 @@ mod tests {
             s.receive("KL1 CONNECT ninth", address(99), now),
             Some("KL1 FULL ninth".into())
         );
+    }
+    #[test]
+    fn stereo_is_accepted_and_replied_only_when_asked() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        // 5-part MUSIC STEREO: a stereo session, and STEREO in the reply.
+        let stereo = s
+            .receive("KL1 CONNECT st MUSIC STEREO", address(1), now)
+            .unwrap();
+        let id = s.peers[0].as_ref().unwrap().id;
+        assert_eq!(stereo, format!("KL1 ACCEPT st {id} STEREO"));
+        assert!(s.peers[0].as_ref().unwrap().stereo);
+        assert_eq!(s.peers[0].as_ref().unwrap().kind, Kind::Music);
+        // Retries keep the session and the STEREO answer.
+        assert_eq!(
+            s.receive("KL1 CONNECT st MUSIC STEREO", address(1), now),
+            Some(stereo)
+        );
+        // 4-part MUSIC (0.5.0 senders, or the fallback) is mono and never hears STEREO,
+        // even when it reuses a nonce of a stereo request from the same address.
+        for (nonce, port) in [("mono", 2), ("st", 1)] {
+            let reply = s
+                .receive(&format!("KL1 CONNECT {nonce} MUSIC"), address(port), now)
+                .unwrap();
+            assert_eq!(reply.split(' ').count(), 4, "{reply}");
+            assert!(reply.starts_with(&format!("KL1 ACCEPT {nonce} ")));
+        }
+        // 3-part microphone: mono, 4-part reply.
+        let mic = s.receive("KL1 CONNECT mic", address(3), now).unwrap();
+        assert_eq!(mic.split(' ').count(), 4);
+        assert_eq!(s.peers.iter().flatten().filter(|p| p.stereo).count(), 1);
+        assert_eq!(s.peers.iter().flatten().count(), 4);
+        // Microphones cannot ask for stereo; unknown 5th words and extra words are ignored.
+        for message in [
+            "KL1 CONNECT x STEREO",
+            "KL1 CONNECT x MIC STEREO",
+            "KL1 CONNECT x STEREO MUSIC",
+            "KL1 CONNECT x MUSIC SURROUND",
+            "KL1 CONNECT x MUSIC STEREO extra",
+            "KL1 CONNECT x MUSIC stereo",
+        ] {
+            assert_eq!(s.receive(message, address(9), now), None, "{message}");
+        }
+        assert_eq!(s.peers.iter().flatten().count(), 4);
+        // PING/BYE are unchanged for stereo sessions.
+        assert_eq!(
+            s.receive(&format!("KL1 PING {id} 3"), address(1), now),
+            Some(format!("KL1 PONG {id} 3"))
+        );
+        s.receive(&format!("KL1 BYE {id}"), address(1), now);
+        assert!(s.peers[0].is_none());
+    }
+    #[test]
+    fn packet_size_must_match_the_negotiated_layout() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        s.receive("KL1 CONNECT m MUSIC", address(1), now);
+        s.receive(
+            "KL1 CONNECT s MUSIC STEREO",
+            "127.0.0.2:5".parse().unwrap(),
+            now,
+        );
+        let mono_id = s.peers[0].as_ref().unwrap().id;
+        let stereo_id = s.peers[1].as_ref().unwrap().id;
+        let packet = |id: u32, length: usize| {
+            let mut bytes = vec![0u8; length];
+            bytes[4..8].copy_from_slice(&id.to_be_bytes());
+            bytes
+        };
+        let stereo_source: SocketAddr = "127.0.0.2:7".parse().unwrap();
+        assert_eq!(
+            s.audio_slot(&packet(mono_id, MONO_PACKET), address(2)),
+            Some(0)
+        );
+        assert_eq!(
+            s.audio_slot(&packet(mono_id, STEREO_PACKET), address(2)),
+            None
+        );
+        assert_eq!(
+            s.audio_slot(&packet(stereo_id, STEREO_PACKET), stereo_source),
+            Some(1)
+        );
+        assert_eq!(
+            s.audio_slot(&packet(stereo_id, MONO_PACKET), stereo_source),
+            None
+        );
+        for length in [0, 23, 503, 505, 983, 985, 1464] {
+            assert_eq!(
+                s.audio_slot(&packet(stereo_id, length.max(8)), stereo_source),
+                None
+            );
+        }
     }
     #[test]
     fn audio_requires_same_ip_and_live_session() {

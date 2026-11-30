@@ -4,9 +4,10 @@
 
 ### [th] ไทย
 
+- เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
 - บทบาทใหม่: เครื่องหลัก คือมือถือ Android หรือ PC Windows ที่ต่อลำโพงและผสมเสียงได้สูงสุด 8 ช่อง ส่วน เครื่องส่งเสียง ส่งเสียงหนึ่งช่องเป็น ไมค์ หรือ เพลง/เครื่องดนตรี ไมค์ เพลง และเว็บไมค์ใช้ 8 ช่องร่วมกัน
 - Android: ออกแบบแอปใหม่ทั้งหมด (Jetpack Compose ธีมมืด) หน้าแรกเลือก ใช้เป็นเครื่องหลัก หรือ ใช้เป็นเครื่องส่งเสียง เครื่องหลักเป็นมิกเซอร์ แต่ละช่องมีมาตรวัดเสียง ปรับความดัง 0–200% และปิดเสียงแยกได้ พร้อมความดังรวม โหมดหน่วงต่ำ แท็บ เชื่อมต่อ (IP, Wi-Fi ของเครื่องหลัก และ QR Wi-Fi) และแท็บ ตั้งค่า
-- Android: เครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี ส่งเสียงจากแอปอื่นในมือถือ เช่น แอปเพลงหรือแอปเปียโน (Android 10 ขึ้นไป ต้องอนุญาตแชร์หน้าจอทุกครั้งที่เชื่อมต่อ ใช้เฉพาะเสียง บางแอปไม่อนุญาตให้จับเสียง ส่งแบบโมโน) เครื่องหลักต้องเป็น 0.5 ขึ้นไป ถ้าเป็น 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลัก
+- Android: เครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี ส่งเสียงจากแอปอื่นในมือถือ เช่น แอปเพลงหรือแอปเปียโน (Android 10 ขึ้นไป ต้องอนุญาตแชร์หน้าจอทุกครั้งที่เชื่อมต่อ ใช้เฉพาะเสียง บางแอปไม่อนุญาตให้จับเสียง) เครื่องหลักต้องเป็น 0.5 ขึ้นไป ถ้าเป็น 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลัก
 - Android: เอาเครื่องเล่นเพลงบนเว็บ การค้นหา YouTube เต็มจอ และล็อกการสัมผัสออก ให้เปิดเพลงจากเครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี หรือจากแอปบน PC แทน ปุ่มปิดเสียงไมค์/เพลงพักเสียงโดยยังเชื่อมต่ออยู่ และ ตัดการเชื่อมต่อ แยกต่างหาก
 - PC: ออกแบบหน้าจอใหม่ (React และ shadcn) เป็นมิกเซอร์ 8 ช่อง การ์ดแต่ละช่องแสดงชนิด (ไมค์ หรือ เพลง/เครื่องดนตรี) และที่มา (Android หรือ เบราว์เซอร์) ปรับระดับเสียง 0–200% และปิดเสียงแยกได้ มีระดับเสียงรวม สวิตช์ เสียงทั้งหมด ที่ปิดเสียงทุกช่องโดยไม่ตัดการเชื่อมต่อ และสวิตช์ เปิดรับเสียง เอาช่องเปิดเพลงในแอปออก เปิดเพลงจากแอปใดก็ได้บน PC แทน
 - PC: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น แต่ละช่องแสดงบัฟเฟอร์โดยประมาณ แสดง QR เว็บไมค์ครบทั้งรูป และเปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมาแทนการเปิดซ้อน
@@ -28,9 +29,10 @@
 
 ### [en] English
 
+- Music & instruments is now sent in stereo to main devices on this version (about twice a microphone's Wi-Fi use; a 0.5.0 main device still gets mono), and Silence this phone while sending (on by default) sets the sender's media volume to 0 after checking that the music still reaches the main device. Phones that also mute the captured audio get their volume back and a tip to use earphones; the volume is always restored when sending stops.
 - New roles: the Main device is an Android phone or Windows PC connected to the speaker that mixes up to 8 channels; a Sender sends one channel, either Microphone or Music & instruments. Microphones, music and web microphones share the 8 channels.
 - Android: completely redesigned app (Jetpack Compose, dark theme). The start screen offers Use as main device or Use as sender. The main device is a mixer with a level meter, 0–200% volume and mute per channel, plus master volume, Low latency mode, a Connect tab (IP address, main device Wi-Fi and Wi-Fi QR code) and a Settings tab.
-- Android: the Music & instruments sender sends audio from other apps on the phone, such as a music or piano app (Android 10+, asks to share the screen on every connection, uses only the audio, some apps block capture, sent in mono). It needs a 0.5 main device; with a 0.4 main device the app asks you to update it.
+- Android: the Music & instruments sender sends audio from other apps on the phone, such as a music or piano app (Android 10+, asks to share the screen on every connection, uses only the audio, some apps block capture). It needs a 0.5 main device; with a 0.4 main device the app asks you to update it.
 - Android: removed the web music player, YouTube search, full screen and touch lock; play music from a Music & instruments sender or an app on the PC instead. Mute mic / Mute music pauses the sound while staying connected, and Disconnect is separate.
 - PC: redesigned interface (React and shadcn) built around an 8-channel mixer. Each channel card shows its kind (Microphone or Music & instruments) and source (Android or Browser) with its own 0–200% volume and mute, plus master volume, an All sound switch that mutes every channel without disconnecting, and a Receive audio switch. The in-app music box is gone; play music from any app on the PC.
 - PC: Low-latency mode is on by default, each channel shows its approximate buffer, the web microphone QR code is shown in full, and opening the app again brings the running window to the front.
@@ -52,9 +54,10 @@
 
 ### [zh-CN] 简体中文
 
+- 音乐/乐器 现以立体声发送到本版本的主设备（Wi-Fi 用量约为麦克风的 2 倍；0.5.0 主设备仍接收单声道），并新增 发送时让本机静音（默认开启）：确认音乐仍能送到主设备后，把发送设备的媒体音量设为 0。若手机连采集到的声音也一起静音，会恢复音量并建议使用耳机；停止发送时总会恢复原音量。
 - 新角色：主设备 是连接音箱的 Android 手机或 Windows 电脑，最多混合 8 个声道；发送设备 发送一个声道，可以是 麦克风 或 音乐/乐器。麦克风、音乐和网页麦克风共用 8 个声道。
 - Android：全新设计的应用（Jetpack Compose 深色主题）。首页可选择 用作主设备 或 用作发送设备。主设备是混音器，每个声道有电平表、0–200% 音量和静音，并提供总音量、低延迟模式、连接 页（IP、主设备 Wi-Fi 和 Wi-Fi 二维码）以及 设置 页。
-- Android：音乐/乐器 发送设备会发送手机上其他应用的声音，例如音乐或钢琴应用（Android 10+，每次连接都需允许共享屏幕，只使用音频，部分应用禁止采集，以单声道发送）。主设备需为 0.5 或更高版本；若主设备是 0.4，应用会提示更新主设备。
+- Android：音乐/乐器 发送设备会发送手机上其他应用的声音，例如音乐或钢琴应用（Android 10+，每次连接都需允许共享屏幕，只使用音频，部分应用禁止采集）。主设备需为 0.5 或更高版本；若主设备是 0.4，应用会提示更新主设备。
 - Android：移除了网页音乐播放器、YouTube 搜索、全屏和触控锁定，请改用 音乐/乐器 发送设备或电脑上的应用播放音乐。麦克风静音/音乐静音 只暂停声音并保持连接，断开连接 为单独按钮。
 - 电脑端：全新界面（React 和 shadcn），以 8 声道混音器为中心。每个声道卡片显示类型（麦克风 或 音乐/乐器）和来源（Android 或 浏览器），可单独调节 0–200% 音量和静音；另有总音量、可在不断开连接的情况下静音所有声道的 全部声音 开关，以及 接收音频 开关。移除了应用内的音乐输入框，请用电脑上的任意应用播放音乐。
 - 电脑端：低延迟模式默认开启，每个声道显示大致缓冲，网页麦克风二维码完整显示，再次打开程序会把正在运行的窗口调到前面。
@@ -76,9 +79,10 @@
 
 ### [vi] Tiếng Việt
 
+- Nhạc/nhạc cụ giờ được gửi dạng stereo đến máy chính phiên bản này (dùng Wi-Fi khoảng gấp đôi micrô; máy chính 0.5.0 vẫn nhận mono), và có Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 sau khi kiểm tra nhạc vẫn đến máy chính. Máy tắt tiếng cả âm thanh được thu sẽ được trả lại âm lượng kèm gợi ý dùng tai nghe; âm lượng luôn được trả lại khi dừng gửi.
 - Vai trò mới: Máy chính là điện thoại Android hoặc PC Windows nối với loa, trộn tối đa 8 kênh; Máy gửi âm thanh gửi một kênh là Micrô hoặc Nhạc/nhạc cụ. Micrô, nhạc và micro web dùng chung 8 kênh.
 - Android: thiết kế lại toàn bộ ứng dụng (Jetpack Compose, giao diện tối). Màn hình đầu cho chọn Dùng làm máy chính hoặc Dùng làm máy gửi âm thanh. Máy chính là bộ trộn, mỗi kênh có đồng hồ mức, âm lượng 0–200% và tắt tiếng, kèm âm lượng tổng, Chế độ độ trễ thấp, thẻ Kết nối (IP, Wi-Fi máy chính và mã QR Wi-Fi) và thẻ Cài đặt.
-- Android: máy gửi Nhạc/nhạc cụ gửi âm thanh từ ứng dụng khác trên điện thoại, như ứng dụng nghe nhạc hay piano (Android 10+, hỏi quyền chia sẻ màn hình mỗi lần kết nối, chỉ dùng âm thanh, một số ứng dụng chặn thu, gửi dạng mono). Cần máy chính 0.5; với máy chính 0.4 ứng dụng sẽ nhắc cập nhật máy chính.
+- Android: máy gửi Nhạc/nhạc cụ gửi âm thanh từ ứng dụng khác trên điện thoại, như ứng dụng nghe nhạc hay piano (Android 10+, hỏi quyền chia sẻ màn hình mỗi lần kết nối, chỉ dùng âm thanh, một số ứng dụng chặn thu). Cần máy chính 0.5; với máy chính 0.4 ứng dụng sẽ nhắc cập nhật máy chính.
 - Android: bỏ trình phát nhạc web, tìm kiếm YouTube, toàn màn hình và khóa cảm ứng; hãy phát nhạc từ máy gửi Nhạc/nhạc cụ hoặc ứng dụng trên PC. Tắt tiếng micrô / Tắt tiếng nhạc chỉ tạm dừng âm thanh mà vẫn giữ kết nối, còn Ngắt kết nối là nút riêng.
 - PC: giao diện mới (React và shadcn) xoay quanh bộ trộn 8 kênh. Thẻ mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ) và nguồn (Android hoặc Trình duyệt) với âm lượng 0–200% và tắt tiếng riêng, kèm âm lượng tổng, công tắc Toàn bộ âm thanh để tắt tiếng mọi kênh mà không ngắt kết nối, và công tắc Nhận âm thanh. Đã bỏ ô mở nhạc trong ứng dụng; hãy phát nhạc bằng bất kỳ ứng dụng nào trên PC.
 - PC: Chế độ độ trễ thấp bật sẵn, mỗi kênh hiển thị bộ đệm ước tính, mã QR micro web hiển thị đầy đủ, và mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước.
@@ -100,9 +104,10 @@
 
 ### [id] Bahasa Indonesia
 
+- Musik/instrumen kini dikirim dalam stereo ke perangkat utama versi ini (pemakaian Wi-Fi sekitar dua kali mikrofon; perangkat utama 0.5.0 tetap menerima mono), dan Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media pengirim ke 0 setelah memeriksa musik tetap sampai ke perangkat utama. Ponsel yang ikut membisukan audio yang direkam mendapat volumenya kembali dan saran memakai earphone; volume selalu dikembalikan saat berhenti mengirim.
 - Peran baru: Perangkat utama adalah ponsel Android atau PC Windows yang terhubung ke speaker dan mencampur hingga 8 kanal; Pengirim suara mengirim satu kanal, berupa Mikrofon atau Musik/instrumen. Mikrofon, musik, dan mikrofon web berbagi 8 kanal.
 - Android: aplikasi didesain ulang sepenuhnya (Jetpack Compose, tema gelap). Layar awal menawarkan Gunakan sebagai perangkat utama atau Gunakan sebagai pengirim suara. Perangkat utama adalah mixer dengan meter level, volume 0–200% dan bisukan per kanal, ditambah volume utama, Mode latensi rendah, tab Hubungkan (IP, Wi-Fi perangkat utama, dan kode QR Wi-Fi) serta tab Pengaturan.
-- Android: pengirim Musik/instrumen mengirim suara dari aplikasi lain di ponsel, seperti aplikasi musik atau piano (Android 10+, meminta izin berbagi layar setiap kali terhubung, hanya memakai audio, sebagian aplikasi memblokir perekaman, dikirim mono). Memerlukan perangkat utama 0.5; dengan perangkat utama 0.4 aplikasi meminta Anda memperbaruinya.
+- Android: pengirim Musik/instrumen mengirim suara dari aplikasi lain di ponsel, seperti aplikasi musik atau piano (Android 10+, meminta izin berbagi layar setiap kali terhubung, hanya memakai audio, sebagian aplikasi memblokir perekaman). Memerlukan perangkat utama 0.5; dengan perangkat utama 0.4 aplikasi meminta Anda memperbaruinya.
 - Android: pemutar musik web, pencarian YouTube, layar penuh, dan kunci sentuh dihapus; putar musik dari pengirim Musik/instrumen atau aplikasi di PC. Bisukan mikrofon / Bisukan musik menjeda suara sambil tetap terhubung, dan Putuskan adalah tombol terpisah.
 - PC: antarmuka baru (React dan shadcn) yang berpusat pada mixer 8 kanal. Kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen) dan sumber (Android atau Browser) dengan volume 0–200% dan bisukan sendiri, ditambah volume utama, sakelar Semua suara yang membisukan semua kanal tanpa memutus koneksi, dan sakelar Terima suara. Kotak buka musik di aplikasi dihapus; putar musik dari aplikasi apa pun di PC.
 - PC: Mode latensi rendah aktif secara bawaan, setiap kanal menampilkan perkiraan buffer, kode QR mikrofon web tampil utuh, dan membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan.
