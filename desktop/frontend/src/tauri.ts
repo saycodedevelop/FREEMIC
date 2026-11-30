@@ -95,18 +95,47 @@ export function invoke<T = unknown>(command: string, args?: Record<string, unkno
 }
 
 /** A normalized mixer channel. */
-export interface Channel { slot: number; kind: 'mic' | 'music'; transport: 'android' | 'browser'; address: string; level: number; bufferMs: number; gain: number; muted: boolean; stereo: boolean }
+export interface Channel {
+  slot: number; kind: 'mic' | 'music'; transport: 'android' | 'browser'; address: string; level: number; bufferMs: number; gain: number; muted: boolean; stereo: boolean;
+  /** Custom name, else the sender's name, else "" (the UI shows "Channel N"). */
+  name: string;
+  customName: boolean;
+  /** Short device key, "" until the sender sent HELLO. */
+  deviceId: string;
+  /** dB, -12..12. */
+  bass: number;
+  treble: number;
+  /** Reverb send 0..1. */
+  reverb: number;
+  /** Always false for mono channels. */
+  vocalRemoval: boolean;
+}
+
+export const EQ_DB = 12;
+const finite = (value: unknown, fallback: number, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 
 export function channels(status: HostStatus): Channel[] {
-  return (status.peers ?? []).map((peer) => ({
-    slot: peer.slot,
-    kind: peer.kind === 'music' ? 'music' : 'mic',
-    transport: peer.transport === 'browser' ? 'browser' : 'android',
-    address: peer.address || '',
-    level: Math.max(0, Math.min(1, Number(peer.level) || 0)),
-    bufferMs: Number(peer.bufferMs) || 0,
-    gain: Number.isFinite(peer.gain) ? Math.max(0, Math.min(2, Number(peer.gain))) : 1,
-    muted: peer.muted === true,
-    stereo: peer.stereo === true,
-  }));
+  return (status.peers ?? []).map((peer) => {
+    const stereo = peer.stereo === true;
+    const name = typeof peer.name === 'string' ? peer.name.trim() : '';
+    return {
+      slot: peer.slot,
+      kind: peer.kind === 'music' ? 'music' : 'mic',
+      transport: peer.transport === 'browser' ? 'browser' : 'android',
+      address: peer.address || '',
+      level: Math.max(0, Math.min(1, Number(peer.level) || 0)),
+      bufferMs: Number(peer.bufferMs) || 0,
+      gain: Number.isFinite(peer.gain) ? Math.max(0, Math.min(2, Number(peer.gain))) : 1,
+      muted: peer.muted === true,
+      stereo,
+      name,
+      customName: peer.customName === true && name !== '',
+      deviceId: typeof peer.deviceId === 'string' ? peer.deviceId.trim() : '',
+      bass: finite(peer.bass, 0, -EQ_DB, EQ_DB),
+      treble: finite(peer.treble, 0, -EQ_DB, EQ_DB),
+      reverb: finite(peer.reverb, 0, 0, 1),
+      vocalRemoval: stereo && peer.vocalRemoval === true,
+    };
+  });
 }

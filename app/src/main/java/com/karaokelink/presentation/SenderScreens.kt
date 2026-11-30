@@ -51,6 +51,7 @@ internal fun SenderScreen(ui: AppUiState, actions: AppActions, onSettings: () ->
             LiveCard(ui, copy, music, actions, expanded = discoveryExpanded, onToggleDiscovery = { discoveryExpanded = !discoveryExpanded })
         if (music && ui.captureDenied && !live && !ui.background) Notice(stringResource(R.string.capture_denied), Kl.danger, "capture-denied")
         if (!live || discoveryExpanded) Discovery(ui, actions, music, onHelp, onChangeSource)
+        SenderNameCard(session.senderName.ifBlank { ui.deviceName }, actions)
         if (live && !music) VoiceCard(ui.fx, actions)
         if (music) Text(stringResource(R.string.music_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
         if (!music) {

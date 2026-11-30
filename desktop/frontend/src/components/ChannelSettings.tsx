@@ -1,0 +1,325 @@
+import { useState } from 'react';
+import { Loader2, Mic, Music, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
+import { translateError, type MessageKey } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { EQ_DB, type Channel, type RememberedDevice } from '@/tauri';
+import { channelKey, NAME_MAX, type LatencyResult, type useDashboard } from '@/useDashboard';
+
+type Dashboard = ReturnType<typeof useDashboard>;
+
+/** Name shown for a channel: custom name, else the sender's name, else "Channel N". */
+export function channelLabel(d: Dashboard, slot: number, channel?: Channel) {
+  return channel?.name || d.t('channel', { number: slot });
+}
+
+export function formatDb(value: number) {
+  const rounded = Math.round(value * 10) / 10;
+  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)} dB`;
+}
+
+const failureKeys: Record<string, MessageKey> = {
+  notDetected: 'latencyNotDetected',
+  channelGone: 'latencyChannelGone',
+  timeout: 'latencyTimeout',
+};
+export function latencyFailureKey(result: LatencyResult): MessageKey {
+  return failureKeys[result.reason ?? ''] ?? 'latencyUnknown';
+}
+
+function ControlRow({ id, label, value, min, max, valueText, onChange, centered }: {
+  id: string; label: string; value: number; min: number; max: number; valueText: string; onChange: (value: number) => void; centered?: boolean;
+}) {
+  return (
+    <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)_3.25rem] items-center gap-2" data-slot="channel-control">
+      <span id={`${id}-label`} className="truncate text-sm" title={label}>{label}</span>
+      <div className="relative flex min-w-0 items-center">
+        {centered && <span aria-hidden="true" className="absolute top-1/2 left-1/2 h-3 w-px -translate-1/2 bg-muted-foreground/50" />}
+        <Slider
+          min={min}
+          max={max}
+          step={1}
+          value={[value]}
+          onValueChange={([next]) => onChange(next)}
+          thumbProps={{ id, 'aria-labelledby': `${id}-label`, 'aria-valuetext': valueText }}
+        />
+      </div>
+      <output id={`${id}-value`} className="text-right text-xs tabular-nums text-muted-foreground">{valueText}</output>
+    </div>
+  );
+}
+
+function NameEditor({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  const [value, setValue] = useState(channel.customName ? channel.name : '');
+  const clean = value.replace(/\s+/g, ' ').trim();
+  const unchanged = channel.customName ? clean === channel.name : clean === '';
+  return (
+    <form
+      className="flex min-w-0 flex-col gap-1.5"
+      onSubmit={(event) => { event.preventDefault(); if (!unchanged) void d.renameChannel(slot, clean || null); }}
+    >
+      <label htmlFor="channel-name" className="text-sm font-medium">{t('channelNameLabel')}</label>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <Input
+          id="channel-name"
+          value={value}
+          maxLength={NAME_MAX}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={channel.customName || !channel.name ? t('channelNamePlaceholder') : channel.name}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <Button id="channel-name-save" type="submit" size="sm" variant="secondary" disabled={unchanged}>{t('channelNameSave')}</Button>
+      </div>
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">{t('channelNameHelp')}</p>
+        <Button
+          id="channel-name-default"
+          type="button"
+          size="xs"
+          variant="ghost"
+          className="shrink-0 text-muted-foreground"
+          disabled={!channel.customName}
+          onClick={() => { setValue(''); void d.renameChannel(slot, null); }}
+        >
+          <RotateCcw />
+          {t('channelNameDefault')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function LatencySection({ d, slot }: { d: Dashboard; slot: number }) {
+  const { t, model: m } = d;
+  const busy = d.latencyBusy();
+  const measuringHere = m.latencyRequest?.slot === slot || (m.status.latency?.state === 'measuring' && m.status.latency.slot === slot);
+  const result = d.latencyResult(slot);
+  const time = result ? new Intl.DateTimeFormat(d.language, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(result.at) : '';
+  let status: { text: string; tone: 'muted' | 'live' | 'warn' } | null = null;
+  if (measuringHere) status = { text: t('latencyMeasuring'), tone: 'muted' };
+  else if (busy) status = { text: t('latencyOther'), tone: 'muted' };
+  else if (result?.state === 'done') status = { text: t('latencyDone', { ms: result.ms ?? 0, time }), tone: 'live' };
+  else if (result) status = { text: t(latencyFailureKey(result)), tone: 'warn' };
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-latency-section">
+      <h3 className="text-sm font-medium">{t('latencyTitle')}</h3>
+      <p className="text-[11px] leading-snug text-muted-foreground">{t('latencyHelp')}</p>
+      <Button
+        id="channel-latency-measure"
+        type="button"
+        size="sm"
+        variant="outline"
+        className="self-start"
+        disabled={busy || !m.running}
+        onClick={() => void d.measureLatency(slot)}
+      >
+        {measuringHere ? <Loader2 className="animate-spin" /> : <Timer />}
+        {t('latencyMeasure')}
+      </Button>
+      <p
+        id="channel-latency-status"
+        role="status"
+        aria-live="polite"
+        data-state={measuringHere ? 'measuring' : result?.state ?? (busy ? 'busy' : 'idle')}
+        className={cn('min-h-4 text-xs leading-snug', status?.tone === 'live' ? 'font-medium text-live' : status?.tone === 'warn' ? 'text-warn' : 'text-muted-foreground')}
+      >
+        {status?.text ?? ''}
+      </p>
+    </section>
+  );
+}
+
+function DeviceActions({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-device-actions">
+      <Button id="channel-reset" type="button" size="sm" variant="outline" className="self-start" onClick={() => void d.resetChannel(slot)}>
+        <RotateCcw />
+        {t('channelReset')}
+      </Button>
+      <p className="text-[11px] leading-snug text-muted-foreground">{t('channelResetHelp')}</p>
+      {channel.deviceId && (confirming ? (
+        <div id="channel-forget-confirm" role="alertdialog" aria-labelledby="channel-forget-question" className="flex min-w-0 flex-col gap-1.5 rounded-md border border-danger/40 bg-danger/10 p-2">
+          <p id="channel-forget-question" className="text-xs">{t('forgetConfirm')}</p>
+          <div className="flex gap-1.5">
+            <Button id="channel-forget-yes" type="button" size="xs" variant="destructive" onClick={() => { setConfirming(false); void d.forgetDevice(channel.deviceId); }}>{t('forgetConfirmYes')}</Button>
+            <Button id="channel-forget-cancel" type="button" size="xs" variant="outline" onClick={() => setConfirming(false)}>{t('cancel')}</Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <Button id="channel-forget" type="button" size="sm" variant="ghost" className="self-start text-danger hover:text-danger" onClick={() => setConfirming(true)}>
+            <Trash2 />
+            {t('forgetDevice')}
+          </Button>
+          <p className="text-[11px] leading-snug text-muted-foreground">{t('forgetHelp')}</p>
+        </>
+      ))}
+    </section>
+  );
+}
+
+function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t, model: m } = d;
+  const percent = Math.round(channel.reverb * 100);
+  const notice = m.channelError ? { text: translateError(d.language, m.channelError), error: true } : m.channelNotice ? { text: t(m.channelNotice.key, m.channelNotice.params), error: false } : null;
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3">
+      <div className="grid min-w-0 grid-cols-2 gap-4 narrow:gap-3" data-slot="channel-settings-columns">
+        <div className="flex min-w-0 flex-col gap-3">
+          <NameEditor key={`${channelKey(channel)}|${channel.customName ? channel.name : ''}`} d={d} slot={slot} channel={channel} />
+          <Separator />
+          <div className="flex min-w-0 flex-col gap-2">
+            <ControlRow id="channel-bass" label={t('channelBass')} value={channel.bass} min={-EQ_DB} max={EQ_DB} centered valueText={formatDb(channel.bass)} onChange={(value) => d.setChannelEq(slot, 'bass', value)} />
+            <ControlRow id="channel-treble" label={t('channelTreble')} value={channel.treble} min={-EQ_DB} max={EQ_DB} centered valueText={formatDb(channel.treble)} onChange={(value) => d.setChannelEq(slot, 'treble', value)} />
+            <ControlRow id="channel-reverb" label={t('channelReverb')} value={percent} min={0} max={100} valueText={`${percent}%`} onChange={(value) => d.setChannelReverb(slot, value)} />
+            <p className="text-[11px] leading-snug text-muted-foreground">{t('channelToneHelp')}</p>
+          </div>
+          {channel.stereo && (
+            <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-vocal">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <label htmlFor="channel-vocal-removal" className="min-w-0 cursor-pointer text-sm font-medium">{t('vocalRemoval')}</label>
+                <Switch
+                  id="channel-vocal-removal"
+                  checked={channel.vocalRemoval}
+                  onCheckedChange={(value) => void d.setVocalRemoval(slot, value)}
+                  className="data-[state=checked]:bg-live"
+                />
+              </div>
+              <p className="text-[11px] leading-snug text-muted-foreground">{t('vocalRemovalHelp')}</p>
+            </div>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          {channel.kind === 'mic' && (
+            <>
+              <LatencySection d={d} slot={slot} />
+              <Separator />
+            </>
+          )}
+          <DeviceActions key={channelKey(channel)} d={d} slot={slot} channel={channel} />
+        </div>
+      </div>
+      <p
+        id="channel-settings-message"
+        role="status"
+        aria-live="polite"
+        data-state={notice?.error ? 'error' : 'info'}
+        className={cn('min-h-4 text-xs leading-snug', notice?.error ? 'text-danger' : 'text-live')}
+      >
+        {notice?.text ?? ''}
+      </p>
+    </div>
+  );
+}
+
+export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const slot = m.channelDialog;
+  const channel = slot === null ? undefined : d.channels().find((value) => value.slot === slot);
+  const KindIcon = channel?.kind === 'music' ? Music : Mic;
+  const details = channel
+    ? [t(channel.kind === 'music' ? 'kindMusic' : 'kindMic'), t(channel.transport === 'browser' ? 'transportBrowser' : 'transportAndroid'), channel.stereo ? t('channelStereo') : '', channel.address]
+        .filter(Boolean).join(' · ')
+    : t('channelGoneDialog');
+  return (
+    <Dialog open={slot !== null} onOpenChange={(open) => { if (!open) d.openChannelSettings(null); }}>
+      <DialogContent
+        id="channel-settings"
+        showCloseButton={false}
+        className="flex max-h-[calc(100vh-2rem)] w-[min(640px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <KindIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="min-w-0">
+              <DialogTitle className="truncate text-base leading-tight" id="channel-settings-title">
+                {slot === null ? '' : t('channelSettingsTitle', { number: slot })}
+                {channel?.name && <span className="font-normal text-muted-foreground"> · {channel.name}</span>}
+              </DialogTitle>
+              <DialogDescription className="truncate text-xs" title={details}>{details}</DialogDescription>
+            </div>
+          </div>
+          <Button id="channel-settings-close" variant="outline" size="sm" onClick={() => d.openChannelSettings(null)}>{t('close')}</Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto" data-slot="dialog-body">
+          {slot !== null && channel
+            ? <SettingsBody d={d} slot={slot} channel={channel} />
+            : <p className="px-4 py-6 text-sm text-muted-foreground" id="channel-settings-gone">{t('channelGoneDialog')}</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function deviceSummary(d: Dashboard, device: RememberedDevice) {
+  const number = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+  return d.t('rememberedSummary', {
+    gain: Math.round(number(device.gain, 1) * 100),
+    bass: formatDb(number(device.bass, 0)).replace(' dB', ''),
+    treble: formatDb(number(device.treble, 0)).replace(' dB', ''),
+    reverb: Math.round(number(device.reverb, 0) * 100),
+  });
+}
+
+export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const [confirming, setConfirming] = useState('');
+  const list = m.remembered;
+  return (
+    <Dialog open={m.devicesOpen} onOpenChange={(open) => { setConfirming(''); d.setDevicesOpen(open); }}>
+      <DialogContent
+        id="remembered-dialog"
+        showCloseButton={false}
+        className="flex max-h-[calc(100vh-2rem)] w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
+          <div className="min-w-0">
+            <DialogTitle className="truncate text-base leading-tight">{t('rememberedTitle')}</DialogTitle>
+            <DialogDescription className="text-xs">{t('rememberedHelp')}</DialogDescription>
+          </div>
+          <Button id="remembered-close" variant="outline" size="sm" onClick={() => d.setDevicesOpen(false)}>{t('close')}</Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto" data-slot="dialog-body">
+          <div className="flex flex-col gap-2 px-4 py-3" id="remembered-list">
+            {list === null && <p className="text-sm text-muted-foreground">{t('working')}</p>}
+            {list?.length === 0 && <p className="text-sm text-muted-foreground" id="remembered-empty">{t('rememberedEmpty')}</p>}
+            {list?.map((device) => (
+              <div key={device.deviceId} data-device={device.deviceId} className="flex min-w-0 items-center gap-2 rounded-md border bg-secondary/30 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {device.name || t('unnamedDevice')}
+                    <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">{device.deviceId}</span>
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {deviceSummary(d, device)}{device.vocalRemoval ? ` · ${t('vocalRemoval')}` : ''}
+                  </p>
+                </div>
+                {confirming === device.deviceId ? (
+                  <div className="flex shrink-0 gap-1.5">
+                    <Button type="button" size="xs" variant="destructive" data-action="forget-yes" onClick={() => { setConfirming(''); void d.forgetDevice(device.deviceId); }}>{t('forgetConfirmYes')}</Button>
+                    <Button type="button" size="xs" variant="outline" data-action="forget-cancel" onClick={() => setConfirming('')}>{t('cancel')}</Button>
+                  </div>
+                ) : (
+                  <Button type="button" size="xs" variant="ghost" className="shrink-0 text-danger hover:text-danger" data-action="forget" aria-label={`${t('forgetDevice')}: ${device.name || device.deviceId}`} onClick={() => setConfirming(device.deviceId)}>
+                    <Trash2 />
+                    {t('forgetConfirmYes')}
+                  </Button>
+                )}
+              </div>
+            ))}
+            {m.devicesError && <p id="remembered-error" role="status" className="text-xs text-danger">{translateError(d.language, m.devicesError)}</p>}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

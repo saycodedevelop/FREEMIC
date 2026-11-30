@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ChannelSettingsDialog, RememberedDevicesDialog } from '@/components/ChannelSettings';
 import { HelpDialog } from '@/components/HelpDialog';
 import { MixerCard } from '@/components/Mixer';
 import { Footer, Header, HostCard, SettingsCard, WebMicCard } from '@/components/Panels';
@@ -31,6 +32,8 @@ export function App() {
       </main>
       <HelpDialog d={d} />
       <UpdateDialog d={d} />
+      <ChannelSettingsDialog d={d} />
+      <RememberedDevicesDialog d={d} />
     </TooltipProvider>
   );
 }

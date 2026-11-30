@@ -3,6 +3,7 @@ package com.karaokelink.presentation
 import com.karaokelink.core.network.HotspotState
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.MicEffects
+import com.karaokelink.domain.RememberedDevice
 import com.karaokelink.domain.SessionState
 import com.karaokelink.update.UpdateState
 
@@ -57,6 +58,17 @@ internal interface AppActions {
     fun dismissDeviceChoice()
     fun setChannelGain(id: Int, gain: Float)
     fun setChannelMuted(id: Int, muted: Boolean)
+    fun setChannelEq(id: Int, bass: Float, treble: Float)
+    fun setChannelReverb(id: Int, send: Float)
+    fun setChannelVocalRemoval(id: Int, enabled: Boolean)
+    /** null restores the sender's own name. */
+    fun setChannelName(id: Int, name: String?)
+    fun resetChannel(id: Int)
+    fun forgetDevice(deviceId: String)
+    fun rememberedDevices(): List<RememberedDevice>
+    fun measureLatency(id: Int)
+    /** Sender role: the name shown on main devices; null restores the phone's name. */
+    fun setSenderName(name: String?)
     fun setMasterVolume(value: Float)
     fun setDelay(ms: Int)
     fun setLowLatency(enabled: Boolean)

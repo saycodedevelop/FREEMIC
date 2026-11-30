@@ -45,6 +45,22 @@ test('name defaults to "Web mic" plus a short id and follows the host rules', ()
   assert.ok(identity.helloMessage(store).length < 504);
 });
 
+test('typing is limited to 32 characters; the saved name is trimmed and survives a reload', () => {
+  const store = new MemoryStorage();
+  assert.equal(identity.limitNameInput('a'.repeat(40)), 'a'.repeat(32));
+  assert.equal(identity.limitNameInput('Nok '), 'Nok ', 'a trailing space can still be typed');
+  assert.equal([...identity.limitNameInput('🎤'.repeat(40))].length, 32, 'counts characters, not UTF-16 units');
+  assert.equal(identity.limitNameInput('นกน้อย'), 'นกน้อย');
+  assert.equal(identity.limitNameInput(undefined), '');
+  assert.equal(identity.setMicName('   คุณนก   ร้องเพลง  ', store), 'คุณนก ร้องเพลง');
+  assert.equal(store.getItem(identity.NAME_KEY), 'คุณนก ร้องเพลง');
+  // A later page load (same storage) reads the same name and device id.
+  const id = identity.deviceId(store);
+  assert.equal(identity.micName(store), 'คุณนก ร้องเพลง');
+  assert.deepEqual(JSON.parse(identity.helloMessage(store)), { type: 'hello', deviceId: id, name: 'คุณนก ร้องเพลง' });
+  assert.equal(identity.setMicName(identity.limitNameInput('x'.repeat(31) + '   y'), store), 'x'.repeat(31));
+});
+
 // ---- Engine with fake browser APIs ----
 const channels = [];
 class FakeChannel {

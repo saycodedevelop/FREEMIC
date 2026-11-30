@@ -4,6 +4,10 @@
 
 ### [th] ไทย
 
+- ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC): ตั้งชื่อช่องเอง ปรับเสียงทุ้มและเสียงแหลม ±12 dB และเสียงก้อง (เสียงก้องหนึ่งชุดใช้ร่วมกัน แต่ละช่องเลือกปริมาณที่ส่งเข้าได้) ใช้ได้ทั้งช่องไมค์ ช่องเพลง และเว็บไมค์ มีปุ่ม รีเซ็ตช่อง
+- ตัดเสียงร้อง สำหรับช่องเพลงสเตอริโอ: ลดเสียงร้องที่อยู่ตรงกลางเพลงลงมาก แต่เก็บเสียงเบสไว้ เปิด/ปิดแยกทีละช่องได้
+- วัดดีเลย์ ที่ช่องไมค์: เครื่องหลักเปิดเสียงทดสอบออกลำโพงราว 3 วินาที ไมค์ของช่องนั้นรับเสียงกลับมา แล้วแสดงดีเลย์จริงทั้งรอบเป็น ms ระหว่างวัด ช่องนั้นจะถูกปิดเสียงชั่วคราว
+- ชื่อเครื่องส่งเสียง: เครื่องส่งเสียงส่งชื่อมาแสดงบนช่องให้อัตโนมัติ เปลี่ยนชื่อตัวเองได้ทั้งในแอป Android และเว็บไมค์ เครื่องหลักจำชื่อ ความดัง ทุ้ม/แหลม เสียงก้อง และตัดเสียงร้อง ของแต่ละเครื่องได้สูงสุด 64 เครื่อง ต่อเข้ามาครั้งหน้าได้ค่าเดิมทันที และกด ลืมเครื่องนี้ ได้
 - Android: อัปเดตในแอป ตรวจหารุ่นใหม่จาก GitHub วันละไม่เกิน 2 ครั้ง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับ KaraokeLink) แสดงแถบ อัปเดต ในหน้าแรก ดาวน์โหลด APK ตรวจ SHA-256 และใบรับรองการเซ็นว่าตรงกับแอปที่ติดตั้ง แล้วส่งให้ตัวติดตั้งของ Android ไม่แสดงระหว่างเป็นเครื่องหลักหรือกำลังส่งเสียง
 - PC: อัปเดตในโปรแกรม เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เองหลังเปิดโปรแกรมและทุก 24 ชั่วโมง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับและวิธีใช้) แล้วแสดงปุ่ม อัปเดต ที่ดาวน์โหลดพร้อมแสดงความคืบหน้า ตรวจลายเซ็น ติดตั้ง และเปิดโปรแกรมใหม่ให้ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง EXE ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
 - เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
@@ -31,6 +35,10 @@
 
 ### [en] English
 
+- Channel settings on the main device (Android and PC): give a channel its own name, adjust bass and treble ±12 dB and reverb (one shared reverb, each channel chooses how much it sends). Works for microphone, music and web microphone channels, with Reset channel.
+- Remove vocals for stereo music channels: strongly reduces vocals in the centre of the song while keeping the bass. On/off per channel.
+- Measure latency on microphone channels: the main device plays a test sound from the speaker for about 3 s, the channel's microphone picks it up, and the real round-trip delay is shown in ms. The channel is muted while measuring.
+- Sender names: senders send their name, which appears on their channel, and can change it in the Android app or the web microphone. The main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 devices and restores them on the next connection; Forget this device clears them.
 - Android: in-app updates. The app checks GitHub for a new release at most twice a day (or with Check for updates in About KaraokeLink), shows an Update banner on the start screen, downloads the APK, checks its SHA-256 and that it is signed with the same certificate as the installed app, then hands it to Android's installer. Nothing is shown while acting as main device or sender.
 - PC: in-app updates. The installed version checks for a new release shortly after launch and every 24 hours (or with Check for updates in About & help) and shows an Update button that downloads with progress, verifies the signature, installs and restarts the app. Receiving audio stops for a moment and senders reconnect by themselves. The portable EXE shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
 - Music & instruments is now sent in stereo to main devices on this version (about twice a microphone's Wi-Fi use; a 0.5.0 main device still gets mono), and Silence this phone while sending (on by default) sets the sender's media volume to 0 after checking that the music still reaches the main device. Phones that also mute the captured audio get their volume back and a tip to use earphones; the volume is always restored when sending stops.
@@ -58,6 +66,10 @@
 
 ### [zh-CN] 简体中文
 
+- 主设备上的声道设置（Android 和 PC）：可自定义声道名称，调节低音和高音 ±12 dB 以及混响（共用一套混响，每个声道可选择发送量）。适用于麦克风、音乐和网页麦克风声道，并提供“重置声道”。
+- 立体声音乐声道可“去除人声”：大幅减弱歌曲中间的人声，同时保留低音。每个声道可单独开关。
+- 麦克风声道可“测量延迟”：主设备从扬声器播放约 3 秒测试音，由该声道的麦克风收音，显示真实往返延迟（ms）。测量期间该声道暂时静音。
+- 发送设备名称：发送设备会自动把名称显示在声道上，可在 Android 应用或网页麦克风中修改。主设备最多记住 64 台设备的名称、音量、低音/高音、混响和去除人声设置，下次连接时立即恢复，也可“忘记此设备”。
 - Android：应用内更新。每天最多两次从 GitHub 检查新版本（也可在 关于 KaraokeLink 中点 检查更新），在首页显示 更新 横幅，下载 APK 后校验 SHA-256 以及签名证书与已安装应用一致，再交给 Android 安装程序。作为主设备或发送设备运行时不会显示。
 - 电脑：应用内更新。用安装程序安装的版本会在启动后不久以及每 24 小时检查新版本（也可在 关于和帮助 中点 检查更新），并显示 更新 按钮：下载时显示进度，验证签名后安装并重新启动应用。接收音频会短暂停止，发送设备会自动重新连接。免安装的 EXE 则显示下载页面链接。第一个支持应用内更新的版本需要手动安装一次。
 - 音乐/乐器 现以立体声发送到本版本的主设备（Wi-Fi 用量约为麦克风的 2 倍；0.5.0 主设备仍接收单声道），并新增 发送时让本机静音（默认开启）：确认音乐仍能送到主设备后，把发送设备的媒体音量设为 0。若手机连采集到的声音也一起静音，会恢复音量并建议使用耳机；停止发送时总会恢复原音量。
@@ -85,6 +97,10 @@
 
 ### [vi] Tiếng Việt
 
+- Cài đặt kênh trên thiết bị chính (Android và PC): đặt tên riêng cho kênh, chỉnh âm trầm và âm cao ±12 dB và vang (một bộ vang dùng chung, mỗi kênh chọn mức gửi vào). Dùng cho kênh micro, nhạc và micro web, có nút Đặt lại kênh.
+- Loại bỏ giọng hát cho kênh nhạc stereo: giảm mạnh giọng hát ở giữa bài nhưng giữ âm trầm. Bật/tắt riêng từng kênh.
+- Đo độ trễ trên kênh micro: thiết bị chính phát âm thanh thử ra loa khoảng 3 giây, micro của kênh đó thu lại và hiển thị độ trễ khứ hồi thực tế bằng ms. Kênh bị tắt tiếng trong lúc đo.
+- Tên thiết bị gửi: thiết bị gửi tự gửi tên để hiện trên kênh và có thể đổi tên trong ứng dụng Android hoặc micro web. Thiết bị chính nhớ tên, âm lượng, trầm/cao, vang và loại bỏ giọng hát của tối đa 64 thiết bị, khôi phục ngay ở lần kết nối sau; có nút Quên thiết bị này.
 - Android: cập nhật trong ứng dụng. Ứng dụng kiểm tra bản phát hành mới trên GitHub tối đa hai lần mỗi ngày (hoặc nhấn Kiểm tra cập nhật trong Giới thiệu KaraokeLink), hiện thanh Cập nhật ở màn hình đầu, tải APK, kiểm tra SHA-256 và chứng chỉ ký trùng với ứng dụng đã cài, rồi chuyển cho trình cài đặt của Android. Không hiện khi đang là máy chính hoặc máy gửi.
 - PC: cập nhật ngay trong ứng dụng. Bản đã cài kiểm tra phiên bản mới ngay sau khi mở và mỗi 24 giờ (hoặc bấm Kiểm tra cập nhật trong Giới thiệu & trợ giúp), rồi hiện nút Cập nhật để tải về có hiển thị tiến độ, kiểm tra chữ ký, cài đặt và mở lại ứng dụng. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay (EXE) hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
 - Nhạc/nhạc cụ giờ được gửi dạng stereo đến máy chính phiên bản này (dùng Wi-Fi khoảng gấp đôi micrô; máy chính 0.5.0 vẫn nhận mono), và có Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 sau khi kiểm tra nhạc vẫn đến máy chính. Máy tắt tiếng cả âm thanh được thu sẽ được trả lại âm lượng kèm gợi ý dùng tai nghe; âm lượng luôn được trả lại khi dừng gửi.
@@ -112,6 +128,10 @@
 
 ### [id] Bahasa Indonesia
 
+- Pengaturan saluran di perangkat utama (Android dan PC): beri nama sendiri untuk saluran, atur bass dan treble ±12 dB serta reverb (satu reverb bersama, tiap saluran memilih seberapa banyak yang dikirim). Berlaku untuk saluran mikrofon, musik, dan mikrofon web, dengan Reset saluran.
+- Hapus vokal untuk saluran musik stereo: sangat mengurangi vokal di tengah lagu sambil tetap menjaga bass. Aktif/nonaktif per saluran.
+- Ukur latensi pada saluran mikrofon: perangkat utama memutar suara uji dari speaker sekitar 3 detik, mikrofon saluran itu menangkapnya, lalu jeda pulang-pergi sebenarnya ditampilkan dalam ms. Saluran dibisukan selama pengukuran.
+- Nama pengirim: pengirim mengirim namanya yang tampil di salurannya dan bisa mengubahnya di aplikasi Android atau mikrofon web. Perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 perangkat dan langsung memulihkannya saat terhubung lagi; Lupakan perangkat ini menghapusnya.
 - Android: pembaruan dalam aplikasi. Aplikasi memeriksa rilis baru di GitHub paling banyak dua kali sehari (atau lewat Periksa pembaruan di Tentang KaraokeLink), menampilkan banner Perbarui di layar awal, mengunduh APK, memeriksa SHA-256 dan sertifikat tanda tangan yang sama dengan aplikasi terpasang, lalu menyerahkannya ke penginstal Android. Tidak tampil saat menjadi perangkat utama atau pengirim.
 - PC: pembaruan di dalam aplikasi. Versi yang dipasang dengan installer memeriksa rilis baru sesaat setelah dibuka dan setiap 24 jam (atau lewat Periksa pembaruan di Tentang & bantuan), lalu menampilkan tombol Perbarui yang mengunduh dengan progres, memverifikasi tanda tangan, memasang, dan membuka ulang aplikasi. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel (EXE) menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
 - Musik/instrumen kini dikirim dalam stereo ke perangkat utama versi ini (pemakaian Wi-Fi sekitar dua kali mikrofon; perangkat utama 0.5.0 tetap menerima mono), dan Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media pengirim ke 0 setelah memeriksa musik tetap sampai ke perangkat utama. Ponsel yang ikut membisukan audio yang direkam mendapat volumenya kembali dan saran memakai earphone; volume selalu dikembalikan saat berhenti mengirim.

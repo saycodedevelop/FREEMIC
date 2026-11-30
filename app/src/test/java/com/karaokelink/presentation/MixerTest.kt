@@ -65,12 +65,13 @@ class MixerTest {
     @Test fun eightStripsShowKindAddressBufferAndMute() {
         val controller = mixer()
         rule.onNodeWithText(s(R.string.channels_connected, 8, 8)).assertExists()
-        for (channel in eightChannels()) {
+        for ((index, channel) in eightChannels().withIndex()) {
             rule.onNodeWithTag("channel-${channel.id}").performScrollTo().assertExists()
-            rule.onNodeWithText(channel.address).assertExists()
+            rule.onNodeWithText(channel.address, substring = true).assertExists()
+            rule.onNodeWithTag("channel-name-${channel.id}", useUnmergedTree = true).assertTextEquals(s(R.string.channel_number, index + 1))
         }
-        rule.onNodeWithText(s(R.string.channel_title, 2, s(R.string.source_music))).assertExists()
-        rule.onNodeWithText(s(R.string.channel_title, 1, s(R.string.source_mic))).assertExists()
+        rule.onNodeWithText(s(R.string.channel_title, 2, s(R.string.source_music)) + " · 192.168.1.22").assertExists()
+        rule.onNodeWithText(s(R.string.channel_title, 1, s(R.string.source_mic)) + " · 192.168.1.21").assertExists()
         rule.onNodeWithText(s(R.string.channel_buffer, 11)).assertExists()
         rule.onNodeWithText("150%").assertExists()
         rule.onAllNodesWithText(s(R.string.channel_muted)).assertCountEquals(1)

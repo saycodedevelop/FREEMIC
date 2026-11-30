@@ -1,0 +1,248 @@
+package com.karaokelink.presentation
+
+import android.Manifest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.karaokelink.R
+import com.karaokelink.domain.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "th-w393dp-h852dp-xhdpi")
+class ChannelSettingsTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private fun s(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    private val mic = Channel(11, ChannelKind.MIC, "192.168.1.21", name = "Galaxy A54", deviceId = "3eb1bd439947")
+    private val stereo = Channel(12, ChannelKind.MUSIC, "192.168.1.22", stereo = true)
+    private val mono = Channel(13, ChannelKind.MUSIC, "192.168.1.23")
+
+    /** A running main device (owned by its service, so the Activity never reselects the role). */
+    private fun mixer(vararg channels: Channel): ActivityController<SharedActivity> {
+        SharedActivity.shared = FakeRepository().apply {
+            background = true; state.value = SessionState(mode = Mode.HOST, peers = channels.size, channels = channels.toList())
+        }
+        return Robolectric.buildActivity(SharedActivity::class.java).setup().also { rule.waitForIdle() }
+    }
+    private val fake get() = SharedActivity.shared
+    private fun slider(tag: String) = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag(tag)))
+    private fun drag(tag: String, value: Float) {
+        slider(tag).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+        rule.waitForIdle()
+    }
+
+    @Test fun stripShowsNamesAndOpensTheSheetFromHeaderOrIcon() {
+        val controller = mixer(mic, stereo)
+        rule.onNodeWithTag("channel-name-11", useUnmergedTree = true).assertTextEquals("Galaxy A54")
+        // Without a name the strip falls back to "Channel N"; kind and address stay visible.
+        rule.onNodeWithTag("channel-name-12", useUnmergedTree = true).assertTextEquals(s(R.string.channel_number, 2))
+        rule.onNodeWithText(s(R.string.channel_title, 2, s(R.string.source_music)) + " · 192.168.1.22").assertExists()
+        rule.onNodeWithTag("channel-stereo-12").assertExists()
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-sheet").assertExists()
+        rule.onNodeWithText(s(R.string.channel_settings)).assertExists()
+        rule.clickText(s(R.string.done))
+        rule.onNodeWithTag("channel-sheet").assertDoesNotExist()
+        rule.clickTag("channel-header-12")
+        rule.onNodeWithTag("channel-sheet").assertExists()
+        rule.onNodeWithTag("channel-vocal-removal").assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun toneAndReverbSlidersCallTheRepository() {
+        val controller = mixer(mic)
+        rule.clickTag("channel-settings-11")
+        drag("channel-bass", 6f)
+        assertEquals(Triple(11, 6f, 0f), fake.eqs.last())
+        rule.onNodeWithText("+6 dB").assertExists()
+        drag("channel-treble", -3f)
+        assertEquals(Triple(11, 6f, -3f), fake.eqs.last())
+        rule.onNodeWithText("-3 dB").assertExists()
+        drag("channel-reverb", 0.4f)
+        assertEquals(11, fake.reverbs.last().first)
+        assertEquals(0.4f, fake.reverbs.last().second, 0.001f)
+        assertEquals(0.4f, fake.state.value.channels.single().reverb, 0.001f)
+        rule.onNodeWithText("40%").assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun vocalRemovalOnlyForStereoAndLatencyOnlyForMicrophones() {
+        val controller = mixer(mic, stereo, mono)
+        rule.clickTag("channel-settings-13")
+        rule.onNodeWithTag("channel-vocal-removal").assertDoesNotExist()
+        rule.onNodeWithTag("channel-latency").assertDoesNotExist()
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-12")
+        rule.onNodeWithTag("channel-latency").assertDoesNotExist()
+        rule.onNodeWithText(s(R.string.vocal_removal_hint)).assertExists()
+        rule.clickTag("channel-vocal-removal")
+        assertEquals(12 to true, fake.vocalRemovals.last())
+        rule.onNodeWithTag("channel-vocals-12").assertExists()
+        rule.onNodeWithTag("channel-vocal-removal").assertIsOn()
+        rule.clickTag("channel-vocal-removal")
+        assertEquals(12 to false, fake.vocalRemovals.last())
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-vocal-removal").assertDoesNotExist()
+        rule.onNodeWithTag("channel-latency").assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun latencyShowsMeasuringResultAndLocalizedFailureHints() {
+        val controller = mixer(mic, Channel(14, ChannelKind.MIC, "192.168.1.24"))
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithText(s(R.string.latency_measure_hint)).assertExists()
+        rule.clickTag("channel-latency")
+        assertEquals(listOf(11), fake.latencyRequests)
+        rule.onNodeWithText(s(R.string.latency_measuring)).assertExists()
+        rule.onNodeWithTag("channel-latency").assertIsNotEnabled()
+        rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge_measuring))
+
+        fun show(measurement: LatencyMeasurement) { fake.state.value = fake.state.value.copy(latency = measurement); rule.waitForIdle() }
+        show(LatencyMeasurement(11, LatencyState.DONE, ms = 84.4f, confidence = 0.9f))
+        rule.onNodeWithText(s(R.string.latency_result, 84)).assertExists()
+        rule.onNodeWithTag("channel-latency").assertIsEnabled().assertTextEquals(s(R.string.latency_again))
+        rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge, 84))
+        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED))
+        rule.onNodeWithText(s(R.string.latency_not_detected)).assertExists()
+        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.TIMEOUT))
+        rule.onNodeWithText(s(R.string.latency_timeout)).assertExists()
+        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE))
+        rule.onNodeWithText(s(R.string.latency_channel_gone)).assertExists()
+        rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge_failed))
+
+        // Another channel measuring: this one waits, its own last result is no longer shown.
+        show(LatencyMeasurement(14, LatencyState.MEASURING))
+        rule.onNodeWithText(s(R.string.latency_busy)).assertExists()
+        rule.onNodeWithTag("channel-latency").assertIsNotEnabled()
+        rule.onNodeWithTag("channel-latency-11").assertDoesNotExist()
+        rule.onNodeWithTag("channel-latency-14").assertExists()
+
+        // The channel leaves while its sheet is open.
+        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE))
+        fake.state.value = fake.state.value.copy(channels = fake.state.value.channels.drop(1), peers = 1)
+        rule.waitForIdle()
+        rule.onNodeWithTag("channel-sheet-gone").assertExists()
+        rule.onNodeWithText(s(R.string.latency_channel_gone)).assertExists()
+        rule.onNodeWithTag("channel-latency").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun renameRestoreAndReset() {
+        val controller = mixer(mic)
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-name-default").assertDoesNotExist()
+        rule.onNodeWithTag("channel-name-save").assertIsNotEnabled()
+        rule.onNodeWithTag("channel-name-input").performTextReplacement("  นักร้องนำ  ")
+        rule.clickTag("channel-name-save")
+        assertEquals(11 to "นักร้องนำ", fake.names.last())
+        rule.onNodeWithTag("channel-name-11", useUnmergedTree = true).assertTextEquals("นักร้องนำ")
+        // Max 32 characters while typing.
+        rule.onNodeWithTag("channel-name-input").performTextReplacement("x".repeat(40))
+        rule.onNodeWithTag("channel-name-input").assertTextContains("x".repeat(32))
+        rule.onNodeWithTag("channel-name-input").assert(hasText("x".repeat(33), substring = true).not())
+        rule.onNodeWithText(s(R.string.name_count, 32, 32)).assertExists()
+        rule.clickTag("channel-name-default")
+        assertEquals(11 to null, fake.names.last())
+        rule.onNodeWithTag("channel-name-11", useUnmergedTree = true).assertTextEquals(s(R.string.channel_number, 1))
+
+        drag("channel-bass", 4f)
+        rule.clickTag("channel-reset")
+        assertEquals(listOf(11), fake.resets)
+        assertEquals(0f, fake.state.value.channels.single().bass)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun forgetOnlyWithDeviceIdAndAfterConfirmation() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-12")
+        rule.onNodeWithTag("channel-forget").assertDoesNotExist()
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-11")
+        rule.clickTag("channel-forget")
+        rule.onNodeWithText(s(R.string.forget_device_title)).assertExists()
+        rule.clickText(s(R.string.cancel))
+        assertTrue(fake.forgotten.isEmpty())
+        rule.clickTag("channel-forget")
+        rule.onNodeWithText(s(R.string.forget_device_message, "Galaxy A54")).assertExists()
+        rule.clickText(s(R.string.forget))
+        assertEquals(listOf("3eb1bd439947"), fake.forgotten)
+        rule.onNodeWithText(s(R.string.forget_device_title)).assertDoesNotExist()
+        rule.onNodeWithTag("channel-sheet").assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun rememberedDevicesListForgetsAfterConfirmation() {
+        val controller = mixer(mic)
+        fake.remembered = listOf(RememberedDevice("3eb1bd439947", "Galaxy A54", gain = 1.2f, bass = 3f, reverb = 0.25f),
+            RememberedDevice("a1b2c3d4e5f6", null, vocalRemoval = true))
+        rule.clickText(s(R.string.tab_settings))
+        rule.onNodeWithTag("remembered-devices").performScrollTo().assertExists()
+        rule.onNodeWithText("Galaxy A54").assertExists()
+        rule.onNodeWithText(s(R.string.remembered_summary, "120%", "+3 dB", "0 dB", "25%")).assertExists()
+        rule.onNodeWithText(s(R.string.device_unnamed, "a1b2c3")).assertExists()
+        rule.clickTag("forget-a1b2c3d4e5f6")
+        rule.onNode(hasText(s(R.string.forget)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("a1b2c3d4e5f6"), fake.forgotten)
+        rule.onNodeWithTag("remembered-a1b2c3d4e5f6").assertDoesNotExist()
+        rule.onNodeWithTag("remembered-3eb1bd439947").assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun recreationKeepsTheOpenSheet() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-12")
+        val selections = fake.selections
+        controller.recreate(); rule.waitForIdle()
+        rule.onNodeWithTag("channel-sheet").assertExists()
+        rule.onNodeWithTag("channel-vocal-removal").assertExists()
+        assertEquals(selections, fake.selections)
+        controller.pause().stop().destroy()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "th-w393dp-h852dp-xhdpi")
+class SenderNameTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private fun s(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    @Test fun senderNameIsShownAndEditableOnSetupAndLiveScreens() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        SharedActivity.shared = FakeRepository().apply { state.value = SessionState(mode = Mode.MIC, senderName = "Pixel 8") }
+        val controller = Robolectric.buildActivity(SharedActivity::class.java).setup()
+        val fake = SharedActivity.shared
+        fake.state.value = fake.state.value.copy(senderName = "Pixel 8")
+        rule.waitForIdle()
+        rule.onNodeWithText(s(R.string.sender_name_title)).performScrollTo().assertExists()
+        rule.onNodeWithTag("sender-name-value").assertTextEquals("Pixel 8")
+        rule.clickTag("sender-name-edit")
+        rule.onNodeWithTag("sender-name-input").performTextReplacement("แอน")
+        rule.clickTag("sender-name-save")
+        assertEquals("แอน", fake.senderNames.last())
+        rule.onNodeWithTag("sender-name-value").assertTextEquals("แอน")
+        rule.onNodeWithTag("sender-name-input").assertDoesNotExist()
+
+        fake.background = true
+        fake.state.value = fake.state.value.copy(peers = 1)
+        rule.waitForIdle()
+        rule.onNodeWithTag("microphone-session").assertExists()
+        rule.onNodeWithTag("sender-name-value").performScrollTo().assertTextEquals("แอน")
+        rule.clickTag("sender-name-edit")
+        rule.clickTag("sender-name-default")
+        assertNull(fake.senderNames.last())
+        rule.onNodeWithTag("sender-name-value").assertTextEquals("Pixel 8")
+        controller.pause().stop().destroy()
+    }
+}

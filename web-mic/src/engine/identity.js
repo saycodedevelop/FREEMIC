@@ -42,6 +42,12 @@ export function cleanName(raw) {
   return [...collapsed].slice(0, MAX_NAME_CHARS).join('').trimEnd();
 }
 
+/** While typing: at most MAX_NAME_CHARS characters (code points, like cleanName), nothing else
+ *  changed so spaces can still be typed; cleanName runs on save. */
+export function limitNameInput(raw) {
+  return typeof raw === 'string' ? [...raw].slice(0, MAX_NAME_CHARS).join('') : '';
+}
+
 export function defaultName(id) { return 'Web mic ' + id.slice(0, 4).toUpperCase(); }
 
 /** The custom name, else the default one. */

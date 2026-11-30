@@ -1,0 +1,286 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test } from 'vitest';
+import { App } from '@/App';
+import { messages, translate, translateError } from '@/i18n';
+import { channels } from '@/tauri';
+import { installHost, namedPeers, type HostOptions } from './host';
+
+const POLL = 1600;
+const byId = (id: string) => document.getElementById(id) as HTMLElement;
+const strip = (slot: number) => byId(`channel-${slot}`);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function boot(language = 'en', options: HostOptions = {}) {
+  localStorage.setItem('karaokelink.language', language);
+  const user = userEvent.setup();
+  const host = installHost({ peers: namedPeers(), ...options });
+  render(<App />);
+  await waitFor(() => expect(host.commands('host_status').length).toBeGreaterThan(0));
+  await waitFor(() => expect(byId('host-switch')).not.toHaveAttribute('aria-busy'));
+  return { host, user };
+}
+
+async function openSettings(user: ReturnType<typeof userEvent.setup>, slot: number) {
+  await user.click(strip(slot).querySelector('[data-slot=channel-settings]') as HTMLElement);
+  return screen.findByRole('dialog');
+}
+
+describe('0.6 channel fields', () => {
+  test('channels() normalizes names, device ids, EQ, reverb and vocal removal', () => {
+    const list = channels({
+      running: true,
+      peers: [
+        { slot: 1, kind: 'mic', name: '  Phone A ', customName: true, deviceId: ' 3eb1bd439947 ', bass: 30, treble: -30, reverb: 2, vocalRemoval: true },
+        { slot: 2, kind: 'music', stereo: true, name: '', customName: true, bass: Number.NaN, treble: 3.5, reverb: -1, vocalRemoval: true },
+        { slot: 3, kind: 'music', stereo: false, vocalRemoval: true },
+        { slot: 4, kind: 'mic', name: 42 as unknown as string, deviceId: null as unknown as string, reverb: '0.5' as unknown as number },
+      ],
+    });
+    expect(list[0]).toMatchObject({ name: 'Phone A', customName: true, deviceId: '3eb1bd439947', bass: 12, treble: -12, reverb: 1, vocalRemoval: false });
+    expect(list[1]).toMatchObject({ name: '', customName: false, deviceId: '', bass: 0, treble: 3.5, reverb: 0, vocalRemoval: true, stereo: true });
+    // Vocal removal is meaningless for mono channels.
+    expect(list[2]).toMatchObject({ vocalRemoval: false, name: '', bass: 0, treble: 0, reverb: 0 });
+    expect(list[3]).toMatchObject({ name: '', deviceId: '', reverb: 0 });
+  });
+
+  test('cards show the custom name, else the sender name, else "Channel N", and keep kind/transport/stereo', async () => {
+    await boot('th');
+    const name = (slot: number) => strip(slot).querySelector('[data-slot=channel-name]')!;
+    expect(name(1)).toHaveTextContent('Galaxy A54');
+    expect(name(1)).toHaveAttribute('title', `${translate('th', 'channel', { number: 1 })} · Galaxy A54`);
+    expect(name(2)).toHaveTextContent('Karaoke tablet');
+    expect(name(2)).toHaveAttribute('data-custom', 'true');
+    expect(name(4)).toHaveTextContent(translate('th', 'channel', { number: 4 }));
+    expect(strip(5)).toHaveTextContent(translate('th', 'channel', { number: 5 }));
+    expect(strip(2).querySelector('[data-slot=channel-stereo]')).toHaveTextContent(messages.th.channelStereo);
+    expect(strip(3).querySelector('[data-slot=channel-stereo]')).toBeNull();
+    expect(strip(4).querySelector('[data-slot=channel-transport]')).toHaveTextContent(messages.th.transportBrowser);
+    expect(within(strip(1)).getByText(messages.th.kindMic)).toBeInTheDocument();
+    expect(within(strip(1)).getByText('≈15 ms')).toBeInTheDocument();
+  });
+});
+
+describe('channel settings dialog', () => {
+  test('bass, treble and reverb are optimistic and debounced into one command each', async () => {
+    const { host, user } = await boot();
+    await user.click(within(strip(2)).getByRole('button', { name: translate('en', 'channelSettingsOpen', { name: 'Karaoke tablet' }) }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(translate('en', 'channelSettingsTitle', { number: 2 }))).toBeInTheDocument();
+    const bass = within(dialog).getByRole('slider', { name: messages.en.channelBass });
+    expect(byId('channel-bass-value')).toHaveTextContent('+4 dB');
+    expect(byId('channel-treble-value')).toHaveTextContent('−2 dB');
+    expect(byId('channel-reverb-value')).toHaveTextContent('25%');
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(bass, { key: 'ArrowRight' });
+    expect(byId('channel-bass-value')).toHaveTextContent('+7 dB');
+    expect(host.commands('set_channel_eq')).toHaveLength(0);
+    await waitFor(() => expect(host.commands('set_channel_eq')).toHaveLength(1));
+    await sleep(150);
+    expect(host.commands('set_channel_eq')).toEqual([{ command: 'set_channel_eq', args: { slot: 2, bass: 7, treble: -2 } }]);
+    fireEvent.keyDown(within(dialog).getByRole('slider', { name: messages.en.channelTreble }), { key: 'Home' });
+    await waitFor(() => expect(host.commands('set_channel_eq')).toHaveLength(2));
+    expect(host.commands('set_channel_eq')[1].args).toEqual({ slot: 2, bass: 7, treble: -12 });
+    expect(byId('channel-treble-value')).toHaveTextContent('−12 dB');
+    const reverb = within(dialog).getByRole('slider', { name: messages.en.channelReverb });
+    fireEvent.keyDown(reverb, { key: 'ArrowRight' });
+    fireEvent.keyDown(reverb, { key: 'ArrowRight' });
+    await waitFor(() => expect(host.commands('set_channel_reverb')).toHaveLength(1));
+    expect(host.commands('set_channel_reverb')[0].args).toEqual({ slot: 2, send: 0.27 });
+    fireEvent.keyDown(reverb, { key: 'End' });
+    await waitFor(() => expect(host.commands('set_channel_reverb').at(-1)!.args).toEqual({ slot: 2, send: 1 }));
+    // The polled PC state agrees after the local override expires.
+    await sleep(POLL + 200);
+    expect(byId('channel-bass-value')).toHaveTextContent('+7 dB');
+    expect(byId('channel-reverb-value')).toHaveTextContent('100%');
+  });
+
+  test('a rejected EQ change rolls back and shows the translated error in the dialog', async () => {
+    const { host, user } = await boot('vi');
+    const dialog = await openSettings(user, 1);
+    host.control.rejectSettings = 'HOST_STOPPED|';
+    fireEvent.keyDown(within(dialog).getByRole('slider', { name: messages.vi.channelBass }), { key: 'ArrowRight' });
+    expect(byId('channel-bass-value')).toHaveTextContent('+1 dB');
+    await waitFor(() => expect(byId('channel-settings-message')).toHaveTextContent(messages.vi.errorHostStopped));
+    expect(byId('channel-settings-message')).toHaveAttribute('data-state', 'error');
+    expect(byId('channel-bass-value')).toHaveTextContent('0 dB');
+    expect(byId('message')).toHaveTextContent(messages.vi.errorHostStopped);
+  });
+
+  test('vocal removal is offered only on stereo channels; NOT_STEREO rolls back with a friendly message', async () => {
+    const { host, user } = await boot();
+    let dialog = await openSettings(user, 3);
+    expect(byId('channel-vocal-removal')).toBeNull();
+    expect(within(dialog).queryByText(messages.en.vocalRemovalHelp)).toBeNull();
+    await user.click(byId('channel-settings-close'));
+    dialog = await openSettings(user, 1);
+    expect(byId('channel-vocal-removal')).toBeNull();
+    await user.click(byId('channel-settings-close'));
+    dialog = await openSettings(user, 2);
+    expect(within(dialog).getByText(messages.en.vocalRemovalHelp)).toBeInTheDocument();
+    const toggle = byId('channel-vocal-removal');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(host.commands('set_channel_vocal_removal')).toEqual([{ command: 'set_channel_vocal_removal', args: { slot: 2, enabled: false } }]);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+    host.control.rejectSettings = 'NOT_STEREO|';
+    await user.click(toggle);
+    await waitFor(() => expect(byId('channel-settings-message')).toHaveTextContent(messages.en.errorNotStereo));
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('rename saves a cleaned name, restores the sender name, and resets the channel', async () => {
+    const { host, user } = await boot();
+    await openSettings(user, 1);
+    const input = byId('channel-name') as HTMLInputElement;
+    expect(input.value).toBe('');
+    expect(input).toHaveAttribute('placeholder', 'Galaxy A54');
+    expect(input.maxLength).toBe(32);
+    expect(byId('channel-name-save')).toBeDisabled();
+    expect(byId('channel-name-default')).toBeDisabled();
+    await user.type(input, '  Lead   singer {Enter}');
+    await waitFor(() => expect(host.commands('set_channel_name')).toEqual([{ command: 'set_channel_name', args: { slot: 1, name: 'Lead singer' } }]));
+    await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-name]')).toHaveTextContent('Lead singer'));
+    expect(byId('channel-settings-message')).toHaveTextContent(messages.en.channelNameSaved);
+    await waitFor(() => expect(byId('channel-name-default')).toBeEnabled());
+    expect((byId('channel-name') as HTMLInputElement).value).toBe('Lead singer');
+    await user.click(byId('channel-name-default'));
+    await waitFor(() => expect(host.commands('set_channel_name').at(-1)!.args).toEqual({ slot: 1, name: null }));
+    expect(byId('channel-settings-message')).toHaveTextContent(messages.en.channelNameRestored);
+    await user.click(byId('channel-reset'));
+    await waitFor(() => expect(host.commands('reset_channel')).toEqual([{ command: 'reset_channel', args: { slot: 1 } }]));
+    expect(byId('channel-settings-message')).toHaveTextContent(translate('en', 'channelResetDone', { number: 1 }));
+  });
+
+  test('a pending slider change is cancelled by Reset channel', async () => {
+    const { host, user } = await boot();
+    const dialog = await openSettings(user, 2);
+    fireEvent.keyDown(within(dialog).getByRole('slider', { name: messages.en.channelBass }), { key: 'ArrowRight' });
+    await user.click(byId('channel-reset'));
+    await waitFor(() => expect(host.commands('reset_channel')).toHaveLength(1));
+    await sleep(200);
+    expect(host.commands('set_channel_eq')).toHaveLength(0);
+    await waitFor(() => expect(byId('channel-bass-value')).toHaveTextContent('0 dB'));
+  });
+
+  test('Forget this device needs a device id and a confirmation', async () => {
+    const { host, user } = await boot('id', { remembered: [{ deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false }] });
+    await openSettings(user, 4);
+    expect(byId('channel-forget')).toBeNull();
+    await user.click(byId('channel-settings-close'));
+    await openSettings(user, 1);
+    await user.click(byId('channel-forget'));
+    expect(byId('channel-forget-confirm')).toHaveTextContent(messages.id.forgetConfirm);
+    await user.click(byId('channel-forget-cancel'));
+    expect(byId('channel-forget-confirm')).toBeNull();
+    expect(host.commands('forget_device')).toHaveLength(0);
+    await user.click(byId('channel-forget'));
+    await user.click(byId('channel-forget-yes'));
+    await waitFor(() => expect(host.commands('forget_device')).toEqual([{ command: 'forget_device', args: { deviceId: 'a1b2c3d4e5f6' } }]));
+    expect(byId('channel-settings-message')).toHaveTextContent(messages.id.forgetDone);
+  });
+
+  test('a channel that disconnects while its dialog is open says so', async () => {
+    const { host, user } = await boot();
+    await openSettings(user, 1);
+    host.state.peers = host.state.peers!.filter((peer) => peer.slot !== 1);
+    await waitFor(() => expect(byId('channel-settings-gone')).toHaveTextContent(messages.en.channelGoneDialog), { timeout: POLL });
+  });
+});
+
+describe('latency measurement', () => {
+  test('measuring → done shows ≈N ms with a time in the dialog and on the card until the channel changes', async () => {
+    const { host, user } = await boot();
+    let dialog = await openSettings(user, 2);
+    expect(byId('channel-latency-measure')).toBeNull();
+    await user.click(byId('channel-settings-close'));
+    dialog = await openSettings(user, 1);
+    expect(within(dialog).getByText(messages.en.latencyHelp)).toBeInTheDocument();
+    await user.click(byId('channel-latency-measure'));
+    expect(host.commands('measure_latency')).toEqual([{ command: 'measure_latency', args: { slot: 1 } }]);
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'));
+    expect(byId('channel-latency-status')).toHaveTextContent(messages.en.latencyMeasuring);
+    expect(byId('channel-latency-measure')).toBeDisabled();
+    host.state.latency = { slot: 1, state: 'done', ms: 84.2, confidence: 0.93, reason: null };
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'done'), { timeout: POLL });
+    expect(byId('channel-latency-status').textContent).toMatch(/^≈84 ms · measured at \d/);
+    expect(byId('channel-latency-measure')).toBeEnabled();
+    await user.click(byId('channel-settings-close'));
+    const card = strip(1).querySelector('[data-slot=channel-latency]')!;
+    expect(card).toHaveTextContent('84 ms');
+    expect(card).toHaveAttribute('title', translate('en', 'latencyCard', { ms: 84 }));
+    expect(strip(4).querySelector('[data-slot=channel-latency]')).toBeNull();
+    // Another sender takes slot 1: the old result is not shown for it.
+    host.state.peers![0] = { ...host.state.peers![0], deviceId: 'ffffffffffff', name: 'Other phone', address: '192.168.1.99' };
+    await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-latency]')).toBeNull(), { timeout: POLL });
+  });
+
+  test.each([
+    ['notDetected', 'latencyNotDetected'],
+    ['channelGone', 'latencyChannelGone'],
+    ['timeout', 'latencyTimeout'],
+    ['somethingNew', 'latencyUnknown'],
+  ] as const)('a failed measurement (%s) shows its localized reason', async (reason, key) => {
+    const { host, user } = await boot('th');
+    await openSettings(user, 4);
+    await user.click(byId('channel-latency-measure'));
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'));
+    host.state.latency = { slot: 4, state: 'failed', ms: null, confidence: 0, reason };
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'failed'), { timeout: POLL });
+    expect(byId('channel-latency-status')).toHaveTextContent(messages.th[key]);
+    expect(strip(4).querySelector('[data-slot=channel-latency]')).toBeNull();
+  });
+
+  test('a measurement running elsewhere disables the button; LATENCY_BUSY and CHANNEL_EMPTY are translated', async () => {
+    const { host, user } = await boot('zh-CN', { status: { latency: { slot: 4, state: 'measuring', ms: null, confidence: 0, reason: null } } });
+    await openSettings(user, 1);
+    expect(byId('channel-latency-measure')).toBeDisabled();
+    expect(byId('channel-latency-status')).toHaveTextContent(messages['zh-CN'].latencyOther);
+    host.state.latency = { slot: 4, state: 'done', ms: 50, confidence: 0.9, reason: null };
+    await waitFor(() => expect(byId('channel-latency-measure')).toBeEnabled(), { timeout: POLL });
+    host.control.rejectSettings = 'LATENCY_BUSY|';
+    await user.click(byId('channel-latency-measure'));
+    await waitFor(() => expect(byId('channel-settings-message')).toHaveTextContent(messages['zh-CN'].errorLatencyBusy));
+    expect(byId('channel-latency-measure')).toBeEnabled();
+    expect(translateError('zh-CN', 'CHANNEL_EMPTY|')).toBe(messages['zh-CN'].errorChannelEmpty);
+  });
+
+  test('stopping the host during a measurement ends it as channel gone', async () => {
+    const { host, user } = await boot();
+    await openSettings(user, 1);
+    await user.click(byId('channel-latency-measure'));
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'));
+    act(() => { host.state.running = false; host.state.peers = []; host.state.latency = null; });
+    await waitFor(() => expect(byId('channel-settings-gone')).toBeInTheDocument(), { timeout: POLL });
+  });
+});
+
+describe('remembered devices', () => {
+  test('Desktop settings lists remembered devices and forgets one after confirmation', async () => {
+    const { host, user } = await boot('en', {
+      remembered: [
+        { deviceId: 'b2c3d4e5f6a1', name: 'Karaoke tablet', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true },
+        { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: 0, treble: 6, reverb: 0, vocalRemoval: false },
+      ],
+    });
+    await user.click(byId('remembered-open'));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelectorAll('[data-device]')).toHaveLength(2));
+    expect(host.commands('remembered_devices')).toHaveLength(1);
+    const first = dialog.querySelector('[data-device=b2c3d4e5f6a1]') as HTMLElement;
+    expect(first).toHaveTextContent('Karaoke tablet');
+    expect(first).toHaveTextContent(translate('en', 'rememberedSummary', { gain: 80, bass: '+4', treble: '−2', reverb: 25 }));
+    expect(first).toHaveTextContent(messages.en.vocalRemoval);
+    expect(dialog.querySelector('[data-device=f6a1b2c3d4e5]')).toHaveTextContent(messages.en.unnamedDevice);
+    await user.click(within(first).getByRole('button', { name: /Forget this device/ }));
+    expect(host.commands('forget_device')).toHaveLength(0);
+    await user.click(within(first).getByRole('button', { name: messages.en.forgetConfirmYes }));
+    await waitFor(() => expect(dialog.querySelectorAll('[data-device]')).toHaveLength(1));
+    expect(host.commands('forget_device')).toEqual([{ command: 'forget_device', args: { deviceId: 'b2c3d4e5f6a1' } }]);
+  });
+
+  test('an empty list says so', async () => {
+    const { user } = await boot('vi');
+    await user.click(byId('remembered-open'));
+    expect(await screen.findByText(messages.vi.rememberedEmpty)).toBeInTheDocument();
+  });
+});

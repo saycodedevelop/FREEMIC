@@ -18,7 +18,7 @@ const links: Record<(typeof linkKeys)[number], { label: MessageKey; url: string 
   releases: { label: 'linkReleases', url: 'github.com/saycodedevelop/FREEMIC/releases' },
   webMic: { label: 'linkWebMic', url: 'saycodedevelop.github.io/FREEMIC' },
 };
-const manualSteps: MessageKey[] = ['manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5', 'manualStep6', 'manualStep7'];
+const manualSteps: MessageKey[] = ['manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5', 'manualStep6', 'manualStep7', 'manualStep8', 'manualStep9'];
 
 function Changelog({ d }: { d: Dashboard }) {
   const { t, model: m } = d;

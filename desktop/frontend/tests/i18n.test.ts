@@ -86,6 +86,23 @@ describe('i18n', () => {
     }
   });
 
+  test('0.6 channel settings: error codes, manual steps and the channel-name limit in every language', () => {
+    for (const language of languages) {
+      const values = messages[language];
+      expect(translateError(language, 'NOT_STEREO|'), language).toBe(values.errorNotStereo);
+      expect(translateError(language, 'CHANNEL_EMPTY|'), language).toBe(values.errorChannelEmpty);
+      expect(translateError(language, 'LATENCY_BUSY|'), language).toBe(values.errorLatencyBusy);
+      // The manual names the controls exactly as the dialog labels them.
+      for (const key of ['vocalRemoval', 'channelReset', 'forgetDevice'] as const) expect(values.manualStep8, `${language}/${key}`).toContain(values[key]);
+      expect(values.manualStep9, language).toContain(values.latencyMeasure);
+      expect(values.manualStep9, language).toMatch(/3/);
+      expect(values.channelNameHelp, language).toMatch(/32/);
+      expect(values.latencyMeasuring, language).toMatch(/3/);
+      expect(values.rememberedHelp, language).toMatch(/64/);
+      for (const key of ['latencyNotDetected', 'latencyChannelGone', 'latencyTimeout', 'latencyUnknown'] as const) expect(new Set(languages.map((l) => messages[l][key])).size, key).toBe(languages.length);
+    }
+  });
+
   test('backend error codes map to translated messages with their detail', () => {
     expect(translateError('en', 'LINK_FAILED|denied')).toBe(translate('en', 'errorLink', { detail: 'denied' }));
     expect(translateError('vi', 'OUTPUT_MISSING|USB')).toBe(translate('vi', 'errorOutputMissing', { detail: 'USB' }));

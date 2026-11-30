@@ -44,6 +44,35 @@ class FakeRepository : SessionRepository {
         channelMutes += id to muted
         state.value = state.value.copy(channels = state.value.channels.map { if (it.id == id) it.copy(muted = muted) else it })
     }
+    val eqs = mutableListOf<Triple<Int, Float, Float>>()
+    val reverbs = mutableListOf<Pair<Int, Float>>()
+    val vocalRemovals = mutableListOf<Pair<Int, Boolean>>()
+    val names = mutableListOf<Pair<Int, String?>>()
+    val resets = mutableListOf<Int>()
+    val forgotten = mutableListOf<String>()
+    val latencyRequests = mutableListOf<Int>()
+    val senderNames = mutableListOf<String?>()
+    var remembered = listOf<RememberedDevice>()
+    private fun channel(id: Int, change: (Channel) -> Channel) {
+        state.value = state.value.copy(channels = state.value.channels.map { if (it.id == id) change(it) else it })
+    }
+    override fun setChannelEq(id: Int, bass: Float, treble: Float) { eqs += Triple(id, bass, treble); channel(id) { it.copy(bass = bass, treble = treble) } }
+    override fun setChannelReverb(id: Int, send: Float) { reverbs += id to send; channel(id) { it.copy(reverb = send) } }
+    override fun setChannelVocalRemoval(id: Int, enabled: Boolean) {
+        vocalRemovals += id to enabled; channel(id) { if (it.stereo) it.copy(vocalRemoval = enabled) else it }
+    }
+    override fun setChannelName(id: Int, name: String?) {
+        names += id to name
+        channel(id) { if (name.isNullOrBlank()) it.copy(name = "", customName = false) else it.copy(name = name.trim(), customName = true) }
+    }
+    override fun resetChannel(id: Int) {
+        resets += id
+        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, name = "", customName = false) }
+    }
+    override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
+    override fun rememberedDevices() = remembered
+    override fun measureLatency(id: Int) { latencyRequests += id; state.value = state.value.copy(latency = LatencyMeasurement(id, LatencyState.MEASURING)) }
+    override fun setSenderName(name: String?) { senderNames += name; state.value = state.value.copy(senderName = name?.trim()?.ifEmpty { null } ?: "Pixel 8") }
     override fun effects(value: MicEffects) {}
     override fun hostMix(gain: Float, delayMs: Int) { mix = gain to delayMs }
     override fun inputDevice(id: Int) {}

@@ -18,16 +18,24 @@ const languages = ['th', 'en', 'zh-CN', 'vi', 'id'];
 
 function mockTauri(changelogText) {
   const peers = [
-    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false },
-    { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false },
-    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 20, gain: 0.8, muted: false },
-    { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true },
-    { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false },
-    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false },
+    // 0.6 fields: named and unnamed (0.5 senders send no HELLO), custom names, stereo and mono, DSP values.
+    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
+    { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false },
+    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 20, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true },
+    { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
+    { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1 },
+    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4' },
     { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 30, gain: 0, muted: false },
-    { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false },
+    { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true },
   ];
-  window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0 };
+  const remembered = [
+    { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true },
+    { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
+    { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false },
+  ];
+  window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
+    eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200 };
+  const peer = (slot) => peers.find((p) => p.slot === slot);
   const MB = 1048576;
   // Every case runs with a newer release announced, so layouts are checked with the update banner.
   const update = {
@@ -49,6 +57,21 @@ function mockTauri(changelogText) {
       case 'set_low_latency': qa.lowLatency.push(args.enabled); return null;
       case 'set_channel_gain': qa.channelGain.push([args.slot, args.gain]); peers.find((p) => p.slot === args.slot).gain = args.gain; return null;
       case 'set_channel_muted': qa.channelMuted.push([args.slot, args.muted]); peers.find((p) => p.slot === args.slot).muted = args.muted; return null;
+      case 'set_channel_eq': qa.eq.push([args.slot, args.bass, args.treble]); Object.assign(peer(args.slot), { bass: args.bass, treble: args.treble }); return null;
+      case 'set_channel_reverb': qa.reverb.push([args.slot, args.send]); peer(args.slot).reverb = args.send; return null;
+      case 'set_channel_vocal_removal':
+        if (!peer(args.slot) || !peer(args.slot).stereo) throw 'NOT_STEREO|';
+        qa.vocal.push([args.slot, args.enabled]); peer(args.slot).vocalRemoval = args.enabled; return null;
+      case 'set_channel_name': qa.names.push([args.slot, args.name]); Object.assign(peer(args.slot), { name: args.name || 'Phone', customName: Boolean(args.name) }); return null;
+      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, customName: false }); return null;
+      case 'forget_device': qa.forgotten.push(args.deviceId); remembered.splice(remembered.findIndex((d) => d.deviceId === args.deviceId) >>> 0, 1); return true;
+      case 'remembered_devices': return JSON.parse(JSON.stringify(remembered));
+      case 'measure_latency':
+        if (qa.latency && qa.latency.state === 'measuring') throw 'LATENCY_BUSY|';
+        qa.measures.push(args.slot);
+        qa.latency = { slot: args.slot, state: 'measuring', ms: null, confidence: 0, reason: null };
+        setTimeout(() => { qa.latency = { slot: args.slot, state: 'done', ms: 84.2, confidence: 0.93, reason: null }; }, qa.latencyMs);
+        return null;
       case 'open_music': throw new Error('open_music was removed');
       case 'check_update': qa.updateChecks++; return update;
       case 'install_update':
@@ -58,7 +81,7 @@ function mockTauri(changelogText) {
       case 'host_status': return {
         running: qa.running, outputBufferMs: 10, addresses: ['192.168.1.20', '10.0.0.4'], output: 'USB Audio Device with a long name', outputId: '',
         peers: qa.running ? JSON.parse(JSON.stringify(peers)) : [], packets: 2400, dropped: 3, uptimeMs: 62000,
-        webState: 'ready', webRelay: 'offline', webUrl: 'https://example.test/#room=1',
+        webState: 'ready', webRelay: 'offline', webUrl: 'https://example.test/#room=1', latency: qa.latency,
         webQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><rect x="20" y="20" width="60" height="60"/><rect x="120" y="20" width="60" height="60"/><rect x="20" y="120" width="60" height="60"/></svg>',
       };
       default: return null;
@@ -77,8 +100,14 @@ function layoutFailures() {
     if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
   }
   // Texts that must never be cut off in any language.
-  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport] span, [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
-  for (const channel of document.querySelectorAll('[data-slot=channel]')) full.push(channel.querySelector('span.truncate'));
+  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
+  for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
+  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open'));
+  // Channel names (up to 32 characters) may be shortened with an ellipsis, but stay readable and keep a tooltip.
+  for (const el of document.querySelectorAll('[data-slot=channel-name]')) {
+    if (el.getBoundingClientRect().width < 30) failures.push('name too narrow ' + label(el));
+    if (el.scrollWidth > el.clientWidth && !el.title) failures.push('name cut without title ' + label(el));
+  }
   for (const el of full) {
     if (!el) continue;
     const r = el.getBoundingClientRect();
@@ -96,8 +125,9 @@ function layoutFailures() {
   for (const el of document.querySelectorAll('[data-slot=channel][data-state=connected]')) {
     const slider = el.querySelector('[data-slot=channel-gain]').getBoundingClientRect();
     const mute = el.querySelector('[data-slot=channel-mute]').getBoundingClientRect();
+    const settings = el.querySelector('[data-slot=channel-settings]').getBoundingClientRect();
     const card = el.getBoundingClientRect();
-    if (slider.width < 30 || slider.bottom > card.bottom || mute.bottom > card.bottom || mute.right > card.right) failures.push('channel controls ' + el.id + ' ' + [slider.width, slider.bottom, mute.bottom, mute.right, card.bottom, card.right].map(Math.round).join(','));
+    if (slider.width < 30 || slider.bottom > card.bottom || mute.bottom > card.bottom || mute.right > card.right || settings.right > card.right - 1 || settings.bottom > card.bottom || settings.width < 18) failures.push('channel controls ' + el.id + ' ' + [slider.width, slider.bottom, mute.bottom, mute.right, settings.right, card.bottom, card.right].map(Math.round).join(','));
   }
   if (document.querySelectorAll('[data-slot=channel-buffer]').length !== 8) failures.push('buffer count');
   const banner = document.getElementById('update-banner');
@@ -112,6 +142,37 @@ function layoutFailures() {
     }
   }
   return failures;
+}
+
+// The channel settings dialog: inside the window, nothing clipped, no scrolling needed.
+function channelSettingsFailures() {
+  const failures = [];
+  const dialog = document.getElementById('channel-settings');
+  if (!dialog) return ['no dialog'];
+  const box = dialog.getBoundingClientRect();
+  if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
+  const body = dialog.querySelector('[data-slot=dialog-body]');
+  if (body.scrollHeight > body.clientHeight + 1) failures.push('body scrolls ' + body.scrollHeight + '/' + body.clientHeight);
+  if (dialog.scrollWidth > dialog.clientWidth + 1) failures.push('dialog overflow x');
+  const label = (el) => (el.id || el.dataset.slot || el.tagName) + ':' + el.textContent.slice(0, 30);
+  const controls = dialog.querySelectorAll('button, label, h3, output, input, [role=slider], [data-slot=channel-control] > span, #channel-latency-status, #channel-settings-message, p');
+  for (const el of controls) {
+    const r = el.getBoundingClientRect();
+    if (r.height < 1) continue;
+    if (r.x < box.x - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) failures.push('outside ' + label(el));
+    if (el.matches('button, label, h3, output, [data-slot=channel-control] > span') && el.scrollWidth > el.clientWidth + 1) failures.push('cut ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth);
+  }
+  return failures;
+}
+
+async function openChannelSettings(page, slot) {
+  await page.click(`#channel-${slot} [data-slot=channel-settings]`);
+  await page.waitForSelector('#channel-settings');
+  await page.waitForTimeout(250);
+}
+async function closeDialog(page) {
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[role=dialog]', { state: 'detached' });
 }
 
 (async () => {
@@ -152,6 +213,22 @@ function layoutFailures() {
       assert.deepEqual(await page.evaluate(() => window.qa.lowLatency), [true]);
       assert.equal(await page.getAttribute('#master-sound', 'aria-checked'), 'true');
       assert.equal(await page.$('#muted-badge'), null);
+      // Measure channel 1 so every layout case also shows a measured latency on its card.
+      await page.selectOption('#language', 'en');
+      await openChannelSettings(page, 1);
+      await page.click('#channel-latency-measure');
+      await page.waitForSelector('#channel-latency-status[data-state=measuring]');
+      assert.match(await page.textContent('#channel-latency-status'), /Measuring/);
+      assert.equal(await page.isDisabled('#channel-latency-measure'), true);
+      if (size.width === 1100) await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-measuring.png') });
+      await page.waitForSelector('#channel-latency-status[data-state=done]', { timeout: 5000 });
+      assert.match(await page.textContent('#channel-latency-status'), /^≈84 ms · measured at \d/);
+      await closeDialog(page);
+      assert.equal(await page.textContent('#channel-1 [data-slot=channel-latency]'), '84 ms');
+      // Card names: custom name, sender name, fallback.
+      assert.equal(await page.textContent('#channel-3 [data-slot=channel-name]'), 'Karaoke tablet in the living rm');
+      assert.equal(await page.textContent('#channel-1 [data-slot=channel-name]'), 'Galaxy A54');
+      assert.equal(await page.textContent('#channel-4 [data-slot=channel-name]'), 'Channel 4');
       for (const language of languages) {
         await page.selectOption('#language', language);
         await page.waitForFunction((language) => document.documentElement.lang === language, language);
@@ -223,6 +300,38 @@ function layoutFailures() {
         assert.deepEqual(updateFailures, [], `${size.width}x${size.height}/${language}/update`);
         await page.keyboard.press('Escape');
         await page.waitForSelector('[role=dialog]', { state: 'detached' });
+        // Channel settings: a microphone with a measured latency and a device (tallest), stereo music
+        // with vocal removal, and an unnamed microphone without a device id (no Forget button).
+        for (const slot of [1, 3, 4]) {
+          await openChannelSettings(page, slot);
+          const failures = await page.evaluate(channelSettingsFailures);
+          const name = `${size.width}x${size.height}/${language}/channel-${slot}`;
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-fail.png') });
+          assert.deepEqual(failures, [], name);
+          assert.equal(Boolean(await page.$('#channel-vocal-removal')), slot === 3, name + ' vocal removal only for stereo');
+          assert.equal(Boolean(await page.$('#channel-latency-measure')), slot !== 3, name + ' latency only for microphones');
+          assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
+          if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 ms/);
+          await page.mouse.move(0, 0);
+          await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}.png`) });
+          await closeDialog(page);
+        }
+        // Remembered devices dialog (Desktop settings).
+        await page.click('#remembered-open');
+        await page.waitForSelector('#remembered-list [data-device]');
+        const devicesFailures = await page.evaluate(() => {
+          const result = [];
+          const box = document.getElementById('remembered-dialog').getBoundingClientRect();
+          if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
+          for (const el of document.querySelectorAll('#remembered-dialog button')) {
+            const r = el.getBoundingClientRect();
+            if (r.right > box.right + 0.5 || el.scrollWidth > el.clientWidth + 1) result.push('button ' + el.textContent);
+          }
+          return result;
+        });
+        assert.deepEqual(devicesFailures, [], `${size.width}x${size.height}/${language}/remembered`);
+        if (language === 'th' && size.width === 900) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-remembered.png') }); }
+        await closeDialog(page);
       }
       await page.selectOption('#language', 'th');
       await page.mouse.move(0, 0); await page.waitForTimeout(400);
@@ -242,6 +351,41 @@ function layoutFailures() {
     assert.deepEqual(await page.evaluate(() => window.qa.channelGain), [[3, 0.81], [3, 0.82]]);
     await page.waitForFunction(() => window.qa.gain.length === 1);
     assert.deepEqual(await page.evaluate(() => window.qa.gain), [0.99]);
+    // Channel settings controls: debounced tone/reverb, vocal removal, rename, reset, forget with confirmation.
+    await openChannelSettings(page, 3);
+    await page.focus('#channel-bass');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => window.qa.eq.length > 0);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => window.qa.eq), [[3, 7, -2]], 'one debounced EQ command');
+    assert.equal(await page.textContent('#channel-bass-value'), '+7 dB');
+    await page.focus('#channel-reverb'); await page.keyboard.press('End');
+    await page.waitForFunction(() => window.qa.reverb.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.qa.reverb), [[3, 1]]);
+    await page.click('#channel-vocal-removal');
+    await page.waitForFunction(() => window.qa.vocal.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.qa.vocal), [[3, false]]);
+    await page.click('#channel-name-default');
+    await page.waitForFunction(() => window.qa.names.length === 1);
+    await closeDialog(page);
+    await openChannelSettings(page, 4);
+    await page.fill('#channel-name', '  Lead   singer ');
+    await page.press('#channel-name', 'Enter');
+    await page.waitForFunction(() => window.qa.names.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.qa.names), [[3, null], [4, 'Lead singer']]);
+    await page.waitForFunction(() => document.querySelector('#channel-4 [data-slot=channel-name]').textContent === 'Lead singer');
+    await page.click('#channel-reset');
+    await page.waitForFunction(() => window.qa.resets.length === 1);
+    await closeDialog(page);
+    await openChannelSettings(page, 1);
+    await page.click('#channel-forget');
+    await page.waitForSelector('#channel-forget-confirm');
+    assert.deepEqual(await page.evaluate(() => window.qa.forgotten), []);
+    await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-forget.png') });
+    await page.click('#channel-forget-yes');
+    await page.waitForFunction(() => window.qa.forgotten.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.qa.forgotten), ['a1b2c3d4e5f6']);
+    await closeDialog(page);
     await page.mouse.move(0, 0); await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(shots, 'desktop-dashboard.png') });
     await page.click('#master-sound'); await page.waitForSelector('#muted-badge'); await page.waitForTimeout(300);
@@ -291,7 +435,7 @@ function layoutFailures() {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (5 languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels and the update banner under the Tauri CSP, About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (5 languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

@@ -72,7 +72,14 @@ export const messages = {
     "roleSender": "เครื่องส่งเสียง",
     "roleMic": "ไมค์",
     "level": "ระดับเสียงไมค์ขาเข้า",
-    "manualRoles": "บทบาท: PC Windows ที่เปิด KaraokeLink คือเครื่องหลัก ต่อกับลำโพงและรวมเสียงทุกช่อง มือถือเครื่องนี้คือเครื่องส่งเสียงแบบไมค์ ส่งเสียงร้องของคุณไปยังเครื่องหลัก"
+    "manualRoles": "บทบาท: PC Windows ที่เปิด KaraokeLink คือเครื่องหลัก ต่อกับลำโพงและรวมเสียงทุกช่อง มือถือเครื่องนี้คือเครื่องส่งเสียงแบบไมค์ ส่งเสียงร้องของคุณไปยังเครื่องหลัก",
+    "nameLabel": "ชื่อของคุณบน PC",
+    "nameEdit": "เปลี่ยนชื่อ",
+    "nameSave": "บันทึก",
+    "nameCancel": "ยกเลิก",
+    "nameHint": "สูงสุด 32 ตัวอักษร เว้นว่างเพื่อใช้ชื่อเริ่มต้น",
+    "manualName": "ชื่อของคุณจะแสดงที่ช่องของคุณบนมิกเซอร์ของ PC แตะ เปลี่ยนชื่อ บนหน้าหลักเพื่อตั้งชื่อ (สูงสุด 32 ตัวอักษร) ชื่อใหม่จะแสดงบน PC ทันทีแม้กำลังร้องอยู่ และ PC จะจำชื่อกับการตั้งค่าช่องของเบราว์เซอร์นี้ไว้",
+    "manualSound": "บน PC สามารถเพิ่มเสียงทุ้ม เสียงแหลม และเสียงสะท้อนห้องให้ช่องของคุณ และวัดความหน่วงของช่องได้ ระหว่างวัด PC จะเล่นเสียงทดสอบจากลำโพงประมาณ 3 วินาที ให้วางมือถือไว้ใกล้ลำโพงและอย่าปิดเสียงไมค์"
   },
   "en": {
     "title": "Your wireless microphone",
@@ -143,7 +150,14 @@ export const messages = {
     "roleSender": "Sender",
     "roleMic": "Microphone",
     "level": "Microphone level",
-    "manualRoles": "Roles: the Windows PC running KaraokeLink is the main device. It is connected to the speaker and mixes every channel. This phone is a sender and works as a microphone, sending your voice to the main device."
+    "manualRoles": "Roles: the Windows PC running KaraokeLink is the main device. It is connected to the speaker and mixes every channel. This phone is a sender and works as a microphone, sending your voice to the main device.",
+    "nameLabel": "Your name on the PC",
+    "nameEdit": "Change name",
+    "nameSave": "Save",
+    "nameCancel": "Cancel",
+    "nameHint": "Up to 32 characters. Leave blank for the default name.",
+    "manualName": "Your name appears on your channel in the PC mixer. Tap Change name on the main screen to set it (up to 32 characters). A new name shows on the PC right away, even while you sing, and the PC remembers the name and your channel settings for this browser.",
+    "manualSound": "The PC can add bass, treble and reverb to your channel and measure its latency. During a measurement the PC plays a test sound from its speaker for about 3 seconds: keep the phone near the speaker and stay unmuted."
   },
   "zh-CN": {
     "title": "你的无线麦克风",
@@ -214,7 +228,14 @@ export const messages = {
     "roleSender": "发送设备",
     "roleMic": "麦克风",
     "level": "麦克风电平",
-    "manualRoles": "角色：运行 KaraokeLink 的 Windows 电脑是主设备，连接音箱并混合所有声道。这部手机是发送设备，作为麦克风把你的声音发送到主设备。"
+    "manualRoles": "角色：运行 KaraokeLink 的 Windows 电脑是主设备，连接音箱并混合所有声道。这部手机是发送设备，作为麦克风把你的声音发送到主设备。",
+    "nameLabel": "你在 PC 上的名字",
+    "nameEdit": "改名",
+    "nameSave": "保存",
+    "nameCancel": "取消",
+    "nameHint": "最多 32 个字符。留空则使用默认名称。",
+    "manualName": "你的名字会显示在 PC 混音器中你的声道上。在主界面点按“改名”即可设置（最多 32 个字符）。新名字会立即显示在 PC 上，唱歌时也可以改；PC 会记住此浏览器的名字和声道设置。",
+    "manualSound": "PC 可以为你的声道添加低音、高音和混响，并测量其延迟。测量时 PC 会从扬声器播放约 3 秒的测试音：请把手机放在扬声器附近，并保持未静音。"
   },
   "vi": {
     "title": "Micro không dây của bạn",
@@ -285,7 +306,14 @@ export const messages = {
     "roleSender": "Máy gửi âm thanh",
     "roleMic": "Micrô",
     "level": "Mức âm micrô",
-    "manualRoles": "Vai trò: PC Windows chạy KaraokeLink là máy chính, nối với loa và trộn mọi kênh. Điện thoại này là máy gửi âm thanh, làm micrô gửi giọng hát của bạn đến máy chính."
+    "manualRoles": "Vai trò: PC Windows chạy KaraokeLink là máy chính, nối với loa và trộn mọi kênh. Điện thoại này là máy gửi âm thanh, làm micrô gửi giọng hát của bạn đến máy chính.",
+    "nameLabel": "Tên của bạn trên PC",
+    "nameEdit": "Đổi tên",
+    "nameSave": "Lưu",
+    "nameCancel": "Hủy",
+    "nameHint": "Tối đa 32 ký tự. Để trống để dùng tên mặc định.",
+    "manualName": "Tên của bạn hiển thị trên kênh của bạn trong bộ trộn của PC. Chạm Đổi tên trên màn hình chính để đặt tên (tối đa 32 ký tự). Tên mới hiện trên PC ngay lập tức, kể cả khi đang hát, và PC ghi nhớ tên cùng cài đặt kênh cho trình duyệt này.",
+    "manualSound": "PC có thể thêm âm trầm, âm cao và độ vang phòng cho kênh của bạn và đo độ trễ của kênh. Khi đo, PC phát âm thanh thử từ loa khoảng 3 giây: hãy để điện thoại gần loa và không tắt tiếng."
   },
   "id": {
     "title": "Mikrofon nirkabel Anda",
@@ -356,6 +384,13 @@ export const messages = {
     "roleSender": "Pengirim suara",
     "roleMic": "Mikrofon",
     "level": "Level mikrofon",
-    "manualRoles": "Peran: PC Windows yang menjalankan KaraokeLink adalah perangkat utama, terhubung ke speaker dan mencampur semua kanal. Ponsel ini adalah pengirim suara yang berfungsi sebagai mikrofon dan mengirim suara Anda ke perangkat utama."
+    "manualRoles": "Peran: PC Windows yang menjalankan KaraokeLink adalah perangkat utama, terhubung ke speaker dan mencampur semua kanal. Ponsel ini adalah pengirim suara yang berfungsi sebagai mikrofon dan mengirim suara Anda ke perangkat utama.",
+    "nameLabel": "Nama Anda di PC",
+    "nameEdit": "Ubah nama",
+    "nameSave": "Simpan",
+    "nameCancel": "Batal",
+    "nameHint": "Maksimal 32 karakter. Kosongkan untuk memakai nama bawaan.",
+    "manualName": "Nama Anda tampil pada kanal Anda di mixer PC. Ketuk Ubah nama di layar utama untuk mengaturnya (maksimal 32 karakter). Nama baru langsung tampil di PC, bahkan saat bernyanyi, dan PC mengingat nama serta pengaturan kanal untuk browser ini.",
+    "manualSound": "PC dapat menambahkan bas, trebel, dan reverb ke kanal Anda serta mengukur latensinya. Selama pengukuran, PC memutar suara uji dari speakernya sekitar 3 detik: letakkan ponsel di dekat speaker dan jangan bisukan mikrofon."
   }
 };

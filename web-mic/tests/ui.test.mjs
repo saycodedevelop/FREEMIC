@@ -31,7 +31,7 @@ test('languages are the five supported ones in a fixed order', () => {
 test('every key the components use is translated in all five languages', () => {
   const literal = new Set();
   for (const [, code] of ui) for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9]+)'\s*\)/g)) literal.add(match[1]);
-  for (const key of ['title', 'subtitle', 'start', 'stop', 'gain', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version']) assert.ok(literal.has(key), 'component uses ' + key);
+  for (const key of ['title', 'subtitle', 'start', 'stop', 'gain', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualSound']) assert.ok(literal.has(key), 'component uses ' + key);
   const used = [...literal, ...Object.values(DYNAMIC).flat()];
   for (const language of CODES) for (const key of used) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
 });
@@ -96,4 +96,25 @@ test('the production build has the CSP, external scripts only and every runtime 
   assert.doesNotMatch(bundle, /data-radix-select-viewport/, 'no Radix Select (it injects a <style>)');
   assert.ok(!/react-style-singleton|right-scroll-bar-position \{/.test(bundle), 'react-remove-scroll-bar replaced');
   assert.equal(fs.readFileSync(path.join(dist, 'favicon.svg'), 'utf8'), fs.readFileSync(path.join(root, '..', 'docs', 'brand', 'logo.svg'), 'utf8'));
+});
+
+test('the manual explains channel names and the PC sound tools in every language', () => {
+  for (const language of CODES) {
+    const { manualName, manualSound } = messages[language];
+    assert.match(manualName, /32/, language + ': name limit');
+    assert.match(manualName, /PC/, language);
+    assert.match(manualSound, /3/, language + ': test sound length');
+    assert.ok(manualName.includes(messages[language].nameEdit), language + ': manual names the Change name button');
+    assert.match(messages[language].nameHint, /32/, language);
+  }
+  const sheets = read('src/components/InfoSheets.tsx');
+  assert.ok(sheets.indexOf("t('manualName')") > sheets.indexOf("t('manualLimit')"));
+});
+
+test('the name field limits input, saves through the engine and shows the current name', () => {
+  const field = read('src/components/NameField.tsx');
+  assert.match(field, /limitNameInput\(event\.target\.value\)/);
+  assert.match(field, /engine\.setName\(/);
+  assert.match(field, /isComposing/, 'Enter while composing (IME) does not save');
+  assert.match(read('src/App.tsx'), /<NameField engine=\{engine\} name=\{state\.name\} \/>/);
 });

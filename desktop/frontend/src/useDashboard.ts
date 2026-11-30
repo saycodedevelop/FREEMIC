@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, invoke, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, EQ_DB, invoke, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
@@ -13,6 +13,18 @@ type Notification = { key: MessageKey; params?: Params } | { error: string } | n
 /** How long a local fader/mute change wins over polled status while the PC applies it. */
 export const OVERRIDE_MS = 1500;
 const POLL_MS = 700;
+/** Slider drags send at most one command per control and channel in this interval. */
+export const DEBOUNCE_MS = 80;
+/** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
+export const NAME_MAX = 32;
+
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; until: number };
+export type LatencyReason = 'notDetected' | 'channelGone' | 'timeout' | 'unknown';
+/** Finished measurement, kept per slot while the same sender stays on it. */
+export interface LatencyResult { key: string; state: 'done' | 'failed'; ms: number | null; reason: LatencyReason | null; at: number }
+
+/** Identity of the sender on a slot: a result belongs to it until the slot changes hands. */
+export function channelKey(channel: Channel) { return [channel.deviceId, channel.kind, channel.transport, channel.address].join('|'); }
 /** First automatic update check after launch, then one per day while the app runs. */
 export const updateTiming = { startupMs: 5000, intervalMs: 24 * 60 * 60 * 1000 };
 
@@ -51,7 +63,18 @@ interface Model {
   helpMessage: string;
   changelogText: string | null;
   startupError: string | null;
-  overrides: Record<number, { gain?: number; muted?: boolean; until: number }>;
+  overrides: Record<number, Override>;
+  /** Slot whose settings dialog is open. */
+  channelDialog: number | null;
+  /** Last error / confirmation inside the channel settings dialog. */
+  channelError: string;
+  channelNotice: { key: MessageKey; params?: Params } | null;
+  /** measure_latency sent and not finished; `after` = refresh sequence that may report it (-1 while sending). */
+  latencyRequest: { slot: number; key: string; after: number } | null;
+  latencyResults: Record<number, LatencyResult>;
+  devicesOpen: boolean;
+  remembered: RememberedDevice[] | null;
+  devicesError: string;
   update: UpdateModel;
 }
 
@@ -81,6 +104,14 @@ function initialModel(): Model {
     changelogText: null,
     startupError: null,
     overrides: {},
+    channelDialog: null,
+    channelError: '',
+    channelNotice: null,
+    latencyRequest: null,
+    latencyResults: {},
+    devicesOpen: false,
+    remembered: null,
+    devicesError: '',
     update: { phase: 'idle', info: null, downloaded: 0, total: null, error: '', failed: null, dismissed: '', dialogOpen: false },
   };
 }
@@ -108,6 +139,8 @@ function createController(update: () => void) {
   let changelogRequested = false;
   let updateTimer: ReturnType<typeof setTimeout> | undefined;
   let updateInterval: ReturnType<typeof setInterval> | undefined;
+  const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  let refreshSeq = 0;
 
   const language = (): Language => resolveLanguage(m.languageChoice, navigator.language);
   const t = (key: MessageKey, params?: Params) => translate(language(), key, params);
@@ -124,8 +157,10 @@ function createController(update: () => void) {
   function validOutput() { return !m.selectedOutput || m.devices.some((d) => d.id === m.selectedOutput && d.supported); }
 
   async function refresh(): Promise<boolean> {
+    const seq = ++refreshSeq;
     try {
       m.status = await invoke<HostStatus>('host_status');
+      trackLatency(seq);
       m.running = Boolean(m.status.running);
       if (m.running && !m.busy && typeof m.status.outputId === 'string' && m.status.outputId !== m.selectedOutput) {
         m.selectedOutput = m.status.outputId; save(keys.output, m.selectedOutput);
@@ -228,7 +263,68 @@ function createController(update: () => void) {
   function channelView(channel: Channel): Channel {
     const override = m.overrides[channel.slot];
     if (!override || Date.now() > override.until) return channel;
-    return { ...channel, gain: override.gain ?? channel.gain, muted: override.muted ?? channel.muted };
+    return {
+      ...channel,
+      gain: override.gain ?? channel.gain,
+      muted: override.muted ?? channel.muted,
+      bass: override.bass ?? channel.bass,
+      treble: override.treble ?? channel.treble,
+      reverb: override.reverb ?? channel.reverb,
+      vocalRemoval: channel.stereo && (override.vocalRemoval ?? channel.vocalRemoval),
+    };
+  }
+
+  function findChannel(slot: number) { return actions.channels().find((value) => value.slot === slot); }
+  function setOverride(slot: number, patch: Omit<Override, 'until'>) {
+    m.overrides[slot] = { ...m.overrides[slot], ...patch, until: Date.now() + OVERRIDE_MS };
+    render();
+  }
+  function dropOverride(slot: number, fields: (keyof Omit<Override, 'until'>)[]) {
+    const override = m.overrides[slot];
+    if (override) for (const field of fields) delete override[field];
+  }
+  /** A rejected channel command: shown in the settings dialog and the status line. Callers drop their
+   * override and poll again, so the controls roll back to the PC's state. */
+  function channelFailure(error: unknown) { m.channelError = String(error); m.channelNotice = null; showError(error); }
+  function channelDone(key: MessageKey, params?: Params) { m.channelError = ''; m.channelNotice = { key, params }; message(key, params); }
+  function debounce(key: string, task: () => Promise<void>) {
+    clearTimeout(debounceTimers.get(key));
+    debounceTimers.set(key, setTimeout(() => { debounceTimers.delete(key); void task(); }, DEBOUNCE_MS));
+  }
+  function cancelDebounce(slot: number) {
+    for (const [key, timer] of debounceTimers) if (key.startsWith(`${slot}:`)) { clearTimeout(timer); debounceTimers.delete(key); }
+  }
+
+  /** Finishes a pending measurement from the polled status and drops results of senders that left. */
+  function trackLatency(seq: number) {
+    const request = m.latencyRequest;
+    const latency = m.status.latency;
+    if (request && request.after >= 0 && seq > request.after) {
+      const finish = (state: 'done' | 'failed', ms: number | null, reason: LatencyReason | null) => {
+        m.latencyResults[request.slot] = { key: request.key, state, ms, reason, at: Date.now() };
+        m.latencyRequest = null;
+      };
+      if (!m.status.running || !latency || latency.slot !== request.slot) finish('failed', null, 'channelGone');
+      else if (latency.state === 'done' && typeof latency.ms === 'number' && Number.isFinite(latency.ms)) finish('done', Math.round(latency.ms), null);
+      else if (latency.state === 'done' || latency.state === 'failed') {
+        const reason = latency.reason === 'notDetected' || latency.reason === 'channelGone' || latency.reason === 'timeout' ? latency.reason : 'unknown';
+        finish('failed', null, reason);
+      }
+    }
+    const list = channels(m.status);
+    for (const slot of Object.keys(m.latencyResults).map(Number)) {
+      const current = list.find((value) => value.slot === slot);
+      if (!current || channelKey(current) !== m.latencyResults[slot].key) delete m.latencyResults[slot];
+    }
+  }
+
+  async function loadRemembered() {
+    m.devicesError = ''; render();
+    try {
+      const list = await invoke<RememberedDevice[]>('remembered_devices');
+      m.remembered = Array.isArray(list) ? list.filter((device) => device && typeof device.deviceId === 'string' && device.deviceId) : [];
+    } catch (error) { m.remembered = m.remembered ?? []; m.devicesError = String(error); }
+    render();
   }
 
   const actions = {
@@ -252,6 +348,8 @@ function createController(update: () => void) {
       scheduleUpdates();
       return () => {
         disposed = true; clearTimeout(pollTimer); pollTimer = undefined;
+        for (const timer of debounceTimers.values()) clearTimeout(timer);
+        debounceTimers.clear();
         clearTimeout(updateTimer); clearInterval(updateInterval); updateTimer = undefined; updateInterval = undefined;
       };
     },
@@ -301,6 +399,93 @@ function createController(update: () => void) {
       m.overrides[slot] = { ...m.overrides[slot], muted, until: Date.now() + OVERRIDE_MS }; render();
       try { await invoke('set_channel_muted', { slot, muted }); }
       catch (error) { delete m.overrides[slot]; showError(error); }
+    },
+    /** A measurement runs (this dashboard's request or one the PC reports). */
+    latencyBusy() { return m.latencyRequest !== null || m.status.latency?.state === 'measuring'; },
+    /** The finished measurement of the sender now on this slot, if any. */
+    latencyResult(slot: number): LatencyResult | null {
+      const current = findChannel(slot);
+      const result = m.latencyResults[slot];
+      return current && result && result.key === channelKey(current) ? result : null;
+    },
+    openChannelSettings(slot: number | null) {
+      m.channelDialog = slot; m.channelError = ''; m.channelNotice = null; render();
+    },
+    /** Bass or treble in dB (-12..12), debounced; both bands are sent together. */
+    setChannelEq(slot: number, band: 'bass' | 'treble', db: number) {
+      const value = Math.max(-EQ_DB, Math.min(EQ_DB, Math.round(db)));
+      setOverride(slot, { [band]: value });
+      debounce(`${slot}:eq`, async () => {
+        const current = findChannel(slot);
+        if (!current) return;
+        setOverride(slot, {});
+        try { await invoke('set_channel_eq', { slot, bass: current.bass, treble: current.treble }); }
+        catch (error) { dropOverride(slot, ['bass', 'treble']); channelFailure(error); await refresh(); }
+      });
+    },
+    /** Reverb send in percent (0..100), debounced. */
+    setChannelReverb(slot: number, percent: number) {
+      const send = Math.max(0, Math.min(100, Math.round(percent))) / 100;
+      setOverride(slot, { reverb: send });
+      debounce(`${slot}:reverb`, async () => {
+        setOverride(slot, {});
+        try { await invoke('set_channel_reverb', { slot, send }); }
+        catch (error) { dropOverride(slot, ['reverb']); channelFailure(error); await refresh(); }
+      });
+    },
+    async setVocalRemoval(slot: number, enabled: boolean) {
+      setOverride(slot, { vocalRemoval: enabled });
+      try { await invoke('set_channel_vocal_removal', { slot, enabled }); }
+      catch (error) { dropOverride(slot, ['vocalRemoval']); channelFailure(error); await refresh(); }
+    },
+    /** A blank name restores the sender's own name. */
+    async renameChannel(slot: number, name: string | null) {
+      const clean = (name ?? '').replace(/\s+/g, ' ').trim();
+      const value = clean ? [...clean].slice(0, NAME_MAX).join('') : null;
+      try {
+        await invoke('set_channel_name', { slot, name: value });
+        channelDone(value ? 'channelNameSaved' : 'channelNameRestored');
+      } catch (error) { channelFailure(error); }
+      await refresh();
+    },
+    async resetChannel(slot: number) {
+      cancelDebounce(slot);
+      try {
+        await invoke('reset_channel', { slot });
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval']);
+        channelDone('channelResetDone', { number: slot });
+      } catch (error) { channelFailure(error); }
+      await refresh();
+    },
+    async forgetDevice(deviceId: string) {
+      if (!deviceId) return;
+      try {
+        await invoke<boolean>('forget_device', { deviceId });
+        channelDone('forgetDone');
+        if (m.remembered) m.remembered = m.remembered.filter((device) => device.deviceId !== deviceId);
+        render();
+      } catch (error) { channelFailure(error); if (m.devicesOpen) { m.devicesError = String(error); render(); } }
+    },
+    async measureLatency(slot: number) {
+      const current = findChannel(slot);
+      if (!current || actions.latencyBusy()) return;
+      const request = { slot, key: channelKey(current), after: -1 };
+      m.latencyRequest = request; m.channelError = ''; m.channelNotice = null;
+      delete m.latencyResults[slot];
+      render();
+      try {
+        await invoke('measure_latency', { slot });
+        request.after = refreshSeq;
+      } catch (error) {
+        if (m.latencyRequest === request) m.latencyRequest = null;
+        channelFailure(error);
+        return;
+      }
+      await refresh();
+    },
+    setDevicesOpen(open: boolean) {
+      m.devicesOpen = open; render();
+      if (open) void loadRemembered();
     },
     async copyWebLink() {
       if (!m.status.webUrl) return;

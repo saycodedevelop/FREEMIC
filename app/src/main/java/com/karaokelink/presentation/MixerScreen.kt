@@ -1,5 +1,6 @@
 package com.karaokelink.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -19,6 +21,7 @@ import com.karaokelink.R
 import com.karaokelink.core.network.HostSessions
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
+import com.karaokelink.domain.LatencyMeasurement
 import com.karaokelink.presentation.ui.*
 import kotlin.math.roundToInt
 
@@ -28,17 +31,26 @@ internal fun MixerScreen(ui: AppUiState, actions: AppActions, onStop: () -> Unit
     val context = LocalContext.current
     val copy = SessionPresenter.describe(context, ui.session, ui.background)
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    /** Session id of the channel whose settings sheet is open (survives recreation). */
+    var settingsFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    var settingsNumber by rememberSaveable { mutableIntStateOf(1) }
     Page {
         MixerStatus(ui, copy)
         KlTabs(listOf(stringResource(R.string.tab_mixer), stringResource(R.string.tab_connect), stringResource(R.string.tab_settings)), tab, { tab = it })
         when (tab) {
-            0 -> MixerTab(ui, actions)
+            0 -> MixerTab(ui, actions) { id, number -> settingsFor = id; settingsNumber = number }
             1 -> ConnectTab(ui, actions)
             else -> SettingsTab(ui, actions, onBluetooth)
         }
         KlButton(stringResource(R.string.stop_main), onStop, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("stop-main"),
             ButtonVariant.OUTLINE, contentColor = Kl.danger)
         Text(stringResource(R.string.main_background_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
+    }
+    settingsFor?.let { id ->
+        val channels = ui.session.channels
+        val index = channels.indexOfFirst { it.id == id }
+        // A channel that disconnected while its sheet was open keeps the number it had.
+        ChannelSettingsSheet(id, if (index >= 0) index + 1 else settingsNumber, channels.getOrNull(index), ui.session.latency, actions) { settingsFor = null }
     }
 }
 
@@ -59,7 +71,7 @@ private fun MixerStatus(ui: AppUiState, copy: SessionPresentation) {
 }
 
 @Composable
-private fun MixerTab(ui: AppUiState, actions: AppActions) {
+private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, number: Int) -> Unit) {
     KlCard(Modifier.testTag("master")) {
         KlSlider(stringResource(R.string.master_volume), ui.masterVolume, actions::setMasterVolume, 0f..2f, ::percent)
         KlSwitchRow(stringResource(R.string.low_latency), ui.lowLatency, actions::setLowLatency, Modifier.testTag("low-latency"),
@@ -75,7 +87,8 @@ private fun MixerTab(ui: AppUiState, actions: AppActions) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (index, channel) ->
                         Box(Modifier.weight(1f)) {
-                            if (channel == null) EmptyStrip(index + 1) else ChannelStrip(index + 1, channel, actions)
+                            if (channel == null) EmptyStrip(index + 1)
+                            else ChannelStrip(index + 1, channel, ui.session.latency, actions) { onSettings(channel.id, index + 1) }
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -86,27 +99,38 @@ private fun MixerTab(ui: AppUiState, actions: AppActions) {
 }
 
 @Composable
-private fun ChannelStrip(number: Int, channel: Channel, actions: AppActions) {
+private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, actions: AppActions, onSettings: () -> Unit) {
     val music = channel.kind == ChannelKind.MUSIC
     val kindName = stringResource(sourceName(channel.kind))
+    val name = channelName(channel, number)
+    val settingsLabel = stringResource(R.string.channel_settings_for, name)
     KlCard(Modifier.testTag("channel-${channel.id}"), padding = 12.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable(onClickLabel = settingsLabel, role = Role.Button, onClick = onSettings).testTag("channel-header-${channel.id}")) {
             IconTile(if (music) R.drawable.ic_music else R.drawable.ic_mic, size = 36.dp, tint = if (channel.muted) Kl.warning else Kl.foreground)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(stringResource(R.string.channel_title, number, kindName), style = MaterialTheme.typography.titleSmall,
-                    color = Kl.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(channel.address, style = MaterialTheme.typography.bodySmall, color = Kl.muted, maxLines = 1)
+                Text(name, style = MaterialTheme.typography.titleSmall, color = Kl.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("channel-name-${channel.id}"))
+                Text(stringResource(R.string.channel_title, number, kindName) + " · " + channel.address, style = MaterialTheme.typography.bodySmall,
+                    color = Kl.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (channel.muted) KlBadge(stringResource(R.string.channel_muted), color = Kl.warning, filled = true, modifier = Modifier.padding(end = 6.dp))
-            if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.padding(end = 6.dp).testTag("channel-stereo-${channel.id}"))
+            KlIconButton(R.drawable.ic_settings, settingsLabel, onSettings, Modifier.testTag("channel-settings-${channel.id}"))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+            if (channel.muted) KlBadge(stringResource(R.string.channel_muted), color = Kl.warning, filled = true)
+            if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
+            if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
             KlBadge(stringResource(R.string.channel_buffer, channel.bufferMs))
+            latencyBadge(latency, channel.id)?.let { (text, color) ->
+                KlBadge(text, Modifier.testTag("channel-latency-${channel.id}"), color = color, filled = true)
+            }
         }
         LevelMeter(if (channel.muted) 0f else channel.level, Modifier.padding(top = 10.dp),
             color = if (channel.muted) Kl.subtle else Kl.live, description = stringResource(R.string.channel_level, number))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             KlIcon(R.drawable.ic_volume, tint = Kl.muted, size = 18.dp)
             Box(Modifier.weight(1f).padding(horizontal = 8.dp).testTag("channel-gain-${channel.id}")) {
-                KlSlider(stringResource(R.string.channel_gain_label, number), channel.gain, { actions.setChannelGain(channel.id, it) },
+                LiveSlider(stringResource(R.string.channel_gain_label, number), channel.gain, { actions.setChannelGain(channel.id, it) },
                     0f..2f, ::percent, showLabel = false)
             }
             Text(percent(channel.gain), style = MaterialTheme.typography.labelMedium, color = Kl.foreground,
@@ -176,4 +200,5 @@ private fun SettingsTab(ui: AppUiState, actions: AppActions, onBluetooth: () -> 
             style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(vertical = 8.dp))
         KlButton(stringResource(R.string.restart_receiver), actions::restartReceiver, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)
     }
+    RememberedDevicesCard(ui.session.channels, actions)
 }

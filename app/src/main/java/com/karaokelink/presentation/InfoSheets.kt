@@ -155,6 +155,7 @@ internal fun ManualSheet(onDismiss: () -> Unit, onGuide: () -> Unit) {
         R.string.manual_main_title to stringResource(R.string.manual_main, max),
         R.string.manual_mic_title to stringResource(R.string.manual_mic, max),
         R.string.manual_music_title to stringResource(R.string.manual_music),
+        R.string.manual_channels_title to stringResource(R.string.manual_channels),
         R.string.manual_tips_title to stringResource(R.string.manual_tips),
         R.string.manual_more_title to stringResource(R.string.manual_more))
     KlSheet(stringResource(R.string.info_manual), stringResource(R.string.manual_subtitle), onDismiss, Modifier.testTag("manual-sheet")) {

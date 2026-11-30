@@ -151,7 +151,9 @@ fun KlSlider(
     format: (Float) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    showLabel: Boolean = true
+    showLabel: Boolean = true,
+    steps: Int = 0,
+    onChangeFinished: (() -> Unit)? = null
 ) {
     Column(modifier.fillMaxWidth()) {
         if (showLabel) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -160,10 +162,12 @@ fun KlSlider(
         }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, enabled = enabled,
+            steps = steps, onValueChangeFinished = onChangeFinished,
             modifier = Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = label; stateDescription = format(value) },
             colors = SliderDefaults.colors(
                 thumbColor = Kl.foreground, activeTrackColor = Kl.foreground, inactiveTrackColor = Kl.secondary,
-                disabledThumbColor = Kl.subtle, disabledActiveTrackColor = Kl.subtle
+                disabledThumbColor = Kl.subtle, disabledActiveTrackColor = Kl.subtle,
+                activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent
             )
         )
     }
@@ -194,13 +198,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, detail: String? = 
 
 @Composable
 fun KlTextField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
-                error: String? = null, onDone: () -> Unit = {}) {
+                error: String? = null, onDone: () -> Unit = {}, keyboardType: KeyboardType = KeyboardType.Phone) {
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         placeholder = { Text(placeholder, color = Kl.subtle) },
         isError = error != null,
         supportingText = error?.let { { Text(it, color = Kl.danger) } },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         shape = RoundedCornerShape(Kl.radiusSmall),
         colors = OutlinedTextFieldDefaults.colors(

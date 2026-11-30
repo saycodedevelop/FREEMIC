@@ -1,4 +1,4 @@
-import { Copy, Info, Languages, Laptop, RefreshCw } from 'lucide-react';
+import { Copy, History, Info, Languages, Laptop, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -203,6 +203,10 @@ export function SettingsCard({ d }: { d: Dashboard }) {
         <p className="text-xs text-muted-foreground">{t('addresses')}</p>
         <p id="addresses" className="line-clamp-2 font-mono text-xs break-all" title={addresses}>{addresses || t('addressesEmpty')}</p>
       </div>
+      <Button id="remembered-open" variant="outline" size="xs" className="w-full" aria-haspopup="dialog" onClick={() => d.setDevicesOpen(true)}>
+        <History />
+        <span className="truncate">{t('rememberedButton')}</span>
+      </Button>
     </Card>
   );
 }

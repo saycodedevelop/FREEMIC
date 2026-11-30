@@ -1,4 +1,4 @@
-import { Globe, Mic, Music, Smartphone, Volume2, VolumeX } from 'lucide-react';
+import { Globe, Headphones, Mic, Music, SlidersHorizontal, Smartphone, Timer, Volume2, VolumeX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import type { Channel } from '@/tauri';
 import type { useDashboard } from '@/useDashboard';
+import { channelLabel } from './ChannelSettings';
 import { LabeledSwitch } from './LabeledSwitch';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -31,7 +32,7 @@ function Meter({ level, muted, className }: { level: number; muted: boolean; cla
 
 function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channel?: Channel }) {
   const { t } = d;
-  const name = t('channel', { number: slot });
+  const name = channelLabel(d, slot, channel);
   if (!channel) {
     return (
       <div
@@ -58,6 +59,10 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   const address = channel.address || transport;
   const buffer = channel.bufferMs > 0 ? t('micBuffer', { ms: channel.bufferMs }) : '';
   const muteLabel = t(channel.muted ? 'unmuteChannel' : 'muteChannel', { number: slot });
+  const settingsLabel = t('channelSettingsOpen', { name });
+  const latency = d.latencyResult(slot);
+  const measured = latency?.state === 'done' && latency.ms !== null ? latency.ms : null;
+  const nameTitle = channel.name ? `${t('channel', { number: slot })} · ${channel.name}` : name;
   return (
     <div
       data-slot="channel"
@@ -73,15 +78,22 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
     >
       <div className="flex min-w-0 items-center gap-1">
         <KindIcon className="size-3.5 shrink-0 narrow:hidden" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]">{name}</span>
-        <Badge variant="outline" className="h-5 gap-1 px-1.5 text-[11px] text-muted-foreground narrow:gap-0.5 narrow:px-1 narrow:text-[10px]" data-slot="channel-transport">
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]" data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
+        {/* Icon-only transport badge: the channel name gets the room; the word stays for screen readers and as a tooltip. */}
+        <Badge variant="outline" className="h-5 shrink-0 px-1 text-muted-foreground" data-slot="channel-transport" data-transport={channel.transport} title={transport}>
           <TransportIcon aria-hidden="true" />
-          <span className="truncate">{transport}</span>
+          <span className="sr-only">{transport}</span>
         </Badge>
       </div>
-      <div className="flex min-w-0 items-center justify-between gap-1 text-xs" title={kind}>
+      <div className="flex min-w-0 items-center justify-between gap-1 text-xs narrow:gap-0.5" title={kind}>
         <span className="truncate text-foreground/85" data-slot="channel-kind">{kind}</span>
-        {channel.stereo && <span className="shrink-0 text-muted-foreground" data-slot="channel-stereo">{t('channelStereo')}</span>}
+        {channel.stereo && (
+          // Narrow windows show an icon: the kind label ("Music & instruments") keeps its full width.
+          <span className="flex shrink-0 items-center text-muted-foreground" data-slot="channel-stereo" title={t('channelStereo')}>
+            <Headphones className="hidden size-3 narrow:block" aria-hidden="true" />
+            <span className="narrow:sr-only">{t('channelStereo')}</span>
+          </span>
+        )}
         {channel.muted && <span className="shrink-0 font-medium text-warn" data-slot="channel-muted">{t('channelMuted')}</span>}
       </div>
       <p
@@ -94,8 +106,19 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       <div className="flex min-w-0 items-center gap-2">
         <Meter level={channel.level} muted={muted} className="min-w-0 flex-1" />
         {buffer && <span className="shrink-0 text-[11px] leading-none text-muted-foreground tabular-nums" data-slot="channel-buffer">{buffer}</span>}
+        {measured !== null && (
+          <span
+            className="flex shrink-0 items-center gap-0.5 text-[11px] leading-none text-live tabular-nums"
+            data-slot="channel-latency"
+            title={t('latencyCard', { ms: measured })}
+            aria-label={t('latencyCard', { ms: measured })}
+          >
+            <Timer className="size-3" aria-hidden="true" />
+            {`${measured} ms`}
+          </span>
+        )}
       </div>
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-center gap-1.5 narrow:gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -105,7 +128,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
               aria-label={muteLabel}
               aria-pressed={channel.muted}
               data-slot="channel-mute"
-              className={cn('shrink-0', channel.muted && 'bg-warn/15 text-warn hover:bg-warn/25 hover:text-warn')}
+              className={cn('shrink-0 narrow:size-5', channel.muted && 'bg-warn/15 text-warn hover:bg-warn/25 hover:text-warn')}
               onClick={() => void d.toggleChannelMute(slot)}
             >
               {channel.muted ? <VolumeX /> : <Volume2 />}
@@ -123,7 +146,24 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
           thumbProps={{ 'aria-label': t('channelGain', { number: slot }), 'aria-valuetext': `${percent}%` }}
           data-slot="channel-gain"
         />
-        <output className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground" data-slot="channel-gain-value">{percent}%</output>
+        <output className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground narrow:w-8 narrow:text-[11px]" data-slot="channel-gain-value">{percent}%</output>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={settingsLabel}
+              aria-haspopup="dialog"
+              data-slot="channel-settings"
+              className="shrink-0 text-muted-foreground narrow:size-5"
+              onClick={() => d.openChannelSettings(slot)}
+            >
+              <SlidersHorizontal />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{settingsLabel}</TooltipContent>
+        </Tooltip>
       </div>
     </div>
   );
@@ -138,7 +178,7 @@ export function MixerCard({ d }: { d: Dashboard }) {
     <Card className="min-h-0 flex-1 gap-2.5 overflow-hidden px-3.5 py-3 short:gap-2 short:px-3 short:py-2.5" data-section="mixer">
       <div className="flex min-w-0 items-center justify-between gap-3" data-slot="section-heading">
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-          <h2 className="truncate text-base font-semibold short:text-sm">{t('mixerTitle')}</h2>
+          <h2 className="shrink-0 truncate text-base font-semibold short:text-sm">{t('mixerTitle')}</h2>
           <Badge variant="secondary" id="count" className="tabular-nums">{`${list.length} / ${m.maxMicrophones}`}</Badge>
           {m.micMuted && <Badge id="muted-badge" className="bg-warn/15 text-warn">{t('mutedBadge')}</Badge>}
           <span className="truncate text-xs text-muted-foreground short:hidden narrow:hidden">{t('effectsHint')}</span>

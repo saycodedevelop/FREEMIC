@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { HostStatus, IpcChannel, PeerInfo, UpdateEvent, UpdateInfo } from '@/tauri';
+import type { HostStatus, IpcChannel, PeerInfo, RememberedDevice, UpdateEvent, UpdateInfo } from '@/tauri';
 
 export const realChangelog = fs.readFileSync(path.resolve(__dirname, '../../../CHANGELOG.md'), 'utf8');
 
@@ -29,6 +29,17 @@ export interface HostOptions {
   status?: Partial<HostStatus>;
   /** Newer release returned by check_update; omitted or null means up to date. */
   update?: Partial<UpdateInfo> | null;
+  remembered?: RememberedDevice[];
+}
+
+/** 0.6 channels: named, custom-named and unnamed senders, stereo and mono music. */
+export function namedPeers(): PeerInfo[] {
+  return [
+    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.3, bufferMs: 15, gain: 1, muted: false, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
+    { slot: 2, kind: 'music', transport: 'android', address: '192.168.1.22', level: 0.5, bufferMs: 20, gain: 1, muted: false, stereo: true, name: 'Karaoke tablet', customName: true, deviceId: 'b2c3d4e5f6a1', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true },
+    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.5, bufferMs: 20, gain: 1, muted: false, stereo: false, name: 'Pixel', deviceId: 'c3d4e5f6a1b2', vocalRemoval: true },
+    { slot: 4, kind: 'mic', transport: 'browser', address: '', level: 0.2, bufferMs: 40, gain: 1, muted: false },
+  ];
 }
 
 /** Stand-in for window.__TAURI__.core.Channel. */
@@ -44,6 +55,9 @@ export function installHost(options: HostOptions = {}) {
     installError: null as string | null,
     /** The pending install_update: send progress events, then finish() or fail(). */
     install: null as null | { send: (event: UpdateEvent) => void; finish: () => void; fail: (error: string) => void },
+    /** Error thrown by every 0.6 channel command (EQ, reverb, vocal removal, name, reset, forget, latency). */
+    rejectSettings: null as string | null,
+    remembered: structuredClone(options.remembered ?? []) as RememberedDevice[],
   };
   const state: HostStatus = {
     running: options.running ?? true,
@@ -87,6 +101,34 @@ export function installHost(options: HostOptions = {}) {
         if (peer) peer.muted = args!.muted as boolean;
         return null;
       }
+      case 'set_channel_eq': case 'set_channel_reverb': case 'set_channel_vocal_removal': case 'set_channel_name':
+      case 'reset_channel': case 'measure_latency': {
+        if (control.rejectSettings) throw control.rejectSettings;
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (command === 'measure_latency') {
+          if (!peer) throw 'CHANNEL_EMPTY|';
+          if (state.latency?.state === 'measuring') throw 'LATENCY_BUSY|';
+          state.latency = { slot: args!.slot as number, state: 'measuring', ms: null, confidence: 0, reason: null };
+          return null;
+        }
+        if (!peer) throw 'Slot is empty';
+        if (command === 'set_channel_eq') Object.assign(peer, { bass: args!.bass, treble: args!.treble });
+        if (command === 'set_channel_reverb') peer.reverb = args!.send as number;
+        if (command === 'set_channel_vocal_removal') {
+          if (!peer.stereo && args!.enabled) throw 'NOT_STEREO|';
+          peer.vocalRemoval = args!.enabled as boolean;
+        }
+        if (command === 'set_channel_name') Object.assign(peer, { name: (args!.name as string | null) ?? 'Sender name', customName: args!.name !== null });
+        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, customName: false, name: 'Sender name' });
+        return null;
+      }
+      case 'forget_device': {
+        if (control.rejectSettings) throw control.rejectSettings;
+        const before = control.remembered.length;
+        control.remembered = control.remembered.filter((device) => device.deviceId !== args!.deviceId);
+        return control.remembered.length < before;
+      }
+      case 'remembered_devices': return structuredClone(control.remembered);
       case 'check_update':
         if (control.checkError) throw control.checkError;
         return control.update

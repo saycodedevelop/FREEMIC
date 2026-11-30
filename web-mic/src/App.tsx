@@ -9,6 +9,7 @@ import { Slider } from '@/components/ui/slider';
 import { Diagnostics } from '@/components/Diagnostics';
 import { AboutSheet, HistorySheet, ManualSheet, type Build } from '@/components/InfoSheets';
 import { LevelMeter } from '@/components/LevelMeter';
+import { NameField } from '@/components/NameField';
 import { Logo, MicGlyph } from '@/components/Logo';
 import type { MicEngine, MicState } from '@/engine';
 import { loadBuild } from '@/engine/info.js';
@@ -62,6 +63,8 @@ export function App({ engine }: { engine: MicEngine }) {
               </Badge>
               <Badge variant="secondary" className="h-auto min-h-7 max-w-full rounded-2xl px-3 py-1 text-center text-xs leading-snug font-normal whitespace-normal">{t('roleSender') + ' · ' + t('roleMic')}</Badge>
             </div>
+
+            <NameField engine={engine} name={state.name} />
 
             <div className={cn('bg-muted/60 grid size-24 place-items-center rounded-full border-2 transition-colors', RING[kind])}>
               <svg viewBox="0 0 108 108" aria-hidden="true" className="size-16"><MicGlyph /></svg>

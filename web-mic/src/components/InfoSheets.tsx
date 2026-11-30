@@ -60,6 +60,8 @@ export function ManualSheet() {
         {(['step1', 'step2', 'step3', 'step4', 'step5', 'step6'] as const).map(step => <li key={step}>{t(step)}</li>)}
       </ol>
       <p>{t('manualLimit')}</p>
+      <p>{t('manualName')}</p>
+      <p>{t('manualSound')}</p>
       <p>{t('manualIphone')}</p>
       <h3 className="text-foreground mt-2 text-base font-semibold">{t('troubleTitle')}</h3>
       <ul className="grid list-disc gap-2 pl-5">

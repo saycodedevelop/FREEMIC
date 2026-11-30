@@ -4,7 +4,8 @@
 // stand-in PC host delivering real PCM over WebRTC (direct MediaStreamTrackProcessor capture and
 // the forced AudioWorklet fallback), level meter, gain, mute/unmute, stop, diagnostics, pairing
 // through the encrypted relay with the LAN blocked (local ntfy.sh mock), the relay-down error
-// without capture, the strict CSP (no violations), About/manual/history sheets and no horizontal
+// without capture, the strict CSP (no violations), the "Your name on the PC" field (hello with the
+// name, renamed while live, kept after a reload), About/manual/history sheets and no horizontal
 // scroll in all five languages at 360x740. SCREENSHOT_DIR=<dir> saves screenshots.
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -120,6 +121,7 @@ const lanHost = () => {
             let value; try { value = JSON.parse(event.data); } catch { return; }
             if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t })); }
             if (value?.type === 'bye') qa.byes = (qa.byes || 0) + 1;
+            if (value?.type === 'hello') (qa.hellos ||= []).push(value);
             return;
           }
           const view = new DataView(event.data);
@@ -225,7 +227,55 @@ try {
     await page.close();
   }
 
-  // Every language: no horizontal scroll on the main screen or in the sheets.
+  // "Your name on the PC": saved before Start it goes out in the session's hello; renamed while
+  // live, hello is sent again with the same device id; the name survives a reload.
+  {
+    const { page, errors } = await newPage(browser, lanHost);
+    await page.goto(pageUrl);
+    await page.waitForSelector('#start:not([disabled])');
+    const fallback = await text(page, '#mic-name');
+    assert.match(fallback, /^Web mic [0-9A-F]{4}$/);
+    await page.click('#name-edit');
+    assert.equal(await page.inputValue('#name-input'), '', 'the default name is the placeholder, not a value');
+    assert.equal(await page.getAttribute('#name-input', 'placeholder'), fallback);
+    await page.fill('#name-input', '  Nok   the singer  ');
+    await page.click('#name-save');
+    assert.equal(await text(page, '#mic-name'), 'Nok the singer');
+    // Typing stops at 32 characters; Escape keeps the saved name.
+    await page.click('#name-edit');
+    assert.equal(await page.inputValue('#name-input'), 'Nok the singer');
+    await page.fill('#name-input', 'x'.repeat(40));
+    assert.equal(await page.inputValue('#name-input'), 'x'.repeat(32));
+    await page.keyboard.press('Escape');
+    assert.equal(await text(page, '#mic-name'), 'Nok the singer');
+    await page.click('#start');
+    await page.waitForFunction(() => qa.hellos?.length === 1, null, { timeout: 30000 });
+    const [hello] = await page.evaluate(() => qa.hellos);
+    assert.equal(hello.name, 'Nok the singer');
+    assert.match(hello.deviceId, /^[0-9a-f]{32}$/);
+    assert.equal(hello.deviceId, await page.evaluate(() => localStorage.getItem('karaokelink.deviceId')));
+    await page.click('#name-edit');
+    await page.fill('#name-input', 'คุณนก');
+    await page.press('#name-input', 'Enter');
+    await page.waitForFunction(() => qa.hellos.length === 2, null, { timeout: 5000 });
+    assert.deepEqual((await page.evaluate(() => qa.hellos))[1], { type: 'hello', deviceId: hello.deviceId, name: 'คุณนก' });
+    assert.equal(await text(page, '#mic-name'), 'คุณนก');
+    assert.equal(await text(page, '#status'), messages.en.live, 'renaming does not interrupt the microphone');
+    await page.click('#stop');
+    await page.waitForFunction(() => qa.byes === 1, null, { timeout: 5000 });
+    await page.reload();
+    await page.waitForSelector('#start:not([disabled])');
+    assert.equal(await text(page, '#mic-name'), 'คุณนก', 'the name is kept for this browser');
+    // Blank restores the default name.
+    await page.click('#name-edit'); await page.fill('#name-input', '   '); await page.click('#name-save');
+    assert.equal(await text(page, '#mic-name'), fallback);
+    await noViolations(page); assert.deepEqual(errors, []);
+    await page.close();
+  }
+
+  // Every language: no horizontal scroll on the main screen, in the name editor or in the sheets
+  // (with a long 32-character name).
+  await mic.click('#name-edit'); await mic.fill('#name-input', 'Ｗ'.repeat(32)); await mic.click('#name-save');
   for (const language of LANGUAGES) {
     await mic.selectOption('#language', language);
     await mic.waitForFunction(language => document.documentElement.lang === language, language);
@@ -234,6 +284,14 @@ try {
     assert.ok(await mic.evaluate(fits), language + ': main screen overflows');
     assert.ok(await mic.evaluate(() => [...document.querySelectorAll('[data-slot=badge], button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': clipped text');
     if (shots) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '.png'), fullPage: true });
+    assert.equal(await text(mic, '#name-row > span'), messages[language].nameLabel);
+    await mic.click('#name-edit');
+    await mic.waitForSelector('#name-input');
+    assert.ok(await mic.evaluate(fits), language + ': name editor overflows');
+    assert.ok(await mic.evaluate(() => [...document.querySelectorAll('button')].every(node => node.scrollWidth <= node.clientWidth + 1)), language + ': clipped name buttons');
+    if (shots && (language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-name.png'), fullPage: true });
+    await mic.keyboard.press('Escape');
+    await mic.waitForSelector('#name-edit');
     for (const sheet of ['about', 'manual', 'changelog']) {
       await mic.click('#' + sheet + '-open');
       await mic.waitForSelector('#' + sheet + '[data-state=open]');
@@ -251,6 +309,7 @@ try {
   await mic.selectOption('#language', 'th');
   await mic.click('#manual-open'); await mic.waitForSelector('#manual[data-state=open]');
   assert.ok((await text(mic, '#manual')).includes(manual), 'manual explains the main device');
+  for (const key of ['manualName', 'manualSound']) assert.ok((await text(mic, '#manual')).includes(messages.th[key]), 'manual: ' + key);
   await mic.keyboard.press('Escape'); await mic.waitForSelector('#manual', { state: 'detached' });
   assert.equal(relayState.posts.length, 0, 'a reachable LAN host never uses the relay');
 
@@ -329,7 +388,7 @@ try {
   await noViolations(mic);
   assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
   await mic.close(); await host.close();
-  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; sheets and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; name editor, sheets and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

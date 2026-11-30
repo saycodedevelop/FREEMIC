@@ -1,0 +1,238 @@
+package com.karaokelink.presentation
+
+import android.os.SystemClock
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.karaokelink.R
+import com.karaokelink.core.network.Hello
+import com.karaokelink.domain.*
+import com.karaokelink.presentation.ui.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** Slider changes reach the repository at most this often while dragging (the last value always does). */
+internal const val SLIDER_THROTTLE_MS = 50L
+
+internal fun decibels(value: Float): String {
+    val db = value.roundToInt()
+    return if (db == 0) "0 dB" else "%+d dB".format(db)
+}
+
+/** Name shown for a channel: its custom or sender name, else "Channel N". */
+@Composable
+internal fun channelName(channel: Channel, number: Int) = channel.name.ifBlank { stringResource(R.string.channel_number, number) }
+
+/** At most [Hello.MAX_NAME_CHARS] code points while typing (the repository cleans the rest). */
+internal fun limitName(value: String): String =
+    if (value.codePointCount(0, value.length) <= Hello.MAX_NAME_CHARS) value
+    else value.substring(0, value.offsetByCodePoints(0, Hello.MAX_NAME_CHARS))
+
+/**
+ * Slider bound to repository state: shows the dragged value while the finger is down and sends
+ * it throttled, then the final value on release; afterwards it shows the repository's value again.
+ */
+@Composable
+internal fun LiveSlider(
+    label: String,
+    value: Float,
+    send: (Float) -> Unit,
+    range: ClosedFloatingPointRange<Float>,
+    format: (Float) -> String,
+    modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
+    steps: Int = 0
+) {
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    var lastSent by remember { mutableLongStateOf(0L) }
+    var pending by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val latestSend by rememberUpdatedState(send)
+    KlSlider(label, dragged ?: value, onChange = { next ->
+        dragged = next
+        pending?.cancel()
+        val wait = SLIDER_THROTTLE_MS - (SystemClock.uptimeMillis() - lastSent)
+        if (wait <= 0) { lastSent = SystemClock.uptimeMillis(); latestSend(next) }
+        else pending = scope.launch { delay(wait); lastSent = SystemClock.uptimeMillis(); latestSend(next) }
+    }, range = range, format = format, modifier = modifier, showLabel = showLabel, steps = steps, onChangeFinished = {
+        pending?.cancel()
+        dragged?.let { latestSend(it) }
+        dragged = null
+    })
+}
+
+/** Text field with a character counter, Save and an optional "restore the default name". */
+@Composable
+internal fun NameEditor(current: String, placeholder: String, onSave: (String) -> Unit, restoreLabel: String, onRestore: (() -> Unit)?,
+                        tag: String, modifier: Modifier = Modifier) {
+    var draft by rememberSaveable(current) { mutableStateOf(current) }
+    val save = { if (draft.trim() != current) onSave(draft.trim()) }
+    Column(modifier) {
+        KlTextField(draft, { draft = limitName(it) }, placeholder, Modifier.testTag("$tag-input"), onDone = save, keyboardType = KeyboardType.Text)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Text(stringResource(R.string.name_count, draft.codePointCount(0, draft.length), Hello.MAX_NAME_CHARS),
+                style = MaterialTheme.typography.labelSmall, color = Kl.subtle, modifier = Modifier.weight(1f))
+            if (onRestore != null) KlButton(restoreLabel, onRestore, Modifier.testTag("$tag-default"), ButtonVariant.GHOST)
+            KlButton(stringResource(R.string.save), save, Modifier.padding(start = 6.dp).testTag("$tag-save"),
+                ButtonVariant.SECONDARY, enabled = draft.trim() != current)
+        }
+    }
+}
+
+/** Short state for the channel strip, null when [measurement] is about another channel. */
+@Composable
+internal fun latencyBadge(measurement: LatencyMeasurement?, id: Int): Pair<String, Color>? {
+    if (measurement == null || measurement.channelId != id) return null
+    return when (measurement.state) {
+        LatencyState.MEASURING -> stringResource(R.string.latency_badge_measuring) to Kl.warning
+        LatencyState.DONE -> stringResource(R.string.latency_badge, (measurement.ms ?: 0f).roundToInt()) to Kl.live
+        LatencyState.FAILED -> stringResource(R.string.latency_badge_failed) to Kl.danger
+    }
+}
+
+@Composable
+private fun latencyMessage(measurement: LatencyMeasurement): Pair<String, Color> = when (measurement.state) {
+    LatencyState.MEASURING -> stringResource(R.string.latency_measuring) to Kl.warning
+    LatencyState.DONE -> stringResource(R.string.latency_result, (measurement.ms ?: 0f).roundToInt()) to Kl.live
+    LatencyState.FAILED -> stringResource(when (measurement.failure) {
+        LatencyFailure.CHANNEL_GONE -> R.string.latency_channel_gone
+        LatencyFailure.TIMEOUT -> R.string.latency_timeout
+        LatencyFailure.NOT_DETECTED, null -> R.string.latency_not_detected
+    }) to Kl.danger
+}
+
+@Composable
+private fun Hint(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = modifier)
+}
+
+/** Main device: name, tone, reverb, vocal removal, latency, reset and forget for one channel. */
+@Composable
+internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, latency: LatencyMeasurement?, actions: AppActions, onDismiss: () -> Unit) {
+    var confirmForget by rememberSaveable(id) { mutableStateOf(false) }
+    val title = channel?.let { channelName(it, number) } ?: stringResource(R.string.channel_number, number)
+    val subtitle = channel?.let { stringResource(R.string.channel_title, number, stringResource(sourceName(it.kind))) + " · " + it.address }
+    KlSheet(stringResource(R.string.channel_settings), "$title${subtitle?.let { "\n$it" } ?: ""}", onDismiss, Modifier.testTag("channel-sheet")) {
+        val mine = latency?.takeIf { it.channelId == id }
+        if (channel == null) {
+            Text(stringResource(R.string.channel_disconnected), style = MaterialTheme.typography.bodyMedium, color = Kl.foreground,
+                modifier = Modifier.testTag("channel-sheet-gone"))
+            if (mine != null) LatencyStatus(mine)
+            return@KlSheet
+        }
+        SectionTitle(stringResource(R.string.channel_name), detail = stringResource(R.string.channel_name_hint, Hello.MAX_NAME_CHARS))
+        NameEditor(channel.name, stringResource(R.string.channel_number, number), { actions.setChannelName(id, it) },
+            stringResource(R.string.channel_name_default), if (channel.customName) { { actions.setChannelName(id, null) } } else null, "channel-name")
+
+        SectionTitle(stringResource(R.string.channel_sound), Modifier.padding(top = 20.dp), stringResource(R.string.channel_eq_hint))
+        LiveSlider(stringResource(R.string.bass), channel.bass, { actions.setChannelEq(id, it, channel.treble) }, -12f..12f, ::decibels,
+            Modifier.testTag("channel-bass"), steps = 23)
+        LiveSlider(stringResource(R.string.treble), channel.treble, { actions.setChannelEq(id, channel.bass, it) }, -12f..12f, ::decibels,
+            Modifier.testTag("channel-treble"), steps = 23)
+        LiveSlider(stringResource(R.string.channel_reverb), channel.reverb, { actions.setChannelReverb(id, it) }, 0f..1f, ::percent,
+            Modifier.testTag("channel-reverb"))
+        Hint(stringResource(R.string.channel_reverb_hint))
+
+        if (channel.stereo) KlSwitchRow(stringResource(R.string.vocal_removal), channel.vocalRemoval, { actions.setChannelVocalRemoval(id, it) },
+            Modifier.padding(top = 12.dp).testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
+
+        if (channel.kind == ChannelKind.MIC) {
+            SectionTitle(stringResource(R.string.latency_title), Modifier.padding(top = 20.dp), stringResource(R.string.latency_measure_hint))
+            val busy = latency?.state == LatencyState.MEASURING
+            if (mine != null) LatencyStatus(mine)
+            else if (busy) Hint(stringResource(R.string.latency_busy), Modifier.padding(bottom = 8.dp))
+            KlButton(stringResource(if (mine?.state == LatencyState.DONE || mine?.state == LatencyState.FAILED) R.string.latency_again else R.string.latency_start),
+                { actions.measureLatency(id) }, Modifier.fillMaxWidth().testTag("channel-latency"), ButtonVariant.OUTLINE, enabled = !busy)
+        }
+
+        SectionTitle(stringResource(R.string.channel_reset), Modifier.padding(top = 20.dp), stringResource(R.string.channel_reset_hint))
+        KlButton(stringResource(R.string.channel_reset), { actions.resetChannel(id) }, Modifier.fillMaxWidth().testTag("channel-reset"), ButtonVariant.OUTLINE)
+        if (channel.deviceId.isNotEmpty()) {
+            Hint(stringResource(R.string.forget_device_hint), Modifier.padding(top = 12.dp, bottom = 6.dp))
+            KlButton(stringResource(R.string.forget_device), { confirmForget = true }, Modifier.fillMaxWidth().testTag("channel-forget"),
+                ButtonVariant.OUTLINE, contentColor = Kl.danger)
+        }
+    }
+    if (confirmForget && channel != null && channel.deviceId.isNotEmpty()) ForgetDialog(channelName(channel, number),
+        onConfirm = { confirmForget = false; actions.forgetDevice(channel.deviceId) }, onDismiss = { confirmForget = false })
+}
+
+@Composable
+private fun LatencyStatus(measurement: LatencyMeasurement) {
+    val (text, color) = latencyMessage(measurement)
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = color,
+        modifier = Modifier.padding(bottom = 8.dp).testTag("latency-" + measurement.state.name.lowercase()).semantics { liveRegion = LiveRegionMode.Polite })
+    if (measurement.state == LatencyState.DONE) Hint(stringResource(R.string.latency_result_detail), Modifier.padding(bottom = 8.dp))
+}
+
+@Composable
+internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    KlDialog(stringResource(R.string.forget_device_title), stringResource(R.string.forget_device_message, name),
+        stringResource(R.string.forget), onConfirm, onDismiss, dismiss = stringResource(R.string.cancel), destructive = true)
+}
+
+/** Settings tab: devices whose settings the main device restores, with Forget. */
+@Composable
+internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
+    var refresh by remember { mutableIntStateOf(0) }
+    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval) }
+    val devices = remember(key, refresh) { actions.rememberedDevices() }
+    var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
+    KlCard(Modifier.testTag("remembered-devices")) {
+        SectionTitle(stringResource(R.string.remembered_title), detail = stringResource(R.string.remembered_hint))
+        if (devices.isEmpty()) Hint(stringResource(R.string.remembered_empty))
+        devices.forEach { device ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).testTag("remembered-${device.deviceId}")) {
+                Column(Modifier.weight(1f)) {
+                    Text(deviceName(device), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
+                    Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
+                        if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "")
+                }
+                KlButton(stringResource(R.string.forget), { forgetting = device.deviceId }, Modifier.testTag("forget-${device.deviceId}"),
+                    ButtonVariant.GHOST, contentColor = Kl.danger)
+            }
+        }
+    }
+    val target = forgetting?.let { id -> devices.firstOrNull { it.deviceId == id } }
+    if (target != null) ForgetDialog(deviceName(target), onConfirm = {
+        forgetting = null; actions.forgetDevice(target.deviceId); refresh++
+    }, onDismiss = { forgetting = null })
+}
+
+@Composable
+private fun deviceName(device: RememberedDevice) = device.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.device_unnamed, device.deviceId.take(6))
+
+/** Sender: the name this phone shows on the main device's mixer, editable. */
+@Composable
+internal fun SenderNameCard(name: String, actions: AppActions) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    KlCard(Modifier.testTag("sender-name"), padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.sender_name_title), style = MaterialTheme.typography.labelMedium, color = Kl.muted)
+                Text(name, style = MaterialTheme.typography.titleSmall, color = Kl.foreground, modifier = Modifier.testTag("sender-name-value"))
+            }
+            KlButton(stringResource(if (editing) R.string.cancel else R.string.sender_name_edit), { editing = !editing },
+                Modifier.testTag("sender-name-edit"), ButtonVariant.GHOST)
+        }
+        if (editing) {
+            Hint(stringResource(R.string.sender_name_hint, Hello.MAX_NAME_CHARS), Modifier.padding(vertical = 6.dp))
+            NameEditor(name, name, { actions.setSenderName(it); editing = false }, stringResource(R.string.sender_name_default),
+                { actions.setSenderName(null); editing = false }, "sender-name")
+        }
+    }
+}

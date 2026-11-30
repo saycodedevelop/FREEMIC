@@ -245,6 +245,15 @@ open class MainActivity : ComponentActivity(), AppActions {
 
     override fun setChannelGain(id: Int, gain: Float) = repository.setChannelGain(id, gain)
     override fun setChannelMuted(id: Int, muted: Boolean) = repository.setChannelMuted(id, muted)
+    override fun setChannelEq(id: Int, bass: Float, treble: Float) = repository.setChannelEq(id, bass, treble)
+    override fun setChannelReverb(id: Int, send: Float) = repository.setChannelReverb(id, send)
+    override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = repository.setChannelVocalRemoval(id, enabled)
+    override fun setChannelName(id: Int, name: String?) = repository.setChannelName(id, name)
+    override fun resetChannel(id: Int) = repository.resetChannel(id)
+    override fun forgetDevice(deviceId: String) = repository.forgetDevice(deviceId)
+    override fun rememberedDevices(): List<RememberedDevice> = repository.rememberedDevices()
+    override fun measureLatency(id: Int) = repository.measureLatency(id)
+    override fun setSenderName(name: String?) = repository.setSenderName(name)
     override fun setMasterVolume(value: Float) {
         masterGain = value; SessionSettings.masterVolume = value; repository.hostMix(value, delayMs)
     }
