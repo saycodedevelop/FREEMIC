@@ -154,6 +154,11 @@ async fn open_music(
 }
 fn main() {
     tauri::Builder::default()
+        // Must be the first plugin: a second launch focuses the running window
+        // (including one hidden in the tray) instead of starting another host.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            desktop_window::show(app);
+        }))
         .manage(AppState {
             gain: Mutex::new(1.0),
             ..AppState::default()
