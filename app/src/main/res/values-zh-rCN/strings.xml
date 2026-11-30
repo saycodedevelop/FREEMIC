@@ -7,7 +7,12 @@
     <string name="help">使用方法</string>
     <string name="player_status_hint">播放器状态。点按查看麦克风连接帮助</string>
     <string name="mic_meter">麦克风电平</string>
-    <string name="stop_stream">停止麦克风</string>
+    <string name="mute_mic">麦克风静音</string>
+    <string name="unmute_mic">取消静音</string>
+    <string name="disconnect_mic">断开连接</string>
+    <string name="mic_muted">麦克风已静音</string>
+    <string name="mic_muted_detail">仍连接着播放器 • 点按“取消静音”继续演唱</string>
+    <string name="mic_level_muted">麦克风电平 • 已静音</string>
     <string name="cancel_connection">取消连接</string>
     <string name="hide_players">隐藏播放器列表</string>
     <string name="change_player">更换播放器</string>
@@ -161,6 +166,7 @@
     <string name="notification_description">发送麦克风声音时显示，提供停止按钮</string>
     <string name="notification_connecting">正在连接播放器…</string>
     <string name="notification_streaming">正在发送麦克风声音 • 可以熄屏</string>
+    <string name="notification_muted">麦克风已静音 • 仍连接着播放器</string>
     <string name="notification_title">KaraokeLink • 麦克风运行中</string>
     <string name="stop_mic">停止麦克风</string>
     <string name="language">语言 / Language</string>
@@ -208,7 +214,7 @@
     <string name="manual_player_title">播放器（连接音箱的手机）</string>
     <string name="manual_player">1. 点按“启动音乐播放器”。\n2. 搜索歌曲或粘贴 HTTPS 链接，然后在视频上点按播放。\n3. 保持播放器打开。点按播放器状态可查看 IP 地址或 Wi-Fi 二维码。\n4. 使用“声音设置”平衡音乐和麦克风。</string>
     <string name="manual_mic_title">麦克风（每位歌手的手机）</string>
-    <string name="manual_mic">1. 点按“将此手机用作麦克风”，并允许麦克风和通知权限。\n2. 从列表中选择播放器，或选择“通过 IP 连接”并输入播放器上显示的 IP。\n3. 显示“麦克风已就绪”后即可演唱。可以熄屏，并从通知中停止。\n4. 一台播放器最多可同时连接 %1$d 个麦克风。</string>
+    <string name="manual_mic">1. 点按“将此手机用作麦克风”，并允许麦克风和通知权限。\n2. 从列表中选择播放器，或选择“通过 IP 连接”并输入播放器上显示的 IP。\n3. 显示“麦克风已就绪”后即可演唱，可以熄屏。点按“麦克风静音”可暂时静音并保持连接，点按“取消静音”继续演唱。点按“断开连接”或通知中的“停止麦克风”结束使用。\n4. 一台播放器最多可同时连接 %1$d 个麦克风。</string>
     <string name="manual_tips_title">多个麦克风的使用建议</string>
     <string name="manual_tips">每个麦克风都会增加 Wi-Fi 负载。麦克风较多时请靠近路由器，优先使用 5 GHz Wi-Fi，并避免拥挤的访客网络。如出现爆音或断续，请在播放器的声音设置中关闭“低延迟模式”。</string>
     <string name="manual_more_title">PC 主机和网页麦克风</string>

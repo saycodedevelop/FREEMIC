@@ -181,6 +181,7 @@ pub fn start(
     status: Arc<Mutex<Status>>,
     gain: f32,
     low_latency: bool,
+    muted: bool,
     output_id: String,
 ) -> Result<Runtime, String> {
     *status.lock().unwrap() = Status::default();
@@ -188,6 +189,7 @@ pub fn start(
     let mixer = Arc::new(Mixer::new()?);
     mixer.gain(gain);
     mixer.low_latency(low_latency);
+    mixer.mute(muted);
     let worker_stop = stop.clone();
     let worker_mixer = mixer.clone();
     let (ready_tx, ready_rx) = mpsc::sync_channel(1);

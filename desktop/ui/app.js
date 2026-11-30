@@ -19,6 +19,9 @@ let notification = null;
 let trayEnabled = saved('karaokelink.tray', '1') !== '0';
 // Low-latency PC playout is the default; stable mode is the fallback if audio crackles.
 let lowLatency = saved('karaokelink.lowLatency', '1') !== '0';
+// Master mute of all microphones on the PC output. Deliberately not saved: microphones are
+// audible after every app launch. The PC keeps it across Host restarts and output changes.
+let micMuted = false;
 let lastQr = '';
 let maxMicrophones = 8;
 let appVersion = '';
@@ -35,8 +38,9 @@ function message(key, params) { notification = { key, params }; renderMessage();
 function showError(error) { notification = { error: String(error) }; renderMessage(); }
 function validOutput() { return !selectedOutput || devices.some((d) => d.id === selectedOutput && d.supported); }
 function buttons() {
-  $('start').disabled = busy || loadingOutputs || running || !validOutput();
-  $('stop').disabled = busy || !running;
+  // One Host switch: Off -> start (needs a usable output), On -> stop. A manual stop stays stopped.
+  $('host-switch').disabled = busy || (!running && (loadingOutputs || !validOutput()));
+  $('host-switch').setAttribute?.('aria-busy', String(busy));
   $('output-device').disabled = busy || loadingOutputs;
   $('refresh-outputs').disabled = busy || loadingOutputs;
   $('copy-web').disabled = !running || !state.webUrl;
@@ -57,7 +61,18 @@ function renderOutputs() {
   select.value = selectedOutput;
   buttons();
 }
+function renderSwitch(id, on) {
+  $(id).setAttribute?.('aria-checked', String(on));
+  $(`${id}-state`).textContent = t(on ? 'switchOn' : 'switchOff');
+}
+function renderMute() {
+  renderSwitch('mic-sound', !micMuted);
+  $('muted-badge').hidden = !micMuted;
+  $('microphones').classList.toggle('muted', micMuted);
+}
 function renderState() {
+  renderSwitch('host-switch', running);
+  renderMute();
   $('status').textContent = t(running ? 'statusLive' : 'statusOff');
   $('status').classList.toggle('live', running);
   $('addresses').textContent = state.addresses.join(' / ') || t('addressesEmpty');
@@ -226,15 +241,16 @@ for (const key of links) {
   });
 }
 $('refresh-outputs').addEventListener('click', loadOutputs);
-$('start').addEventListener('click', () => action('start_host'));
-$('stop').addEventListener('click', () => action('stop_host'));
+$('host-switch').addEventListener('click', () => action(running ? 'stop_host' : 'start_host'));
+$('mic-sound').addEventListener('click', async () => {
+  const previous = micMuted;
+  micMuted = !micMuted; renderMute();
+  try { await invoke('set_mic_muted', { muted: micMuted }); message(micMuted ? 'micMutedMessage' : 'micUnmutedMessage'); }
+  catch (error) { micMuted = previous; renderMute(); showError(error); }
+});
 $('gain').addEventListener('input', async (event) => {
   const value = Number(event.target.value); $('gain-value').textContent = `${value}%`;
   try { await invoke('set_gain', { gain: value / 100 }); } catch (error) { showError(error); }
-});
-$('music-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  try { await invoke('open_music', { url: $('music-url').value.trim() }); } catch (error) { showError(error); }
 });
 async function poll() { await refresh(); setTimeout(poll, 700); }
 async function initialize() {
@@ -244,6 +260,8 @@ async function initialize() {
     const info = await invoke('desktop_info');
     appVersion = info?.version ? String(info.version) : '';
     if (Number.isInteger(info?.maxMicrophones) && info.maxMicrophones > 0) maxMicrophones = info.maxMicrophones;
+    // A reloaded dashboard shows a mute that is still applied in this app session.
+    micMuted = info?.micMuted === true;
     $('app-version').textContent = appVersion ? `v${appVersion}` : '';
     renderState(); renderHelp();
   } catch (error) { showError(error); }

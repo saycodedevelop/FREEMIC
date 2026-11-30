@@ -19,7 +19,12 @@
   let status = validRoom ? 'ready' : 'scan';
   let problem = '';
   let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0;
-  let media, context, processor, peer, channel, interval, abort, wake, identity, relay;
+  let media, context, processor, worker, peer, channel, interval, abort, wake, identity, relay;
+  // Diagnostics (shown on demand): the capture path and per-second transport/capture timings.
+  // encode() only updates these counters; the DOM is touched once a second while open.
+  let diag = {}, diagTimer = 0;
+  const resetDiag = () => { diag = { path: '', settings: null, format: null, rtt: NaN, rttMin: NaN, ageSum: 0, ageCount: 0, ageMax: 0, queueMax: 0, window: null }; };
+  resetDiag();
   let build = { version: 'dev', commit: '' }, changelog = null, changelogRequest = null;
   // The per-packet path (200/s) does no DOM work: gain is cached and the meter is drawn at most
   // once per animation frame, so main-thread layout cannot delay sending audio.
@@ -38,7 +43,22 @@
     $('status').classList.toggle('live', status === 'live');
     $('start').disabled = active || !validRoom; $('stop').disabled = !active; $('mute').disabled = status !== 'live';
     $('mute').textContent = t(muted ? 'unmute' : 'mute'); $('message').textContent = problem ? t(problem) : '';
-    renderInfo();
+    renderInfo(); renderDiagnostics();
+  }
+  const ms = (value, digits = 0) => Number.isFinite(value) ? value.toFixed(digits) + ' ms' : '—';
+  function renderDiagnostics() {
+    if (!$('diagnostics').open) return;
+    const settings = diag.settings || {}, format = diag.format, last = diag.window || {};
+    const rows = [
+      ['diagPath', diag.path ? (diag.path === 'direct' ? 'direct (MediaStreamTrackProcessor)' : diag.path) : '—'],
+      ['diagInput', format ? format.sampleRate + ' Hz · ' + format.channels + ' ch · ' + ms(format.frames / format.sampleRate * 1000, 1) : '—'],
+      ['diagTrack', [Number.isFinite(settings.latency) ? 'latency ' + ms(settings.latency * 1000, 1) : '', settings.sampleRate ? settings.sampleRate + ' Hz' : ''].filter(Boolean).join(' · ') || '—'],
+      ['diagRtt', Number.isFinite(diag.rtt) ? ms(diag.rtt, 1) + ' (min ' + ms(diag.rttMin, 1) + ')' : '—'],
+      ['diagQueue', last.queue !== undefined && active ? ms(Math.ceil(last.queue / 504) * 5) : '—'],
+    ];
+    if (diag.path === 'direct') rows.splice(3, 0, ['diagAge', Number.isFinite(last.age) ? ms(last.age, 1) + ' (max ' + ms(last.ageMax, 1) + ')' : '—']);
+    if (diag.path === 'AudioWorklet' && context) rows.splice(3, 0, ['diagContext', 'base ' + ms(context.baseLatency * 1000, 1) + ' · output ' + ms(context.outputLatency * 1000, 1)]);
+    $('diagnostics-body').replaceChildren(...rows.flatMap(([label, value]) => { const term = document.createElement('dt'), detail = document.createElement('dd'); term.textContent = t(label); detail.textContent = value; return [term, detail]; }));
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   // AbortSignal.any is Safari 17.4+; fall back to a manual combination on older WebKit.
@@ -73,6 +93,7 @@
     clearInterval(interval); abort?.abort();
     try { if (channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'bye' })); } catch {}
     channel?.close(); peer?.close(); media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
+    worker?.terminate(); worker = null;
     // Tell the host before any await so it also goes out from pagehide.
     relay?.close(); relay = null;
     if (oldIdentity?.created && oldIdentity.endpoint) { localRequest(oldIdentity.endpoint, '/peers/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
@@ -81,17 +102,75 @@
     if (wake) { try { await wake.release(); } catch {} wake = null; }
     status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; clearLevel(); render();
   }
-  function encode(samples) {
+  // Per-second snapshot of the counters encode() keeps, taken by the ping timer.
+  function rollDiag() {
+    const age = diag.ageCount > 0;
+    diag.window = { age: age ? diag.ageSum / diag.ageCount : NaN, ageMax: age ? diag.ageMax : NaN, queue: diag.queueMax };
+    diag.ageSum = 0; diag.ageCount = 0; diag.ageMax = 0; diag.queueMax = 0;
+  }
+  // time: capture time of the block's first sample in microseconds on this page's
+  // performance.now() timeline (from AudioData.timestamp), or undefined/NaN when unknown.
+  function encode(samples, time) {
     let peak = 0;
     for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
     showLevel(muted ? 0 : peak);
     const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
-    if (!session || channel?.readyState !== 'open' || channel.bufferedAmount > 8192) return;
+    if (!session || channel?.readyState !== 'open') return;
+    // Drop instead of queueing once 8 packets (40 ms) wait in the browser's send buffer, so a
+    // stalled link cannot build up a lasting delay (was 16 packets / 80 ms).
+    const queued = channel.bufferedAmount; if (queued > diag.queueMax) diag.queueMax = queued;
+    if (queued >= 4032) return;
     const bytes = new ArrayBuffer(504), view = new DataView(bytes);
     view.setUint32(0, 0x4b4c4131); view.setUint32(4, session); view.setUint32(8, seq); view.setUint32(12, clock);
     view.setUint32(16, 48000); view.setUint16(20, 240); view.setUint8(22, 1); view.setUint8(23, 1);
     for (let i = 0; i < 240; i++) { const sample = muted ? 0 : Math.max(-1, Math.min(1, samples[i] * gain)); view.setInt16(24 + i * 2, Math.round(sample * (sample < 0 ? 32768 : 32767))); }
     channel.send(bytes);
+    if (time > 0) {
+      const age = performance.now() - time / 1000;
+      if (age > -5 && age < 2000) { diag.ageSum += age; diag.ageCount++; if (age > diag.ageMax) diag.ageMax = age; }
+    }
+  }
+  // Chromium: read the track's AudioData as the capture thread delivers it, in a worker, so the
+  // microphone never passes through an AudioContext (whose render clock follows the speaker and
+  // adds output-sized buffering). Resolves once real audio arrives; rejects to use the worklet.
+  function startDirect(epoch) {
+    const track = media.getAudioTracks()[0];
+    const source = new window.MediaStreamTrackProcessor({ track });
+    worker = new Worker('capture-worker.js');
+    return new Promise((resolve, reject) => {
+      let started = false;
+      const fail = (error) => { if (!started) { started = true; clearTimeout(timer); reject(error); } };
+      const timer = setTimeout(() => fail(new Error('direct')), 3000);
+      worker.onerror = (event) => { event.preventDefault?.(); fail(new Error('direct')); };
+      worker.onmessage = ({ data }) => {
+        if (epoch !== generation) return;
+        if (data.type === 'block') {
+          if (!started) { started = true; clearTimeout(timer); resolve(); }
+          encode(new Float32Array(data.block), data.time);
+        } else if (data.type === 'format') diag.format = { sampleRate: data.sampleRate, channels: data.channels, frames: data.frames };
+        else fail(new Error('direct')); // ended/failed after start: falls silent, like the worklet
+      };
+      worker.postMessage({ type: 'start', readable: source.readable, origin: performance.timeOrigin }, [source.readable]);
+    });
+  }
+  async function startWorklet(epoch) {
+    if (!context) createContext();
+    await context.resume();
+    if (!context.audioWorklet || !window.AudioWorkletNode) throw new Error('unsupported');
+    await context.audioWorklet.addModule('pcm-worklet.js');
+    if (epoch !== generation) return;
+    processor = new AudioWorkletNode(context, 'karaokelink-pcm');
+    processor.port.onmessage = (event) => { if (epoch === generation) encode(new Float32Array(event.data)); };
+    const silence = context.createGain(); silence.gain.value = 0;
+    context.createMediaStreamSource(media).connect(processor); processor.connect(silence).connect(context.destination);
+    diag.format = { sampleRate: context.sampleRate, channels: media.getAudioTracks()[0]?.getSettings?.().channelCount || 1, frames: 128 };
+  }
+  function createContext() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    // 'interactive' asks for the smallest safe audio buffers (the default on most browsers,
+    // explicit so none picks a larger 'balanced'/'playback' one).
+    try { context = new Audio({ sampleRate: 48000, latencyHint: 'interactive' }); }
+    catch { try { context = new Audio({ latencyHint: 'interactive' }); } catch { context = new Audio(); } }
   }
   async function gather(connection) {
     const deadline = Date.now() + 8000;
@@ -103,13 +182,13 @@
     active = true; muted = false; problem = ''; status = 'connecting'; render();
     const epoch = ++generation;
     abort = new AbortController(); identity = { id: crypto.randomUUID(), secret: token(), created: false };
+    resetDiag();
+    const direct = typeof window.MediaStreamTrackProcessor === 'function' && typeof Worker === 'function';
     try {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      // 'interactive' asks for the smallest safe audio buffers (the default on most browsers,
-      // explicit so none picks a larger 'balanced'/'playback' one).
-      try { context = new Audio({ sampleRate: 48000, latencyHint: 'interactive' }); }
-      catch { try { context = new Audio({ latencyHint: 'interactive' }); } catch { context = new Audio(); } }
-      const resumed = context.resume();
+      // The worklet path (Safari/iPhone) needs its AudioContext created and resumed inside this
+      // tap; the direct path never creates one.
+      let resumed;
+      if (!direct) { createContext(); resumed = context.resume(); }
       // Direct LAN first (Chrome on Android). If the browser cannot reach the host (Safari
       // blocks https->http LAN requests as mixed content), pair through the encrypted relay;
       // audio still goes directly over the LAN with WebRTC either way. The relay
@@ -123,26 +202,34 @@
         relay = pairing; identity.viaRelay = true;
       }
       if (epoch !== generation) return;
-      const capture = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
+      // latency/sampleRate are only preferences: ignored where unsupported, never a failure.
+      const capture = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: { ideal: 0 }, sampleRate: { ideal: 48000 } }, video: false });
       if (epoch !== generation) { capture.getTracks().forEach((track) => track.stop()); return; }
       media = capture; await resumed;
-      if (!context.audioWorklet || !window.AudioWorkletNode) throw new Error('unsupported');
-      await context.audioWorklet.addModule('pcm-worklet.js');
-      processor = new AudioWorkletNode(context, 'karaokelink-pcm');
-      processor.port.onmessage = (event) => { if (epoch === generation) encode(new Float32Array(event.data)); };
-      const silence = context.createGain(); silence.gain.value = 0;
-      context.createMediaStreamSource(media).connect(processor); processor.connect(silence).connect(context.destination);
+      try { diag.settings = media.getAudioTracks()[0]?.getSettings?.() || null; } catch {}
+      if (direct) {
+        try { await startDirect(epoch); diag.path = 'direct'; }
+        catch { worker?.terminate(); worker = null; }
+      }
+      if (epoch !== generation) return;
+      if (!diag.path) {
+        if (media.getAudioTracks()[0]?.readyState === 'ended') throw new Error('connection');
+        await startWorklet(epoch); if (epoch !== generation) return; diag.path = 'AudioWorklet';
+      }
+      renderDiagnostics();
       peer = new RTCPeerConnection({ iceServers: [] });
       channel = peer.createDataChannel('pcm', { ordered: false, maxRetransmits: 0 }); channel.binaryType = 'arraybuffer';
       channel.onmessage = (event) => {
         if (epoch !== generation || typeof event.data !== 'string') return;
         let value; try { value = JSON.parse(event.data); } catch { return; }
+        // Newer hosts echo the ping time back; older ones never answer, which shows as "—".
+        if (value.type === 'pong') { const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); } return; }
         if (value.error) { stop(value.error === 'full' ? 'full' : 'connection'); return; }
         if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
           session = value.session; status = 'live'; render(); awake();
         }
       };
-      channel.onopen = () => { interval = setInterval(() => { if (channel.readyState === 'open') channel.send(JSON.stringify({ type: 'ping' })); }, 1000); };
+      channel.onopen = () => { interval = setInterval(() => { rollDiag(); if (channel.readyState === 'open') channel.send(JSON.stringify({ type: 'ping', t: performance.now() })); }, 1000); };
       channel.onclose = () => { if (epoch === generation) stop('connection'); };
       peer.onconnectionstatechange = () => { if (epoch === generation && peer.connectionState === 'failed') stop('connection'); };
       await peer.setLocalDescription(await peer.createOffer()); await gather(peer);
@@ -179,6 +266,7 @@
   $('mute').addEventListener('click', () => { muted = !muted; render(); });
   $('gain').addEventListener('input', (event) => { gain = Number(event.target.value) / 100; $('gain-value').textContent = event.target.value + '%'; });
   $('language').addEventListener('change', (event) => { language = messages[event.target.value] ? event.target.value : 'en'; try { localStorage.setItem('karaokelink.webLanguage', language); } catch {} render(); });
+  $('diagnostics').addEventListener('toggle', () => { clearInterval(diagTimer); diagTimer = 0; if ($('diagnostics').open) { renderDiagnostics(); diagTimer = setInterval(renderDiagnostics, 1000); } });
   document.addEventListener('visibilitychange', awake); window.addEventListener('pagehide', () => stop());
   const prefixed = (version) => (/^\d/.test(version) ? 'v' : '') + version;
   const versionLabel = () => prefixed(build.version);

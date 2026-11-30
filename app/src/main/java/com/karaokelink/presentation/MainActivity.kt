@@ -54,7 +54,10 @@ open class MainActivity : Activity() {
     private var settingsDialog: Dialog? = null
     private var micLiveTitle: TextView? = null
     private var micLiveHint: TextView? = null
-    private var micStopButton: Button? = null
+    private var micIcon: ImageView? = null
+    private var micLevelLabel: TextView? = null
+    private var micMuteButton: Button? = null
+    private var micDisconnectButton: Button? = null
     private var changePlayerButton: Button? = null
     private var discoveryExpanded = false
     private var welcomeDialog: Dialog? = null
@@ -149,7 +152,8 @@ open class MainActivity : Activity() {
         hosts = null; hostSignature = "!"
         playerFrame = null; pageNotice = null; pageProgress = null
         statusPanel = null; micConnectSection = null; micControlPanel = null; micLivePanel = null
-        micLiveTitle = null; micLiveHint = null; micStopButton = null; changePlayerButton = null
+        micLiveTitle = null; micLiveHint = null; micIcon = null; micLevelLabel = null
+        micMuteButton = null; micDisconnectButton = null; changePlayerButton = null
         discoveryExpanded = false
         hotspotStatus = null; hotspotButton = null; hotspotQr = null; hotspotQrHint = null
         if (mode != Mode.HOST) hotspot.stop()
@@ -226,17 +230,27 @@ open class MainActivity : Activity() {
         status.setTextColor(tint)
         if (state.mode == Mode.HOST) statusPanel?.contentDescription = "${copy.title}. ${copy.detail}"
         connection.text = copy.detail
-        meter.progress = (state.vu.coerceIn(0f, 1f) * 1000).toInt()
+        meter.progress = if (state.mode == Mode.MIC && state.micMuted) 0 else (state.vu.coerceIn(0f, 1f) * 1000).toInt()
         if (state.mode == Mode.MIC) {
             val live = state.peers > 0
+            val silenced = live && state.micMuted
             micLivePanel?.visibility = if (live || repository.continuesInBackground || copy.tone == StatusTone.ERROR) View.VISIBLE else View.GONE
             micLiveTitle?.text = copy.title
             micLiveTitle?.setTextColor(tint)
             micLiveHint?.text = copy.detail
             micControlPanel?.visibility = if (live) View.VISIBLE else View.GONE
             micConnectSection?.visibility = if (!live || discoveryExpanded) View.VISIBLE else View.GONE
-            micStopButton?.visibility = if (live || repository.continuesInBackground) View.VISIBLE else View.GONE
-            micStopButton?.text = if (live) getString(R.string.stop_stream) else getString(R.string.cancel_connection)
+            // Mute keeps the player connection; only the smaller disconnect action ends it.
+            micMuteButton?.visibility = if (live) View.VISIBLE else View.GONE
+            micMuteButton?.text = getString(if (silenced) R.string.unmute_mic else R.string.mute_mic)
+            micMuteButton?.setTextColor(if (silenced) accent else AppUi.danger)
+            micDisconnectButton?.visibility = if (live || repository.continuesInBackground) View.VISIBLE else View.GONE
+            micDisconnectButton?.text = if (live) getString(R.string.disconnect_mic) else getString(R.string.cancel_connection)
+            micIcon?.setImageResource(if (silenced) R.drawable.ic_mic_off else R.drawable.ic_mic)
+            micIcon?.imageTintList = ColorStateList.valueOf(if (silenced) AppUi.amber else AppUi.violet)
+            micLevelLabel?.text = getString(if (silenced) R.string.mic_level_muted else R.string.mic_level)
+            meter.progressTintList = ColorStateList.valueOf(if (silenced) muted else AppUi.violet)
+            meter.contentDescription = getString(if (silenced) R.string.mic_level_muted else R.string.mic_meter)
             changePlayerButton?.visibility = if (live) View.VISIBLE else View.GONE
             changePlayerButton?.text = if (discoveryExpanded) getString(R.string.hide_players) else getString(R.string.change_player)
         }
@@ -427,20 +441,30 @@ open class MainActivity : Activity() {
         discovery(body)
         val live = card(body).also { micLivePanel = it; it.tag = "microphone-session" }
         val hero = row(live)
-        hero.addView(AppUi.icon(this, R.drawable.ic_mic, AppUi.violet, 34), LinearLayout.LayoutParams(dp(34), dp(42)).apply { rightMargin = dp(12) })
+        micIcon = AppUi.icon(this, R.drawable.ic_mic, AppUi.violet, 34).also {
+            it.tag = "mic-icon"
+            hero.addView(it, LinearLayout.LayoutParams(dp(34), dp(42)).apply { rightMargin = dp(12) })
+        }
         val titles = column()
         micLiveTitle = AppUi.label(this, getString(R.string.waiting_connection), 21f, bold = true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }.also { titles.addView(it) }
         micLiveHint = AppUi.label(this, getString(R.string.choose_before_singing), 12f, muted).also { titles.addView(it) }
         hero.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
-        text(live, getString(R.string.mic_level), 12f, muted)
+        micLevelLabel = text(live, getString(R.string.mic_level), 12f, muted).apply { tag = "mic-level" }
         meter.progressTintList = ColorStateList.valueOf(AppUi.violet)
         live.addView(meter, LinearLayout.LayoutParams(-1, dp(12)).apply { topMargin = dp(4); bottomMargin = dp(12) })
         val actions = row(live)
-        micStopButton = button(actions, getString(R.string.stop_stream), false, true, tint = AppUi.danger) { ui.launch { repository.select(Mode.MIC) } }
+        // Mute state lives in the repository, so it survives rotation and Activity recreation.
+        micMuteButton = button(actions, getString(R.string.mute_mic), false, true, tint = AppUi.danger) {
+            repository.setMicMuted(!repository.state.value.micMuted)
+        }.apply { tag = "mic-mute" }
         changePlayerButton = button(actions, getString(R.string.change_player), false, true) {
             discoveryExpanded = !discoveryExpanded
             updateSessionUi(repository.state.value)
         }
+        micDisconnectButton = AppUi.textAction(this, getString(R.string.disconnect_mic), AppUi.danger).apply {
+            tag = "mic-disconnect"; textSize = 13f
+            setOnClickListener { ui.launch { repository.select(Mode.MIC) } }
+        }.also { live.addView(it, LinearLayout.LayoutParams(-1, -2)) }
         micControlPanel = card(body).also { controls ->
             controls.tag = "mic-controls"
             text(controls, getString(R.string.your_voice), 19f)

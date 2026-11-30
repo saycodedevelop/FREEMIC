@@ -42,5 +42,29 @@ int main() {
         const float sample=dsp.process(i%240<120 ? 0.8f : -0.8f,effects);
         assert(std::isfinite(sample) && std::abs(sample)<=1);
     }
-    std::cout << "PCM validation, wire format, SPSC stress and DSP bounds passed\n";
+    // Mute: silent within one ramp, stays exactly silent, never leaks muted speech
+    // into echo/reverb, and unmute restores full level within one ramp.
+    MuteRamp ramp; Dsp muteDsp; Effects muteFx;
+    muteFx.echoMix.store(1); muteFx.reverb.store(1); muteFx.feedback.store(0.85f);
+    auto voice=[](int i) { return i%96<48 ? 0.5f : -0.5f; };
+    for(int i=0;i<Rate/10;++i) { const float g=ramp.next(false); (void)muteDsp.process(voice(i)*g,muteFx); }
+    assert(ramp.current()==1.f);
+    float last=1;
+    for(int i=0;i<MuteRamp::RampFrames;++i) { const float g=ramp.next(true); assert(g<=last); last=g; }
+    assert(ramp.current()==0.f);
+    for(int i=0;i<Rate*2;++i) { // Muted speech for 2 s while the echo tail decays.
+        const float g=ramp.next(true);
+        const float out=muteDsp.process(voice(i)*g,muteFx)*g;
+        assert(out==0.f);
+    }
+    for(int i=0;i<MuteRamp::RampFrames;++i) (void)ramp.next(false);
+    assert(ramp.current()==1.f);
+    // A session that starts muted: speech while muted never enters echo/reverb state,
+    // so nothing of it replays after unmuting.
+    MuteRamp fresh; fresh.reset(true); Dsp freshDsp;
+    for(int i=0;i<Rate;++i) { const float g=fresh.next(true); assert(freshDsp.process(voice(i)*g,muteFx)*g==0.f); }
+    for(int i=0;i<Rate;++i) { const float g=fresh.next(false); assert(freshDsp.process(0.f,muteFx)*g==0.f); }
+    MuteRamp startsMuted; startsMuted.reset(true);
+    assert(startsMuted.next(true)==0.f);
+    std::cout << "PCM validation, wire format, SPSC stress, DSP bounds and mute ramp passed\n";
 }

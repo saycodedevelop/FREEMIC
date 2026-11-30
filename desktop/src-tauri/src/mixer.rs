@@ -8,6 +8,7 @@ extern "C" {
     fn kl_desktop_peer(p: *mut c_void, slot: u32, id: u32);
     fn kl_desktop_gain(p: *mut c_void, gain: f32);
     fn kl_desktop_low_latency(p: *mut c_void, enabled: bool);
+    fn kl_desktop_mute(p: *mut c_void, muted: bool);
     fn kl_desktop_buffer_ms(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_callback_frames(p: *mut c_void) -> u32;
     fn kl_desktop_push(p: *mut c_void, slot: u32, bytes: *const u8, length: usize) -> bool;
@@ -37,6 +38,11 @@ impl Mixer {
     /// The audio callback applies it, so it is safe while a stream is running.
     pub fn low_latency(&self, enabled: bool) {
         unsafe { kl_desktop_low_latency(self.0.as_ptr(), enabled) }
+    }
+    /// Master mute of every microphone on the PC output. Sessions stay connected and the
+    /// callback keeps draining their queues, so unmuting plays live audio, not a backlog.
+    pub fn mute(&self, muted: bool) {
+        unsafe { kl_desktop_mute(self.0.as_ptr(), muted) }
     }
     /// Current playout reserve of a slot in milliseconds (0 when idle), as of the last callback.
     pub fn buffer_ms(&self, slot: usize) -> u32 {
@@ -209,6 +215,64 @@ mod tests {
         m.render(&mut output, 2);
         assert!(output.iter().any(|x| *x > 0.1));
         assert_eq!(m.buffer_ms(0), 30);
+    }
+    /// Like `packet`, but every sample is `value`, so the output shows which block plays.
+    fn tagged(id: u32, seq: u32, value: i16) -> [u8; 504] {
+        let mut b = packet(id, seq);
+        for pcm in b[24..].as_chunks_mut::<2>().0 {
+            pcm.copy_from_slice(&value.to_be_bytes());
+        }
+        b
+    }
+    #[test]
+    fn master_mute_silences_without_building_a_backlog() {
+        // Same input into a muted and a reference mixer: while muted the output is silent,
+        // and after unmuting both play the very same block (no queued backlog was kept).
+        let muted = Mixer::new().unwrap();
+        let reference = Mixer::new().unwrap();
+        muted.mute(true);
+        let mut seq = 0;
+        let mut feed = |count: u32| {
+            for _ in 0..count {
+                let value = 1000 + (seq as i16 % 20) * 500;
+                assert!(muted.push(0, &tagged(3, seq, value)));
+                assert!(reference.push(0, &tagged(3, seq, value)));
+                seq += 1;
+            }
+        };
+        muted.peer(0, 3);
+        reference.peer(0, 3);
+        let mut quiet = [1f32; 480];
+        let mut loud = [0f32; 480];
+        for _ in 0..12 {
+            feed(2);
+            muted.render(&mut quiet, 2);
+            reference.render(&mut loud, 2);
+            assert!(quiet.iter().all(|x| *x == 0.0));
+        }
+        assert!(loud.iter().any(|x| *x > 0.01));
+        assert_eq!(muted.buffer_ms(0), reference.buffer_ms(0));
+        muted.mute(false);
+        for _ in 0..4 {
+            feed(2);
+            muted.render(&mut quiet, 2);
+            reference.render(&mut loud, 2);
+            assert!(quiet.iter().any(|x| *x > 0.01));
+            assert_eq!(quiet, loud);
+        }
+        // Mute survives gain changes and gain survives mute.
+        muted.gain(0.5);
+        reference.gain(0.5);
+        muted.mute(true);
+        feed(2);
+        muted.render(&mut quiet, 2);
+        reference.render(&mut loud, 2);
+        assert!(quiet.iter().all(|x| *x == 0.0));
+        muted.mute(false);
+        feed(2);
+        muted.render(&mut quiet, 2);
+        reference.render(&mut loud, 2);
+        assert_eq!(quiet, loud);
     }
     #[test]
     fn network_queue_is_bounded() {

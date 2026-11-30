@@ -88,4 +88,19 @@ public:
         return std::clamp(x+delayed*e.echoMix.load()+(a+b+c)*0.2f*e.reverb.load(), -1.f, 1.f);
     }
 };
+/** Click-free microphone mute: a short linear ramp owned by the audio thread.
+ *  Apply to the DSP input and output so muted speech never reaches the echo/reverb
+ *  state and the stream reaches exact digital silence within RampFrames samples. */
+class MuteRamp {
+public:
+    static constexpr int RampFrames = 240; // 5 ms at 48 kHz
+    void reset(bool muted) { position = muted ? 0 : RampFrames; }
+    float next(bool muted) {
+        position = muted ? std::max(0, position-1) : std::min(RampFrames, position+1);
+        return current();
+    }
+    float current() const { return float(position)/RampFrames; } // Exactly 0 and 1 at the ends.
+private:
+    int position=RampFrames;
+};
 } // namespace kl

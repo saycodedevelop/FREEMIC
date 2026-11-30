@@ -43,7 +43,7 @@ Layar aplikasi Android dengan data contoh dan antarmuka bahasa Thai.
 1. Pasang dan buka KaraokeLink di PC; Host berjalan sendiri. Saat Windows Firewall bertanya, izinkan di jaringan Pribadi (Private).
 2. Ponsel Android dengan aplikasi: ketuk **Gunakan ponsel ini sebagai mikrofon** lalu pilih **KaraokeLink PC**.
 3. Ponsel tanpa aplikasi (iPhone atau Android): pindai kode QR di layar PC untuk membuka mikrofon web.
-4. Putar musik di PC: tempel tautan HTTPS di **Buka musik**, atau putar dari aplikasi lain di PC.
+4. Putar musik di PC dari aplikasi atau browser apa pun (YouTube, Spotify, dll.). Windows mencampurnya dengan mikrofon.
 
 **3. Mikrofon web di iPhone atau Android (perlu aplikasi PC)**
 
@@ -91,10 +91,11 @@ Mikrofon web adalah halaman di [saycodedevelop.github.io/FREEMIC](https://saycod
 
 - **Kebutuhan:** Windows x64. Pemasang (`…-windows-x64-setup.exe`) mengurus Microsoft Edge WebView2; `…-windows-x64.exe` portabel memerlukan WebView2 yang sudah terpasang.
 - **Firewall:** saat Windows bertanya, izinkan KaraokeLink di jaringan **Pribadi (Private)** dan pastikan Wi-Fi PC disetel sebagai jaringan Pribadi. Aplikasi memakai UDP 40100 (kontrol), 40101 (pencarian), 40102 (audio mikrofon Android), TCP 40103 (pemasangan mikrofon web), dan UDP 5353 (mDNS). Audio mikrofon web memakai WebRTC pada port UDP dinamis.
-- **Host** berjalan otomatis saat aplikasi dibuka. **Hentikan Host** melepaskan speaker dan jaringan; **Mulai Host** menyalakannya lagi.
+- **Host** berjalan otomatis saat aplikasi dibuka. Matikan sakelar **Jalankan Host** untuk melepaskan speaker dan jaringan; Host tetap mati sampai sakelar dinyalakan lagi.
 - **Speaker mikrofon:** pilih speaker untuk suara mikrofon (diingat). Ketuk **Segarkan perangkat** setelah mencolokkan speaker USB. Speaker harus mendukung audio 48 kHz. Bisa diganti saat Host berjalan; mungkin ada jeda singkat.
 - **Volume gabungan mikrofon** (0–200%) mengatur level semua mikrofon sekaligus. Setiap penyanyi mengatur volume dan efeknya sendiri di ponselnya.
-- **Musik:** **Buka musik** membuka halaman musik HTTPS di jendela terpisah; Anda juga bisa memutar musik dari browser atau aplikasi lain. Windows mencampur musik dan mikrofon. Menutup jendela musik saja tidak menghentikan mikrofon.
+- **Sakelar Suara mikrofon:** matikan untuk membisukan semua mikrofon di PC sekaligus tanpa memutus siapa pun (lencana **Dibisukan di PC** tampil). Setelah aplikasi dibuka ulang, mikrofon selalu bersuara lagi.
+- **Musik:** putar musik dari aplikasi atau browser apa pun di PC. Windows mencampur musik dan mikrofon.
 - **System tray:** jika **Tutup / perkecil ke system tray** aktif (bawaan), menutup atau memperkecil jendela akan menyembunyikannya dan Host tetap berjalan. Klik ikon tray atau pilih **Tampilkan KaraokeLink** untuk membukanya lagi, dan **Keluar** untuk menutup aplikasi.
 - **Satu salinan saja:** membuka KaraokeLink lagi akan menampilkan jendela yang sedang berjalan (termasuk yang tersembunyi di tray), bukan membuka salinan kedua.
 - PC tidak membuat hotspot Wi-Fi; gunakan router atau Mobile Hotspot Windows. PC hanya menerima suara sehingga tidak perlu izin mikrofon.
@@ -115,7 +116,7 @@ Mengapa 8: setiap mikrofon terus-menerus mengirim 200 paket per detik berukuran 
 <details>
 <summary><b>Layar mati dan latar belakang (Android)</b></summary>
 
-- **Ponsel mikrofon:** setelah terhubung, Anda bisa mematikan layar atau membuka aplikasi lain dan tetap bernyanyi. Notifikasi menunjukkan mikrofon sedang aktif. Hentikan dengan **Hentikan mikrofon** di notifikasi atau di aplikasi.
+- **Ponsel mikrofon:** setelah terhubung, Anda bisa mematikan layar atau membuka aplikasi lain dan tetap bernyanyi. Notifikasi menunjukkan mikrofon sedang aktif. Ketuk **Bisukan mikrofon** di aplikasi untuk menjeda suara tanpa memutus koneksi (ketuk lagi untuk bernyanyi). Untuk selesai, ketuk **Putuskan** di aplikasi atau **Hentikan mikrofon** di notifikasi.
 - **Ponsel pemutar:** layanan latar belakang menjaga mikrofon, jaringan, dan hotspot aplikasi saat layar mati atau aplikasi lain dibuka. Hentikan dengan **Hentikan pemutar** di notifikasi atau dengan mengonfirmasi kembali ke Beranda. Sebagian situs musik menjeda sendiri di latar belakang; agar musik tetap berputar, gunakan **Kunci sentuhan** alih-alih mematikan layar.
 - Mikrofon maupun pemutar tidak berjalan lagi dengan sendirinya setelah ponsel dinyalakan ulang atau setelah Android menutup aplikasi.
 

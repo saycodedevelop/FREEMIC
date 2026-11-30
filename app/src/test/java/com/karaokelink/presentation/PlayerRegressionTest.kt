@@ -36,6 +36,8 @@ class PlayerRegressionTest {
         var selections = 0
         var destructions = 0
         var fast = true
+        var mutes = 0
+        override fun setMicMuted(muted: Boolean) { if (state.value.mode == Mode.MIC) { mutes++; state.value = state.value.copy(micMuted = muted) } }
         override fun lowLatency(enabled: Boolean) { fast = enabled }
         override val continuesInBackground: Boolean get() = background
         override suspend fun select(mode: Mode) { selections++; background = mode == Mode.HOST; state.value = SessionState(mode = mode, status = "พร้อม") }

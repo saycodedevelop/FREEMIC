@@ -35,6 +35,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     std::atomic<int> underruns{0}, queuedMs{0}, delayMs{0};
     bool mic=false;
     std::atomic<bool> fast{true};
+    std::atomic<bool> muted{false}; // Mic only: written by JNI, read by the audio callback.
+    MuteRamp muteRamp;
     int socketFd=-1;
     sockaddr_in destination{};
     uint32_t session=0;
@@ -132,6 +134,7 @@ public:
             local.sin_addr.s_addr=htonl(INADDR_ANY);
             if (bind(socketFd,reinterpret_cast<sockaddr*>(&local),sizeof(local))<0) { stop(); return false; }
         }
+        muteRamp.reset(muted.load()); // Before the stream exists: no race with the callback.
         running.store(true,std::memory_order_release);
         worker=std::thread([this] { networkLoop(); });
         if (!openAudio(deviceId)) { stop(); return false; }
@@ -153,14 +156,19 @@ public:
     }
     void remove(uint32_t id) { for (auto& p:peers) if (p.id.load()==id) p.id.store(0); }
     Effects& controls() { return effects; }
+    void setMuted(bool on) { muted.store(on,std::memory_order_relaxed); }
     void mix(float gain, int delay) { hostGain.store(std::clamp(gain,0.f,2.f)); delayMs.store(std::clamp(delay,0,500)); }
     std::array<float,4> metrics() { return {vu.load(),float(underruns.load()),float(queuedMs.load()),failed.load()?1.f:0.f}; }
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
         auto* samples=static_cast<float*>(data);
         float peak=0;
         if (mic) {
+            // Muted: keep capturing and sending (silent) packets so the host's playout and
+            // session stay steady and unmuting is instant. No locks or allocations here.
+            const bool silent=muted.load(std::memory_order_relaxed);
             for (int i=0;i<frames;++i) {
-                float x=dsp.process(samples[i],effects);
+                const float g=muteRamp.next(silent);
+                float x=dsp.process(samples[i]*g,effects)*g;
                 peak=std::max(peak,std::abs(x)); capture.samples[captureOffset++]=x;
                 if (captureOffset==Frames) {
                     captured.push(capture); capture.sequence++; capture.timestamp+=Frames; captureOffset=0;
@@ -204,6 +212,7 @@ static Effects savedEffects;
 static float savedGain=1;
 static int savedDelay=0;
 static bool savedFast=true;
+static bool savedMuted=false;
 static uint64_t savedMicNetwork=0;
 static void copyEffects(Effects& to,const Effects& from) {
     to.gain.store(from.gain.load()); to.gate.store(from.gate.load()); to.echoMs.store(from.echoMs.load());
@@ -217,7 +226,7 @@ JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startHost
     engine.reset(); return JNI_FALSE;
 }
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startMic(JNIEnv* env,jobject,jstring ip,jint session,jint device) {
-    engine.reset(); engine=std::make_unique<Engine>(); copyEffects(engine->controls(),savedEffects);
+    engine.reset(); engine=std::make_unique<Engine>(); copyEffects(engine->controls(),savedEffects); engine->setMuted(savedMuted);
     const char* address=env->GetStringUTFChars(ip,nullptr);
     if (!address) { engine.reset(); return JNI_FALSE; }
     bool ok=engine->start(true,address,static_cast<uint32_t>(session),device,savedMicNetwork);
@@ -247,6 +256,9 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setEffects(JN
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setLowLatency(JNIEnv*,jobject,jboolean enabled) {
     savedFast=enabled; if(engine) engine->lowLatency(enabled);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setMicMuted(JNIEnv*,jobject,jboolean on) {
+    savedMuted=on; if(engine) engine->setMuted(on);
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setMicNetwork(JNIEnv*,jobject,jlong network) {
     savedMicNetwork=static_cast<uint64_t>(network);

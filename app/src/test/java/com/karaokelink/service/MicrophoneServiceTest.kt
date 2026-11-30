@@ -28,7 +28,8 @@ class MicrophoneServiceTest {
         var beforeCapture: () -> Unit = {}
         override val continuesInBackground: Boolean get() = background
         override suspend fun connect(ip: String) { beforeCapture(); connected++; state.value = state.value.copy(peers = 1) }
-        override suspend fun pause() { paused++; background = false; state.value = state.value.copy(peers = 0) }
+        override suspend fun pause() { paused++; background = false; state.value = state.value.copy(peers = 0, micMuted = false) }
+        override fun setMicMuted(muted: Boolean) { state.value = state.value.copy(micMuted = muted) }
         override suspend fun select(mode: Mode) { state.value = SessionState(mode = mode) }
         override fun effects(value: MicEffects) {}
         override fun hostMix(gain: Float, delayMs: Int) {}
@@ -65,6 +66,30 @@ class MicrophoneServiceTest {
         controller.destroy()
         assertFalse(wake.isHeld)
         assertFalse(MicrophoneService.running)
+    }
+    @Test fun mutedMicrophoneKeepsServiceAndNotificationStopStillEnds() {
+        grant()
+        val controller = Robolectric.buildService(TestService::class.java).create()
+        val service = controller.get()
+        service.onStartCommand(startIntent(), 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        val manager = service.getSystemService(android.app.NotificationManager::class.java)
+        fun notification() = shadowOf(manager).getNotification(MicrophoneService.NOTIFICATION)
+        fun text() = notification().extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+        assertEquals("กำลังส่งเสียงไมค์ • ปิดหน้าจอได้", text())
+        service.fake.setMicMuted(true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("ปิดเสียงไมค์อยู่ • ยังเชื่อมต่อเครื่องเล่น", text())
+        assertFalse(shadowOf(service).isStoppedBySelf)
+        assertEquals(0, service.fake.paused)
+        assertTrue(MicrophoneService.running)
+        assertEquals("หยุดไมค์", notification().actions.single().title)
+        service.onStartCommand(Intent().setAction(MicrophoneService.STOP), 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, service.fake.paused)
+        assertFalse(service.fake.state.value.micMuted)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        controller.destroy()
     }
     @Test fun missingMicrophonePermissionNeverStartsCapture() {
         shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.RECORD_AUDIO)

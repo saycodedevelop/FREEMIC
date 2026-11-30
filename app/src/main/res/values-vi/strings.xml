@@ -7,7 +7,12 @@
     <string name="help">Hướng dẫn</string>
     <string name="player_status_hint">Trạng thái máy phát. Nhấn để xem cách kết nối micrô</string>
     <string name="mic_meter">Mức âm micrô</string>
-    <string name="stop_stream">Dừng micrô</string>
+    <string name="mute_mic">Tắt tiếng micrô</string>
+    <string name="unmute_mic">Bật tiếng micrô</string>
+    <string name="disconnect_mic">Ngắt kết nối</string>
+    <string name="mic_muted">Micrô đang tắt tiếng</string>
+    <string name="mic_muted_detail">Vẫn kết nối với máy phát • Nhấn Bật tiếng micrô để hát tiếp</string>
+    <string name="mic_level_muted">Mức âm micrô • Đang tắt tiếng</string>
     <string name="cancel_connection">Hủy kết nối</string>
     <string name="hide_players">Ẩn danh sách máy phát</string>
     <string name="change_player">Đổi máy phát</string>
@@ -161,6 +166,7 @@
     <string name="notification_description">Hiển thị khi truyền âm thanh micrô, kèm nút Dừng</string>
     <string name="notification_connecting">Đang kết nối máy phát…</string>
     <string name="notification_streaming">Đang truyền âm thanh micrô • Có thể tắt màn hình</string>
+    <string name="notification_muted">Micrô đang tắt tiếng • Vẫn kết nối với máy phát</string>
     <string name="notification_title">KaraokeLink • Micrô đang hoạt động</string>
     <string name="stop_mic">Dừng micrô</string>
     <string name="language">Ngôn ngữ / Language</string>
@@ -208,7 +214,7 @@
     <string name="manual_player_title">Máy phát (điện thoại nối loa)</string>
     <string name="manual_player">1. Nhấn Mở máy phát nhạc.\n2. Tìm bài hát hoặc dán liên kết HTTPS, rồi nhấn phát trên video.\n3. Giữ máy phát mở. Nhấn trạng thái máy phát để xem địa chỉ IP hoặc mã QR Wi-Fi.\n4. Dùng Cài đặt âm thanh để cân bằng nhạc và micrô.</string>
     <string name="manual_mic_title">Micrô (điện thoại của từng người hát)</string>
-    <string name="manual_mic">1. Nhấn Dùng điện thoại này làm micrô và cho phép quyền micrô và thông báo.\n2. Chọn máy phát trong danh sách, hoặc chọn Kết nối bằng IP và nhập IP hiển thị trên máy phát.\n3. Chờ Micrô sẵn sàng rồi hát. Có thể tắt màn hình và dừng từ thông báo.\n4. Tối đa %1$d micrô có thể kết nối cùng lúc với một máy phát.</string>
+    <string name="manual_mic">1. Nhấn Dùng điện thoại này làm micrô và cho phép quyền micrô và thông báo.\n2. Chọn máy phát trong danh sách, hoặc chọn Kết nối bằng IP và nhập IP hiển thị trên máy phát.\n3. Chờ Micrô sẵn sàng rồi hát. Có thể tắt màn hình. Tắt tiếng micrô sẽ tạm im lặng mà vẫn giữ kết nối; nhấn Bật tiếng micrô để hát tiếp. Nhấn Ngắt kết nối hoặc Dừng micrô trong thông báo để kết thúc.\n4. Tối đa %1$d micrô có thể kết nối cùng lúc với một máy phát.</string>
     <string name="manual_tips_title">Mẹo khi dùng nhiều micrô</string>
     <string name="manual_tips">Mỗi micrô làm tăng tải cho Wi-Fi. Khi dùng nhiều micrô, hãy ở gần bộ định tuyến, ưu tiên Wi-Fi 5 GHz và tránh mạng khách đông người. Nếu tiếng bị rè hoặc ngắt, hãy tắt Chế độ độ trễ thấp trong cài đặt âm thanh của máy phát.</string>
     <string name="manual_more_title">Máy chủ PC và micrô web</string>

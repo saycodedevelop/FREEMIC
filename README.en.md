@@ -43,7 +43,7 @@ Android app screens rendered with sample data and the Thai interface.
 1. Install and open KaraokeLink on the PC. Host starts by itself. When Windows Firewall asks, allow it on Private networks.
 2. Android phones with the app: tap **Use this phone as a mic** and choose **KaraokeLink PC**.
 3. Phones without the app (iPhone or Android): scan the QR code on the PC screen to open the web microphone.
-4. Play music on the PC: paste an HTTPS link in **Open music**, or play it from any other app on the PC.
+4. Play music on the PC from any app or browser (YouTube, Spotify and so on). Windows mixes it with the microphones.
 
 **3. Web microphone on iPhone or Android (needs the PC app)**
 
@@ -91,10 +91,11 @@ The web microphone is a page at [saycodedevelop.github.io/FREEMIC](https://sayco
 
 - **Requirements:** Windows x64. The installer (`…-windows-x64-setup.exe`) takes care of Microsoft Edge WebView2; the portable `…-windows-x64.exe` needs WebView2 already installed.
 - **Firewall:** allow KaraokeLink on **Private** networks when Windows asks, and make sure your Wi-Fi is set as a Private network. It uses UDP 40100 (control), 40101 (discovery), 40102 (Android audio), TCP 40103 (web microphone pairing) and UDP 5353 (mDNS). Web microphone audio uses WebRTC on dynamic UDP ports.
-- **Host** starts automatically when the app opens. **Stop Host** frees the speaker and the network; **Start Host** turns it back on.
+- **Host** starts automatically when the app opens. Turn the **Run Host** switch Off to free the speaker and the network; it stays off until you turn it On again.
 - **Microphone speaker:** choose the speaker for the microphones (it is remembered). **Refresh devices** after plugging in a USB speaker. The speaker must support 48 kHz audio. You can switch while Host is running; there may be a short gap.
 - **Combined microphone volume** (0–200%) sets the level of all microphones together. Each singer adjusts their own volume and effects on their phone.
-- **Music:** **Open music** opens an HTTPS music page in a separate window; you can also play music from another browser or app. Windows mixes music and microphones. Closing only the music window keeps the microphones running.
+- **Microphone sound switch:** turn it Off to silence every microphone on the PC at once without disconnecting anyone (a **Muted on PC** badge shows). Microphones are always audible again after the app restarts.
+- **Music:** play music from any app or browser on the PC. Windows mixes music and microphones.
 - **System tray:** with **Close / minimize to system tray** on (the default), closing or minimizing hides the window and Host keeps running. Click the tray icon or choose **Show KaraokeLink** to bring it back, and **Quit** to exit.
 - **One copy at a time:** opening KaraokeLink again brings the running window to the front (also when it is hidden in the tray) instead of starting a second copy.
 - The PC does not create a Wi-Fi hotspot; use your router or Windows Mobile Hotspot. The PC does not need microphone permission because it only receives audio.
@@ -115,7 +116,7 @@ Why 8: each microphone sends 200 packets per second of 504 bytes (5 ms of 48 kHz
 <details>
 <summary><b>Screen off and background (Android)</b></summary>
 
-- **Microphone phone:** once connected, keep singing with the screen off or another app open. A notification shows the microphone is on. Stop it with **Stop mic** in the notification or **Stop microphone** in the app.
+- **Microphone phone:** once connected, keep singing with the screen off or another app open. A notification shows the microphone is on. Tap **Mute mic** in the app to pause your voice while staying connected (tap again to sing). To finish, tap **Disconnect** in the app or **Stop mic** in the notification.
 - **Player phone:** a background service keeps the microphones, network and app hotspot running with the screen off or another app open. Stop it with **Stop player** in the notification or by confirming the return to Home. Some music websites pause themselves in the background; use **Lock touch** to keep the page in front instead.
 - Neither the microphone nor the player starts again by itself after a reboot or after Android closes the app.
 

@@ -54,7 +54,15 @@ globalThis.WebMicMessages = {
     "changelogMissing": "Version history is not available in this build.",
     "relay": "Could not reach the PC directly or through the pairing relay. Check that the phone has internet, is on the same Wi-Fi as the PC, and that Host is running.",
     "relayTimeout": "The PC did not answer through the pairing relay. Make sure Host is running and the PC is connected to the internet, then scan its QR again.",
-    "troubleRelay": "iPhone/Safari: pairing needs internet on both the phone and the PC for a few seconds. If it fails, check the internet connection and that both devices share the same Wi-Fi."
+    "troubleRelay": "iPhone/Safari: pairing needs internet on both the phone and the PC for a few seconds. If it fails, check the internet connection and that both devices share the same Wi-Fi.",
+    "diagnostics": "Diagnostics",
+    "diagPath": "Capture path",
+    "diagInput": "Captured audio",
+    "diagTrack": "Microphone settings",
+    "diagContext": "AudioContext latency",
+    "diagAge": "Capture to send",
+    "diagRtt": "Round trip to PC",
+    "diagQueue": "Send queue"
   },
   "th": {
     "title": "ไมโครโฟนไร้สายของคุณ",
@@ -111,7 +119,15 @@ globalThis.WebMicMessages = {
     "changelogMissing": "ไม่มีประวัติเวอร์ชันในรุ่นนี้",
     "relay": "เชื่อม PC ไม่ได้ทั้งแบบตรงและผ่านรีเลย์จับคู่ ตรวจว่ามือถือมีอินเทอร์เน็ต ใช้ Wi-Fi เดียวกับ PC และเปิด Host อยู่",
     "relayTimeout": "PC ไม่ตอบผ่านรีเลย์จับคู่ ตรวจว่าเปิด Host อยู่และ PC ต่ออินเทอร์เน็ต แล้วสแกน QR ใหม่",
-    "troubleRelay": "iPhone/Safari: การจับคู่ต้องใช้อินเทอร์เน็ตทั้งมือถือและ PC ไม่กี่วินาที หากไม่สำเร็จให้ตรวจอินเทอร์เน็ตและให้ทั้งสองเครื่องอยู่ใน Wi-Fi เดียวกัน"
+    "troubleRelay": "iPhone/Safari: การจับคู่ต้องใช้อินเทอร์เน็ตทั้งมือถือและ PC ไม่กี่วินาที หากไม่สำเร็จให้ตรวจอินเทอร์เน็ตและให้ทั้งสองเครื่องอยู่ใน Wi-Fi เดียวกัน",
+    "diagnostics": "ข้อมูลวินิจฉัย",
+    "diagPath": "เส้นทางรับเสียง",
+    "diagInput": "เสียงที่รับเข้า",
+    "diagTrack": "ค่าไมโครโฟน",
+    "diagContext": "ความหน่วง AudioContext",
+    "diagAge": "จากรับเสียงถึงส่ง",
+    "diagRtt": "ไป-กลับถึง PC",
+    "diagQueue": "คิวรอส่ง"
   },
   "zh-CN": {
     "title": "你的无线麦克风",
@@ -168,7 +184,15 @@ globalThis.WebMicMessages = {
     "changelogMissing": "此版本未包含版本历史。",
     "relay": "无法直接或通过配对中继连接电脑。请确认手机已联网、与电脑使用同一 Wi-Fi，并且主机正在运行。",
     "relayTimeout": "电脑未通过配对中继响应。请确认主机正在运行且电脑已联网，然后重新扫码。",
-    "troubleRelay": "iPhone/Safari：配对的几秒钟内手机和电脑都需要联网。如果失败，请检查网络连接，并确保两台设备在同一 Wi-Fi 中。"
+    "troubleRelay": "iPhone/Safari：配对的几秒钟内手机和电脑都需要联网。如果失败，请检查网络连接，并确保两台设备在同一 Wi-Fi 中。",
+    "diagnostics": "诊断信息",
+    "diagPath": "采集路径",
+    "diagInput": "采集音频",
+    "diagTrack": "麦克风设置",
+    "diagContext": "AudioContext 延迟",
+    "diagAge": "采集到发送",
+    "diagRtt": "到电脑往返",
+    "diagQueue": "发送队列"
   },
   "vi": {
     "title": "Micro không dây của bạn",
@@ -225,7 +249,15 @@ globalThis.WebMicMessages = {
     "changelogMissing": "Bản dựng này không có lịch sử phiên bản.",
     "relay": "Không kết nối được PC trực tiếp hoặc qua relay ghép đôi. Kiểm tra điện thoại có Internet, dùng cùng Wi-Fi với PC và Host đang chạy.",
     "relayTimeout": "PC không trả lời qua relay ghép đôi. Hãy chắc Host đang chạy và PC có Internet, rồi quét lại QR.",
-    "troubleRelay": "iPhone/Safari: ghép đôi cần Internet trên cả điện thoại và PC trong vài giây. Nếu thất bại, kiểm tra Internet và để hai thiết bị cùng một Wi-Fi."
+    "troubleRelay": "iPhone/Safari: ghép đôi cần Internet trên cả điện thoại và PC trong vài giây. Nếu thất bại, kiểm tra Internet và để hai thiết bị cùng một Wi-Fi.",
+    "diagnostics": "Chẩn đoán",
+    "diagPath": "Đường thu âm",
+    "diagInput": "Âm thanh thu",
+    "diagTrack": "Cài đặt micro",
+    "diagContext": "Độ trễ AudioContext",
+    "diagAge": "Thu đến gửi",
+    "diagRtt": "Khứ hồi tới PC",
+    "diagQueue": "Hàng đợi gửi"
   },
   "id": {
     "title": "Mikrofon nirkabel Anda",
@@ -282,6 +314,14 @@ globalThis.WebMicMessages = {
     "changelogMissing": "Riwayat versi tidak tersedia di build ini.",
     "relay": "Tidak dapat menjangkau PC secara langsung maupun lewat relay pemasangan. Pastikan ponsel terhubung ke internet, memakai Wi-Fi yang sama dengan PC, dan Host berjalan.",
     "relayTimeout": "PC tidak menjawab lewat relay pemasangan. Pastikan Host berjalan dan PC terhubung ke internet, lalu pindai ulang QR.",
-    "troubleRelay": "iPhone/Safari: pemasangan memerlukan internet di ponsel dan PC selama beberapa detik. Jika gagal, periksa internet dan pastikan kedua perangkat memakai Wi-Fi yang sama."
+    "troubleRelay": "iPhone/Safari: pemasangan memerlukan internet di ponsel dan PC selama beberapa detik. Jika gagal, periksa internet dan pastikan kedua perangkat memakai Wi-Fi yang sama.",
+    "diagnostics": "Diagnostik",
+    "diagPath": "Jalur perekaman",
+    "diagInput": "Audio terekam",
+    "diagTrack": "Pengaturan mikrofon",
+    "diagContext": "Latensi AudioContext",
+    "diagAge": "Rekam hingga kirim",
+    "diagRtt": "Pulang-pergi ke PC",
+    "diagQueue": "Antrean kirim"
   }
 };

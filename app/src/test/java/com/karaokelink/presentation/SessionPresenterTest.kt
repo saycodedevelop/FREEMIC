@@ -17,6 +17,14 @@ class SessionPresenterTest {
         assertEquals("ไมค์พร้อมร้อง", connected.title)
         assertTrue(connected.detail.contains("ปิดหน้าจอ"))
     }
+    @Test fun mutedMicrophoneSaysStillConnected() {
+        val state = SessionPresenter.describe(context, SessionState(mode = Mode.MIC, peers = 1, micMuted = true), true)
+        assertEquals(StatusTone.WAITING, state.tone)
+        assertEquals("ปิดเสียงไมค์อยู่", state.title)
+        assertTrue(state.detail.contains("ยังเชื่อมต่อเครื่องเล่น"))
+        val error = SessionPresenter.describe(context, SessionState(mode = Mode.MIC, peers = 1, micMuted = true, engineError = true), true)
+        assertEquals(StatusTone.ERROR, error.tone)
+    }
     @Test fun disconnectedMicrophoneDoesNotLookLive() {
         val state = SessionPresenter.describe(context, SessionState(mode = Mode.MIC, status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่"), false)
         assertEquals(StatusTone.ERROR, state.tone)

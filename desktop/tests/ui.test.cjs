@@ -30,13 +30,14 @@ function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, sta
   const copied = [];
   const events = {};
   const saved = new Map([['karaokelink.language', savedLanguage], ['karaokelink.output', savedOutput], ...Object.entries(extraSaved)]);
-  const element = () => ({ textContent: '', disabled: false, value: '', children: [], events: {}, dataset: {},
-    classList: { toggle() {}, add() {} }, replaceChildren() { this.children = []; }, append(value) { this.children.push(value); },
+  const element = () => ({ textContent: '', disabled: false, value: '', children: [], events: {}, dataset: {}, attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; }, classList: { toggle() {}, add() {} }, replaceChildren() { this.children = []; }, append(value) { this.children.push(value); },
     addEventListener(event, callback) { this.events[event] = callback; } });
   const node = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
   const headline = element(); headline.dataset.i18n = 'headline';
   const state = { running: initialRunning, outputId: '', output: 'Default Speaker', addresses: ['192.168.1.20'], microphones: initialRunning ? ['192.168.1.21', '192.168.1.22'] : [], packets: 100, dropped: 0 };
   let rejectRoute = false;
+  let rejectMute = false;
   const changelogSource = ['# Changelog', '', '## [Unreleased]', '', '### [en] English', '', '- New <b>thing</b> [docs](https://x.test) `code`', '',
     '### [th] ไทย', '', '- ของใหม่', '', '## [0.3.1]', '', '### หัวข้อ', '', '- เก่า', ''].join('\n');
   const context = { Intl, navigator: { language: 'en-US', clipboard: { writeText: async (text) => { copied.push(text); } } },
@@ -45,7 +46,8 @@ function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, sta
     window: { addEventListener: (name, handler) => { events[name] = handler; }, __TAURI__: { core: { invoke: async (command, args) => {
       calls.push({ command, args });
       if (command === 'host_status') return { ...state };
-      if (command === 'desktop_info') return { version: '1.2.3', maxMicrophones: 8 };
+      if (command === 'desktop_info') return { version: '1.2.3', maxMicrophones: 8, micMuted: extraSaved.micMutedOnPc === true };
+      if (command === 'set_mic_muted' && rejectMute) throw 'mixer unavailable';
       if (command === 'changelog') return changelogSource;
       if (command === 'list_outputs') return [{ id: '0:USB', name: 'USB', supported: true }, { id: '0:HDMI', name: 'HDMI', supported: false }];
       if (command === 'select_output') {
@@ -66,7 +68,7 @@ function boot(savedLanguage = 'th', savedOutput = '', initialRunning = true, sta
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../ui', source), 'utf8'), context, { filename: source });
   }
   return { node, calls, saved, state, headline, context, events, timers, copied,
-    failRoute() { rejectRoute = true; }, clearStartError() { startError = null; } };
+    failRoute() { rejectRoute = true; }, failMute() { rejectMute = true; }, clearStartError() { startError = null; } };
 
 }
 const tick = () => new Promise(setImmediate);
@@ -115,7 +117,8 @@ test('all scripts load in HTML order in a shared browser global and bind the con
   assert.ok(app.context.KaraokeI18n);
   assert.equal(app.node('status').textContent, i18n.messages.th.statusLive);
   assert.ok(app.node('output-device').children.length > 1);
-  assert.equal(typeof app.node('start').events.click, 'function');
+  assert.equal(typeof app.node('host-switch').events.click, 'function');
+  assert.equal(typeof app.node('mic-sound').events.click, 'function');
   assert.equal(typeof app.node('language').events.change, 'function');
   assert.ok(!app.calls.some((call) => call.command === 'start_host'));
 });
@@ -126,21 +129,27 @@ test('a stopped host starts automatically once using its remembered supported sp
   assert.equal(starts.length, 1);
   assert.equal(starts[0].args.outputId, '0:USB');
   assert.equal(app.node('status').textContent, i18n.messages.th.statusLive);
-  await app.node('stop').events.click();
+  assert.equal(app.node('host-switch').attributes['aria-checked'], 'true');
+  assert.equal(app.node('host-switch-state').textContent, i18n.messages.th.switchOn);
+  await app.node('host-switch').events.click();
+  assert.equal(app.calls.at(-2).command, 'stop_host');
   await app.timers.shift()();
   assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 1);
   assert.equal(app.node('status').textContent, i18n.messages.th.statusOff);
-  assert.equal(app.node('start').disabled, false);
+  assert.equal(app.node('host-switch').attributes['aria-checked'], 'false');
+  assert.equal(app.node('host-switch-state').textContent, i18n.messages.th.switchOff);
+  assert.equal(app.node('host-switch').disabled, false);
 });
 
 test('automatic startup errors stay visible without retry loops and manual Start can recover', async () => {
   const app = boot('th', '', false, 'AUDIO_ERROR|device busy'); await tick();
   assert.equal(app.node('message').textContent, i18n.translateError('th', 'AUDIO_ERROR|device busy'));
-  assert.equal(app.node('start').disabled, false);
+  assert.equal(app.node('host-switch').disabled, false);
+  assert.equal(app.node('host-switch').attributes['aria-checked'], 'false');
   await app.timers.shift()();
   assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 1);
   app.clearStartError();
-  await app.node('start').events.click();
+  await app.node('host-switch').events.click();
   assert.equal(app.node('status').textContent, i18n.messages.th.statusLive);
   assert.equal(app.calls.filter((call) => call.command === 'start_host').length, 2);
 });
@@ -282,4 +291,50 @@ test('help dialog renders version, opens allowlisted links by key and shows chan
   app.events.keydown({ key: 'Escape' });
   assert.equal(app.node('help').hidden, true);
   assert.equal(app.node('microphones').children.length, 8);
+});
+
+test('microphone sound switch mutes every mic on the PC without disconnecting, is not saved and survives Host restarts', async () => {
+  const app = boot('en'); await tick();
+  assert.equal(app.node('mic-sound').attributes['aria-checked'], 'true');
+  assert.equal(app.node('muted-badge').hidden, true);
+  assert.ok(!app.calls.some((call) => call.command === 'set_mic_muted'));
+  const before = app.calls.length;
+  await app.node('mic-sound').events.click();
+  assert.equal(JSON.stringify(app.calls.slice(before).map((call) => [call.command, call.args])), JSON.stringify([['set_mic_muted', { muted: true }]]));
+  assert.equal(app.node('mic-sound').attributes['aria-checked'], 'false');
+  assert.equal(app.node('mic-sound-state').textContent, i18n.messages.en.switchOff);
+  assert.equal(app.node('muted-badge').hidden, false);
+  assert.equal(app.node('message').textContent, i18n.messages.en.micMutedMessage);
+  assert.equal(app.node('count').textContent, '2 / 8');
+  assert.ok(![...app.saved.keys()].some((key) => /mute/i.test(key)));
+  // Host off and on again: the PC keeps the mute, so the dashboard does not resend or reset it.
+  await app.node('host-switch').events.click(); await app.node('host-switch').events.click();
+  assert.deepEqual(app.calls.filter((call) => ['stop_host', 'start_host'].includes(call.command)).map((call) => call.command), ['stop_host', 'start_host']);
+  assert.equal(app.node('mic-sound').attributes['aria-checked'], 'false');
+  assert.equal(app.calls.filter((call) => call.command === 'set_mic_muted').length, 1);
+  await app.node('mic-sound').events.click();
+  assert.equal(app.calls.at(-1).args.muted, false);
+  assert.equal(app.node('muted-badge').hidden, true);
+  app.failMute();
+  await app.node('mic-sound').events.click();
+  assert.equal(app.node('mic-sound').attributes['aria-checked'], 'true');
+  assert.equal(app.node('muted-badge').hidden, true);
+  // A reloaded dashboard shows a mute still applied in this app session.
+  const reloaded = boot('th', '', true, null, { micMutedOnPc: true }); await tick();
+  assert.equal(reloaded.node('mic-sound').attributes['aria-checked'], 'false');
+  assert.equal(reloaded.node('muted-badge').hidden, false);
+});
+
+test('the in-app music window is gone and every language says music plays from any app', () => {
+  assert.ok(!/music-(panel|url|form)|openMusic|musicTitle/.test(html));
+  const app = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+  assert.ok(!app.includes('open_music'));
+  for (const [language, values] of Object.entries(i18n.messages)) {
+    for (const key of ['musicTitle', 'musicHint', 'musicUrl', 'openMusic', 'musicPolicy', 'musicWindow', 'start', 'stop']) assert.ok(!(key in values), `${language}/${key}`);
+    for (const key of ['hostSwitch', 'micSound', 'switchOn', 'switchOff', 'mutedBadge', 'micMutedMessage', 'micUnmutedMessage', 'outputHint']) assert.ok(values[key]?.trim(), `${language}/${key}`);
+    assert.match(values.outputHint, /YouTube|app|แอป|应用|ứng dụng|aplikasi/i, language);
+  }
+  const main = fs.readFileSync(path.join(__dirname, '../src-tauri/src/main.rs'), 'utf8');
+  assert.ok(!/open_music|"music"|on_navigation/.test(main));
+  assert.ok(main.includes('set_mic_muted'));
 });

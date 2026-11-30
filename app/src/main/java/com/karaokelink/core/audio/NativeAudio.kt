@@ -15,6 +15,8 @@ class NativeAudio {
                             echoMix: Float, reverb: Float, low: Float, mid: Float, high: Float)
     external fun setLowLatency(enabled: Boolean)
     external fun setMicNetwork(handle: Long)
+    /** Mic mute: capture keeps running and sends silent packets, so the host session stays live. */
+    external fun setMicMuted(muted: Boolean)
     external fun setHostMix(gain: Float, delayMs: Int)
     fun effects(e: MicEffects) = setEffects(e.gain, e.gate, e.echoMs, e.feedback,
         e.echoMix, e.reverb, e.low, e.mid, e.high)

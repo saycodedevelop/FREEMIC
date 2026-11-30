@@ -70,7 +70,7 @@ open class MicrophoneService : Service() {
                 var previous = ""
                 repository.state.collect { state ->
                     if (state.mode != Mode.MIC || !repository.continuesInBackground) { stopSelf(); return@collect }
-                    val message = if (state.peers > 0) getString(R.string.notification_streaming) else com.karaokelink.presentation.SessionPresenter.describe(this@MicrophoneService, state, true).detail
+                    val message = if (state.peers > 0) getString(if (state.micMuted) R.string.notification_muted else R.string.notification_streaming) else com.karaokelink.presentation.SessionPresenter.describe(this@MicrophoneService, state, true).detail
                     if (message != previous) {
                         previous = message
                         getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(message))

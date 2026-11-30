@@ -115,7 +115,61 @@ class ControlPanelTest {
         assertEquals(Mode.MIC, activity.fake.state.value.mode)
         controller.pause().stop().destroy()
     }
-    @Test fun microphoneHasOneStatusSurfaceAndStopReturnsToDiscovery() {
+    @Test fun muteButtonTogglesWithoutLeavingMicrophoneScreen() {
+        val controller = Robolectric.buildActivity(PlayerRegressionTest.TestActivity::class.java).setup()
+        val activity = controller.get()
+        activity.fake.background = true
+        activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.5f)
+        shadowOf(Looper.getMainLooper()).idle()
+        val selections = activity.fake.selections
+        fun tagged(tag: String) = all(activity.window.decorView).single { it.tag == tag }
+        val meter = all(activity.window.decorView).filterIsInstance<android.widget.ProgressBar>().single { it.contentDescription == "ระดับเสียงไมโครโฟน" }
+        assertTrue(meter.progress > 0)
+        click(activity.window.decorView, "ปิดเสียงไมค์")
+        val muted = activity.fake.state.value
+        assertTrue(muted.micMuted)
+        assertEquals(Mode.MIC, muted.mode)
+        assertEquals(1, muted.peers)
+        assertTrue(activity.fake.background)
+        assertEquals(selections, activity.fake.selections)
+        assertEquals(View.VISIBLE, tagged("microphone-session").visibility)
+        assertEquals(View.GONE, tagged("mic-discovery").visibility)
+        assertEquals("เปิดเสียงไมค์", (tagged("mic-mute") as Button).text)
+        assertTrue(all(activity.window.decorView).filterIsInstance<TextView>().any { it.text == "ปิดเสียงไมค์อยู่" && it.isShown })
+        assertEquals("ระดับเสียงจากไมค์ • ปิดเสียงอยู่", (tagged("mic-level") as TextView).text)
+        assertEquals(0, meter.progress)
+        assertEquals("ระดับเสียงจากไมค์ • ปิดเสียงอยู่", meter.contentDescription)
+        assertEquals(View.VISIBLE, tagged("mic-disconnect").visibility)
+        click(activity.window.decorView, "เปิดเสียงไมค์")
+        assertFalse(activity.fake.state.value.micMuted)
+        assertEquals(1, activity.fake.state.value.peers)
+        assertEquals("ปิดเสียงไมค์", (tagged("mic-mute") as Button).text)
+        assertEquals("ระดับเสียงจากไมค์", (tagged("mic-level") as TextView).text)
+        assertTrue(meter.progress > 0)
+        assertEquals(selections, activity.fake.selections)
+        assertEquals(2, activity.fake.mutes)
+        controller.pause().stop().destroy()
+    }
+    class SharedRepositoryActivity : MainActivity() {
+        companion object { var fake = PlayerRegressionTest.FakeRepository() }
+        override fun createRepository(): SessionRepository = fake
+        override fun automaticWelcome() = false
+    }
+    @Test fun mutedStateSurvivesActivityRecreation() {
+        SharedRepositoryActivity.fake = PlayerRegressionTest.FakeRepository().apply {
+            background = true; state.value = SessionState(mode = Mode.MIC, peers = 1)
+        }
+        val controller = Robolectric.buildActivity(SharedRepositoryActivity::class.java).setup()
+        click(controller.get().window.decorView, "ปิดเสียงไมค์")
+        controller.recreate()
+        shadowOf(Looper.getMainLooper()).idle()
+        val views = all(controller.get().window.decorView)
+        assertEquals("เปิดเสียงไมค์", (views.single { it.tag == "mic-mute" } as Button).text)
+        assertTrue(SharedRepositoryActivity.fake.state.value.micMuted)
+        assertEquals(1, SharedRepositoryActivity.fake.state.value.peers)
+        controller.pause().stop().destroy()
+    }
+    @Test fun microphoneHasOneStatusSurfaceAndDisconnectReturnsToDiscovery() {
         val controller = Robolectric.buildActivity(PlayerRegressionTest.TestActivity::class.java).setup()
         val activity = controller.get()
         activity.fake.background = true
@@ -124,7 +178,9 @@ class ControlPanelTest {
         fun tagged(tag: String) = all(activity.window.decorView).single { it.tag == tag }
         assertEquals(View.GONE, tagged("session-status").visibility)
         assertEquals(View.VISIBLE, tagged("microphone-session").visibility)
-        click(activity.window.decorView, "หยุดส่งเสียงไมค์")
+        click(activity.window.decorView, "ปิดเสียงไมค์")
+        click(activity.window.decorView, "ตัดการเชื่อมต่อ")
+        assertFalse(activity.fake.state.value.micMuted)
         assertFalse(activity.fake.background)
         assertEquals(0, activity.fake.state.value.peers)
         assertEquals(View.VISIBLE, tagged("mic-discovery").visibility)

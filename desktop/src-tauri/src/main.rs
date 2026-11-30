@@ -17,6 +17,7 @@ struct AppState {
     status: Arc<Mutex<host::Status>>,
     gain: Mutex<f32>,
     low_latency: Mutex<bool>,
+    muted: Mutex<bool>,
     tray: desktop_window::TrayState,
 }
 fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
@@ -30,11 +31,15 @@ fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
 fn desktop_info(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
+    state: tauri::State<AppState>,
 ) -> Result<serde_json::Value, String> {
     dashboard(&window)?;
     Ok(serde_json::json!({
         "version": app.package_info().version.to_string(),
         "maxMicrophones": protocol::MAX_MICS,
+        // Not saved between launches: microphones are audible after restarting the app,
+        // but a reloaded dashboard shows the mute that is still applied.
+        "micMuted": *state.muted.lock().unwrap(),
     }))
 }
 #[tauri::command]
@@ -80,10 +85,12 @@ async fn start_host(
     *runtime = None;
     let gain = *state.gain.lock().unwrap();
     let low_latency = *state.low_latency.lock().unwrap();
+    let muted = *state.muted.lock().unwrap();
     *runtime = Some(host::start(
         state.status.clone(),
         gain,
         low_latency,
+        muted,
         output_id.unwrap_or_default(),
     )?);
     Ok(())
@@ -146,28 +153,19 @@ fn set_low_latency(
     }
     Ok(())
 }
+/// Master mute of every microphone on the PC output; nobody is disconnected.
+/// Applied live and kept across Host restarts and output changes for this app session.
 #[tauri::command]
-async fn open_music(
+fn set_mic_muted(
     window: tauri::WebviewWindow,
-    app: tauri::AppHandle,
-    url: String,
+    state: tauri::State<AppState>,
+    muted: bool,
 ) -> Result<(), String> {
     dashboard(&window)?;
-    let url: tauri::Url = url.parse().map_err(|_| "URL_INVALID|")?;
-    if url.scheme() != "https" || url.host_str().is_none() {
-        return Err("URL_INVALID|".into());
+    *state.muted.lock().unwrap() = muted;
+    if let Some(runtime) = state.runtime.lock().unwrap().as_ref() {
+        runtime.mixer.mute(muted);
     }
-    if let Some(previous) = app.get_webview_window("music") {
-        previous.navigate(url).map_err(|e| e.to_string())?;
-        previous.set_focus().map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-    tauri::WebviewWindowBuilder::new(&app, "music", tauri::WebviewUrl::External(url))
-        .title("KaraokeLink · Music")
-        .inner_size(1100.0, 740.0)
-        .on_navigation(|url| url.scheme() == "https")
-        .build()
-        .map_err(|e| e.to_string())?;
     Ok(())
 }
 fn main() {
@@ -195,7 +193,7 @@ fn main() {
             stop_host,
             set_gain,
             set_low_latency,
-            open_music
+            set_mic_muted
         ])
         .on_window_event(|window, event| {
             desktop_window::window_event(window, event);

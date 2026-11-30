@@ -28,6 +28,7 @@ object SessionPresenter {
                 }
             }
             Mode.MIC -> when {
+                state.peers > 0 && state.micMuted -> message(R.string.mic_muted, R.string.mic_muted_detail, StatusTone.WAITING)
                 state.peers > 0 -> message(R.string.mic_ready, if (backgroundMic) R.string.streaming else R.string.connected_player, StatusTone.READY)
                 listOf("ไม่ตอบกลับ", FULL_STATUS, "ไม่ได้", "ไม่สำเร็จ", "เครือข่าย:", "กรุณากรอก").any { state.status.contains(it) } -> {
                     val detail = when {

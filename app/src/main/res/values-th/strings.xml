@@ -7,7 +7,12 @@
     <string name="help">วิธีใช้งาน</string>
     <string name="player_status_hint">สถานะเครื่องเล่น แตะดูวิธีเชื่อมต่อไมค์</string>
     <string name="mic_meter">ระดับเสียงไมโครโฟน</string>
-    <string name="stop_stream">หยุดส่งเสียงไมค์</string>
+    <string name="mute_mic">ปิดเสียงไมค์</string>
+    <string name="unmute_mic">เปิดเสียงไมค์</string>
+    <string name="disconnect_mic">ตัดการเชื่อมต่อ</string>
+    <string name="mic_muted">ปิดเสียงไมค์อยู่</string>
+    <string name="mic_muted_detail">ยังเชื่อมต่อเครื่องเล่นอยู่ • แตะ «เปิดเสียงไมค์» เพื่อร้องต่อ</string>
+    <string name="mic_level_muted">ระดับเสียงจากไมค์ • ปิดเสียงอยู่</string>
     <string name="cancel_connection">ยกเลิกการเชื่อมต่อ</string>
     <string name="hide_players">ซ่อนรายการเครื่องเล่น</string>
     <string name="change_player">เปลี่ยนเครื่องเล่น</string>
@@ -161,6 +166,7 @@
     <string name="notification_description">แสดงขณะส่งเสียงไมค์ไปยังเครื่องเล่น พร้อมปุ่มหยุด</string>
     <string name="notification_connecting">กำลังเชื่อมต่อเครื่องเล่น…</string>
     <string name="notification_streaming">กำลังส่งเสียงไมค์ • ปิดหน้าจอได้</string>
+    <string name="notification_muted">ปิดเสียงไมค์อยู่ • ยังเชื่อมต่อเครื่องเล่น</string>
     <string name="notification_title">KaraokeLink • ไมโครโฟนกำลังทำงาน</string>
     <string name="stop_mic">หยุดไมค์</string>
     <string name="language">ภาษา / Language</string>
@@ -208,7 +214,7 @@
     <string name="manual_player_title">เครื่องเล่น (เครื่องที่ต่อลำโพง)</string>
     <string name="manual_player">1. แตะ «เปิดเครื่องเล่นเพลง»\n2. ค้นหาเพลงหรือวางลิงก์ HTTPS แล้วกดเล่นบนวิดีโอ\n3. เปิดหน้าเครื่องเล่นค้างไว้ แตะสถานะเครื่องเล่นเพื่อดู IP หรือ QR ของ Wi-Fi\n4. ใช้ «ตั้งค่าเสียง» ปรับสมดุลเพลงกับไมค์</string>
     <string name="manual_mic_title">เครื่องไมค์ (มือถือของคนร้องแต่ละคน)</string>
-    <string name="manual_mic">1. แตะ «ใช้เครื่องนี้เป็นไมค์» แล้วอนุญาตไมโครโฟนและการแจ้งเตือน\n2. เลือกเครื่องเล่นจากรายการ หรือเลือก «เชื่อมต่อด้วย IP» แล้วกรอก IP ที่แสดงบนเครื่องเล่น\n3. รอจนขึ้น «ไมค์พร้อมร้อง» แล้วเริ่มร้อง ปิดจอได้ และหยุดได้จากการแจ้งเตือน\n4. เครื่องเล่นหนึ่งเครื่องรับไมค์พร้อมกันได้สูงสุด %1$d เครื่อง</string>
+    <string name="manual_mic">1. แตะ «ใช้เครื่องนี้เป็นไมค์» แล้วอนุญาตไมโครโฟนและการแจ้งเตือน\n2. เลือกเครื่องเล่นจากรายการ หรือเลือก «เชื่อมต่อด้วย IP» แล้วกรอก IP ที่แสดงบนเครื่องเล่น\n3. รอจนขึ้น «ไมค์พร้อมร้อง» แล้วเริ่มร้อง ปิดจอได้ แตะ «ปิดเสียงไมค์» เพื่อพักเสียงโดยยังเชื่อมต่ออยู่ แล้วแตะ «เปิดเสียงไมค์» เพื่อร้องต่อ ถ้าต้องการเลิกใช้ แตะ «ตัดการเชื่อมต่อ» หรือ «หยุดไมค์» ในการแจ้งเตือน\n4. เครื่องเล่นหนึ่งเครื่องรับไมค์พร้อมกันได้สูงสุด %1$d เครื่อง</string>
     <string name="manual_tips_title">เคล็ดลับเมื่อใช้ไมค์หลายเครื่อง</string>
     <string name="manual_tips">ไมค์ทุกเครื่องเพิ่มภาระให้ Wi-Fi ถ้าใช้หลายเครื่อง ให้อยู่ใกล้เราเตอร์ ใช้ Wi-Fi 5 GHz ถ้ามี และหลีกเลี่ยง Wi-Fi สาธารณะที่คนใช้เยอะ ถ้าเสียงแตกหรือขาด ให้ปิด «โหมดหน่วงต่ำ» ในตั้งค่าเสียงของเครื่องเล่น</string>
     <string name="manual_more_title">PC และเว็บไมค์</string>

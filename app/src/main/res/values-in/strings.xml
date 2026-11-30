@@ -7,7 +7,12 @@
     <string name="help">Panduan</string>
     <string name="player_status_hint">Status pemutar. Ketuk untuk panduan koneksi mikrofon</string>
     <string name="mic_meter">Level mikrofon</string>
-    <string name="stop_stream">Hentikan mikrofon</string>
+    <string name="mute_mic">Bisukan mikrofon</string>
+    <string name="unmute_mic">Bunyikan mikrofon</string>
+    <string name="disconnect_mic">Putuskan</string>
+    <string name="mic_muted">Mikrofon dibisukan</string>
+    <string name="mic_muted_detail">Masih terhubung ke pemutar • Ketuk Bunyikan mikrofon untuk bernyanyi</string>
+    <string name="mic_level_muted">Level mikrofon • Dibisukan</string>
     <string name="cancel_connection">Batalkan koneksi</string>
     <string name="hide_players">Sembunyikan pemutar</string>
     <string name="change_player">Ganti pemutar</string>
@@ -161,6 +166,7 @@
     <string name="notification_description">Ditampilkan saat mengirim audio mikrofon, dengan tombol Hentikan</string>
     <string name="notification_connecting">Menghubungkan ke pemutar…</string>
     <string name="notification_streaming">Mengirim audio mikrofon • Layar boleh dimatikan</string>
+    <string name="notification_muted">Mikrofon dibisukan • Masih terhubung ke pemutar</string>
     <string name="notification_title">KaraokeLink • Mikrofon aktif</string>
     <string name="stop_mic">Hentikan mikrofon</string>
     <string name="language">Bahasa / Language</string>
@@ -208,7 +214,7 @@
     <string name="manual_player_title">Pemutar (ponsel yang terhubung ke speaker)</string>
     <string name="manual_player">1. Ketuk Buka pemutar musik.\n2. Cari lagu atau tempel tautan HTTPS, lalu tekan putar pada video.\n3. Biarkan pemutar terbuka. Ketuk status pemutar untuk melihat alamat IP atau kode QR Wi-Fi.\n4. Gunakan Pengaturan suara untuk menyeimbangkan musik dan mikrofon.</string>
     <string name="manual_mic_title">Mikrofon (ponsel setiap penyanyi)</string>
-    <string name="manual_mic">1. Ketuk Gunakan ponsel ini sebagai mikrofon lalu izinkan akses mikrofon dan notifikasi.\n2. Pilih pemutar dari daftar, atau pilih Hubungkan lewat IP dan ketik IP yang tampil di pemutar.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan; hentikan dari notifikasi.\n4. Hingga %1$d mikrofon dapat terhubung ke satu pemutar secara bersamaan.</string>
+    <string name="manual_mic">1. Ketuk Gunakan ponsel ini sebagai mikrofon lalu izinkan akses mikrofon dan notifikasi.\n2. Pilih pemutar dari daftar, atau pilih Hubungkan lewat IP dan ketik IP yang tampil di pemutar.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan. Bisukan mikrofon untuk diam sejenak tanpa memutus koneksi; ketuk Bunyikan mikrofon untuk bernyanyi lagi. Ketuk Putuskan, atau Hentikan mikrofon di notifikasi, untuk mengakhiri.\n4. Hingga %1$d mikrofon dapat terhubung ke satu pemutar secara bersamaan.</string>
     <string name="manual_tips_title">Tips untuk banyak mikrofon</string>
     <string name="manual_tips">Setiap mikrofon menambah beban Wi-Fi. Jika memakai banyak mikrofon, tetap dekat router, utamakan Wi-Fi 5 GHz, dan hindari jaringan tamu yang ramai. Jika suara pecah atau terputus, matikan Mode latensi rendah di pengaturan suara pemutar.</string>
     <string name="manual_more_title">Host PC dan mikrofon web</string>

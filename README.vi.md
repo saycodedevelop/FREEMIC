@@ -43,7 +43,7 @@ Màn hình ứng dụng Android với dữ liệu mẫu và giao diện tiếng 
 1. Cài và mở KaraokeLink trên PC; máy chủ (Host) tự bật. Khi Windows Firewall hỏi, hãy cho phép trên mạng Riêng tư (Private).
 2. Điện thoại Android có ứng dụng: nhấn **Dùng điện thoại này làm micrô** rồi chọn **KaraokeLink PC**.
 3. Điện thoại không cài ứng dụng (iPhone hoặc Android): quét mã QR trên màn hình PC để mở micro web.
-4. Phát nhạc trên PC: dán liên kết HTTPS vào **Mở nhạc**, hoặc phát từ bất kỳ ứng dụng nào khác trên PC.
+4. Phát nhạc trên PC bằng bất kỳ ứng dụng hoặc trình duyệt nào (YouTube, Spotify…). Windows trộn nhạc với micro.
 
 **3. Micro web trên iPhone hoặc Android (cần ứng dụng PC)**
 
@@ -91,10 +91,11 @@ Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.gi
 
 - **Yêu cầu:** Windows x64. Bộ cài (`…-windows-x64-setup.exe`) tự lo Microsoft Edge WebView2; bản chạy trực tiếp `…-windows-x64.exe` cần máy đã có WebView2.
 - **Tường lửa:** khi Windows hỏi, cho phép KaraokeLink trên mạng **Riêng tư (Private)** và đặt Wi-Fi của PC là mạng Riêng tư. Ứng dụng dùng UDP 40100 (điều khiển), 40101 (tìm kiếm), 40102 (âm thanh micro Android), TCP 40103 (ghép đôi micro web) và UDP 5353 (mDNS). Âm thanh micro web dùng WebRTC trên các cổng UDP động.
-- **Host** tự bật khi mở ứng dụng. **Dừng máy chủ** giải phóng loa và mạng; **Bật máy chủ** để chạy lại.
+- **Host** tự bật khi mở ứng dụng. Tắt công tắc **Chạy máy chủ** để giải phóng loa và mạng; máy chủ giữ trạng thái tắt cho đến khi bạn bật lại.
 - **Loa cho micro:** chọn loa phát tiếng micro (được ghi nhớ). Nhấn **Làm mới thiết bị** sau khi cắm loa USB. Loa cần hỗ trợ âm thanh 48 kHz. Có thể đổi khi Host đang chạy; có thể mất tiếng trong chốc lát.
 - **Âm lượng micro tổng** (0–200%) chỉnh mức của tất cả micro cùng lúc. Mỗi người hát tự chỉnh âm lượng và hiệu ứng trên điện thoại của mình.
-- **Nhạc:** **Mở nhạc** mở trang nhạc HTTPS trong cửa sổ riêng; bạn cũng có thể phát nhạc từ trình duyệt hay ứng dụng khác. Windows trộn nhạc và micro. Chỉ đóng cửa sổ nhạc thì micro vẫn chạy.
+- **Công tắc Âm thanh micro:** tắt để tắt tiếng mọi micro trên PC ngay lập tức mà không ngắt kết nối ai (hiện nhãn **Đã tắt tiếng trên PC**). Sau khi mở lại ứng dụng, micro luôn có tiếng.
+- **Nhạc:** phát nhạc bằng bất kỳ ứng dụng hoặc trình duyệt nào trên PC. Windows trộn nhạc và micro.
 - **Khay hệ thống:** khi bật **Đóng / thu nhỏ vào khay hệ thống** (mặc định), đóng hoặc thu nhỏ sẽ ẩn cửa sổ và Host vẫn chạy. Nhấn biểu tượng ở khay hoặc chọn **Hiện KaraokeLink** để mở lại, chọn **Thoát** để tắt hẳn.
 - **Chỉ một bản:** mở KaraokeLink lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở bản thứ hai.
 - PC không tạo điểm phát Wi-Fi; hãy dùng router hoặc Điểm phát sóng di động của Windows. PC chỉ nhận âm thanh nên không cần quyền micro.
@@ -115,7 +116,7 @@ Vì sao là 8: mỗi micro gửi liên tục 200 gói mỗi giây, mỗi gói 50
 <details>
 <summary><b>Tắt màn hình và chạy nền (Android)</b></summary>
 
-- **Điện thoại micro:** sau khi kết nối, có thể tắt màn hình hoặc mở ứng dụng khác và vẫn hát tiếp. Thông báo cho biết micro đang hoạt động. Dừng bằng **Dừng micrô** trong thông báo hoặc trong ứng dụng.
+- **Điện thoại micro:** sau khi kết nối, có thể tắt màn hình hoặc mở ứng dụng khác và vẫn hát tiếp. Thông báo cho biết micro đang hoạt động. Nhấn **Tắt tiếng micrô** trong ứng dụng để tạm tắt giọng mà vẫn giữ kết nối (nhấn lần nữa để hát tiếp). Muốn kết thúc, nhấn **Ngắt kết nối** trong ứng dụng hoặc **Dừng micrô** trong thông báo.
 - **Điện thoại máy phát:** dịch vụ nền giữ micro, mạng và điểm phát của ứng dụng khi tắt màn hình hoặc mở ứng dụng khác. Dừng bằng **Dừng máy phát nhạc** trong thông báo hoặc xác nhận về Trang chủ. Một số trang nhạc tự tạm dừng khi chạy nền; muốn nhạc phát tiếp, hãy dùng **Khóa cảm ứng** thay vì tắt màn hình.
 - Cả micro và máy phát đều không tự chạy lại sau khi khởi động lại máy hoặc khi Android đóng ứng dụng.
 

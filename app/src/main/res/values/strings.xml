@@ -7,7 +7,12 @@
     <string name="help">How to use</string>
     <string name="player_status_hint">Player status. Tap for microphone connection help</string>
     <string name="mic_meter">Microphone level</string>
-    <string name="stop_stream">Stop microphone</string>
+    <string name="mute_mic">Mute mic</string>
+    <string name="unmute_mic">Unmute mic</string>
+    <string name="disconnect_mic">Disconnect</string>
+    <string name="mic_muted">Mic muted</string>
+    <string name="mic_muted_detail">Still connected to the player • Tap Unmute mic to sing</string>
+    <string name="mic_level_muted">Microphone level • Muted</string>
     <string name="cancel_connection">Cancel connection</string>
     <string name="hide_players">Hide players</string>
     <string name="change_player">Change player</string>
@@ -161,6 +166,7 @@
     <string name="notification_description">Shown while sending microphone audio, with a Stop button</string>
     <string name="notification_connecting">Connecting to player…</string>
     <string name="notification_streaming">Sending microphone audio • You can turn the screen off</string>
+    <string name="notification_muted">Mic muted • Still connected to the player</string>
     <string name="notification_title">KaraokeLink • Microphone active</string>
     <string name="stop_mic">Stop mic</string>
     <string name="language">Language</string>
@@ -208,7 +214,7 @@
     <string name="manual_player_title">Player (phone connected to the speaker)</string>
     <string name="manual_player">1. Tap Start music player.\n2. Search for a song or paste an HTTPS link, then press play on the video.\n3. Keep the player open. Tap the player status to see its IP address or Wi-Fi QR code.\n4. Use Sound settings to balance music and microphones.</string>
     <string name="manual_mic_title">Microphone (each singer’s phone)</string>
-    <string name="manual_mic">1. Tap Use this phone as a mic and allow microphone and notification access.\n2. Pick the player from the list, or choose Connect by IP and type the IP shown on the player.\n3. Wait for Microphone ready, then sing. You can turn the screen off and stop from the notification.\n4. Up to %1$d microphones can connect to one player at the same time.</string>
+    <string name="manual_mic">1. Tap Use this phone as a mic and allow microphone and notification access.\n2. Pick the player from the list, or choose Connect by IP and type the IP shown on the player.\n3. Wait for Microphone ready, then sing. You can turn the screen off. Mute mic silences you and keeps the connection; tap Unmute mic to sing again. Disconnect, or Stop mic in the notification, ends the session.\n4. Up to %1$d microphones can connect to one player at the same time.</string>
     <string name="manual_tips_title">Tips for many microphones</string>
     <string name="manual_tips">Every microphone adds traffic to the Wi-Fi. With many microphones, stay close to the router, prefer 5 GHz Wi-Fi and avoid busy guest networks. If voices crackle or drop out, turn off Low latency mode in the player’s sound settings.</string>
     <string name="manual_more_title">PC host and web microphone</string>

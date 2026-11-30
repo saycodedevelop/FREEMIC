@@ -4,6 +4,9 @@
 
 ### [th] ไทย
 
+- เว็บไมค์: บน Chrome Android รับเสียงไมค์ตรงจากไมโครโฟนโดยไม่ผ่านระบบเสียงของเบราว์เซอร์ เสียงถึง PC เร็วขึ้น (Safari/iPhone ใช้วิธีเดิม) และมีหัวข้อ ข้อมูลวินิจฉัย ท้ายหน้า แสดงเส้นทางรับเสียง เวลาไป-กลับถึง PC และความหน่วงในเครื่อง
+- PC: เอาช่องเปิดเพลงในแอปออก เปิดเพลงจากแอปหรือเบราว์เซอร์ใดก็ได้บน PC แทน ส่วนจัดการไมค์ขยายเต็มพื้นที่ การ์ดไมค์ 8 ช่องใหญ่ขึ้นอ่านง่าย มีสวิตช์เปิด/ปิด Host และสวิตช์เสียงไมค์ที่ปิดเสียงไมค์ทุกตัวบน PC ได้โดยไม่ตัดการเชื่อมต่อ (เปิดโปรแกรมใหม่เสียงไมค์จะกลับมาเปิดเสมอ)
+- Android: ปุ่ม ปิดเสียงไมค์ บนหน้าไมค์ พักเสียงโดยยังเชื่อมต่อเครื่องเล่นอยู่ แตะ เปิดเสียงไมค์ เพื่อร้องต่อได้ทันที ส่วน ตัดการเชื่อมต่อ ใช้เลิกใช้ไมค์และเลือกเครื่องเล่นใหม่
 - PC: ไมค์หน่วงต่ำเปิดเป็นค่าเริ่มต้น ลดดีเลย์เสียงไมค์ออกลำโพง PC โดยเฉพาะเว็บไมค์ และกลับมาหน่วงต่ำเร็วขึ้นหลังเครือข่ายกระตุก ถ้าเสียงแตกให้ปิดในการตั้งค่า แต่ละไมค์แสดงบัฟเฟอร์โดยประมาณ
 - PC: แสดง QR เว็บไมค์ครบทั้งรูป
 - PC: ปรับปุ่ม เกี่ยวกับและวิธีใช้ ให้เข้าชุดกับตัวเลือกภาษา
@@ -24,6 +27,9 @@
 
 ### [en] English
 
+- Web mic: on Android Chrome the voice is read straight from the microphone instead of through the browser audio engine, so it reaches the PC sooner (Safari/iPhone keep the previous path); a Diagnostics section at the bottom shows the capture path, round trip to the PC and on-phone delay
+- PC: removed the in-app music box; play music from any app or browser on the PC instead. The microphones panel now fills the space with larger, easier-to-read cards for all 8 slots, plus a Host on/off switch and a Microphone sound switch that mutes every microphone on the PC without disconnecting anyone (microphones are audible again after the app restarts).
+- Android: Mute mic on the microphone screen now silences you while staying connected to the player; tap Unmute mic to sing again instantly. Disconnect ends the session so you can pick another player.
 - PC: Low-latency microphones is on by default, cutting the delay from microphone to PC speaker (especially for web microphones) and recovering faster after network hiccups; turn it off in settings if voices crackle. Each microphone shows its approximate buffer.
 - PC: the web microphone QR code is now shown in full.
 - PC: the About & help button now matches the language picker.
@@ -44,6 +50,9 @@
 
 ### [zh-CN] 简体中文
 
+- 网页麦克风：在 Android Chrome 上直接从麦克风读取声音，不再经过浏览器音频引擎，声音更快到达电脑（Safari/iPhone 保持原方式）；页面底部新增 诊断信息，显示采集路径、到电脑往返时间和手机端延迟
+- 电脑端：移除应用内打开音乐的输入框，改为用电脑上的任意应用或浏览器播放音乐。麦克风面板占满空出的区域，8 个麦克风卡片更大更易读；新增主机开关，以及可在电脑上将所有麦克风静音而不断开连接的麦克风声音开关（重启程序后麦克风声音恢复开启）。
+- Android：麦克风页面的“麦克风静音”现在只静音并保持与播放器的连接，点按“取消静音”即可立即继续演唱；“断开连接”才会结束使用并可选择其他播放器。
 - PC：麦克风低延迟模式默认开启，缩短麦克风到电脑扬声器的延迟（网页麦克风尤其明显），网络抖动后也能更快恢复低延迟；如有爆音可在设置中关闭。每个麦克风会显示大致的缓冲时长。
 - PC：网页麦克风二维码现在完整显示。
 - PC：“关于和帮助”按钮的样式与语言选择保持一致。
@@ -64,6 +73,9 @@
 
 ### [vi] Tiếng Việt
 
+- Micro web: trên Chrome Android, giọng được đọc thẳng từ micro thay vì qua bộ xử lý âm thanh của trình duyệt nên tới PC sớm hơn (Safari/iPhone giữ cách cũ); mục Chẩn đoán ở cuối trang cho biết đường thu âm, thời gian khứ hồi tới PC và độ trễ trên điện thoại
+- PC: bỏ ô mở nhạc trong ứng dụng; hãy phát nhạc bằng bất kỳ ứng dụng hoặc trình duyệt nào trên PC. Khu vực micro chiếm toàn bộ chỗ trống với thẻ lớn, dễ đọc cho cả 8 micro, thêm công tắc bật/tắt máy chủ và công tắc Âm thanh micro để tắt tiếng mọi micro trên PC mà không ngắt kết nối (mở lại ứng dụng thì micro có tiếng trở lại).
+- Android: nút Tắt tiếng micrô trên màn hình micrô nay chỉ tắt tiếng mà vẫn giữ kết nối với máy phát; nhấn Bật tiếng micrô để hát tiếp ngay. Ngắt kết nối mới kết thúc để chọn máy phát khác.
 - PC: Micro độ trễ thấp bật sẵn, giảm độ trễ từ micro tới loa PC (nhất là micro trình duyệt) và phục hồi nhanh hơn sau khi mạng chập chờn; tắt trong cài đặt nếu tiếng bị rè. Mỗi micro hiển thị bộ đệm ước tính.
 - PC: mã QR micro web nay hiển thị đầy đủ.
 - PC: nút Giới thiệu & trợ giúp nay đồng bộ với ô chọn ngôn ngữ.
@@ -84,6 +96,9 @@
 
 ### [id] Bahasa Indonesia
 
+- Mik web: di Chrome Android suara dibaca langsung dari mikrofon, tidak lewat mesin audio peramban, sehingga lebih cepat sampai ke PC (Safari/iPhone tetap memakai cara lama); bagian Diagnostik di bawah halaman menampilkan jalur perekaman, waktu pulang-pergi ke PC dan jeda di ponsel
+- PC: kotak buka musik di dalam aplikasi dihapus; putar musik dari aplikasi atau browser apa pun di PC. Panel mikrofon kini memenuhi ruang dengan kartu yang lebih besar dan mudah dibaca untuk 8 slot, ditambah sakelar Host aktif/mati dan sakelar Suara mikrofon yang membisukan semua mikrofon di PC tanpa memutus koneksi (mikrofon bersuara lagi setelah aplikasi dibuka ulang).
+- Android: Bisukan mikrofon di layar mikrofon kini hanya membisukan suara dan tetap terhubung ke pemutar; ketuk Bunyikan mikrofon untuk langsung bernyanyi lagi. Putuskan mengakhiri sesi agar Anda bisa memilih pemutar lain.
 - PC: Mikrofon latensi rendah aktif secara bawaan, memangkas jeda dari mikrofon ke speaker PC (terutama mikrofon web) dan pulih lebih cepat setelah jaringan tersendat; matikan di pengaturan jika suara pecah. Setiap mikrofon menampilkan perkiraan buffer.
 - PC: kode QR mikrofon web kini tampil utuh.
 - PC: tombol Tentang & bantuan kini serasi dengan pemilih bahasa.

@@ -16,6 +16,9 @@ struct Mixer {
     std::atomic<float> gain{1.f};
     // Requested by the dashboard; applied by the callback, which owns every PlayoutBuffer.
     std::atomic<bool> lowLatency{true};
+    // Master mute from the dashboard: the callback still drains every queue and playout
+    // buffer at the normal rate, so unmuting resumes live audio without a backlog.
+    std::atomic<bool> muted{false};
     std::atomic<uint32_t> callbackFrames{0};
 };
 }
@@ -34,6 +37,9 @@ void kl_desktop_low_latency(void* p, bool enabled) {
 }
 int kl_desktop_buffer_ms(void* p, unsigned slot) {
     return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].bufferMs.load(std::memory_order_relaxed) : 0;
+}
+void kl_desktop_mute(void* p, bool muted) {
+    static_cast<Mixer*>(p)->muted.store(muted, std::memory_order_relaxed);
 }
 unsigned kl_desktop_callback_frames(void* p) {
     return static_cast<Mixer*>(p)->callbackFrames.load(std::memory_order_relaxed);
@@ -60,7 +66,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             if (id && block.session == id) peer.playout.push(block);
         peer.bufferMs.store(id ? peer.playout.targetMs() : 0, std::memory_order_relaxed);
     }
-    const float gain = mixer.gain.load(std::memory_order_relaxed);
+    const float gain = mixer.muted.load(std::memory_order_relaxed) ? 0.f : mixer.gain.load(std::memory_order_relaxed);
     for (size_t frame = 0; frame < frames; ++frame) {
         float sample = 0.f;
         for (auto& peer : mixer.peers) if (peer.current) sample += peer.playout.read();

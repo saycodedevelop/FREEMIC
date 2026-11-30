@@ -121,6 +121,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                     native.setMicNetwork(lan.networkHandle)
                     if (native.startMic(ip.hostAddress!!, id, input)) {
                         session = id; lastReply = now()
+                        // A player change keeps the current mute choice (native restores it on start).
                         mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1) }
                     } else {
                         lan.command("KL1 BYE $id", ip)
@@ -161,6 +162,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
         native.stop(); target = null; session = 0
         if (stopService) {
+            clearMute()
             stopBackgroundMicrophone()
             timer?.cancel(); timer = null
             lan.stop()
@@ -177,7 +179,17 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
         lan.stop(); native.stop(); peers.clear(); target = null; session = 0
+        clearMute()
         lock?.let { if (it.isHeld) it.release() }; lock = null
+    }
+    private fun clearMute() {
+        native.setMicMuted(false)
+        if (state.value.micMuted) mutable.update { it.copy(micMuted = false) }
+    }
+    override fun setMicMuted(muted: Boolean) {
+        if (state.value.mode != Mode.MIC) return
+        native.setMicMuted(muted)
+        mutable.update { it.copy(micMuted = muted, vu = if (muted) 0f else it.vu) }
     }
     override fun effects(value: MicEffects) = native.effects(value)
     override fun lowLatency(enabled: Boolean) = native.setLowLatency(enabled)

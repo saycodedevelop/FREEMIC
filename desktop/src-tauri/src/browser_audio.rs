@@ -135,8 +135,11 @@ pub async fn accept(
                 }
                 Box::pin(async {})
             }));
+            // Weak: the handler is owned by the channel, so a strong reference would leak it.
+            let pong_channel = Arc::downgrade(&channel);
             channel.on_message(Box::new(move |message: DataChannelMessage| {
                 let id = session.load(Ordering::Acquire);
+                let mut pong = None;
                 if id != 0 && message.data.len() <= 504 {
                     *activity.lock().unwrap() = Instant::now();
                     if !message.is_string && message.data.len() == 504 {
@@ -153,6 +156,14 @@ pub async fn accept(
                             match value["type"].as_str() {
                                 Some("ping") => {
                                     let _ = events.try_send(Event::Ping(id));
+                                    // Echo the page's clock so it can show the round-trip
+                                    // time; pages without "t" (older ones) get no reply.
+                                    if let Some(t) = value["t"].as_f64().filter(|t| t.is_finite()) {
+                                        pong = Some(
+                                            serde_json::json!({ "type": "pong", "t": t })
+                                                .to_string(),
+                                        );
+                                    }
                                 }
                                 Some("bye") => {
                                     session.store(0, Ordering::Release);
@@ -163,7 +174,12 @@ pub async fn accept(
                         }
                     }
                 }
-                Box::pin(async {})
+                let channel = pong_channel.clone();
+                Box::pin(async move {
+                    if let (Some(text), Some(channel)) = (pong, channel.upgrade()) {
+                        let _ = channel.send_text(text).await;
+                    }
+                })
             }));
         })
     }));
@@ -258,9 +274,13 @@ mod tests {
             .unwrap();
         let (ready, session_received) = oneshot::channel();
         let ready = Arc::new(Mutex::new(Some(ready)));
+        let (pong_sender, mut pongs) = tokio::sync::mpsc::unbounded_channel();
         channel.on_message(Box::new(move |message| {
             if message.is_string {
                 let value: serde_json::Value = serde_json::from_slice(&message.data).unwrap();
+                if value["type"] == "pong" {
+                    let _ = pong_sender.send(value["t"].as_f64());
+                }
                 if let Some(session) = value["session"].as_u64() {
                     if let Some(ready) = ready.lock().unwrap().take() {
                         let _ = ready.send(session);
@@ -313,6 +333,25 @@ mod tests {
         let mut output = [0f32; 480];
         mixer.render(&mut output, 2);
         assert!(output.iter().any(|sample| *sample > 0.1));
+        // A legacy ping gets no reply; a timed ping is echoed for the page's round-trip time.
+        channel
+            .send_text("{\"type\":\"ping\"}".to_owned())
+            .await
+            .unwrap();
+        let mut echoed = None;
+        for _ in 0..10 {
+            channel
+                .send_text("{\"type\":\"ping\",\"t\":1234.5}".to_owned())
+                .await
+                .unwrap();
+            if let Ok(Some(t)) =
+                tokio::time::timeout(Duration::from_millis(500), pongs.recv()).await
+            {
+                echoed = Some(t);
+                break;
+            }
+        }
+        assert_eq!(echoed, Some(Some(1234.5)));
         server.close(&events).await;
         phone.close().await.unwrap();
         stopped.store(true, Ordering::Release);
