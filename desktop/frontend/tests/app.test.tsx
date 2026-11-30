@@ -313,6 +313,11 @@ describe('About & help', () => {
     expect(dialog).toHaveTextContent(messages.en.aboutPrivacy);
     await user.click(byId('link-releases'));
     expect(host.commands('open_link').map((call) => call.args!.key)).toEqual(['releases']);
+    const support = byId('link-support');
+    expect(support).toHaveTextContent(messages.en.linkSupport);
+    expect(byId('support-hint')).toHaveTextContent(messages.en.supportHint);
+    await user.click(support);
+    expect(host.commands('open_link').map((call) => call.args!.key)).toEqual(['releases', 'support']);
     await user.click(screen.getByRole('tab', { name: messages.en.tabManual }));
     expect(dialog).toHaveTextContent(messages.en.manualRoles);
     expect(dialog).toHaveTextContent(messages.en.manualStep7);

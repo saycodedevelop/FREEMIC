@@ -10,7 +10,7 @@
 其他手机作为 **发送设备**：通过同一 Wi-Fi 发送 **麦克风** 或手机上其他应用播放的 **音乐/乐器**。
 无需账号，也没有我们自己的服务器，音频始终留在你的局域网内。
 
-开发者：**saycode development**
+开发者：**saycode development** · ☕ [支持开发者](https://ko-fi.com/saycodedev)
 
 许可证 [MIT](LICENSE) · [代码签名政策](CODE_SIGNING_POLICY.md) · 如果 Windows 显示 "Windows protected your PC"，请点 **More info → Run anyway**（文件尚未使用证书签名，正在办理中）
 
@@ -250,6 +250,19 @@ Android 应用、电脑程序和网页麦克风支持 13 种语言：泰语、�
 - APK 是使用永久密钥签名的正式版本。旧预览版使用不同密钥，需要先卸载一次；之后的新版本可直接覆盖更新。
 - 请把主设备和所有发送设备更新到同一版本。0.5 发送设备需要 0.5 主设备；向 0.4 主设备发送音乐时会提示更新主设备。
 - 从 0.5.0 起，Android 应用不再提供音乐播放器、YouTube 搜索、全屏和触控锁定。请用 音乐/乐器 发送设备发送音乐，或在电脑上的应用中播放。
+
+</details>
+
+<details>
+<summary><b>支持开发者</b></summary>
+
+KaraokeLink 免费且开源。如果它对你有帮助，可以在这里支持开发。
+
+- ☕ **Ko-fi：** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
+- 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
+- 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
+
+> ⚠️ 请只在所示网络上发送 USDT。通过其他网络发送或发送其他币种将会丢失且无法找回。
 
 </details>
 

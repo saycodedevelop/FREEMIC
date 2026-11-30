@@ -410,6 +410,8 @@ async function closeDialog(page) {
     await page.click('#master-sound'); await page.waitForSelector('#muted-badge', { state: 'detached' });
     await page.click('#help-open'); await page.click('[data-tab=about]'); await page.click('#link-releases');
     assert.deepEqual(await page.evaluate(() => window.qa.links), ['releases']);
+    await page.click('#link-support');
+    assert.deepEqual(await page.evaluate(() => window.qa.links), ['releases', 'support']);
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(shots, 'desktop-about.png') });
     await page.click('[data-tab=changelog]'); await page.waitForSelector('#changelog-list section');

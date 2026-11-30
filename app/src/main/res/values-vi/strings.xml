@@ -126,6 +126,8 @@
     <string name="about_description">Biến điện thoại thành micrô karaoke không dây và máy gửi nhạc. Một máy chính (điện thoại Android hoặc PC Windows) phát ra loa và trộn tối đa %1$d kênh qua Wi-Fi nội bộ.</string>
     <string name="about_privacy">Quyền riêng tư: âm thanh chỉ ở trong Wi-Fi nội bộ của bạn. Không cần tài khoản, không dùng máy chủ. Gửi nhạc chỉ dùng âm thanh, không ghi màn hình. Kiểm tra cập nhật chỉ kết nối tới GitHub.</string>
     <string name="about_developer">Phát triển bởi saycode development</string>
+    <string name="about_support">Ủng hộ nhà phát triển</string>
+    <string name="about_support_hint">KaraokeLink miễn phí và mã nguồn mở. Nếu ứng dụng hữu ích với bạn, bạn có thể ủng hộ việc phát triển trên Ko-fi.</string>
     <string name="about_project">Trang dự án (GitHub)</string>
     <string name="about_downloads">Tải xuống (APK và PC)</string>
     <string name="about_web_mic">Micrô web</string>

@@ -62,6 +62,31 @@ class InfoTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun aboutOffersSupportButtonThatOpensKoFi() {
+        val controller = launch()
+        val activity = controller.get()
+        rule.clickTag("about")
+        rule.onNodeWithTag("about-developer", useUnmergedTree = true).assertTextContains("saycode development", substring = true)
+        rule.onNodeWithTag("about-support-hint", useUnmergedTree = true).assertTextEquals(activity.getString(R.string.about_support_hint))
+        rule.onNodeWithTag("about-support").assertTextContains("สนับสนุนผู้พัฒนา").assertHasClickAction()
+        rule.clickTag("about-support")
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://ko-fi.com/saycodedev", intent.dataString)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun supportLinkWithoutBrowserIsCopiedInsteadOfCrashing() {
+        val controller = launch()
+        val activity = controller.get()
+        activity.browserInstalled = false
+        rule.clickTag("about")
+        rule.clickTag("about-support")
+        assertEquals(AppInfo.SUPPORT_URL, activity.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text)
+        assertEquals(activity.getString(R.string.no_browser, AppInfo.SUPPORT_URL), ShadowToast.getTextOfLatestToast())
+        controller.pause().stop().destroy()
+    }
+
     @Test fun linkWithoutBrowserIsCopiedInsteadOfCrashing() {
         val controller = launch()
         val activity = controller.get()

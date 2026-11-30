@@ -10,7 +10,7 @@ Một điện thoại Android hoặc PC Windows là **Máy chính**: nối với
 Các điện thoại khác là **Máy gửi âm thanh**: mỗi máy gửi **Micrô** hoặc **Nhạc/nhạc cụ** từ ứng dụng trên máy qua cùng một Wi-Fi.
 Không cần tài khoản, không có máy chủ riêng của chúng tôi: âm thanh luôn ở trong mạng nội bộ của bạn.
 
-Phát triển bởi **saycode development**
+Phát triển bởi **saycode development** · ☕ [Ủng hộ nhà phát triển](https://ko-fi.com/saycodedev)
 
 Giấy phép [MIT](LICENSE) · [Chính sách ký mã](CODE_SIGNING_POLICY.md) · Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway** (tệp chưa được ký bằng chứng chỉ, đang được xử lý)
 
@@ -250,6 +250,19 @@ Cả ba nơi đều đọc lịch sử phiên bản từ [CHANGELOG.md](CHANGELO
 - APK là bản release được ký bằng khóa cố định. Các bản xem trước cũ dùng khóa khác, nên cần gỡ một lần; sau đó các bản mới cập nhật đè bình thường.
 - Cập nhật máy chính và mọi máy gửi lên cùng một phiên bản. Máy gửi 0.5 cần máy chính 0.5; gửi nhạc tới máy chính 0.4 sẽ hiện thông báo cập nhật máy chính.
 - Từ 0.5.0, ứng dụng Android không còn trình phát nhạc, tìm kiếm YouTube, toàn màn hình và khóa cảm ứng. Hãy gửi nhạc bằng máy gửi Nhạc/nhạc cụ hoặc phát trong một ứng dụng trên PC.
+
+</details>
+
+<details>
+<summary><b>Ủng hộ nhà phát triển</b></summary>
+
+KaraokeLink miễn phí và mã nguồn mở. Nếu ứng dụng giúp ích cho bạn, bạn có thể ủng hộ việc phát triển tại đây.
+
+- ☕ **Ko-fi:** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
+- 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
+- 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
+
+> ⚠️ Chỉ gửi USDT trên đúng mạng được ghi. Gửi sai mạng hoặc gửi đồng khác sẽ bị mất và không thể lấy lại.
 
 </details>
 

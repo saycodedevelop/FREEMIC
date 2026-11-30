@@ -75,7 +75,7 @@ test('UI renders text only: no HTML injection, no inline style attributes, safe 
   for (const [file, code] of ui) {
     assert.doesNotMatch(code, /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write/, file);
     assert.doesNotMatch(code, /\sstyle=\{/, file + ': style props would need style-src-attr');
-    for (const match of code.matchAll(/<a [^>]*>/g)) assert.match(match[0], /target="_blank" rel="noopener"/, file);
+    for (const match of code.matchAll(/<a [^>]*>/g)) assert.match(match[0], /target="_blank" rel="noopener( noreferrer)?"/, file);
   }
 });
 

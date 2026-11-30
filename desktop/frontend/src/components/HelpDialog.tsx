@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -76,6 +76,12 @@ export function HelpDialog({ d }: { d: Dashboard }) {
                     <p id="about-version" className="text-xs text-muted-foreground">{t('aboutVersion', { version: m.appVersion || '?' })}</p>
                     <p className="text-xs text-muted-foreground" id="about-developer">{t('aboutDeveloper')}</p>
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-slot="support">
+                  <Button id="link-support" variant="outline" size="sm" onClick={() => void d.openLink('support')}>
+                    <Heart className="size-3.5 text-danger" aria-hidden="true" />{t('linkSupport')}
+                  </Button>
+                  <p id="support-hint" className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">{t('supportHint')}</p>
                 </div>
                 <p>{t('aboutDescription')}</p>
                 <p className="rounded-lg border border-l-2 border-l-live bg-secondary/40 px-3 py-2">{t('aboutPrivacy')}</p>

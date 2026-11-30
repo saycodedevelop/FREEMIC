@@ -126,6 +126,8 @@
     <string name="about_description">휴대폰을 무선 노래방 마이크와 음악 송신기로 바꿔 줍니다. 메인 기기 하나(Android 휴대폰 또는 Windows PC)가 스피커로 재생하며 로컬 Wi-Fi로 최대 %1$d개 채널을 믹스합니다.</string>
     <string name="about_privacy">개인정보: 오디오는 로컬 Wi-Fi 안에서만 전송됩니다. 계정과 서버가 필요 없습니다. 음악 캡처는 오디오만 사용하며 화면은 절대 녹화하지 않습니다. 업데이트 확인은 GitHub에만 접속합니다.</string>
     <string name="about_developer">개발: saycode development</string>
+    <string name="about_support">개발자 후원하기</string>
+    <string name="about_support_hint">KaraokeLink는 무료 오픈 소스입니다. 도움이 되셨다면 Ko-fi에서 개발을 후원할 수 있습니다.</string>
     <string name="about_project">프로젝트 페이지(GitHub)</string>
     <string name="about_downloads">다운로드(APK 및 PC)</string>
     <string name="about_web_mic">웹 마이크</string>

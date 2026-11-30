@@ -7,7 +7,7 @@ export type HelpTab = 'about' | 'manual' | 'changelog';
 export const helpTabs: HelpTab[] = ['about', 'manual', 'changelog'];
 export const linkKeys = ['project', 'releases', 'webMic'] as const;
 /** Allowlisted pages of src-tauri/src/about.rs; `latestRelease` is used by the portable update notice. */
-export type LinkKey = (typeof linkKeys)[number] | 'latestRelease';
+export type LinkKey = (typeof linkKeys)[number] | 'latestRelease' | 'support';
 type Notification = { key: MessageKey; params?: Params } | { error: string } | null;
 
 /** How long a local fader/mute change wins over polled status while the PC applies it. */

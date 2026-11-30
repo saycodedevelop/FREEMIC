@@ -126,6 +126,8 @@
     <string name="about_description">把手机变成无线卡拉 OK 麦克风和音乐发送设备。一台主设备（Android 手机或 Windows 电脑）通过音箱播放，并通过本地 Wi-Fi 混合最多 %1$d 个声道。</string>
     <string name="about_privacy">隐私：声音只在你的本地 Wi-Fi 中传输。无需账号，也不使用服务器。音乐采集只使用声音，不录制屏幕。 检查更新只会连接 GitHub。</string>
     <string name="about_developer">开发者：saycode development</string>
+    <string name="about_support">支持开发者</string>
+    <string name="about_support_hint">KaraokeLink 免费且开源。如果它对你有帮助，可以在 Ko-fi 上支持开发。</string>
     <string name="about_project">项目主页（GitHub）</string>
     <string name="about_downloads">下载（APK 和 PC）</string>
     <string name="about_web_mic">网页麦克风</string>

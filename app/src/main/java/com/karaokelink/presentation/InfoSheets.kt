@@ -138,7 +138,11 @@ internal fun AboutSheet(actions: AppActions, update: com.karaokelink.update.Upda
             }
         }
         Text(stringResource(R.string.about_developer), style = MaterialTheme.typography.bodyMedium, color = Kl.muted,
-            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp).testTag("about-developer"))
+            modifier = Modifier.padding(top = 12.dp).testTag("about-developer"))
+        Text(stringResource(R.string.about_support_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+            modifier = Modifier.padding(top = 4.dp).testTag("about-support-hint"))
+        KlButton(stringResource(R.string.about_support), { actions.openLink(AppInfo.SUPPORT_URL) },
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).testTag("about-support"), ButtonVariant.OUTLINE, icon = R.drawable.ic_heart)
         Paragraph(stringResource(R.string.about_description, HostSessions.MAX_MICROPHONES))
         Paragraph(stringResource(R.string.about_privacy), muted = true)
         UpdateSection(update, actions)

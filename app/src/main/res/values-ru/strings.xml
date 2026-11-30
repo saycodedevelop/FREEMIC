@@ -126,6 +126,8 @@
     <string name="about_description">Превращает телефоны в беспроводные микрофоны для караоке и передатчики музыки. Одно основное устройство (телефон Android или ПК с Windows) выводит звук на колонку и смешивает до %1$d каналов по вашей локальной сети Wi-Fi.</string>
     <string name="about_privacy">Конфиденциальность: звук остаётся в вашей локальной сети Wi-Fi. Не нужны ни аккаунт, ни сервер. Захват музыки использует только звук, никогда не экран. Проверка обновлений обращается только к GitHub.</string>
     <string name="about_developer">Разработка: saycode development</string>
+    <string name="about_support">Поддержать разработчика</string>
+    <string name="about_support_hint">KaraokeLink бесплатен и с открытым исходным кодом. Если он вам полезен, вы можете поддержать разработку на Ko-fi.</string>
     <string name="about_project">Страница проекта (GitHub)</string>
     <string name="about_downloads">Загрузки (APK и ПК)</string>
     <string name="about_web_mic">Веб-микрофон</string>

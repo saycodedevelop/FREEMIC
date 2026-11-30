@@ -293,7 +293,7 @@ try {
       for (const label of labels) {
         const copy = start.cloneNode(true); copy.removeAttribute('id'); copy.style.width = half + 'px'; copy.querySelector('span').textContent = label;
         copy.querySelector('svg').classList.remove('size-5'); // live buttons use the default 16 px icon
-        copy.className += ' min-w-0 h-auto min-h-14 whitespace-normal py-2 px-3 text-sm has-[>svg]:px-3'; copy.querySelector('span').className = 'min-w-0 break-words text-center leading-tight'; // same classes as the live buttons in App.tsx
+        copy.className = copy.className.split(/\s+/).filter(c => !['px-6', 'has-[>svg]:px-5', 'text-base', 'whitespace-nowrap', 'h-14', 'w-full'].includes(c)).join(' ') + ' min-w-0 h-auto min-h-14 whitespace-normal py-2 px-3 text-sm has-[>svg]:px-3'; // like tailwind-merge in Button copy.querySelector('span').className = 'min-w-0 break-words text-center leading-tight'; // same classes as the live buttons in App.tsx
         start.parentNode.appendChild(copy);
         const span = copy.querySelector('span'), lines = Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight));
         if (span.scrollWidth > span.clientWidth + 1 || lines > 2) clipped.push(label + ' (' + span.scrollWidth + '>' + span.clientWidth + ', ' + lines + ' lines)');
@@ -316,6 +316,12 @@ try {
       await mic.waitForSelector('#' + sheet + '[data-state=open]');
       if (sheet === 'changelog') await mic.waitForSelector('#changelog-body .release');
       if (sheet === 'about') assert.match(await text(mic, '#about-version'), /^(dev|v?[\w.+-]+)( \([0-9a-f]{7}\))?$/);
+      if (sheet === 'about') {
+        const support = await mic.$eval('#about-support', a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent, clipped: a.scrollWidth > a.clientWidth + 1 }));
+        assert.deepEqual(support, { href: 'https://ko-fi.com/saycodedev', target: '_blank', rel: 'noopener noreferrer', text: messages[language].support, clipped: false }, language + ': support link');
+        assert.equal(await text(mic, '#about-support-hint'), messages[language].supportHint);
+        assert.ok((await text(mic, '#about')).includes(messages[language].developer), language + ': developer credit');
+      }
       await mic.waitForTimeout(550); // open animation
       assert.ok(await mic.evaluate(fits), language + ': ' + sheet + ' overflows');
       assert.ok(await mic.$eval('#' + sheet, node => node.scrollWidth <= node.clientWidth), language + ': ' + sheet + ' scrolls sideways');
@@ -408,7 +414,7 @@ try {
   await noViolations(mic);
   assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
   await mic.close(); await host.close();
-  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; name editor, sheets and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; name editor, sheets (About with the Ko-fi support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

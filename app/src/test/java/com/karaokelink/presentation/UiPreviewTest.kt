@@ -97,6 +97,14 @@ class UiPreviewTest {
         rule.waitForIdle()
         save("$lang-mixer-landscape")
         controller.pause().stop().destroy()
+
+        RuntimeEnvironment.setQualifiers("$lang-w393dp-h852dp-xhdpi")
+        controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        rule.waitForIdle()
+        rule.clickTag("about")
+        rule.onNodeWithTag("about-support").assertIsDisplayed()
+        save("$lang-about")
+        controller.pause().stop().destroy()
     }
 
     @Test fun renderThai() = renderAll("th")

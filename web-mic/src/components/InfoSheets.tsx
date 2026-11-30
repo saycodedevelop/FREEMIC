@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { BookOpenIcon, ExternalLinkIcon, HistoryIcon, InfoIcon } from 'lucide-react';
+import { BookOpenIcon, ExternalLinkIcon, HeartIcon, HistoryIcon, InfoIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -11,6 +11,7 @@ export type Build = { version: string; commit: string };
 type Release = { version: string; unreleased: boolean; title: string; sections: { heading: string; language: string | null; items: string[] }[] };
 
 const REPOSITORY = 'https://github.com/saycodedevelop/FREEMIC';
+const SUPPORT = 'https://ko-fi.com/saycodedev';
 
 function InfoSheet({ id, label, title, icon, onOpen, children, description }: { id: string; label: string; title: string; icon: ReactNode; onOpen?: () => void; children: ReactNode; description?: ReactNode }) {
   const { t } = useI18n();
@@ -40,6 +41,15 @@ export function AboutSheet({ build }: { build: Build }) {
     <InfoSheet id="about" label={t('about')} title={t('aboutTitle')} icon={<InfoIcon />}
       description={<><span>{t('version')}</span> <strong id="about-version" className="text-foreground font-medium">{version}</strong></>}>
       <p className="text-foreground font-medium">{t('developer')}</p>
+      <div className="grid gap-1.5">
+        <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal py-2 text-center sm:w-fit">
+          <a id="about-support" href={SUPPORT} target="_blank" rel="noopener noreferrer" aria-describedby="about-support-hint">
+            <HeartIcon className="text-rose-500" aria-hidden="true" />
+            <span className="min-w-0 break-words">{t('support')}</span>
+          </a>
+        </Button>
+        <p id="about-support-hint" className="text-xs">{t('supportHint')}</p>
+      </div>
       <p>{t('aboutText')}</p>
       <p>{t('aboutPrivacy')}</p>
       <Separator />

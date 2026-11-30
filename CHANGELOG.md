@@ -4,6 +4,28 @@
 
 ### [th] ไทย
 
+- เพิ่มปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับของแอป Android โปรแกรม PC และเว็บไมค์ เปิดหน้า Ko-fi ของผู้พัฒนา (README มีช่องทาง USDT ด้วย) KaraokeLink ยังใช้ฟรีเหมือนเดิม
+
+### [en] English
+
+- Support the developer button in About in the Android app, PC app and web microphone; it opens the developer's Ko-fi page (the README also lists USDT). KaraokeLink stays free.
+
+### [zh-CN] 简体中文
+
+- Android 应用、电脑程序和网页麦克风的“关于”中新增“支持开发者”按钮，打开开发者的 Ko-fi 页面（README 中也列出了 USDT）。KaraokeLink 仍然免费。
+
+### [vi] Tiếng Việt
+
+- Thêm nút Ủng hộ nhà phát triển trong Giới thiệu của ứng dụng Android, ứng dụng PC và micro web; nút mở trang Ko-fi của nhà phát triển (README cũng có USDT). KaraokeLink vẫn miễn phí.
+
+### [id] Bahasa Indonesia
+
+- Tombol Dukung pengembang di Tentang pada aplikasi Android, aplikasi PC, dan mikrofon web; membuka halaman Ko-fi pengembang (README juga mencantumkan USDT). KaraokeLink tetap gratis.
+
+## [0.6.1]
+
+### [th] ไทย
+
 - ประวัติเวอร์ชันในแอปและบันทึกรุ่นแยกตามเวอร์ชันแล้ว (0.6.0, 0.5.x, 0.4.x) บันทึกรุ่นแต่ละครั้งแสดงเฉพาะสิ่งที่ใหม่ในรุ่นนั้น
 
 ### [en] English

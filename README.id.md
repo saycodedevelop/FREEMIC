@@ -10,7 +10,7 @@ Satu ponsel Android atau PC Windows menjadi **Perangkat utama**: terhubung ke sp
 Ponsel lain menjadi **Pengirim suara**: masing-masing mengirim **Mikrofon** atau **Musik/instrumen** dari aplikasi di ponsel lewat Wi-Fi yang sama.
 Tanpa akun dan tanpa server milik kami: audio tetap di jaringan lokal Anda.
 
-Dikembangkan oleh **saycode development**
+Dikembangkan oleh **saycode development** · ☕ [Dukung pengembang](https://ko-fi.com/saycodedev)
 
 Lisensi [MIT](LICENSE) · [Kebijakan penandatanganan kode](CODE_SIGNING_POLICY.md) · Jika Windows menampilkan "Windows protected your PC", pilih **More info → Run anyway** (file belum ditandatangani dengan sertifikat; sedang diproses)
 
@@ -250,6 +250,19 @@ Ketiganya membaca riwayat versi dari [CHANGELOG.md](CHANGELOG.md) dan menampilka
 - APK adalah build rilis yang ditandatangani dengan kunci permanen. Versi pratinjau lama memakai kunci berbeda, jadi copot sekali; setelah itu rilis baru bisa diperbarui langsung.
 - Perbarui perangkat utama dan semua pengirim ke versi yang sama. Pengirim 0.5 memerlukan perangkat utama 0.5; mengirim musik ke perangkat utama 0.4 menampilkan pesan untuk memperbarui perangkat utama.
 - Sejak 0.5.0 aplikasi Android tidak lagi punya pemutar musik, pencarian YouTube, layar penuh, dan kunci sentuh. Kirim musik dari pengirim Musik/instrumen atau putar di aplikasi pada PC.
+
+</details>
+
+<details>
+<summary><b>Dukung pengembang</b></summary>
+
+KaraokeLink gratis dan open source. Jika bermanfaat bagi Anda, Anda bisa mendukung pengembangannya di sini.
+
+- ☕ **Ko-fi:** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
+- 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
+- 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
+
+> ⚠️ Kirim hanya USDT di jaringan yang tertulis. Token yang dikirim lewat jaringan lain atau koin lain akan hilang dan tidak bisa dikembalikan.
 
 </details>
 

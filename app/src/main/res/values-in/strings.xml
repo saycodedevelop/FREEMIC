@@ -126,6 +126,8 @@
     <string name="about_description">Ubah ponsel menjadi mikrofon karaoke nirkabel dan pengirim musik. Satu perangkat utama (ponsel Android atau PC Windows) memutar ke speaker dan mencampur hingga %1$d kanal melalui Wi-Fi lokal.</string>
     <string name="about_privacy">Privasi: audio tetap di Wi-Fi lokal Anda. Tidak perlu akun dan tidak memakai server. Pengiriman musik hanya memakai audio, tidak pernah layar. Pemeriksaan pembaruan hanya menghubungi GitHub.</string>
     <string name="about_developer">Dikembangkan oleh saycode development</string>
+    <string name="about_support">Dukung pengembang</string>
+    <string name="about_support_hint">KaraokeLink gratis dan open source. Jika bermanfaat, Anda dapat mendukung pengembangannya di Ko-fi.</string>
     <string name="about_project">Halaman proyek (GitHub)</string>
     <string name="about_downloads">Unduhan (APK dan PC)</string>
     <string name="about_web_mic">Mikrofon web</string>

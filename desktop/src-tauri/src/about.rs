@@ -1,7 +1,7 @@
 // The root changelog is embedded so the EXE shows the history it was built from.
 pub const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 // Only these fixed pages can be opened in the browser from the dashboard.
-const LINKS: [(&str, &str); 4] = [
+const LINKS: [(&str, &str); 5] = [
     ("project", "https://github.com/saycodedevelop/FREEMIC"),
     (
         "releases",
@@ -13,6 +13,7 @@ const LINKS: [(&str, &str); 4] = [
         "latestRelease",
         "https://github.com/saycodedevelop/FREEMIC/releases/latest",
     ),
+    ("support", "https://ko-fi.com/saycodedev"),
 ];
 pub fn link(key: &str) -> Option<&'static str> {
     LINKS
@@ -55,6 +56,7 @@ mod tests {
             link("latestRelease"),
             Some("https://github.com/saycodedevelop/FREEMIC/releases/latest")
         );
+        assert_eq!(link("support"), Some("https://ko-fi.com/saycodedev"));
         assert_eq!(link("https://example.com"), None);
         assert_eq!(open("evil"), Err("URL_INVALID|".into()));
         assert!(LINKS.iter().all(|(_, url)| url.starts_with("https://")));

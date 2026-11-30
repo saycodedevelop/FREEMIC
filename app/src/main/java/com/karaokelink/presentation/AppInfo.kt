@@ -15,6 +15,7 @@ object AppInfo {
     const val PROJECT_URL = "https://github.com/saycodedevelop/FREEMIC"
     const val RELEASES_URL = "https://github.com/saycodedevelop/FREEMIC/releases"
     const val WEB_MIC_URL = "https://saycodedevelop.github.io/FREEMIC/"
+    const val SUPPORT_URL = "https://ko-fi.com/saycodedev"
 
     fun version(context: Context): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
