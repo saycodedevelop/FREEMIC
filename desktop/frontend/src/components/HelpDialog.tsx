@@ -9,6 +9,7 @@ import type { MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { linkKeys, type useDashboard } from '@/useDashboard';
 import { Logo } from './Logo';
+import { UpdateAbout } from './Update';
 
 type Dashboard = ReturnType<typeof useDashboard>;
 
@@ -92,6 +93,7 @@ export function HelpDialog({ d }: { d: Dashboard }) {
                     </Button>
                   ))}
                 </div>
+                <UpdateAbout d={d} />
                 {m.helpMessage && <p id="help-message" role="status" className="text-xs text-danger">{m.helpMessage}</p>}
               </TabsContent>
               <TabsContent value="manual" data-pane="manual" className="flex flex-col gap-3">

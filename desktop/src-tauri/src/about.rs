@@ -1,13 +1,18 @@
 // The root changelog is embedded so the EXE shows the history it was built from.
 pub const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
 // Only these fixed pages can be opened in the browser from the dashboard.
-const LINKS: [(&str, &str); 3] = [
+const LINKS: [(&str, &str); 4] = [
     ("project", "https://github.com/saycodedevelop/FREEMIC"),
     (
         "releases",
         "https://github.com/saycodedevelop/FREEMIC/releases",
     ),
     ("webMic", "https://saycodedevelop.github.io/FREEMIC/"),
+    // The portable EXE cannot update itself: its update notice opens the newest release.
+    (
+        "latestRelease",
+        "https://github.com/saycodedevelop/FREEMIC/releases/latest",
+    ),
 ];
 pub fn link(key: &str) -> Option<&'static str> {
     LINKS
@@ -45,6 +50,10 @@ mod tests {
         assert_eq!(
             link("webMic"),
             Some("https://saycodedevelop.github.io/FREEMIC/")
+        );
+        assert_eq!(
+            link("latestRelease"),
+            Some("https://github.com/saycodedevelop/FREEMIC/releases/latest")
         );
         assert_eq!(link("https://example.com"), None);
         assert_eq!(open("evil"), Err("URL_INVALID|".into()));

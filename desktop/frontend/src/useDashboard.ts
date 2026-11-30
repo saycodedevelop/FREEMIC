@@ -1,16 +1,35 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channels, invoke, type Channel, type DesktopInfo, type HostStatus, type OutputDevice } from './tauri';
+import { channel, channels, invoke, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
 export const helpTabs: HelpTab[] = ['about', 'manual', 'changelog'];
 export const linkKeys = ['project', 'releases', 'webMic'] as const;
+/** Allowlisted pages of src-tauri/src/about.rs; `latestRelease` is used by the portable update notice. */
+export type LinkKey = (typeof linkKeys)[number] | 'latestRelease';
 type Notification = { key: MessageKey; params?: Params } | { error: string } | null;
 
 /** How long a local fader/mute change wins over polled status while the PC applies it. */
 export const OVERRIDE_MS = 1500;
 const POLL_MS = 700;
+/** First automatic update check after launch, then one per day while the app runs. */
+export const updateTiming = { startupMs: 5000, intervalMs: 24 * 60 * 60 * 1000 };
+
+export type UpdatePhase = 'idle' | 'checking' | 'upToDate' | 'available' | 'downloading' | 'installing' | 'error';
+interface UpdateModel {
+  phase: UpdatePhase;
+  /** Last successful check that found a newer version (kept while downloading or after errors). */
+  info: UpdateInfo | null;
+  downloaded: number;
+  total: number | null;
+  error: string;
+  /** Which step failed: a manual check or the download/installation. */
+  failed: 'check' | 'install' | null;
+  /** "Later" hides the banner for this version until the app restarts. */
+  dismissed: string;
+  dialogOpen: boolean;
+}
 
 interface Model {
   languageChoice: LanguageChoice;
@@ -33,6 +52,7 @@ interface Model {
   changelogText: string | null;
   startupError: string | null;
   overrides: Record<number, { gain?: number; muted?: boolean; until: number }>;
+  update: UpdateModel;
 }
 
 function initialModel(): Model {
@@ -61,6 +81,7 @@ function initialModel(): Model {
     changelogText: null,
     startupError: null,
     overrides: {},
+    update: { phase: 'idle', info: null, downloaded: 0, total: null, error: '', failed: null, dismissed: '', dialogOpen: false },
   };
 }
 
@@ -85,6 +106,8 @@ function createController(update: () => void) {
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let started = false;
   let changelogRequested = false;
+  let updateTimer: ReturnType<typeof setTimeout> | undefined;
+  let updateInterval: ReturnType<typeof setInterval> | undefined;
 
   const language = (): Language => resolveLanguage(m.languageChoice, navigator.language);
   const t = (key: MessageKey, params?: Params) => translate(language(), key, params);
@@ -173,6 +196,35 @@ function createController(update: () => void) {
     if (fallback && m.running) message('outputFallback');
   }
 
+  /** Automatic checks stay silent on failure; a manual check shows its error with Retry. */
+  async function checkUpdate(manual: boolean) {
+    const u = m.update;
+    if (u.phase === 'checking' || u.phase === 'downloading' || u.phase === 'installing') return;
+    const previous = { phase: u.phase, error: u.error, failed: u.failed };
+    u.phase = 'checking'; u.error = ''; u.failed = null; render();
+    try {
+      const info = await invoke<UpdateInfo>('check_update');
+      if (info?.available && info.version) {
+        u.info = info; u.phase = 'available';
+      } else {
+        u.info = null; u.phase = 'upToDate';
+      }
+    } catch (error) {
+      if (manual) { u.phase = 'error'; u.failed = 'check'; u.error = String(error); }
+      else Object.assign(u, previous);
+    }
+    render();
+  }
+
+  function scheduleUpdates() {
+    if (updateTimer || updateInterval) return;
+    updateTimer = setTimeout(() => {
+      updateTimer = undefined;
+      void checkUpdate(false);
+      updateInterval = setInterval(() => void checkUpdate(false), updateTiming.intervalMs);
+    }, updateTiming.startupMs);
+  }
+
   function channelView(channel: Channel): Channel {
     const override = m.overrides[channel.slot];
     if (!override || Date.now() > override.until) return channel;
@@ -197,7 +249,11 @@ function createController(update: () => void) {
       } else if (!pollTimer) {
         pollTimer = setTimeout(poll, POLL_MS);
       }
-      return () => { disposed = true; clearTimeout(pollTimer); pollTimer = undefined; };
+      scheduleUpdates();
+      return () => {
+        disposed = true; clearTimeout(pollTimer); pollTimer = undefined;
+        clearTimeout(updateTimer); clearInterval(updateInterval); updateTimer = undefined; updateInterval = undefined;
+      };
     },
     setLanguage(value: string) {
       m.languageChoice = (languageChoices as readonly string[]).includes(value) ? (value as LanguageChoice) : 'system';
@@ -263,9 +319,53 @@ function createController(update: () => void) {
         render();
       }
     },
-    async openLink(key: (typeof linkKeys)[number]) {
+    async openLink(key: LinkKey) {
       m.helpMessage = ''; render();
       try { await invoke('open_link', { key }); } catch (error) { m.helpMessage = translateError(language(), error); render(); }
+    },
+    checkUpdate: () => checkUpdate(true),
+    /** The banner is shown for a found update (unless dismissed), a running install or its error. */
+    updateBannerVisible() {
+      const u = m.update;
+      if (!u.info) return false;
+      if (u.phase === 'downloading' || u.phase === 'installing' || (u.phase === 'error' && u.failed === 'install')) return true;
+      return u.dismissed !== u.info.version;
+    },
+    /** Download progress 0..100, or null while the size is unknown. */
+    updatePercent(): number | null {
+      const { downloaded, total } = m.update;
+      return total && total > 0 ? Math.min(100, Math.floor((downloaded / total) * 100)) : null;
+    },
+    setUpdateDialogOpen(open: boolean) {
+      m.update.dialogOpen = open;
+      if (open) m.helpOpen = false;
+      render();
+    },
+    dismissUpdate() {
+      const u = m.update;
+      if (u.info && u.phase !== 'downloading' && u.phase !== 'installing') { u.dismissed = u.info.version; u.dialogOpen = false; }
+      render();
+    },
+    /** Installed copy: download, verify, install and restart. Portable EXE: open the release page. */
+    async installUpdate() {
+      const u = m.update;
+      if (!u.info || u.phase === 'downloading' || u.phase === 'installing' || u.phase === 'checking') return;
+      if (u.info.portable) { await actions.openLink('latestRelease'); return; }
+      u.phase = 'downloading'; u.downloaded = 0; u.total = null; u.error = ''; u.failed = null; render();
+      try {
+        const onEvent = channel<UpdateEvent>((event) => {
+          if (event.event === 'progress') {
+            u.downloaded = Number(event.downloaded) || 0;
+            u.total = typeof event.total === 'number' && event.total > 0 ? event.total : null;
+          } else if (event.event === 'installing') u.phase = 'installing';
+          render();
+        });
+        await invoke('install_update', { onEvent });
+        // Windows exits during installation and the installer restarts the app.
+        u.phase = 'installing'; render();
+      } catch (error) {
+        u.phase = 'error'; u.failed = 'install'; u.error = String(error); u.dialogOpen = true; render();
+      }
     },
   };
   return actions;

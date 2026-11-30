@@ -4,6 +4,7 @@
 
 ### [th] ไทย
 
+- PC: อัปเดตในโปรแกรม เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เองหลังเปิดโปรแกรมและทุก 24 ชั่วโมง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับและวิธีใช้) แล้วแสดงปุ่ม อัปเดต ที่ดาวน์โหลดพร้อมแสดงความคืบหน้า ตรวจลายเซ็น ติดตั้ง และเปิดโปรแกรมใหม่ให้ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง EXE ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
 - เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
 - บทบาทใหม่: เครื่องหลัก คือมือถือ Android หรือ PC Windows ที่ต่อลำโพงและผสมเสียงได้สูงสุด 8 ช่อง ส่วน เครื่องส่งเสียง ส่งเสียงหนึ่งช่องเป็น ไมค์ หรือ เพลง/เครื่องดนตรี ไมค์ เพลง และเว็บไมค์ใช้ 8 ช่องร่วมกัน
 - Android: ออกแบบแอปใหม่ทั้งหมด (Jetpack Compose ธีมมืด) หน้าแรกเลือก ใช้เป็นเครื่องหลัก หรือ ใช้เป็นเครื่องส่งเสียง เครื่องหลักเป็นมิกเซอร์ แต่ละช่องมีมาตรวัดเสียง ปรับความดัง 0–200% และปิดเสียงแยกได้ พร้อมความดังรวม โหมดหน่วงต่ำ แท็บ เชื่อมต่อ (IP, Wi-Fi ของเครื่องหลัก และ QR Wi-Fi) และแท็บ ตั้งค่า
@@ -29,6 +30,7 @@
 
 ### [en] English
 
+- PC: in-app updates. The installed version checks for a new release shortly after launch and every 24 hours (or with Check for updates in About & help) and shows an Update button that downloads with progress, verifies the signature, installs and restarts the app. Receiving audio stops for a moment and senders reconnect by themselves. The portable EXE shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
 - Music & instruments is now sent in stereo to main devices on this version (about twice a microphone's Wi-Fi use; a 0.5.0 main device still gets mono), and Silence this phone while sending (on by default) sets the sender's media volume to 0 after checking that the music still reaches the main device. Phones that also mute the captured audio get their volume back and a tip to use earphones; the volume is always restored when sending stops.
 - New roles: the Main device is an Android phone or Windows PC connected to the speaker that mixes up to 8 channels; a Sender sends one channel, either Microphone or Music & instruments. Microphones, music and web microphones share the 8 channels.
 - Android: completely redesigned app (Jetpack Compose, dark theme). The start screen offers Use as main device or Use as sender. The main device is a mixer with a level meter, 0–200% volume and mute per channel, plus master volume, Low latency mode, a Connect tab (IP address, main device Wi-Fi and Wi-Fi QR code) and a Settings tab.
@@ -54,6 +56,7 @@
 
 ### [zh-CN] 简体中文
 
+- 电脑：应用内更新。用安装程序安装的版本会在启动后不久以及每 24 小时检查新版本（也可在 关于和帮助 中点 检查更新），并显示 更新 按钮：下载时显示进度，验证签名后安装并重新启动应用。接收音频会短暂停止，发送设备会自动重新连接。免安装的 EXE 则显示下载页面链接。第一个支持应用内更新的版本需要手动安装一次。
 - 音乐/乐器 现以立体声发送到本版本的主设备（Wi-Fi 用量约为麦克风的 2 倍；0.5.0 主设备仍接收单声道），并新增 发送时让本机静音（默认开启）：确认音乐仍能送到主设备后，把发送设备的媒体音量设为 0。若手机连采集到的声音也一起静音，会恢复音量并建议使用耳机；停止发送时总会恢复原音量。
 - 新角色：主设备 是连接音箱的 Android 手机或 Windows 电脑，最多混合 8 个声道；发送设备 发送一个声道，可以是 麦克风 或 音乐/乐器。麦克风、音乐和网页麦克风共用 8 个声道。
 - Android：全新设计的应用（Jetpack Compose 深色主题）。首页可选择 用作主设备 或 用作发送设备。主设备是混音器，每个声道有电平表、0–200% 音量和静音，并提供总音量、低延迟模式、连接 页（IP、主设备 Wi-Fi 和 Wi-Fi 二维码）以及 设置 页。
@@ -79,6 +82,7 @@
 
 ### [vi] Tiếng Việt
 
+- PC: cập nhật ngay trong ứng dụng. Bản đã cài kiểm tra phiên bản mới ngay sau khi mở và mỗi 24 giờ (hoặc bấm Kiểm tra cập nhật trong Giới thiệu & trợ giúp), rồi hiện nút Cập nhật để tải về có hiển thị tiến độ, kiểm tra chữ ký, cài đặt và mở lại ứng dụng. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay (EXE) hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
 - Nhạc/nhạc cụ giờ được gửi dạng stereo đến máy chính phiên bản này (dùng Wi-Fi khoảng gấp đôi micrô; máy chính 0.5.0 vẫn nhận mono), và có Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 sau khi kiểm tra nhạc vẫn đến máy chính. Máy tắt tiếng cả âm thanh được thu sẽ được trả lại âm lượng kèm gợi ý dùng tai nghe; âm lượng luôn được trả lại khi dừng gửi.
 - Vai trò mới: Máy chính là điện thoại Android hoặc PC Windows nối với loa, trộn tối đa 8 kênh; Máy gửi âm thanh gửi một kênh là Micrô hoặc Nhạc/nhạc cụ. Micrô, nhạc và micro web dùng chung 8 kênh.
 - Android: thiết kế lại toàn bộ ứng dụng (Jetpack Compose, giao diện tối). Màn hình đầu cho chọn Dùng làm máy chính hoặc Dùng làm máy gửi âm thanh. Máy chính là bộ trộn, mỗi kênh có đồng hồ mức, âm lượng 0–200% và tắt tiếng, kèm âm lượng tổng, Chế độ độ trễ thấp, thẻ Kết nối (IP, Wi-Fi máy chính và mã QR Wi-Fi) và thẻ Cài đặt.
@@ -104,6 +108,7 @@
 
 ### [id] Bahasa Indonesia
 
+- PC: pembaruan di dalam aplikasi. Versi yang dipasang dengan installer memeriksa rilis baru sesaat setelah dibuka dan setiap 24 jam (atau lewat Periksa pembaruan di Tentang & bantuan), lalu menampilkan tombol Perbarui yang mengunduh dengan progres, memverifikasi tanda tangan, memasang, dan membuka ulang aplikasi. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel (EXE) menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
 - Musik/instrumen kini dikirim dalam stereo ke perangkat utama versi ini (pemakaian Wi-Fi sekitar dua kali mikrofon; perangkat utama 0.5.0 tetap menerima mono), dan Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media pengirim ke 0 setelah memeriksa musik tetap sampai ke perangkat utama. Ponsel yang ikut membisukan audio yang direkam mendapat volumenya kembali dan saran memakai earphone; volume selalu dikembalikan saat berhenti mengirim.
 - Peran baru: Perangkat utama adalah ponsel Android atau PC Windows yang terhubung ke speaker dan mencampur hingga 8 kanal; Pengirim suara mengirim satu kanal, berupa Mikrofon atau Musik/instrumen. Mikrofon, musik, dan mikrofon web berbagi 8 kanal.
 - Android: aplikasi didesain ulang sepenuhnya (Jetpack Compose, tema gelap). Layar awal menawarkan Gunakan sebagai perangkat utama atau Gunakan sebagai pengirim suara. Perangkat utama adalah mixer dengan meter level, volume 0–200% dan bisukan per kanal, ditambah volume utama, Mode latensi rendah, tab Hubungkan (IP, Wi-Fi perangkat utama, dan kode QR Wi-Fi) serta tab Pengaturan.

@@ -27,9 +27,16 @@ function mockTauri(changelogText) {
     { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 30, gain: 0, muted: false },
     { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false },
   ];
-  window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [] };
+  window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0 };
+  const MB = 1048576;
+  // Every case runs with a newer release announced, so layouts are checked with the update banner.
+  const update = {
+    available: true, currentVersion: '9.8.7', version: '9.9.0', date: '2026-12-01', portable: false,
+    notes: Array.from({ length: 12 }, (_, index) => `- Release note line ${index + 1} with enough words to wrap inside the dialog`).join('\n'),
+  };
   document.addEventListener('securitypolicyviolation', (event) => window.qa.violations.push(event.violatedDirective + ' ' + event.blockedURI));
-  window.__TAURI__ = { core: { invoke: async (command, args) => {
+  class Channel { constructor() { this.onmessage = () => {}; } }
+  window.__TAURI__ = { core: { Channel, invoke: async (command, args) => {
     const qa = window.qa;
     switch (command) {
       case 'desktop_info': return { version: '9.8.7', maxMicrophones: 8, micMuted: false };
@@ -43,6 +50,11 @@ function mockTauri(changelogText) {
       case 'set_channel_gain': qa.channelGain.push([args.slot, args.gain]); peers.find((p) => p.slot === args.slot).gain = args.gain; return null;
       case 'set_channel_muted': qa.channelMuted.push([args.slot, args.muted]); peers.find((p) => p.slot === args.slot).muted = args.muted; return null;
       case 'open_music': throw new Error('open_music was removed');
+      case 'check_update': qa.updateChecks++; return update;
+      case 'install_update':
+        qa.installs++;
+        args.onEvent.onmessage({ event: 'progress', downloaded: 4.5 * MB, total: 12 * MB });
+        return new Promise(() => {});
       case 'host_status': return {
         running: qa.running, outputBufferMs: 10, addresses: ['192.168.1.20', '10.0.0.4'], output: 'USB Audio Device with a long name', outputId: '',
         peers: qa.running ? JSON.parse(JSON.stringify(peers)) : [], packets: 2400, dropped: 3, uptimeMs: 62000,
@@ -59,13 +71,13 @@ function layoutFailures() {
   const failures = [];
   const label = (el) => (el.id || el.dataset.slot || el.className.toString().slice(0, 40)) + ':' + el.textContent.slice(0, 30);
   if (document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth) failures.push('page scroll');
-  for (const el of document.querySelectorAll('[data-slot=card], [data-slot=app-header], [data-slot=app-footer], [data-slot=channel], [data-slot=section-heading], [data-slot=labeled-switch], [data-slot=master], [data-slot=badge]')) {
+  for (const el of document.querySelectorAll('[data-slot=card], [data-slot=app-header], [data-slot=app-footer], [data-slot=channel], [data-slot=section-heading], [data-slot=labeled-switch], [data-slot=master], [data-slot=badge], [data-slot=update-banner]')) {
     if (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) failures.push('overflow ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth + ',' + el.scrollHeight + '/' + el.clientHeight);
     const r = el.getBoundingClientRect();
     if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
   }
   // Texts that must never be cut off in any language.
-  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport] span, [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
+  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport] span, [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel]')) full.push(channel.querySelector('span.truncate'));
   for (const el of full) {
     if (!el) continue;
@@ -88,6 +100,17 @@ function layoutFailures() {
     if (slider.width < 30 || slider.bottom > card.bottom || mute.bottom > card.bottom || mute.right > card.right) failures.push('channel controls ' + el.id + ' ' + [slider.width, slider.bottom, mute.bottom, mute.right, card.bottom, card.right].map(Math.round).join(','));
   }
   if (document.querySelectorAll('[data-slot=channel-buffer]').length !== 8) failures.push('buffer count');
+  const banner = document.getElementById('update-banner');
+  if (!banner) failures.push('no update banner');
+  else {
+    const r = banner.getBoundingClientRect();
+    const footer = document.querySelector('[data-slot=app-footer]').getBoundingClientRect();
+    if (r.top < footer.top - 0.5 || r.bottom > footer.bottom + 0.5 || r.width < 200) failures.push('update banner ' + [r.top, r.bottom, r.width].map(Math.round).join(','));
+    for (const button of banner.querySelectorAll('button')) {
+      const b = button.getBoundingClientRect();
+      if (b.right > r.right + 0.5 || b.width < 8) failures.push('update banner button ' + button.id);
+    }
+  }
   return failures;
 }
 
@@ -123,6 +146,8 @@ function layoutFailures() {
       await page.goto(origin);
       await page.waitForFunction(() => document.querySelectorAll('[data-slot=channel][data-state=connected]').length === 8);
       await page.waitForFunction(() => document.getElementById('host-switch').getAttribute('aria-checked') === 'true' && !document.getElementById('host-switch').disabled);
+      // The first automatic update check runs a few seconds after launch.
+      await page.waitForSelector('#update-banner', { timeout: 15000 });
       assert.equal(await page.textContent('#count'), '8 / 8');
       assert.deepEqual(await page.evaluate(() => window.qa.lowLatency), [true]);
       assert.equal(await page.getAttribute('#master-sound', 'aria-checked'), 'true');
@@ -178,6 +203,26 @@ function layoutFailures() {
         }
         await page.keyboard.press('Escape');
         await page.waitForSelector('[role=dialog]', { state: 'detached' });
+        // Update dialog: notes scroll inside it, the warning and both buttons stay in the window.
+        await page.click('#update-now');
+        await page.waitForSelector('#update-warning');
+        const updateFailures = await page.evaluate(() => {
+          const result = [];
+          const box = document.querySelector('[role=dialog]').getBoundingClientRect();
+          if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
+          for (const id of ['update-versions', 'update-notes', 'update-warning', 'update-close', 'update-install']) {
+            const r = document.getElementById(id).getBoundingClientRect();
+            if (r.x < box.x || r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.height < 8) result.push('outside ' + id);
+          }
+          for (const id of ['update-close', 'update-install']) {
+            const el = document.getElementById(id);
+            if (el.scrollWidth > el.clientWidth + 1) result.push('cut ' + id);
+          }
+          return result;
+        });
+        assert.deepEqual(updateFailures, [], `${size.width}x${size.height}/${language}/update`);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[role=dialog]', { state: 'detached' });
       }
       await page.selectOption('#language', 'th');
       await page.mouse.move(0, 0); await page.waitForTimeout(400);
@@ -220,6 +265,21 @@ function layoutFailures() {
     await page.click('[data-tab=changelog]'); await page.waitForSelector('#changelog-list section');
     await page.screenshot({ path: path.join(shots, 'desktop-changelog.png') });
     await page.click('#help-close');
+    // Update: warning dialog, then download progress in the dialog and the banner.
+    await page.click('#update-now');
+    await page.waitForSelector('#update-warning');
+    assert.equal(await page.evaluate(() => window.qa.installs), 0);
+    await page.click('#update-install');
+    await page.waitForSelector('#update-progress-text');
+    assert.match(await page.textContent('#update-progress-text'), /37%/);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(shots, 'desktop-update.png') });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[role=dialog]', { state: 'detached' });
+    assert.match(await page.textContent('#update-banner-progress'), /37%/);
+    assert.deepEqual(await page.evaluate(layoutFailures), [], 'layout while downloading an update');
+    assert.equal(await page.evaluate(() => window.qa.installs), 1);
+    assert.equal(await page.evaluate(() => window.qa.updateChecks), 1, "one automatic check per launch");
     assert.deepEqual(await page.evaluate(() => window.qa.violations), [], 'no CSP violations');
     assert.deepEqual(errors, []);
     await page.close();
@@ -231,7 +291,7 @@ function layoutFailures() {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (5 languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels under the Tauri CSP, About/manual/history dialog, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (5 languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels and the update banner under the Tauri CSP, About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

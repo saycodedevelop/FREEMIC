@@ -8,6 +8,8 @@ cc = "1"
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
+# In-app updates of the installed (NSIS) version from the signed GitHub release manifest.
+tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 cpal = "0.15.3"
 mdns-sd = "0.13.11"

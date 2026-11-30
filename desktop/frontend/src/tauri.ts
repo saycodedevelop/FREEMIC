@@ -38,9 +38,24 @@ export interface HostStatus {
 
 export interface DesktopInfo { version?: string; maxMicrophones?: number; micMuted?: boolean; gain?: number }
 
+/** Result of the `check_update` command (src-tauri/src/update.rs UpdateInfo). */
+export interface UpdateInfo { available: boolean; currentVersion: string; version: string; notes: string; date: string; portable: boolean }
+/** Progress messages of `install_update` (src-tauri/src/update.rs UpdateEvent). */
+export type UpdateEvent = { event: 'progress'; downloaded: number; total?: number | null } | { event: 'installing' };
+
+/** Tauri IPC channel: the Rust side streams messages to `onmessage`. */
+export interface IpcChannel<T> { onmessage: (message: T) => void }
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 declare global {
-  interface Window { __TAURI__?: { core?: { invoke?: Invoke } } }
+  interface Window { __TAURI__?: { core?: { invoke?: Invoke; Channel?: new () => IpcChannel<unknown> } } }
+}
+
+export function channel<T>(onmessage: (message: T) => void): IpcChannel<T> {
+  const Channel = window.__TAURI__?.core?.Channel;
+  if (!Channel) throw new Error('Tauri bridge unavailable');
+  const result = new Channel() as IpcChannel<T>;
+  result.onmessage = onmessage;
+  return result;
 }
 
 export function invoke<T = unknown>(command: string, args?: Record<string, unknown>): Promise<T> {

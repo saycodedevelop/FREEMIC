@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { HostStatus, PeerInfo } from '@/tauri';
+import type { HostStatus, IpcChannel, PeerInfo, UpdateEvent, UpdateInfo } from '@/tauri';
 
 export const realChangelog = fs.readFileSync(path.resolve(__dirname, '../../../CHANGELOG.md'), 'utf8');
 
@@ -27,12 +27,24 @@ export interface HostOptions {
   info?: Record<string, unknown>;
   changelog?: string;
   status?: Partial<HostStatus>;
+  /** Newer release returned by check_update; omitted or null means up to date. */
+  update?: Partial<UpdateInfo> | null;
 }
+
+/** Stand-in for window.__TAURI__.core.Channel. */
+class MockChannel { onmessage: (message: unknown) => void = () => {}; }
 
 /** In-memory stand-in for the Rust commands, recording every invoke. */
 export function installHost(options: HostOptions = {}) {
   const calls: Call[] = [];
-  const control = { rejectRoute: false, rejectMute: false, startError: options.startError ?? null, rejectChannel: null as string | null };
+  const control = {
+    rejectRoute: false, rejectMute: false, startError: options.startError ?? null, rejectChannel: null as string | null,
+    update: options.update ?? null,
+    checkError: null as string | null,
+    installError: null as string | null,
+    /** The pending install_update: send progress events, then finish() or fail(). */
+    install: null as null | { send: (event: UpdateEvent) => void; finish: () => void; fail: (error: string) => void },
+  };
   const state: HostStatus = {
     running: options.running ?? true,
     outputId: '',
@@ -75,11 +87,23 @@ export function installHost(options: HostOptions = {}) {
         if (peer) peer.muted = args!.muted as boolean;
         return null;
       }
+      case 'check_update':
+        if (control.checkError) throw control.checkError;
+        return control.update
+          ? { available: true, currentVersion: '1.2.3', version: '1.3.0', notes: '- Faster mixer\n- New update banner', date: '2026-12-01', portable: false, ...control.update }
+          : { available: false, currentVersion: '1.2.3', version: '', notes: '', date: '', portable: false };
+      case 'install_update': {
+        if (control.installError) throw control.installError;
+        const events = args!.onEvent as IpcChannel<UpdateEvent>;
+        return new Promise((resolve, reject) => {
+          control.install = { send: (event) => events.onmessage(event), finish: () => resolve(null), fail: reject };
+        });
+      }
       case 'open_music': throw new Error('open_music was removed');
       default: return null;
     }
   };
-  window.__TAURI__ = { core: { invoke } };
+  window.__TAURI__ = { core: { invoke, Channel: MockChannel } };
   const clipboard: string[] = [];
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { clipboard.push(text); } } });
   return {

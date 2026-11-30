@@ -131,6 +131,7 @@ Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodede
 - **Musik:** PC tidak punya pemutar bawaan. Putar musik di aplikasi atau browser apa pun di PC (Windows mencampurnya), atau kirim dari ponsel sebagai Musik/instrumen.
 - **System tray:** dengan **Tutup / perkecil ke system tray** aktif (bawaan), menutup atau memperkecil jendela menyembunyikannya dan penerimaan suara tetap berjalan. Klik ikon tray untuk membukanya lagi; gunakan menu Keluar untuk benar-benar menutup.
 - **Satu instans:** membuka KaraokeLink lagi akan memunculkan jendela yang sudah berjalan (termasuk saat tersembunyi di tray), bukan membuka salinan kedua.
+- **Pembaruan di dalam aplikasi:** versi yang dipasang dengan installer memeriksa rilis baru sendiri (atau tekan **Periksa pembaruan** di Tentang & bantuan); tekan **Perbarui** untuk mengunduh, memasang, dan membuka ulang. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel `…-windows-x64.exe` menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
 - PC tidak membuat hotspot Wi-Fi; gunakan router atau Mobile Hotspot Windows. PC tidak memerlukan izin mikrofon karena hanya menerima audio.
 
 Detail lainnya (bahasa Inggris): [desktop/README.md](desktop/README.md)

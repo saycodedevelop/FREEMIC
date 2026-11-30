@@ -131,6 +131,7 @@ The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycod
 - **Music:** the PC has no built-in player. Play music in any app or browser on the PC (Windows mixes it in), or send it from a phone as Music & instruments.
 - **System tray:** with **Close / minimize to system tray** on (the default), closing or minimizing hides the window and receiving keeps running. Click the tray icon to reopen it; use Quit to exit.
 - **Single instance:** opening KaraokeLink again brings the existing window to the front (even from the tray) instead of starting a second copy.
+- **In-app updates:** the installed version checks for new releases by itself (or press **Check for updates** in About & help); press **Update** to download, install and restart. Receiving audio stops for a moment and senders reconnect by themselves. The portable `…-windows-x64.exe` shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
 - The PC does not create a Wi-Fi hotspot; use a router or Windows Mobile Hotspot. The PC does not need microphone permission because it only receives audio.
 
 More details: [desktop/README.md](desktop/README.md)

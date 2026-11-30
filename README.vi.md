@@ -131,6 +131,7 @@ Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.gi
 - **Nhạc:** PC không có trình phát tích hợp. Phát nhạc bằng bất kỳ ứng dụng hay trình duyệt nào trên PC (Windows sẽ trộn), hoặc gửi từ điện thoại dưới dạng Nhạc/nhạc cụ.
 - **Khay hệ thống:** khi bật **Đóng / thu nhỏ vào khay hệ thống** (mặc định), đóng hoặc thu nhỏ sẽ ẩn cửa sổ và việc nhận âm thanh vẫn chạy. Nhấp biểu tượng ở khay để mở lại; dùng menu Thoát để đóng hẳn.
 - **Chỉ một phiên bản:** mở KaraokeLink lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở bản thứ hai.
+- **Cập nhật trong ứng dụng:** bản đã cài tự kiểm tra phiên bản mới (hoặc bấm **Kiểm tra cập nhật** trong Giới thiệu & trợ giúp); bấm **Cập nhật** để tải về, cài đặt và mở lại. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay `…-windows-x64.exe` hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
 - PC không tạo điểm phát Wi-Fi; hãy dùng router hoặc Mobile Hotspot của Windows. PC không cần quyền micro vì chỉ nhận âm thanh.
 
 Thêm chi tiết (tiếng Anh): [desktop/README.md](desktop/README.md)

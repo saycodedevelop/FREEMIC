@@ -6,6 +6,12 @@ on:
         description: Shared APK and Windows release version
         required: true
         type: string
+    secrets:
+      # Minisign key for the in-app updater; only release builds on main receive it.
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -15,6 +21,8 @@ jobs:
     timeout-minutes: 45
     env:
       RELEASE_VERSION: ${{ inputs.version }}
+      # Signed updater artifacts (setup EXE .sig for latest.json) only for releases from main.
+      UPDATER_ARTIFACTS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     defaults:
       run:
         working-directory: desktop
@@ -68,9 +76,22 @@ jobs:
             throw 'Invalid release version'
           }
           New-Item -ItemType Directory -Force ../.desktop-tools | Out-Null
-          @{ version = $env:RELEASE_VERSION } | ConvertTo-Json | Set-Content ../.desktop-tools/tauri.release.json -Encoding utf8
+          $release = @{ version = $env:RELEASE_VERSION }
+          if ($env:UPDATER_ARTIFACTS -eq 'true') {
+            # The NSIS setup EXE is signed for the in-app updater (KaraokeLink-<v>-windows-x64-setup.exe.sig).
+            $release.bundle = @{ createUpdaterArtifacts = $true }
+          }
+          $release | ConvertTo-Json -Depth 5 | Set-Content ../.desktop-tools/tauri.release.json -Encoding utf8
       - name: Build Windows installer and application
-        run: npm run build -- --ci --config ../.desktop-tools/tauri.release.json -- --locked
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          if ($env:UPDATER_ARTIFACTS -eq 'true' -and -not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            throw 'TAURI_SIGNING_PRIVATE_KEY is required to sign the Windows updater artifacts'
+          }
+          npm run build -- --ci --config ../.desktop-tools/tauri.release.json -- --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage versioned Windows release files
         run: |
           $ErrorActionPreference = 'Stop'
@@ -80,7 +101,18 @@ jobs:
           if ($installers.Count -ne 1) { throw 'Expected exactly one Windows x64 installer' }
           Copy-Item -LiteralPath src-tauri/target/release/karaokelink-desktop.exe -Destination "$stage/KaraokeLink-$version-windows-x64.exe"
           Copy-Item -LiteralPath $installers[0].FullName -Destination "$stage/KaraokeLink-$version-windows-x64-setup.exe"
-          $checksums = Get-ChildItem -LiteralPath $stage -Filter '*.exe' -File | Sort-Object Name | ForEach-Object {
+          $signatures = @(Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -Filter '*-setup.exe.sig' -File)
+          if ($env:UPDATER_ARTIFACTS -eq 'true') {
+            if ($signatures.Count -ne 1 -or $signatures[0].Name -ne "$($installers[0].Name).sig") { throw 'Expected the updater signature of the Windows installer' }
+            # The minisign trusted comment names the signed file: it must be this build's installer.
+            $decoded = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content -LiteralPath $signatures[0].FullName -Raw).Trim()))
+            if (-not $decoded.Contains("file:$($installers[0].Name)")) { throw 'Updater signature does not belong to the installer' }
+            # Renaming keeps the signature valid: it covers the file contents only.
+            Copy-Item -LiteralPath $signatures[0].FullName -Destination "$stage/KaraokeLink-$version-windows-x64-setup.exe.sig"
+          } elseif ($signatures.Count -ne 0) {
+            throw 'Unexpected updater signature in an unsigned build'
+          }
+          $checksums = Get-ChildItem -LiteralPath $stage -File | Where-Object Extension -eq '.exe' | Sort-Object Name | ForEach-Object {
             if ($_.Length -eq 0) { throw "Empty release asset: $($_.Name)" }
             $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($_.Name)"

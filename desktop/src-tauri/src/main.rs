@@ -8,6 +8,7 @@ mod host;
 mod mixer;
 mod protocol;
 mod relay;
+mod update;
 mod web_mic;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
@@ -19,6 +20,7 @@ struct AppState {
     low_latency: Mutex<bool>,
     muted: Mutex<bool>,
     tray: desktop_window::TrayState,
+    update: update::UpdateState,
 }
 fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
@@ -217,6 +219,33 @@ fn set_channel_muted(
         .set_channel_muted(index, muted);
     Ok(())
 }
+/// Checks the signed release manifest for a newer version (see src/update.rs).
+#[tauri::command]
+async fn check_update(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<update::UpdateInfo, String> {
+    dashboard(&window)?;
+    let handle = app.clone();
+    update::check(&app, &state.update, move || {
+        // The installer replaces the running EXE: release audio devices and ports first.
+        // Senders reconnect to the restarted host on their own.
+        *handle.state::<AppState>().runtime.lock().unwrap() = None;
+    })
+    .await
+}
+/// Downloads, verifies and installs the update found by `check_update`, reporting progress.
+#[tauri::command]
+async fn install_update(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    on_event: tauri::ipc::Channel<update::UpdateEvent>,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    update::install(&app, &state.update, on_event).await
+}
 fn main() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch focuses the running window
@@ -224,6 +253,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             desktop_window::show(app);
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
             gain: Mutex::new(1.0),
             low_latency: Mutex::new(true),
@@ -244,7 +274,9 @@ fn main() {
             set_low_latency,
             set_mic_muted,
             set_channel_gain,
-            set_channel_muted
+            set_channel_muted,
+            check_update,
+            install_update
         ])
         .on_window_event(|window, event| {
             desktop_window::window_event(window, event);

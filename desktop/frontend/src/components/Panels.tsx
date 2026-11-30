@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { useDashboard } from '@/useDashboard';
 import { LabeledSwitch } from './LabeledSwitch';
 import { Logo } from './Logo';
+import { UpdateBanner } from './Update';
 
 type Dashboard = ReturnType<typeof useDashboard>;
 
@@ -214,7 +215,8 @@ export function Footer({ d }: { d: Dashboard }) {
     <footer className="flex min-w-0 items-center justify-between gap-3 text-[11px] whitespace-nowrap text-muted-foreground" data-slot="app-footer">
       <span id="packets" className="truncate">{t('packets', { packets: format.format(m.status.packets || 0), dropped: format.format(m.status.dropped || 0) })}</span>
       <span id="output-buffer" className="truncate">{m.running && bufferMs > 0 ? t('outputBuffer', { ms: format.format(Math.round(bufferMs * 10) / 10) }) : ''}</span>
-      <span className="truncate narrow:hidden">48 kHz · PCM / WebRTC · LAN</span>
+      {/* A found update takes the place of the format line: the dashboard keeps its size. */}
+      {d.updateBannerVisible() ? <UpdateBanner d={d} /> : <span className="truncate narrow:hidden">48 kHz · PCM / WebRTC · LAN</span>}
       <span id="app-version" className="shrink-0">{m.appVersion ? `v${m.appVersion}` : ''}</span>
     </footer>
   );

@@ -3,6 +3,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { HelpDialog } from '@/components/HelpDialog';
 import { MixerCard } from '@/components/Mixer';
 import { Footer, Header, HostCard, SettingsCard, WebMicCard } from '@/components/Panels';
+import { UpdateDialog } from '@/components/Update';
 import { useDashboard } from '@/useDashboard';
 
 export function App() {
@@ -29,6 +30,7 @@ export function App() {
         <Footer d={d} />
       </main>
       <HelpDialog d={d} />
+      <UpdateDialog d={d} />
     </TooltipProvider>
   );
 }
