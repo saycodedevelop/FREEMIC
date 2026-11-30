@@ -12,6 +12,8 @@ Tanpa akun dan tanpa server milik kami: audio tetap di jaringan lokal Anda.
 
 Dikembangkan oleh **saycode development**
 
+Lisensi [MIT](LICENSE) · [Kebijakan penandatanganan kode](CODE_SIGNING_POLICY.md) · Jika Windows menampilkan "Windows protected your PC", pilih **More info → Run anyway** (file belum ditandatangani dengan sertifikat; sedang diproses)
+
 **[Unduh rilis terbaru](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Riwayat versi](CHANGELOG.md)
 
 | Dipakai di | Unduh / buka |

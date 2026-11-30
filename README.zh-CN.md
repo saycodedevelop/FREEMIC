@@ -12,6 +12,8 @@
 
 开发者：**saycode development**
 
+许可证 [MIT](LICENSE) · [代码签名政策](CODE_SIGNING_POLICY.md) · 如果 Windows 显示 "Windows protected your PC"，请点 **More info → Run anyway**（文件尚未使用证书签名，正在办理中）
+
 **[下载最新版本](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [版本历史](CHANGELOG.md)
 
 | 设备 | 下载 / 打开 |

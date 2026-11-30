@@ -12,6 +12,8 @@
 
 พัฒนาโดย **saycode development**
 
+ไลเซนส์ [MIT](LICENSE) · [นโยบายการเซ็นโค้ด](CODE_SIGNING_POLICY.md) · ถ้า Windows ขึ้น "Windows protected your PC" ให้กด **More info → Run anyway** (ไฟล์ยังไม่ได้เซ็นด้วยใบรับรอง กำลังดำเนินการ)
+
 **[ดาวน์โหลดรุ่นล่าสุด](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [ประวัติเวอร์ชัน](CHANGELOG.md)
 
 | ใช้กับ | ดาวน์โหลด / เปิดใช้ |

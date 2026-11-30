@@ -11,6 +11,7 @@ A wireless karaoke mixer made of phones. One Android phone or Windows PC is the 
 - **Web microphone (iPhone or Android, PC main device only):** nothing to install. Scan the QR code shown in the PC app.
 - Update the main device and every sender to the same version. A 0.5 sender needs a 0.5 main device.
 - Coming from an old preview build? Uninstall it once (different signing key). Later releases update in place.
+- If Windows shows "Windows protected your PC", choose **More info → Run anyway**. Verify the file with SHA256SUMS.txt (code-signing certificate in progress).
 
 ### Good to know
 

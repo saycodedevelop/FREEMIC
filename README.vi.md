@@ -12,6 +12,8 @@ Không cần tài khoản, không có máy chủ riêng của chúng tôi: âm t
 
 Phát triển bởi **saycode development**
 
+Giấy phép [MIT](LICENSE) · [Chính sách ký mã](CODE_SIGNING_POLICY.md) · Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway** (tệp chưa được ký bằng chứng chỉ, đang được xử lý)
+
 **[Tải bản mới nhất](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Lịch sử phiên bản](CHANGELOG.md)
 
 | Dùng trên | Tải về / mở |

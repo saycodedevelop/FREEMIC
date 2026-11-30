@@ -47,7 +47,10 @@
     "icon": [
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "publisher": "saycode development",
+    "copyright": "Copyright (c) 2026 saycode development",
+    "license": "MIT"
   },
   "plugins": {
     "updater": {

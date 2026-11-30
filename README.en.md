@@ -12,6 +12,8 @@ No account and no server of our own: the audio stays on your local network.
 
 Developed by **saycode development**
 
+License [MIT](LICENSE) · [Code signing policy](CODE_SIGNING_POLICY.md) · If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the files are not certificate-signed yet; this is in progress)
+
 **[Download the latest release](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Version history](CHANGELOG.md)
 
 | Use on | Download / open |

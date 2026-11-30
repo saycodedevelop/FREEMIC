@@ -11,6 +11,7 @@ Bộ trộn karaoke không dây làm từ điện thoại. Một điện thoại
 - **Micro web (iPhone hoặc Android, chỉ dùng với máy chính PC):** không cần cài đặt. Quét mã QR hiển thị trong ứng dụng PC.
 - Cập nhật máy chính và mọi máy gửi âm thanh lên cùng một phiên bản. Máy gửi 0.5 cần máy chính 0.5.
 - Nếu đã cài bản xem trước cũ, hãy gỡ một lần (khóa ký khác nhau). Các bản sau cập nhật đè bình thường.
+- Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway**. Có thể kiểm tra tệp bằng SHA256SUMS.txt (đang xin chứng chỉ ký mã).
 
 ### Cần biết
 
