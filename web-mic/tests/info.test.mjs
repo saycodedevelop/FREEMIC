@@ -1,14 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import fs from 'node:fs';
+import { WebMicChangelog as changelog } from '../src/engine/changelog.js';
+import { messages } from '../src/engine/messages.js';
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
-const load = (file, name) => { const context = {}; vm.runInNewContext(read(file), context); return context[name]; };
-const changelog = load('../public/changelog.js', 'WebMicChangelog');
-// Values cross the vm realm boundary; normalize them so deepStrictEqual compares structure only.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const parse = (text) => plain(changelog.parse(text)), localize = (release, language) => plain(changelog.localize(release, language)), clean = changelog.clean;
-const messages = load('../public/language.js', 'WebMicMessages');
 const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
 const SAMPLE = `# Changelog
 
@@ -93,11 +90,3 @@ test('every message key exists and is non-empty in all five languages', () => {
   }
 });
 
-test('every data-t key in index.html is translated', () => {
-  const html = read('../public/index.html');
-  const used = [...html.matchAll(/data-t="([^"]+)"/g)].map(match => match[1]);
-  for (const key of ['about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'step6']) assert.ok(used.includes(key), key);
-  for (const language of LANGUAGES) for (const key of used) assert.ok(messages[language][key], language + '.' + key);
-  assert.ok(html.includes('<script src="changelog.js" defer></script><script src="relay.js" defer></script><script src="mic.js" defer></script>'));
-  for (const match of html.matchAll(/<a [^>]*>/g)) assert.match(match[0], /target="_blank" rel="noopener"/);
-});

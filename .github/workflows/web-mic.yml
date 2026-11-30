@@ -7,6 +7,8 @@ on:
       - '.github/workflows/web-mic.yml'
       - 'CHANGELOG.md'
       - 'scripts/release_version.py'
+      - 'docs/MIXER.md'
+      - 'docs/brand/logo.svg'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,19 +18,35 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web-mic
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web-mic/package-lock.json
       - name: Select release version
         id: version
+        working-directory: .
         run: python3 scripts/release_version.py >> "$GITHUB_OUTPUT"
-      - name: Test and build static microphone
+      - name: Install dependencies
+        run: npm ci
+      - name: Build static microphone
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          node --test web-mic/tests/*.test.mjs
-          node web-mic/scripts/build.mjs
+        run: npm run build
+      - name: Unit tests (engine, relay vectors, i18n, CSP and build output)
+        run: npm test
+      - name: Browser test (Chrome, fake media, mock host and relay)
+        env:
+          BROWSER_PATH: /usr/bin/google-chrome
+        run: npm run test:browser
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: web-mic/dist

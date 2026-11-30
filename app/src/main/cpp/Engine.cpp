@@ -9,7 +9,9 @@
 #include <poll.h>
 #include <unistd.h>
 #include <chrono>
+#include <cstring>
 #include <memory>
+#include <mutex>
 #include <thread>
 
 using namespace kl;
@@ -24,6 +26,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         std::atomic<uint32_t> id{0}, ip{0};
         Queue<64> queue;
         PlayoutBuffer playout;
+        ChannelControl control; // Per-channel fader/mute, reset when the slot gets a new session.
+        std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
+        std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         uint32_t playingId=0;
     };
     std::array<Peer,MaxPeers> peers;
@@ -34,6 +39,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     std::atomic<float> vu{0}, hostGain{1};
     std::atomic<int> underruns{0}, queuedMs{0}, delayMs{0};
     bool mic=false;
+    bool external=false; // Sender fed by pushExternal (music capture) instead of an Oboe input.
     std::atomic<bool> fast{true};
     std::atomic<bool> muted{false}; // Mic only: written by JNI, read by the audio callback.
     MuteRamp muteRamp;
@@ -105,13 +111,10 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     }
     void preparePeer(Peer& p) {
         const auto id=p.id.load(std::memory_order_acquire);
-        if (p.playingId!=id) { p.playingId=id; p.playout.reset(id); }
+        if (p.playingId!=id) { p.playingId=id; p.playout.reset(id); p.control.snap(); }
         Block block;
         int budget=64;
         while (budget-- && p.queue.pop(block)) if (id && block.session==id) p.playout.push(block);
-    }
-    float readPeer(Peer& p) {
-        return p.playingId ? p.playout.read() : 0.f;
     }
 public:
     ~Engine() { stop(); }
@@ -119,8 +122,8 @@ public:
         fast.store(enabled);
         if (stream && !mic) stream->setBufferSizeInFrames(stream->getFramesPerBurst()*(enabled ? 2 : 4));
     }
-    bool start(bool isMic, const char* ip, uint32_t id, int deviceId, uint64_t network=0) {
-        mic=isMic; session=id; capture.session=id;
+    bool start(bool isMic, const char* ip, uint32_t id, int deviceId, uint64_t network=0, bool externalSource=false) {
+        mic=isMic; external=isMic && externalSource; session=id; capture.session=id;
         socketFd=socket(AF_INET,SOCK_DGRAM,0);
         if (socketFd<0) return false;
         if (mic && network && android_setsocknetwork(network, socketFd) != 0) { stop(); return false; }
@@ -137,7 +140,7 @@ public:
         muteRamp.reset(muted.load()); // Before the stream exists: no race with the callback.
         running.store(true,std::memory_order_release);
         worker=std::thread([this] { networkLoop(); });
-        if (!openAudio(deviceId)) { stop(); return false; }
+        if (!external && !openAudio(deviceId)) { stop(); return false; }
         return true;
     }
     void stop() {
@@ -150,11 +153,52 @@ public:
         in_addr address{};
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
+            // Defaults are visible to the callback before it can see the new session id.
+            p.control.resetControls(); p.level.store(0);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
     }
     void remove(uint32_t id) { for (auto& p:peers) if (p.id.load()==id) p.id.store(0); }
+    Peer* find(uint32_t id) {
+        if (!id) return nullptr;
+        for (auto& p:peers) if (p.id.load(std::memory_order_acquire)==id) return &p;
+        return nullptr;
+    }
+    void peerGain(uint32_t id, float gain) { if (auto* p=find(id)) p->control.setGain(gain); }
+    void peerMuted(uint32_t id, bool on) { if (auto* p=find(id)) p->control.setMuted(on); }
+    /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms. */
+    std::array<int32_t,MaxPeers*3> peerStats() {
+        std::array<int32_t,MaxPeers*3> out{};
+        for (size_t i=0;i<MaxPeers;++i) {
+            auto& p=peers[i];
+            const auto id=p.id.load(std::memory_order_acquire);
+            const float level=p.level.exchange(0.f);
+            if (!id) continue;
+            int32_t bits; std::memcpy(&bits,&level,sizeof(bits));
+            out[i*3]=static_cast<int32_t>(id); out[i*3+1]=bits; out[i*3+2]=p.bufferMs.load();
+        }
+        return out;
+    }
+    /** External sender (music capture thread, the single producer): interleaved PCM16 at
+     *  48 kHz, any channel count, downmixed to mono and cut into 240-frame packets. Applies
+     *  only the mute ramp (no microphone DSP). Lock and allocation free. */
+    void pushExternal(const int16_t* pcm, int frames, int channels) {
+        if (!mic || !external || channels<1) return;
+        const bool silent=muted.load(std::memory_order_relaxed);
+        const float scale=1.f/(32768.f*static_cast<float>(channels));
+        float peak=0;
+        for (int i=0;i<frames;++i) {
+            int sum=0;
+            for (int c=0;c<channels;++c) sum+=pcm[i*channels+c];
+            const float x=static_cast<float>(sum)*scale*muteRamp.next(silent);
+            peak=std::max(peak,std::abs(x)); capture.samples[captureOffset++]=x;
+            if (captureOffset==Frames) {
+                captured.push(capture); capture.sequence++; capture.timestamp+=Frames; captureOffset=0;
+            }
+        }
+        vu.store(peak);
+    }
     Effects& controls() { return effects; }
     void setMuted(bool on) { muted.store(on,std::memory_order_relaxed); }
     void mix(float gain, int delay) { hostGain.store(std::clamp(gain,0.f,2.f)); delayMs.store(std::clamp(delay,0,500)); }
@@ -179,15 +223,28 @@ public:
             for (auto& p:peers) { preparePeer(p); p.playout.configureLowLatency(low); p.playout.reserveForCallback(frames); }
             const size_t delay=static_cast<size_t>(delayMs.load())*48;
             const float gain=hostGain.load();
+            std::array<float,MaxPeers> peaks{};
             for (int i=0;i<frames;++i) {
                 float x=0;
-                for (auto& p:peers) x+=readPeer(p);
+                for (size_t n=0;n<MaxPeers;++n) {
+                    auto& p=peers[n];
+                    if (!p.playingId) continue;
+                    const float s=p.playout.read();
+                    peaks[n]=std::max(peaks[n],std::abs(s));
+                    x+=s*p.control.next();
+                }
                 smoothHostGain+=0.001f*(gain-smoothHostGain);
                 x*=smoothHostGain;
                 delayLine[delayPos]=x;
                 x=delayLine[(delayPos+delayLine.size()-delay)%delayLine.size()];
                 delayPos=(delayPos+1)%delayLine.size();
                 samples[i]=std::clamp(x,-1.f,1.f); peak=std::max(peak,std::abs(samples[i]));
+            }
+            for (size_t n=0;n<MaxPeers;++n) {
+                auto& p=peers[n];
+                p.bufferMs.store(p.playingId ? p.playout.targetMs() : 0,std::memory_order_relaxed);
+                // Peak-hold until the UI poll takes it (exchange); a lost race only drops one peak.
+                if (p.playingId && peaks[n]>p.level.load(std::memory_order_relaxed)) p.level.store(peaks[n],std::memory_order_relaxed);
             }
             int queued=0;
             uint32_t missed=0;
@@ -208,6 +265,9 @@ public:
 };
 
 static std::unique_ptr<Engine> engine;
+// Guards replacing/destroying `engine` against the music capture thread (pushCapture).
+// Every other JNI entry runs on the repository's main thread.
+static std::mutex engineLock;
 static Effects savedEffects;
 static float savedGain=1;
 static int savedDelay=0;
@@ -221,11 +281,13 @@ static void copyEffects(Effects& to,const Effects& from) {
 }
 extern "C" {
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startHost(JNIEnv*,jobject,jint device) {
+    std::lock_guard<std::mutex> guard(engineLock);
     engine.reset(); engine=std::make_unique<Engine>(); copyEffects(engine->controls(),savedEffects); engine->mix(savedGain,savedDelay); engine->lowLatency(savedFast);
     if (engine->start(false,"",0,device)) return JNI_TRUE;
     engine.reset(); return JNI_FALSE;
 }
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startMic(JNIEnv* env,jobject,jstring ip,jint session,jint device) {
+    std::lock_guard<std::mutex> guard(engineLock);
     engine.reset(); engine=std::make_unique<Engine>(); copyEffects(engine->controls(),savedEffects); engine->setMuted(savedMuted);
     const char* address=env->GetStringUTFChars(ip,nullptr);
     if (!address) { engine.reset(); return JNI_FALSE; }
@@ -234,6 +296,24 @@ JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startMic(
     if (!ok) engine.reset();
     return ok ? JNI_TRUE : JNI_FALSE;
 }
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_startSender(JNIEnv* env,jobject,jstring ip,jint session) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    engine.reset(); engine=std::make_unique<Engine>(); engine->setMuted(savedMuted);
+    const char* address=env->GetStringUTFChars(ip,nullptr);
+    if (!address) { engine.reset(); return JNI_FALSE; }
+    bool ok=engine->start(true,address,static_cast<uint32_t>(session),0,savedMicNetwork,true);
+    env->ReleaseStringUTFChars(ip,address);
+    if (!ok) engine.reset();
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_pushCapture(JNIEnv* env,jobject,jobject buffer,jint frames,jint channels) {
+    if (frames<=0 || channels<=0) return;
+    auto* pcm=static_cast<const int16_t*>(env->GetDirectBufferAddress(buffer));
+    const jlong capacity=env->GetDirectBufferCapacity(buffer);
+    if (!pcm || capacity<static_cast<jlong>(frames)*channels*2) return;
+    std::lock_guard<std::mutex> guard(engineLock);
+    if (engine) engine->pushExternal(pcm,frames,channels);
+}
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_allowPeer(JNIEnv* env,jobject,jint id,jstring ip) {
     const char* address=env->GetStringUTFChars(ip,nullptr);
     if (!address) return JNI_FALSE;
@@ -241,7 +321,22 @@ JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_allowPeer
     env->ReleaseStringUTFChars(ip,address); return ok ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_removePeer(JNIEnv*,jobject,jint id) { if(engine) engine->remove(id); }
-JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_stop(JNIEnv*,jobject) { engine.reset(); }
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerGain(JNIEnv*,jobject,jint id,jfloat gain) {
+    if(engine) engine->peerGain(static_cast<uint32_t>(id),gain);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerMuted(JNIEnv*,jobject,jint id,jboolean on) {
+    if(engine) engine->peerMuted(static_cast<uint32_t>(id),on==JNI_TRUE);
+}
+JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_peerStats(JNIEnv* env,jobject) {
+    const auto values=engine ? engine->peerStats() : std::array<int32_t,MaxPeers*3>{};
+    auto out=env->NewIntArray(static_cast<jsize>(values.size()));
+    if(out) env->SetIntArrayRegion(out,0,static_cast<jsize>(values.size()),reinterpret_cast<const jint*>(values.data()));
+    return out;
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_stop(JNIEnv*,jobject) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    engine.reset();
+}
 JNIEXPORT jfloatArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_metrics(JNIEnv* env,jobject) {
     const auto values=engine ? engine->metrics() : std::array<float,4>{};
     auto out=env->NewFloatArray(4); if(out) env->SetFloatArrayRegion(out,0,4,values.data()); return out;

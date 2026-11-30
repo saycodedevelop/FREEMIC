@@ -1,0 +1,158 @@
+package com.karaokelink.presentation
+
+import android.Manifest
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.karaokelink.R
+import com.karaokelink.domain.*
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "th-w393dp-h852dp-xhdpi")
+class SenderTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val app get() = RuntimeEnvironment.getApplication()
+    private fun s(id: Int, vararg args: Any) = app.getString(id, *args)
+    private fun meterLevel() = rule.onNodeWithTag("level-meter").fetchSemanticsNode()
+        .config[SemanticsProperties.ProgressBarRangeInfo].current
+
+    @Before fun permissions() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @Test fun muteTogglesWithoutLeavingTheMicrophoneScreen() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.5f)
+        rule.waitForIdle()
+        val selections = fake.selections
+        assertTrue(meterLevel() > 0f)
+        rule.onNodeWithTag("discovery").assertDoesNotExist()
+        rule.clickText("ปิดเสียงไมค์")
+        assertTrue(fake.state.value.micMuted)
+        assertEquals(Mode.MIC, fake.state.value.mode)
+        assertEquals(1, fake.state.value.peers)
+        assertEquals(selections, fake.selections)
+        rule.onNodeWithTag("microphone-session").assertExists()
+        rule.onNodeWithText("ปิดเสียงไมค์อยู่").assertExists()
+        rule.onNodeWithTag("level-label").assertTextEquals("ระดับเสียงจากไมค์ • ปิดเสียงอยู่")
+        assertEquals(0f, meterLevel())
+        rule.onNodeWithTag("disconnect").assertExists()
+        rule.clickText("เปิดเสียงไมค์")
+        assertFalse(fake.state.value.micMuted)
+        rule.onNodeWithTag("level-label").assertTextEquals("ระดับเสียงจากไมค์")
+        assertTrue(meterLevel() > 0f)
+        assertEquals(2, fake.mutes)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun mutedStateAndOpenSheetSurviveRecreation() {
+        SharedActivity.shared = FakeRepository().apply { background = true; state.value = SessionState(mode = Mode.MIC, peers = 1) }
+        val controller = Robolectric.buildActivity(SharedActivity::class.java).setup()
+        rule.waitForIdle()
+        rule.clickText("ปิดเสียงไมค์")
+        rule.clickTag("mic-settings")
+        rule.onNodeWithTag("settings-sheet").assertExists()
+        controller.recreate()
+        rule.waitForIdle()
+        rule.onNodeWithText("เปิดเสียงไมค์").assertExists()
+        rule.onNodeWithTag("settings-sheet").assertExists()
+        assertTrue(SharedActivity.shared.state.value.micMuted)
+        assertEquals(1, SharedActivity.shared.state.value.peers)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun disconnectReturnsToDiscovery() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1)
+        rule.waitForIdle()
+        rule.clickTag("disconnect")
+        assertFalse(fake.background)
+        assertEquals(0, fake.state.value.peers)
+        rule.onNodeWithTag("discovery").assertExists()
+        rule.onNodeWithTag("microphone-session").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun changeMainDeviceShowsDiscoveryWhileLive() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1)
+        rule.waitForIdle()
+        rule.clickText(s(R.string.change_main))
+        rule.onNodeWithTag("discovery").assertExists()
+        rule.clickText(s(R.string.hide_mains))
+        rule.onNodeWithTag("discovery").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun liveMusicShowsMusicControlsAndSilenceHint() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, peers = 1, vu = 0.4f)
+        rule.waitForIdle()
+        rule.onNodeWithTag("music-session").assertExists()
+        rule.onNodeWithText(s(R.string.music_ready)).assertExists()
+        rule.onNodeWithText(s(R.string.music_hint)).assertExists()
+        rule.onNodeWithTag("mic-settings").assertDoesNotExist()
+        rule.onNodeWithTag("music-silent").assertDoesNotExist()
+        rule.clickText(s(R.string.mute_music))
+        assertTrue(fake.state.value.micMuted)
+        rule.onNodeWithText(s(R.string.music_muted)).assertExists()
+        rule.onNodeWithTag("level-label").assertTextEquals(s(R.string.music_level_muted))
+        rule.clickText(s(R.string.unmute_music))
+        // Live but silent for a while: an app probably blocks capture.
+        fake.state.value = fake.state.value.copy(vu = 0f)
+        rule.mainClock.advanceTimeBy(SILENCE_HINT_MS + 500)
+        rule.waitForIdle()
+        rule.onNodeWithTag("music-silent").assertExists()
+        fake.state.value = fake.state.value.copy(vu = 0.3f)
+        rule.waitForIdle()
+        rule.onNodeWithTag("music-silent").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun musicToAnOldMainDeviceAsksToUpdateIt() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่")
+        rule.waitForIdle()
+        rule.onNodeWithText(s(R.string.music_update_main)).assertExists()
+        fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, captureIssue = CaptureIssue.STOPPED)
+        rule.waitForIdle()
+        rule.onNodeWithText(s(R.string.capture_stopped)).assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun screenOffAndDestructionKeepAnActiveSenderAlive() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1)
+        rule.waitForIdle()
+        val selections = fake.selections
+        assertEquals(0, controller.get().window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        controller.pause().stop()
+        assertEquals(0, fake.pauses)
+        controller.start().resume().visible()
+        assertEquals(selections, fake.selections)
+        controller.pause().stop().destroy()
+        assertEquals(0, fake.destructions)
+        assertEquals(1, fake.state.value.peers)
+    }
+}

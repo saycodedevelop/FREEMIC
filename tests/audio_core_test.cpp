@@ -66,5 +66,28 @@ int main() {
     for(int i=0;i<Rate;++i) { const float g=fresh.next(false); assert(freshDsp.process(0.f,muteFx)*g==0.f); }
     MuteRamp startsMuted; startsMuted.reset(true);
     assert(startsMuted.next(true)==0.f);
-    std::cout << "PCM validation, wire format, SPSC stress, DSP bounds and mute ramp passed\n";
+    // Per-channel fader and mute: defaults, clamping, click-free ramps, exact end values.
+    ChannelControl channel;
+    assert(channel.gainValue()==1.f && !channel.mutedValue() && channel.next()==1.f);
+    channel.setGain(5.f); assert(channel.gainValue()==2.f);
+    channel.setGain(-1.f); assert(channel.gainValue()==0.f);
+    channel.setGain(std::nanf("")); assert(channel.gainValue()==0.f);
+    channel.setGain(INFINITY); assert(channel.gainValue()==0.f);
+    channel.setGain(0.5f);
+    float previous=1.f;
+    for(int i=0;i<MuteRamp::RampFrames;++i) {
+        const float g=channel.next(); assert(g<=previous && previous-g<=ChannelControl::Step+1e-6f); previous=g;
+    }
+    assert(channel.next()==0.5f);
+    channel.setMuted(true);
+    for(int i=0;i<MuteRamp::RampFrames;++i) (void)channel.next();
+    assert(channel.next()==0.f && channel.next()==0.f);
+    channel.setMuted(false); channel.setGain(2.f);
+    for(int i=0;i<2*MuteRamp::RampFrames;++i) { const float g=channel.next(); assert(g>=0.f && g<=2.f); }
+    assert(channel.next()==2.f);
+    // A new session: defaults restored and applied immediately, no ramp from the old level.
+    channel.setMuted(true); for(int i=0;i<4*MuteRamp::RampFrames;++i) (void)channel.next();
+    channel.resetControls(); channel.snap();
+    assert(channel.gainValue()==1.f && !channel.mutedValue() && channel.next()==1.f);
+    std::cout << "PCM validation, wire format, SPSC stress, DSP bounds, mute ramp and channel controls passed\n";
 }

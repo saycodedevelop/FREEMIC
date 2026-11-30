@@ -103,4 +103,36 @@ public:
 private:
     int position=RampFrames;
 };
+/** Per-channel fader (0..2, default 1) and mute (default off) on a main device's mixer.
+ *  Control threads write the atomics; the audio callback alone owns `applied` and moves it
+ *  toward the target by at most one MuteRamp step per sample, so fader moves and mutes
+ *  never click. Lock and allocation free. */
+class ChannelControl {
+public:
+    static constexpr float MaxGain = 2.f;
+    static constexpr float Step = 1.f / MuteRamp::RampFrames;
+    /** Control thread. Non-finite values are ignored; others are clamped to 0..2. */
+    void setGain(float value) {
+        if (std::isfinite(value)) gain.store(std::clamp(value, 0.f, MaxGain), std::memory_order_relaxed);
+    }
+    void setMuted(bool value) { muted.store(value, std::memory_order_relaxed); }
+    float gainValue() const { return gain.load(std::memory_order_relaxed); }
+    bool mutedValue() const { return muted.load(std::memory_order_relaxed); }
+    /** Control thread: back to defaults before the slot is published to a new session. */
+    void resetControls() { gain.store(1.f, std::memory_order_relaxed); muted.store(false, std::memory_order_relaxed); }
+    /** Audio thread: a new session starts at its target level without a ramp. */
+    void snap() { applied = target(); }
+    /** Audio thread: the gain for the next sample. */
+    float next() {
+        const float t = target();
+        if (applied < t) applied = std::min(t, applied + Step);
+        else if (applied > t) applied = std::max(t, applied - Step);
+        return applied;
+    }
+private:
+    float target() const { return muted.load(std::memory_order_relaxed) ? 0.f : gain.load(std::memory_order_relaxed); }
+    std::atomic<float> gain{1.f};
+    std::atomic<bool> muted{false};
+    float applied = 1.f;
+};
 } // namespace kl

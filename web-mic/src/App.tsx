@@ -1,0 +1,124 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { MicIcon, MicOffIcon, SquareIcon } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Separator } from '@/components/ui/separator';
+import { Slider } from '@/components/ui/slider';
+import { Diagnostics } from '@/components/Diagnostics';
+import { AboutSheet, HistorySheet, ManualSheet, type Build } from '@/components/InfoSheets';
+import { LevelMeter } from '@/components/LevelMeter';
+import { Logo, MicGlyph } from '@/components/Logo';
+import type { MicEngine, MicState } from '@/engine';
+import { loadBuild } from '@/engine/info.js';
+import { cn } from '@/lib/utils';
+import { LANGUAGES, useI18n } from '@/i18n';
+
+// Status colours only for state (docs/MIXER.md): live green, muted/connecting amber, error red.
+function tone(state: MicState) {
+  if (state.status === 'live') return state.muted ? 'warning' : 'live';
+  if (state.status === 'connecting') return 'warning';
+  if (state.status === 'offline') return 'danger';
+  return 'idle';
+}
+const DOT = { live: 'bg-live', warning: 'bg-warning', danger: 'bg-danger', idle: 'bg-muted-foreground' } as const;
+const RING = { live: 'border-live', warning: 'border-warning', danger: 'border-danger', idle: 'border-border' } as const;
+
+export function App({ engine }: { engine: MicEngine }) {
+  const state = useSyncExternalStore(engine.subscribe, engine.getState);
+  const { t, language, setLanguage } = useI18n();
+  const [gain, setGain] = useState(100);
+  const [build, setBuild] = useState<Build>({ version: 'dev', commit: '' });
+  useEffect(() => { loadBuild().then(setBuild).catch(() => {}); }, []);
+  const status = state.muted && state.status === 'live' ? 'muted' : state.status;
+  const kind = tone(state);
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Logo className="size-9" />
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-base font-semibold tracking-tight">KaraokeLink</div>
+            <div className="text-muted-foreground truncate text-xs">{t('brandTagline')}</div>
+          </div>
+        </div>
+        <label className="shrink-0">
+          <span className="sr-only">{t('language')}</span>
+          <NativeSelect id="language" value={language} onChange={(event) => setLanguage(event.target.value)} className="h-10 max-w-40">
+            {LANGUAGES.map(([code, name]) => <NativeSelectOption key={code} value={code}>{name}</NativeSelectOption>)}
+          </NativeSelect>
+        </label>
+      </header>
+
+      <main className="flex flex-1 flex-col">
+        <Card className="flex-1 justify-center gap-5 py-5">
+          <CardContent className="flex flex-col items-center gap-4 px-5 text-center">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Badge variant="outline" className="h-auto min-h-7 max-w-full gap-2 rounded-2xl px-3 py-1 text-center text-sm leading-snug font-normal whitespace-normal">
+                <span className={cn('size-2 shrink-0 rounded-full', DOT[kind], kind === 'warning' && state.status === 'connecting' && 'animate-pulse')} aria-hidden="true" />
+                <span id="status">{t(status)}</span>
+              </Badge>
+              <Badge variant="secondary" className="h-auto min-h-7 max-w-full rounded-2xl px-3 py-1 text-center text-xs leading-snug font-normal whitespace-normal">{t('roleSender') + ' · ' + t('roleMic')}</Badge>
+            </div>
+
+            <div className={cn('bg-muted/60 grid size-24 place-items-center rounded-full border-2 transition-colors', RING[kind])}>
+              <svg viewBox="0 0 108 108" aria-hidden="true" className="size-16"><MicGlyph /></svg>
+            </div>
+
+            <div className="grid gap-1.5">
+              <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{t('title')}</h1>
+              <p className="text-muted-foreground text-sm text-balance">{t('subtitle')}</p>
+            </div>
+
+            <LevelMeter engine={engine} label={t('level')} />
+
+            {state.active ? (
+              <div className="grid w-full grid-cols-2 gap-3">
+                <Button id="mute" size="xl" variant={state.muted ? 'default' : 'secondary'} disabled={state.status !== 'live'} aria-pressed={state.muted} onClick={() => engine.toggleMute()} className="min-w-0">
+                  {state.muted ? <MicIcon /> : <MicOffIcon />}
+                  <span className="truncate">{t(state.muted ? 'unmute' : 'mute')}</span>
+                </Button>
+                <Button id="stop" size="xl" variant="outline" onClick={() => engine.stop()} className="min-w-0">
+                  <SquareIcon className="fill-current" />
+                  <span className="truncate">{t('stop')}</span>
+                </Button>
+              </div>
+            ) : (
+              <Button id="start" size="xl" className="w-full" disabled={!state.validRoom} onClick={() => engine.start()}>
+                <MicIcon className="size-5" />
+                <span className="truncate">{t('start')}</span>
+              </Button>
+            )}
+
+            <div className="grid w-full gap-3 pt-1">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground" id="gain-label">{t('gain')}</span>
+                <output id="gain-value" className="tabular-nums">{gain + '%'}</output>
+              </div>
+              <Slider id="gain" min={0} max={200} step={1} value={[gain]} aria-label={t('gain')}
+                onValueChange={([value]) => { setGain(value); engine.setGain(value); }} />
+            </div>
+
+            <p id="message" role="status" aria-live="polite" className={cn('w-full text-sm leading-relaxed break-words', state.problem ? 'border-danger/40 bg-danger/10 text-foreground rounded-lg border p-3 text-left' : 'sr-only')}>
+              {state.problem ? t(state.problem) : ''}
+            </p>
+          </CardContent>
+        </Card>
+      </main>
+
+      <footer className="grid gap-3 text-center">
+        <p className="text-sm">{t('foreground')}</p>
+        <p className="text-muted-foreground text-xs leading-relaxed">{t('privacy')}</p>
+        <Separator />
+        <nav className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0">
+          <AboutSheet build={build} />
+          <ManualSheet />
+          <HistorySheet build={build} />
+        </nav>
+        <Diagnostics engine={engine} state={state} />
+      </footer>
+    </div>
+  );
+}

@@ -168,6 +168,55 @@ fn set_mic_muted(
     }
     Ok(())
 }
+/// Checks a 1-based mixer slot from the dashboard and returns the 0-based index.
+fn channel_index(slot: usize) -> Result<usize, String> {
+    if (1..=protocol::MAX_MICS).contains(&slot) {
+        Ok(slot - 1)
+    } else {
+        Err(format!("Slot must be between 1 and {}", protocol::MAX_MICS))
+    }
+}
+/// Fader of one channel (1-based `slot` from `host_status().peers`), 0..2. Applied live;
+/// resets to 1 when the slot is taken by a new session. Not kept across Host restarts.
+#[tauri::command]
+fn set_channel_gain(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    gain: f32,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let index = channel_index(slot)?;
+    if !gain.is_finite() || !(0.0..=2.0).contains(&gain) {
+        return Err("Gain must be between 0 and 2".into());
+    }
+    let runtime = state.runtime.lock().unwrap();
+    runtime
+        .as_ref()
+        .ok_or("HOST_STOPPED|")?
+        .mixer
+        .set_channel_gain(index, gain);
+    Ok(())
+}
+/// Mute of one channel (1-based `slot`); the sender stays connected. Resets to unmuted
+/// when the slot is taken by a new session. Independent of the master mute.
+#[tauri::command]
+fn set_channel_muted(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    muted: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let index = channel_index(slot)?;
+    let runtime = state.runtime.lock().unwrap();
+    runtime
+        .as_ref()
+        .ok_or("HOST_STOPPED|")?
+        .mixer
+        .set_channel_muted(index, muted);
+    Ok(())
+}
 fn main() {
     tauri::Builder::default()
         // Must be the first plugin: a second launch focuses the running window
@@ -193,7 +242,9 @@ fn main() {
             stop_host,
             set_gain,
             set_low_latency,
-            set_mic_muted
+            set_mic_muted,
+            set_channel_gain,
+            set_channel_muted
         ])
         .on_window_event(|window, event| {
             desktop_window::window_event(window, event);
@@ -205,4 +256,19 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("Unable to start KaraokeLink Desktop");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn channel_slots_are_one_based_and_bounded() {
+        assert_eq!(channel_index(1), Ok(0));
+        assert_eq!(
+            channel_index(protocol::MAX_MICS),
+            Ok(protocol::MAX_MICS - 1)
+        );
+        assert!(channel_index(0).is_err());
+        assert!(channel_index(protocol::MAX_MICS + 1).is_err());
+    }
 }

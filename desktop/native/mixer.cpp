@@ -6,6 +6,7 @@ struct Peer {
     kl::PlayoutBuffer playout;
     std::atomic<uint32_t> desired{0};
     std::atomic<int> bufferMs{0}; // written by the audio callback, read for status
+    kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
@@ -26,8 +27,27 @@ extern "C" {
 unsigned kl_desktop_capacity() { return MaxPeers; }
 void* kl_desktop_new() { return new (std::nothrow) Mixer(); }
 void kl_desktop_free(void* p) { delete static_cast<Mixer*>(p); }
+// Only the host worker calls this (single writer of `desired`).
 void kl_desktop_peer(void* p, unsigned slot, uint32_t id) {
-    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].desired.store(id, std::memory_order_release);
+    if (slot >= MaxPeers) return;
+    auto& peer = static_cast<Mixer*>(p)->peers[slot];
+    if (peer.desired.load(std::memory_order_relaxed) == id) return;
+    // A new session (or an empty slot) starts at the default fader and unmuted. Reset first:
+    // the release store below makes the defaults visible to the callback with the new id.
+    peer.control.resetControls();
+    peer.desired.store(id, std::memory_order_release);
+}
+void kl_desktop_channel_gain(void* p, unsigned slot, float gain) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].control.setGain(gain);
+}
+void kl_desktop_channel_muted(void* p, unsigned slot, bool muted) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].control.setMuted(muted);
+}
+float kl_desktop_channel_gain_value(void* p, unsigned slot) {
+    return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].control.gainValue() : 1.f;
+}
+bool kl_desktop_channel_muted_value(void* p, unsigned slot) {
+    return slot < MaxPeers && static_cast<Mixer*>(p)->peers[slot].control.mutedValue();
 }
 void kl_desktop_gain(void* p, float gain) {
     static_cast<Mixer*>(p)->gain.store(std::clamp(gain, 0.f, 2.f), std::memory_order_relaxed);
@@ -58,7 +78,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     for (auto& peer : mixer.peers) {
         const auto id = peer.desired.load(std::memory_order_acquire);
         peer.playout.configureLowLatency(lowLatency);
-        if (peer.current != id) { peer.playout.reset(id); peer.current = id; }
+        if (peer.current != id) { peer.playout.reset(id); peer.current = id; peer.control.snap(); }
         peer.playout.reserveForCallback(static_cast<int>(frames));
         kl::Block block;
         // Bound callback work. Never reset SPSC queue indices while live.
@@ -69,7 +89,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     const float gain = mixer.muted.load(std::memory_order_relaxed) ? 0.f : mixer.gain.load(std::memory_order_relaxed);
     for (size_t frame = 0; frame < frames; ++frame) {
         float sample = 0.f;
-        for (auto& peer : mixer.peers) if (peer.current) sample += peer.playout.read();
+        for (auto& peer : mixer.peers) if (peer.current) sample += peer.playout.read() * peer.control.next();
         sample = std::clamp(sample * gain, -1.f, 1.f);
         for (size_t channel = 0; channel < channels; ++channel) output[frame * channels + channel] = sample;
     }

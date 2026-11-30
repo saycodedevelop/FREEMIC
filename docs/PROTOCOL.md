@@ -19,15 +19,18 @@ Mic ยังค้นหาด้วย NSD/mDNS และ broadcast ทุก 
 ## Control
 
 ```text
-Mic → Host     KL1 CONNECT <nonce>
+Mic → Host     KL1 CONNECT <nonce>             # ช่องไมค์ (รูปแบบเดิมตั้งแต่ 0.4)
+Sender → Host  KL1 CONNECT <nonce> MUSIC       # ช่องเพลง/เครื่องดนตรี (0.5+)
 Host → Mic     KL1 ACCEPT <same-nonce> <session-id>
-Host → Mic     KL1 FULL <same-nonce>       # หากมีไมค์ครบ 8 (MAX_MICROPHONES)
+Host → Mic     KL1 FULL <same-nonce>       # หากครบ 8 ช่อง (MAX_MICROPHONES) ไม่ว่าชนิดใด
 Mic → Host     KL1 PING <session-id> <monotonic-ms>
 Host → Mic     KL1 PONG <session-id> <same-monotonic-ms>
 Mic → Host     KL1 BYE <session-id>        # best effort; timeout เป็น fallback
 ```
 
-CONNECT retry ทุกประมาณ 500 ms สูงสุด 4 s ใช้ nonce เดิม Host ตอบ session เดิมสำหรับ source IP/port/nonce เดิม จึงทน ACCEPT สูญหายได้ PING/PONG ทุก 500 ms, timeout 4 s ใช้ monotonic time ไม่ใช้ wall clock, ไม่วัด one-way latency ด้วยนาฬิกาสองเครื่องที่ไม่ได้ sync
+CONNECT retry ทุกประมาณ 500 ms สูงสุด 4 s ใช้ nonce เดิม Host ตอบ session เดิมสำหรับ source IP/port/nonce/ชนิดช่อง เดิม จึงทน ACCEPT สูญหายได้
+
+ชนิดช่อง (channel kind): CONNECT 3 ส่วนคือไมค์ ส่วน CONNECT 4 ส่วนที่ลงท้าย `MUSIC` คือช่องเพลง/เครื่องดนตรี Host 0.5 เก็บชนิดไว้ต่อ session (แสดงในมิกเซอร์) คำที่ 4 อื่น ๆ ถูกเพิกเฉย ไมค์ยังส่งข้อความ 3 ส่วนเดิมเสมอ จึงต่อกับ Host 0.4.x ได้ ส่วน Host 0.4.x เพิกเฉย CONNECT 4 ส่วน ผู้ส่งเพลงจึงหมดเวลาและแจ้งให้อัปเดตเครื่องหลัก ช่องทั้งสองชนิดใช้ pool 8 ช่องร่วมกัน (รวมไมค์จากเบราว์เซอร์บน PC ซึ่งเป็นชนิดไมค์เสมอ) และใช้ ACCEPT/FULL/PING/PONG/BYE และแพ็กเก็ตเสียง KLA1 แบบเดียวกัน เสียงยังเป็น mono 48 kHz ใน 0.5 แต่ละช่องมี gain (0–2) และ mute ของตัวเองบนเครื่องหลัก ซึ่งรีเซ็ตเป็นค่าเริ่มต้น (1, ไม่ mute) เมื่อ slot ถูก session ใหม่ใช้ ดู docs/MIXER.md PING/PONG ทุก 500 ms, timeout 4 s ใช้ monotonic time ไม่ใช้ wall clock, ไม่วัด one-way latency ด้วยนาฬิกาสองเครื่องที่ไม่ได้ sync
 
 ACCEPT ต้องมาจาก IPv4/port ของ Host ที่เลือกและ nonce ตรงกัน Audio ต้องมี session ตรงกับ Host peer table และ source IP ตรงกัน การกลับ Home หรือหยุด Host ทำให้ session เดิมสิ้นสุด ต้อง reconnect; Android Host ยังเริ่ม session ใหม่เมื่อเปลี่ยนขาออก ส่วน PC เปลี่ยนลำโพงโดยเก็บ peer table และ socket เดิม
 

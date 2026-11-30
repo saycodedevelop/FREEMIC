@@ -1,0 +1,99 @@
+// Static checks of the React UI sources and the production build (CSP, scripts, translations).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { messages, LANGUAGES } from '../src/engine/messages.js';
+import { ERROR_KEYS } from '../src/engine/mic-engine.js';
+import { CSP } from '../csp.mjs';
+
+const root = path.resolve(import.meta.dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const sources = (dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).filter(name => /\.(tsx?|jsx?)$/.test(name)).map(name => path.join(dir, name));
+const ui = sources('src').map(file => [file, read(file)]);
+const CODES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+
+// Keys the components pass to t() at runtime instead of as literals.
+const DYNAMIC = {
+  status: ['ready', 'scan', 'connecting', 'live', 'muted', 'stopped', 'offline'],
+  problem: ['https', 'permission', 'device', 'connection', ...ERROR_KEYS],
+  diagnostics: ['diagPath', 'diagInput', 'diagTrack', 'diagContext', 'diagAge', 'diagRtt', 'diagQueue'],
+  manual: ['step1', 'step2', 'step3', 'step4', 'step5', 'step6'],
+  changelog: ['changelogMissing', 'changelogLoading', 'latest'],
+  mute: ['mute', 'unmute'],
+};
+
+test('languages are the five supported ones in a fixed order', () => {
+  assert.deepEqual(LANGUAGES.map(([code]) => code), CODES);
+  assert.deepEqual(Object.keys(messages), CODES);
+});
+
+test('every key the components use is translated in all five languages', () => {
+  const literal = new Set();
+  for (const [, code] of ui) for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9]+)'\s*\)/g)) literal.add(match[1]);
+  for (const key of ['title', 'subtitle', 'start', 'stop', 'gain', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version']) assert.ok(literal.has(key), 'component uses ' + key);
+  const used = [...literal, ...Object.values(DYNAMIC).flat()];
+  for (const language of CODES) for (const key of used) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
+});
+
+test('every engine error reason has a message', () => {
+  const engine = read('src/engine/mic-engine.js');
+  for (const match of engine.matchAll(/(?:stop|Error)\('([a-zA-Z]+)'\)/g)) {
+    if (['direct'].includes(match[1])) continue; // internal: falls back to the worklet
+    assert.ok(DYNAMIC.problem.includes(match[1]) || ['size'].includes(match[1]), 'unknown reason ' + match[1]);
+  }
+  for (const key of DYNAMIC.problem) for (const language of CODES) assert.ok(messages[language][key], language + '.' + key);
+});
+
+test('role names follow docs/MIXER.md in every language', () => {
+  const doc = fs.readFileSync(path.join(root, '..', 'docs', 'MIXER.md'), 'utf8');
+  const row = (name) => doc.match(new RegExp('^\\| ' + name + ' \\| (.+) \\|$', 'm'))[1].split(' | ');
+  for (const [key, name] of [['roleMain', 'main'], ['roleSender', 'sender'], ['roleMic', 'mic']]) {
+    row(name).forEach((value, index) => assert.equal(messages[CODES[index]][key], value, CODES[index] + '.' + key));
+  }
+  for (const language of CODES) assert.ok(messages[language].manualRoles.toLowerCase().includes(messages[language].roleMain.toLowerCase()), language + ' manual names the main device');
+  assert.ok(messages.th.manualRoles.includes('เครื่องหลัก') && messages.th.step1.includes('เครื่องหลัก'));
+  for (const language of CODES) assert.match(messages[language].developer, /saycode development/);
+});
+
+test('UI renders text only: no HTML injection, no inline style attributes, safe external links', () => {
+  for (const [file, code] of ui) {
+    assert.doesNotMatch(code, /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write/, file);
+    assert.doesNotMatch(code, /\sstyle=\{/, file + ': style props would need style-src-attr');
+    for (const match of code.matchAll(/<a [^>]*>/g)) assert.match(match[0], /target="_blank" rel="noopener"/, file);
+  }
+});
+
+test('the CSP is strict and the dev entry has no inline code', () => {
+  const directives = Object.fromEntries(CSP.split('; ').map(part => { const [name, ...values] = part.split(' '); return [name, values.join(' ')]; }));
+  assert.deepEqual(directives, {
+    'default-src': "'none'", 'script-src': "'self'", 'style-src': "'self'", 'connect-src': "'self' http: https://ntfy.sh", 'img-src': "'self' data:",
+    'worker-src': "'self'", 'media-src': "'self' blob:", 'manifest-src': "'self'", 'base-uri': "'none'", 'form-action': "'none'",
+  });
+  const html = read('index.html');
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/, 'no inline scripts');
+  assert.doesNotMatch(html, /\sstyle=|<style/);
+  assert.match(read('vite.config.ts'), /base: '\.\/'/, 'relative base for /FREEMIC/ and /');
+  assert.match(read('vite.config.ts'), /find: \/\^react-remove-scroll-bar\$\//, 'CSP-safe scroll lock');
+});
+
+const dist = path.join(root, 'dist');
+const built = fs.existsSync(path.join(dist, 'index.html'));
+test('the production build has the CSP, external scripts only and every runtime file', { skip: !built && 'run npm run build first' }, () => {
+  const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  assert.equal(html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1], CSP);
+  assert.ok(html.indexOf('charset') < html.indexOf('Content-Security-Policy'));
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0][1], /type="module"/); assert.match(scripts[0][1], /src="\.\/assets\/[\w-]+\.js"/); assert.equal(scripts[0][2].trim(), '');
+  assert.match(html, /<link rel="stylesheet"[^>]* href="\.\/assets\/[\w-]+\.css">/);
+  assert.doesNotMatch(html, /\sstyle=|<style|="\/(?!\/)/, 'no inline styles and no absolute paths');
+  for (const file of ['capture-worker.js', 'pcm-blocks.js', 'pcm-worklet.js', 'favicon.svg', 'version.json', 'changelog.md', '.nojekyll']) assert.ok(fs.existsSync(path.join(dist, file)), file);
+  const info = JSON.parse(fs.readFileSync(path.join(dist, 'version.json'), 'utf8'));
+  assert.match(info.version, /^[\w.+-]{1,40}$/); assert.match(info.commit, /^([0-9a-f]{7})?$/);
+  const bundle = fs.readdirSync(path.join(dist, 'assets')).filter(name => name.endsWith('.js')).map(name => fs.readFileSync(path.join(dist, 'assets', name), 'utf8')).join('\n');
+  assert.ok(bundle.includes('"https://ntfy.sh"') || bundle.includes("'https://ntfy.sh'") || bundle.includes('`https://ntfy.sh`'));
+  assert.doesNotMatch(bundle, /data-radix-select-viewport/, 'no Radix Select (it injects a <style>)');
+  assert.ok(!/react-style-singleton|right-scroll-bar-position \{/.test(bundle), 'react-remove-scroll-bar replaced');
+  assert.equal(fs.readFileSync(path.join(dist, 'favicon.svg'), 'utf8'), fs.readFileSync(path.join(root, '..', 'docs', 'brand', 'logo.svg'), 'utf8'));
+});

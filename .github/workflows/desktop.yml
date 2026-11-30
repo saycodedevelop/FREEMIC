@@ -26,6 +26,13 @@ jobs:
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default stable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web-mic/package-lock.json
       - name: Install desktop build dependencies
         run: npm ci
       - name: Prepare browser test artifacts
@@ -34,11 +41,8 @@ jobs:
         run: |
           npm run test:ui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Builds the dashboard into desktop/dist (Tauri frontendDist) and checks it in Edge.
           npm run test:browser
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --test ../web-mic/tests/*.test.mjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node ../web-mic/scripts/build.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -47,8 +51,17 @@ jobs:
           npm test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check scripts/generate-icons.cjs
+      - name: Build and test web microphone
+        working-directory: web-mic
+        run: |
+          npm ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check ui/app.js
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run test:browser
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure shared release version
         run: |
           if ($env:RELEASE_VERSION -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {

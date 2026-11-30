@@ -3,9 +3,25 @@ use std::time::{Duration, Instant};
 /// Total microphones (Android + browser) sharing one host. Kept small on purpose:
 /// every microphone adds a 48 kHz stream to the Wi-Fi, which raises congestion and delay.
 pub const MAX_MICS: usize = 8;
+/// What a channel carries. `KL1 CONNECT <nonce>` is a microphone (unchanged since 0.4);
+/// `KL1 CONNECT <nonce> MUSIC` is an Android music/instrument sender (0.5+).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Mic,
+    Music,
+}
+impl Kind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Mic => "mic",
+            Kind::Music => "music",
+        }
+    }
+}
 pub struct Peer {
     pub id: u32,
     pub address: SocketAddr,
+    pub kind: Kind,
     nonce: String,
     seen: Instant,
 }
@@ -30,10 +46,16 @@ impl Sessions {
         if parts.len() < 3 || parts[0] != "KL1" {
             return None;
         }
-        if parts[1] == "CONNECT" && parts.len() == 3 && (1..=32).contains(&parts[2].len()) {
+        let kind = match (parts[1], parts.len(), parts.get(3)) {
+            ("CONNECT", 3, _) => Some(Kind::Mic),
+            ("CONNECT", 4, Some(&"MUSIC")) => Some(Kind::Music),
+            _ => None,
+        };
+        if let Some(kind) = kind.filter(|_| (1..=32).contains(&parts[2].len())) {
+            // A retry (same source, nonce and kind) gets the same session back.
             let existing = self.peers.iter().position(|p| {
                 p.as_ref()
-                    .is_some_and(|p| p.address == source && p.nonce == parts[2])
+                    .is_some_and(|p| p.address == source && p.nonce == parts[2] && p.kind == kind)
             });
             let slot = existing.or_else(|| self.peers.iter().position(Option::is_none));
             let Some(slot) = slot else {
@@ -51,6 +73,7 @@ impl Sessions {
                 self.peers[slot] = Some(Peer {
                     id,
                     address: source,
+                    kind,
                     nonce: parts[2].into(),
                     seen: now,
                 });
@@ -118,6 +141,66 @@ mod tests {
         assert!(s.peers[0].is_none());
         s.expire(now + Duration::from_millis(4001));
         assert!(s.peers.iter().all(Option::is_none));
+    }
+    #[test]
+    fn music_kind_is_accepted_stored_and_retried() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        let mic = s.receive("KL1 CONNECT m", address(1), now).unwrap();
+        let music = s.receive("KL1 CONNECT s MUSIC", address(2), now).unwrap();
+        assert!(mic.starts_with("KL1 ACCEPT m "));
+        assert!(music.starts_with("KL1 ACCEPT s "));
+        assert_eq!(s.peers[0].as_ref().unwrap().kind, Kind::Mic);
+        assert_eq!(s.peers[1].as_ref().unwrap().kind, Kind::Music);
+        assert_eq!(Kind::Mic.as_str(), "mic");
+        assert_eq!(Kind::Music.as_str(), "music");
+        // Retries with the same nonce and kind return the same session.
+        assert_eq!(
+            s.receive("KL1 CONNECT s MUSIC", address(2), now),
+            Some(music)
+        );
+        assert_eq!(s.receive("KL1 CONNECT m", address(1), now), Some(mic));
+        assert_eq!(s.peers.iter().flatten().count(), 2);
+        // Unknown 4th words and malformed lengths are ignored.
+        assert_eq!(s.receive("KL1 CONNECT x STEREO", address(3), now), None);
+        assert_eq!(
+            s.receive("KL1 CONNECT x MUSIC extra", address(3), now),
+            None
+        );
+        assert_eq!(s.receive("KL1 CONNECT  MUSIC", address(3), now), None);
+        assert_eq!(s.peers.iter().flatten().count(), 2);
+        // PING/BYE are unchanged for music channels.
+        let id = s.peers[1].as_ref().unwrap().id;
+        assert_eq!(
+            s.receive(&format!("KL1 PING {id} 7"), address(2), now),
+            Some(format!("KL1 PONG {id} 7"))
+        );
+        s.receive(&format!("KL1 BYE {id}"), address(2), now);
+        assert!(s.peers[1].is_none());
+    }
+    #[test]
+    fn ninth_channel_is_full_regardless_of_kind() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        for port in 1..=MAX_MICS as u16 {
+            let message = if port % 2 == 0 {
+                format!("KL1 CONNECT n{port} MUSIC")
+            } else {
+                format!("KL1 CONNECT n{port}")
+            };
+            assert!(s
+                .receive(&message, address(port), now)
+                .unwrap()
+                .starts_with("KL1 ACCEPT "));
+        }
+        assert_eq!(
+            s.receive("KL1 CONNECT ninth MUSIC", address(99), now),
+            Some("KL1 FULL ninth".into())
+        );
+        assert_eq!(
+            s.receive("KL1 CONNECT ninth", address(99), now),
+            Some("KL1 FULL ninth".into())
+        );
     }
     #[test]
     fn audio_requires_same_ip_and_live_session() {

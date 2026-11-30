@@ -1,0 +1,165 @@
+package com.karaokelink.presentation
+
+import android.net.wifi.WifiManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.karaokelink.R
+import com.karaokelink.core.network.PlayerHotspotTest
+import com.karaokelink.data.SessionRuntime
+import com.karaokelink.domain.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "th-w393dp-h852dp-xhdpi", shadows = [PlayerHotspotTest.FakeWifi::class,
+    PlayerHotspotTest.FakeReservation::class, PlayerHotspotTest.FakeConfiguration::class])
+class MixerTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private fun s(id: Int, vararg args: Any) = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    @Before fun freshHotspot() {
+        // Robolectric creates a new Application per test but does not reset our Kotlin singleton.
+        SessionRuntime.stopHotspot()
+        ReflectionHelpers.setStaticField(SessionRuntime::class.java, "playerHotspot", null)
+        PlayerHotspotTest.FakeWifi.callback = null
+        PlayerHotspotTest.FakeWifi.requests = 0
+        PlayerHotspotTest.FakeWifi.denied = false
+        PlayerHotspotTest.FakeReservation.closed = 0
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+    }
+    @After fun releaseHotspot() {
+        SessionRuntime.stopHotspot()
+        ReflectionHelpers.setStaticField(SessionRuntime::class.java, "playerHotspot", null)
+    }
+
+    private fun mixer(channels: List<Channel> = eightChannels()) = Robolectric.buildActivity(TestActivity::class.java).setup().also {
+        rule.waitForIdle()
+        rule.clickText(s(R.string.start_main))
+        it.get().fake.state.value = it.get().fake.state.value.copy(peers = channels.size, channels = channels)
+        rule.waitForIdle()
+    }
+
+    @Test fun eightStripsShowKindAddressBufferAndMute() {
+        val controller = mixer()
+        rule.onNodeWithText(s(R.string.channels_connected, 8, 8)).assertExists()
+        for (channel in eightChannels()) {
+            rule.onNodeWithTag("channel-${channel.id}").performScrollTo().assertExists()
+            rule.onNodeWithText(channel.address).assertExists()
+        }
+        rule.onNodeWithText(s(R.string.channel_title, 2, s(R.string.source_music))).assertExists()
+        rule.onNodeWithText(s(R.string.channel_title, 1, s(R.string.source_mic))).assertExists()
+        rule.onNodeWithText(s(R.string.channel_buffer, 11)).assertExists()
+        rule.onNodeWithText("150%").assertExists()
+        rule.onAllNodesWithText(s(R.string.channel_muted)).assertCountEquals(1)
+        rule.onNodeWithTag("channel-empty-1").assertDoesNotExist()
+        assertTrue(controller.get().window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun emptySlotsWaitForSenders() {
+        val controller = mixer(eightChannels().take(2))
+        rule.onNodeWithText(s(R.string.channels_title, 2, 8)).assertExists()
+        for (n in 3..8) rule.onNodeWithTag("channel-empty-$n").performScrollTo().assertExists()
+        rule.onAllNodesWithText(s(R.string.channel_waiting)).assertCountEquals(6)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun stripSliderAndMuteCallTheRepository() {
+        val controller = mixer()
+        val fake = controller.get().fake
+        val slider = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag("channel-gain-104")))
+        slider.performScrollTo()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1.8f) }
+        rule.waitForIdle()
+        assertEquals(104, fake.gains.last().first)
+        assertEquals(1.8f, fake.gains.last().second, 0.01f)
+        rule.onNodeWithText("180%").assertExists()
+        rule.clickTag("channel-mute-104")
+        assertEquals(104 to true, fake.channelMutes.last())
+        rule.onNodeWithTag("channel-mute-104").assertTextContains(s(R.string.channel_unmute))
+        rule.clickTag("channel-mute-104")
+        assertEquals(104 to false, fake.channelMutes.last())
+        assertEquals(Mode.HOST, fake.state.value.mode)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun masterVolumeAndLowLatencyDoNotRestartTheMainDevice() {
+        val controller = mixer()
+        val fake = controller.get().fake
+        val selections = fake.selections
+        val master = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasContentDescription(s(R.string.master_volume)))
+        master.performSemanticsAction(SemanticsActions.SetProgress) { it(1.5f) }
+        rule.waitForIdle()
+        assertEquals(1.5f, fake.mix!!.first, 0.01f)
+        rule.clickTag("low-latency")
+        assertFalse(fake.fast)
+        assertEquals(selections, fake.selections)
+        controller.recreate(); rule.waitForIdle()
+        rule.onNodeWithTag("low-latency").assertIsOff()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun rotationKeepsTabAndMixer() {
+        SharedActivity.shared = FakeRepository().apply {
+            background = true; state.value = SessionState(mode = Mode.HOST, peers = 8, channels = eightChannels())
+        }
+        val controller = Robolectric.buildActivity(SharedActivity::class.java).setup()
+        rule.waitForIdle()
+        rule.clickText(s(R.string.tab_connect))
+        rule.onNodeWithTag("hotspot").assertExists()
+        val selections = SharedActivity.shared.selections
+        controller.recreate(); rule.waitForIdle()
+        rule.onNodeWithTag("hotspot").assertExists()
+        assertEquals(selections, SharedActivity.shared.selections)
+        rule.clickText(s(R.string.tab_mixer))
+        rule.onNodeWithTag("channel-101").assertExists()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun hotspotShowsQrAndSurvivesActivityDestruction() {
+        val controller = mixer()
+        val fake = controller.get().fake
+        rule.clickText(s(R.string.tab_connect))
+        rule.onNodeWithText(s(R.string.hotspot_idle)).assertExists()
+        rule.clickTag("hotspot-toggle")
+        assertEquals(1, PlayerHotspotTest.FakeWifi.requests)
+        requireNotNull(PlayerHotspotTest.FakeWifi.callback).onStarted(Shadow.newInstanceOf(WifiManager.LocalOnlyHotspotReservation::class.java))
+        rule.waitForIdle()
+        rule.onNodeWithTag("hotspot-qr").performScrollTo().assertExists()
+        rule.onNodeWithContentDescription(s(R.string.hotspot_qr_label)).assertExists()
+        rule.onNodeWithTag("hotspot-status").assertTextContains("KaraokeLink-Test", substring = true)
+        rule.onNodeWithText(s(R.string.hotspot_on)).assertExists()
+        val selections = fake.selections
+        controller.pause().stop().destroy()
+        idle()
+        assertEquals("Activity shutdown must not reselect the role", selections, fake.selections)
+        assertEquals("Activity shutdown must not close the session-owned hotspot", 0, PlayerHotspotTest.FakeReservation.closed)
+        SessionRuntime.stopHotspot()
+        assertEquals(1, PlayerHotspotTest.FakeReservation.closed)
+    }
+
+    @Test fun screenOffKeepsMainDeviceRunning() {
+        val controller = mixer()
+        val fake = controller.get().fake
+        val selections = fake.selections
+        controller.pause().stop()
+        assertEquals(0, fake.pauses)
+        controller.start().resume().visible()
+        assertEquals(selections, fake.selections)
+        assertEquals(8, fake.state.value.channels.size)
+        controller.pause().stop().destroy()
+        assertEquals(0, fake.destructions)
+    }
+}

@@ -21,9 +21,12 @@
 Mic input / USB → Oboe 48k float callback → gain + gate + EQ + echo + reverb
        → PCM frame accumulator → SPSC queue → network worker → UDP
 Host UDP worker → validate IP/session/header → per-peer SPSC queue
-       → Oboe callback: up to 8 mic sum (MAX_MICROPHONES) → master gain → extra delay → clip → output
+       → Oboe callback: up to 8 channels (MAX_MICROPHONES, mic or music) × per-channel gain/mute
+       → sum → master gain → extra delay → clip → output
 WebView media → Android media stack → Android system mixer → selected system media route
 ```
+
+มิกเซอร์ต่อช่อง (0.5): ทั้ง Android `Engine.cpp` และ PC `desktop/native/mixer.cpp` ใช้ `kl::ChannelControl` (AudioCore.h) ต่อ slot: gain/mute เป็น atomics ที่ UI เขียน ส่วน callback ไล่ค่าที่ใช้จริงเข้าหาเป้าหมายแบบ linear ramp (5 ms ต่อ gain 1.0) จึงไม่มีเสียงคลิก เมื่อ slot ได้ session ใหม่ ค่าจะรีเซ็ตเป็น gain 1/ไม่ mute ก่อน publish session id และ callback ใช้ค่าใหม่ทันทีโดยไม่ ramp ระดับเสียง (pre-fader peak) และ buffer ms ต่อช่องอ่านได้จาก `NativeAudio.peerStats()` (Android) และ `host_status().peers[]` (PC) master gain/master mute/low-latency ทำงานเหมือนเดิม
 
 Callbacks ไม่มี socket calls, JVM calls, locks, dynamic allocations หรือ disk IO ใช้ preallocated queue และ atomics ส่วน open/close/เปลี่ยนบทบาทถูก serialize บน Main และมีการ join network worker เมื่อจบ session การเปิดอุปกรณ์อาจทำให้ Main รอช่วงสั้น ควรย้าย lifecycle ไป dedicated serialized dispatcher ก่อน production
 
@@ -70,7 +73,7 @@ Capture ไม่ได้ mute เสียงต้นฉบับอัตโ
 
 ## งานต่อก่อน production
 
-การปรับจูน jitter/drift จากการวัดจริง, native music bus, measured route reporting, per-mic gain, smoother limiter/delay, audio focus integration ที่ทดสอบร่วมกับเว็บ, ทดสอบ foreground microphone บนหลายผู้ผลิต, network selection/binding สำหรับ Wi-Fi ที่ไม่มี Internet พร้อม VPN/หลาย interface และการทดสอบ target SDK ใหม่
+การปรับจูน jitter/drift จากการวัดจริง, native music bus, measured route reporting, per-channel pan, smoother limiter/delay, audio focus integration ที่ทดสอบร่วมกับเว็บ, ทดสอบ foreground microphone บนหลายผู้ผลิต, network selection/binding สำหรับ Wi-Fi ที่ไม่มี Internet พร้อม VPN/หลาย interface และการทดสอบ target SDK ใหม่
 
 Control และ PCM เป็น plaintext LAN prototype: nonce/session ใช้แยก session และตรวจ source ไม่ใช่ authentication/encryption ใช้เฉพาะเครือข่ายที่เชื่อถือได้ เพิ่ม pairing code/key exchange และ authenticated packets ก่อนรองรับเครือข่ายสาธารณะ Broadcast อาจถูก AP isolation, VPN, firewall หรือ Hotspot block; manual IP ช่วยเฉพาะกรณี unicast ติดต่อกันได้
 

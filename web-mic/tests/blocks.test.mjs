@@ -79,7 +79,7 @@ test('a sample-rate change restarts the resampler instead of drifting', () => {
 });
 
 test('the capture worker only loads same-origin scripts and the page falls back to the worklet', () => {
-  const worker = read('../public/capture-worker.js'), mic = read('../public/mic.js');
+  const worker = read('../public/capture-worker.js'), mic = read('../src/engine/mic-engine.js');
   assert.match(worker, /importScripts\('pcm-blocks\.js'\)/);
   assert.match(mic, /new Worker\('capture-worker\.js'\)/);
   assert.match(mic, /MediaStreamTrackProcessor/);
@@ -87,12 +87,15 @@ test('the capture worker only loads same-origin scripts and the page falls back 
   assert.match(mic, /worker\?\.terminate\(\)/, 'stop() ends the capture worker');
 });
 
-const messages = (() => { const box = {}; vm.runInNewContext(read('../public/language.js'), box); return box.WebMicMessages; })();
+const { messages } = await import('../src/engine/messages.js');
 test('diagnostics labels exist in all five languages', () => {
   for (const language of ['th', 'en', 'zh-CN', 'vi', 'id']) {
     for (const key of ['diagnostics', 'diagPath', 'diagInput', 'diagTrack', 'diagContext', 'diagAge', 'diagRtt', 'diagQueue']) {
       assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
     }
   }
-  assert.match(read('../public/index.html'), /<details id="diagnostics" class="diagnostics"><summary data-t="diagnostics"><\/summary>/);
+  const panel = read('../src/components/Diagnostics.tsx');
+  assert.match(panel, /<CollapsibleTrigger id="diagnostics-trigger"/);
+  assert.match(panel, /<dl id="diagnostics-body"/);
+  assert.match(panel, /setInterval\(\(\) => setRows\(engine\.getDiagnostics\(\)\), 1000\)/, 'read once a second while open');
 });

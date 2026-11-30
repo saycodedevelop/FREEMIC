@@ -1,0 +1,338 @@
+// End-to-end test of the built web microphone (dist/) in a real Chromium browser (installed
+// Edge by default; set BROWSER_PATH to another Chromium, e.g. /usr/bin/google-chrome) with fake
+// media. Run `npm run build` first. Covers: QR fragment handling, direct LAN pairing with a
+// stand-in PC host delivering real PCM over WebRTC (direct MediaStreamTrackProcessor capture and
+// the forced AudioWorklet fallback), level meter, gain, mute/unmute, stop, diagnostics, pairing
+// through the encrypted relay with the LAN blocked (local ntfy.sh mock), the relay-down error
+// without capture, the strict CSP (no violations), About/manual/history sheets and no horizontal
+// scroll in all five languages at 360x740. SCREENSHOT_DIR=<dir> saves screenshots.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+import { messages } from '../src/engine/messages.js';
+
+const root = path.resolve(import.meta.dirname, '..');
+const dist = path.join(root, 'dist');
+if (!existsSync(path.join(dist, 'index.html'))) { console.error('dist/ missing: run `npm run build` first'); process.exit(1); }
+const shots = process.env.SCREENSHOT_DIR ? path.resolve(process.env.SCREENSHOT_DIR) : '';
+if (shots) mkdirSync(shots, { recursive: true });
+const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+const KEY = 'b'.repeat(64);
+const VIEWPORT = { width: 360, height: 740 };
+
+function defaultBrowser() {
+  if (process.platform === 'win32') return 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+  if (process.platform === 'darwin') return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  return '/usr/bin/google-chrome';
+}
+
+// Local stand-in for ntfy.sh: POST /<topic> stores a message, GET /<topic>/sse streams an
+// "open" event, stored messages and then live ones. CORS is open like the real service.
+const relayState = { down: false, posts: [], subscribers: new Set() };
+const relayServer = http.createServer((req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const url = new URL(req.url, 'http://localhost');
+  const topic = url.pathname.split('/')[1];
+  if (relayState.down || !/^kl[0-9a-f]{40}$/.test(topic)) { res.writeHead(503).end(); return; }
+  if (req.method === 'POST' && url.pathname === '/' + topic) {
+    let body = ''; req.setEncoding('utf8'); req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      const message = { id: 'm' + relayState.posts.length, time: Math.floor(Date.now() / 1000), event: 'message', topic, message: body };
+      relayState.posts.push(message);
+      for (const subscriber of relayState.subscribers) if (subscriber.topic === topic) subscriber.res.write('data: ' + JSON.stringify(message) + '\n\n');
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id: message.id }));
+    });
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/' + topic + '/sse') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+    res.write('event: open\ndata: ' + JSON.stringify({ event: 'open', topic }) + '\n\n');
+    const since = Number(url.searchParams.get('since') || 0);
+    for (const message of relayState.posts) if (message.topic === topic && message.time >= since) res.write('data: ' + JSON.stringify(message) + '\n\n');
+    const subscriber = { topic, res }; relayState.subscribers.add(subscriber);
+    req.on('close', () => relayState.subscribers.delete(subscriber));
+    return;
+  }
+  res.writeHead(404).end();
+});
+await new Promise(resolve => relayServer.listen(0, '127.0.0.1', resolve));
+const relayBase = 'http://127.0.0.1:' + relayServer.address().port;
+// Point the relay at the local mock (production code keeps the single https://ntfy.sh constant).
+const toMock = (text) => text.replaceAll('https://ntfy.sh', relayBase);
+
+// Static server for dist/ at /FREEMIC/ (as on GitHub Pages) and at / (local), plus an
+// unrestricted page that loads the relay module for the in-browser stand-in PC host.
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8' };
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/relay-host') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<!doctype html><title>host</title><script type="module">import { KaraokeRelay } from "/engine/relay.js"; window.KaraokeRelay = KaraokeRelay; window.relayReady = true;</script>');
+      return;
+    }
+    if (url.pathname === '/engine/relay.js') {
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(toMock(await fs.readFile(path.join(root, 'src/engine/relay.js'), 'utf8')));
+      return;
+    }
+    let name = decodeURIComponent(url.pathname.replace(/^\/FREEMIC\//, '/')).slice(1) || 'index.html';
+    if (name.endsWith('/')) name += 'index.html';
+    const file = path.resolve(dist, name);
+    if (!file.startsWith(dist + path.sep)) throw Error('path');
+    res.setHeader('Content-Type', TYPES[path.extname(file)] || 'application/octet-stream');
+    let content = await fs.readFile(file);
+    if (name.startsWith('assets/') && file.endsWith('.js')) content = toMock(content.toString('utf8'));
+    res.end(content);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + server.address().port;
+const pageUrl = origin + '/FREEMIC/#hosts=127.0.0.1&port=40103&key=' + KEY;
+
+// Records CSP violations; runs before the page's own scripts.
+const watchCsp = () => { window.cspViolations = []; document.addEventListener('securitypolicyviolation', e => window.cspViolations.push(e.violatedDirective + ' ' + e.blockedURI)); };
+
+// Stand-in for the PC's LAN pairing server (TCP 40103) and WebRTC receiver.
+const lanHost = () => {
+  const realFetch = window.fetch.bind(window);
+  const qa = window.qa = { packets: 0, audible: 0, silent: 0, tracks: [] };
+  const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async options => { const stream = await capture(options); qa.tracks.push(...stream.getTracks()); return stream; };
+  let receiver, answer;
+  window.fetch = async (url, options = {}) => {
+    if (!String(url).startsWith('http://127.0.0.1:40103/')) return realFetch(url, options);
+    if (qa.deny) throw new TypeError('Local network denied');
+    if (options.targetAddressSpace !== 'loopback') qa.invalid = true;
+    if (options.headers?.Authorization !== 'Bearer ' + 'b'.repeat(64)) qa.invalid = true;
+    if (String(url).endsWith('/health')) return new Response(JSON.stringify({ ok: true, protocol: 'KaraokeLink/1' }));
+    if (options.method === 'POST') {
+      receiver = new RTCPeerConnection({ iceServers: [] });
+      receiver.ondatachannel = event => {
+        const channel = event.channel; channel.binaryType = 'arraybuffer';
+        channel.onopen = () => channel.send(JSON.stringify({ session: 42 }));
+        channel.onmessage = event => {
+          if (typeof event.data === 'string') {
+            // Like the PC host: echo the page's ping time so it can show the round trip.
+            let value; try { value = JSON.parse(event.data); } catch { return; }
+            if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t })); }
+            if (value?.type === 'bye') qa.byes = (qa.byes || 0) + 1;
+            return;
+          }
+          const view = new DataView(event.data);
+          if (view.byteLength !== 504 || view.getUint32(0) !== 0x4b4c4131 || view.getUint32(4) !== 42 || view.getUint32(16) !== 48000 || view.getUint16(20) !== 240 || view.getUint8(22) !== 1 || view.getUint8(23) !== 1) { qa.invalid = true; return; }
+          qa.packets++; let peak = 0; for (let i = 24; i < 504; i += 2) peak = Math.max(peak, Math.abs(view.getInt16(i)));
+          if (peak) qa.audible++; else qa.silent++;
+        };
+      };
+      await receiver.setRemoteDescription({ type: 'offer', sdp: JSON.parse(options.body).offer });
+      await receiver.setLocalDescription(await receiver.createAnswer());
+      while (receiver.iceGatheringState !== 'complete') await new Promise(r => setTimeout(r, 20));
+      answer = receiver.localDescription.sdp;
+    }
+    if (options.method === 'DELETE') { qa.deleted = (qa.deleted || 0) + 1; receiver?.close(); }
+    return new Response(JSON.stringify({ answer }), { headers: { 'Content-Type': 'application/json' } });
+  };
+};
+
+const text = (page, selector) => page.$eval(selector, node => node.textContent);
+async function newPage(browser, ...scripts) {
+  const page = await browser.newPage({ viewport: VIEWPORT });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(watchCsp);
+  for (const script of scripts) await page.addInitScript(script);
+  return { page, errors };
+}
+async function noViolations(page) { assert.deepEqual(await page.evaluate(() => window.cspViolations), [], 'CSP violations'); }
+
+// Real capture, PCM, meter, gain, mute/unmute and stop over the LAN path; the diagnostics panel
+// must name the capture path in use and show the round trip measured with ping/pong.
+async function lanRun(page, pathLabel) {
+  await page.goto(pageUrl);
+  await page.waitForSelector('#start:not([disabled])');
+  assert.equal(new URL(page.url()).hash, '', 'the QR fragment is removed from the address bar');
+  assert.equal(new URL(page.url()).pathname, '/FREEMIC/');
+  assert.equal(await text(page, '#status'), messages.en.ready);
+  assert.equal(await page.evaluate(() => qa.tracks.length), 0, 'no capture before Start');
+  await page.click('#start');
+  await page.waitForFunction(() => qa.audible > 10, null, { timeout: 30000 });
+  await page.waitForFunction(live => document.getElementById('status').textContent === live, messages.en.live);
+  assert.equal(await page.evaluate(() => qa.invalid), undefined);
+  await page.waitForFunction(() => Number(document.getElementById('level').getAttribute('aria-valuenow')) > 0, null, { timeout: 5000 });
+  await page.click('#diagnostics-trigger');
+  await page.waitForFunction(label => document.getElementById('diagnostics-body').textContent.includes(label), pathLabel, { timeout: 10000 });
+  await page.waitForFunction(() => qa.pings > 0 && /\d ms \(min/.test(document.getElementById('diagnostics-body').textContent), null, { timeout: 10000 });
+  const liveDiagnostics = await text(page, '#diagnostics-body');
+  if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-live.png'), fullPage: true });
+  // Gain 0% sends silence; back to 200% sends audio again.
+  await page.focus('#gain [role=slider]'); await page.keyboard.press('Home');
+  assert.equal(await text(page, '#gain-value'), '0%');
+  let before = await page.evaluate(() => qa.silent);
+  await page.waitForFunction(before => qa.silent > before + 10, before);
+  await page.keyboard.press('End'); assert.equal(await text(page, '#gain-value'), '200%');
+  let audible = await page.evaluate(() => qa.audible);
+  await page.waitForFunction(before => qa.audible > before + 10, audible);
+  await page.click('#mute');
+  assert.equal(await text(page, '#status'), messages.en.muted);
+  assert.equal(await text(page, '#mute'), messages.en.unmute);
+  if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-muted.png') });
+  before = await page.evaluate(() => qa.silent);
+  await page.waitForFunction(before => qa.silent > before + 10, before);
+  await page.waitForFunction(() => document.getElementById('level').getAttribute('aria-valuenow') === '0');
+  await page.click('#mute'); audible = await page.evaluate(() => qa.audible);
+  await page.waitForFunction(before => qa.audible > before + 10, audible);
+  await page.click('#stop');
+  await page.waitForFunction(() => qa.tracks.every(track => track.readyState === 'ended'));
+  await page.waitForFunction(() => qa.deleted === 1 && qa.byes === 1, null, { timeout: 5000 });
+  assert.equal(await text(page, '#status'), messages.en.stopped);
+  assert.equal(await page.evaluate(() => qa.invalid), undefined);
+  return liveDiagnostics;
+}
+
+let browser;
+try {
+  const executablePath = process.env.BROWSER_PATH || defaultBrowser();
+  browser = await chromium.launch({ executablePath, headless: true, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--lang=en-US'] });
+
+  // Without a QR fragment the page asks to scan and cannot start; the build also works at /.
+  {
+    const { page, errors } = await newPage(browser);
+    await page.goto(origin + '/FREEMIC/');
+    await page.waitForSelector('#start');
+    assert.equal(await page.isDisabled('#start'), true);
+    assert.equal(await text(page, '#status'), messages.en.scan);
+    await page.goto(origin + '/#hosts=127.0.0.1&port=40103&key=' + KEY);
+    await page.waitForSelector('#start:not([disabled])');
+    assert.equal(new URL(page.url()).hash, '');
+    await noViolations(page); assert.deepEqual(errors, []);
+    await page.close();
+  }
+
+  const { page: mic, errors: micErrors } = await newPage(browser, lanHost);
+  const directDiag = await lanRun(mic, 'direct (MediaStreamTrackProcessor)');
+  assert.match(directDiag, /Capture to send/);
+
+  // Fallback: without MediaStreamTrackProcessor the page captures through the AudioWorklet.
+  {
+    const { page, errors } = await newPage(browser, () => { delete window.MediaStreamTrackProcessor; }, lanHost);
+    const diag = await lanRun(page, 'AudioWorklet');
+    assert.ok(!diag.includes('direct'), diag);
+    assert.match(diag, /AudioContext latency/);
+    await noViolations(page); assert.deepEqual(errors, []);
+    await page.close();
+  }
+
+  // Every language: no horizontal scroll on the main screen or in the sheets.
+  for (const language of LANGUAGES) {
+    await mic.selectOption('#language', language);
+    await mic.waitForFunction(language => document.documentElement.lang === language, language);
+    assert.equal(await text(mic, '#start'), messages[language].start);
+    const fits = () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('body *')].every(node => { const r = node.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); });
+    assert.ok(await mic.evaluate(fits), language + ': main screen overflows');
+    assert.ok(await mic.evaluate(() => [...document.querySelectorAll('[data-slot=badge], button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': clipped text');
+    if (shots) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '.png'), fullPage: true });
+    for (const sheet of ['about', 'manual', 'changelog']) {
+      await mic.click('#' + sheet + '-open');
+      await mic.waitForSelector('#' + sheet + '[data-state=open]');
+      if (sheet === 'changelog') await mic.waitForSelector('#changelog-body .release');
+      if (sheet === 'about') assert.match(await text(mic, '#about-version'), /^(dev|v?[\w.+-]+)( \([0-9a-f]{7}\))?$/);
+      await mic.waitForTimeout(550); // open animation
+      assert.ok(await mic.evaluate(fits), language + ': ' + sheet + ' overflows');
+      assert.ok(await mic.$eval('#' + sheet, node => node.scrollWidth <= node.clientWidth), language + ': ' + sheet + ' scrolls sideways');
+      if (shots && (language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-' + sheet + '.png') });
+      await mic.keyboard.press('Escape');
+      await mic.waitForSelector('#' + sheet, { state: 'detached' });
+    }
+  }
+  const manual = messages.th.manualRoles;
+  await mic.selectOption('#language', 'th');
+  await mic.click('#manual-open'); await mic.waitForSelector('#manual[data-state=open]');
+  assert.ok((await text(mic, '#manual')).includes(manual), 'manual explains the main device');
+  await mic.keyboard.press('Escape'); await mic.waitForSelector('#manual', { state: 'detached' });
+  assert.equal(relayState.posts.length, 0, 'a reachable LAN host never uses the relay');
+
+  // Direct LAN unreachable (as Safari's mixed-content block makes fetch throw TypeError):
+  // pair through the encrypted relay with an in-browser stand-in for the PC host.
+  const host = await browser.newPage();
+  const hostErrors = []; host.on('pageerror', e => hostErrors.push(e.message));
+  await host.goto(origin + '/relay-host');
+  await host.waitForFunction(() => window.relayReady === true);
+  assert.equal(await host.evaluate(() => KaraokeRelay.BASE), relayBase);
+  await host.evaluate(async key => {
+    const R = KaraokeRelay, keys = await R.derive(key);
+    const qa = window.qa = { packets: 0, audible: 0, connects: 0, byes: 0, invalid: false, receiver: null };
+    const source = new EventSource(R.BASE + '/' + keys.topic + '/sse?since=' + (Math.floor(Date.now() / 1000) - 30));
+    source.onmessage = async event => {
+      const envelope = JSON.parse(event.data); if (envelope.event !== 'message') return;
+      let value; try { value = await R.decode(keys, keys.topic, envelope.message); } catch { qa.invalid = true; return; }
+      if (value.v !== 1 || Math.abs(Date.now() - value.ts) > 30000) { qa.invalid = true; return; }
+      if (value.type === 'bye') { qa.byes++; qa.receiver?.close(); return; }
+      if (value.type !== 'connect' || !/^[0-9a-f]{64}$/.test(value.secret) || !value.offer.includes('m=application')) { qa.invalid = true; return; }
+      qa.connects++;
+      const receiver = qa.receiver = new RTCPeerConnection({ iceServers: [] });
+      receiver.ondatachannel = ({ channel }) => {
+        channel.binaryType = 'arraybuffer';
+        channel.onopen = () => channel.send(JSON.stringify({ session: 7 }));
+        channel.onmessage = message => {
+          if (typeof message.data === 'string') return;
+          const view = new DataView(message.data);
+          if (view.byteLength !== 504 || view.getUint32(0) !== 0x4b4c4131 || view.getUint32(4) !== 7) { qa.invalid = true; return; }
+          qa.packets++; let peak = 0; for (let i = 24; i < 504; i += 2) peak = Math.max(peak, Math.abs(view.getInt16(i)));
+          if (peak) qa.audible++;
+        };
+      };
+      await receiver.setRemoteDescription({ type: 'offer', sdp: value.offer });
+      await receiver.setLocalDescription(await receiver.createAnswer());
+      while (receiver.iceGatheringState !== 'complete') await new Promise(r => setTimeout(r, 20));
+      const reply = await keys.replyTopic(value.id);
+      await fetch(R.BASE + '/' + reply, { method: 'POST', body: await R.encode(keys, reply, { v: 1, type: 'answer', id: value.id, answer: receiver.localDescription.sdp }) });
+    };
+    await new Promise(resolve => source.addEventListener('open', resolve, { once: true }));
+  }, KEY);
+  const trackCount = await mic.evaluate(() => qa.tracks.length);
+  await mic.selectOption('#language', 'en');
+  await mic.evaluate(() => { qa.deny = true; }); await mic.click('#start');
+  await mic.waitForFunction(live => document.getElementById('status').textContent === live, messages.en.live, { timeout: 30000 });
+  await host.waitForFunction(() => qa.audible > 10, null, { timeout: 30000 });
+  assert.equal(await mic.evaluate(() => qa.tracks.length), trackCount + 1, 'relay pairing captures once');
+  await mic.click('#stop');
+  await host.waitForFunction(() => qa.byes === 1, null, { timeout: 10000 });
+  const relayed = await host.evaluate(() => ({ connects: qa.connects, invalid: qa.invalid }));
+  assert.deepEqual(relayed, { connects: 1, invalid: false });
+  assert.deepEqual(relayState.posts.map(post => post.topic === relayState.posts[0].topic), [true, false, true], 'connect, answer, bye');
+  const sizes = relayState.posts.map(post => post.message.length);
+  for (const post of relayState.posts) {
+    assert.ok(post.message.length <= 4096 && /^[A-Za-z0-9_-]+$/.test(post.message), 'opaque base64url under the ntfy limit');
+    assert.ok(!/m=application|candidate|bbbbbbbb|secret/.test(post.message), 'nothing readable reaches the relay');
+  }
+
+  // Relay unreachable too: show the relay error without ever starting capture.
+  relayState.down = true;
+  await mic.click('#start');
+  await mic.waitForFunction(relay => document.getElementById('message').textContent === relay, messages.en.relay, { timeout: 15000 });
+  assert.equal(await mic.evaluate(() => qa.tracks.length), trackCount + 1, 'no capture when neither LAN nor relay is reachable');
+  assert.equal(await text(mic, '#status'), messages.en.offline);
+  // The long offline status and error text wrap without clipping in every language.
+  const unclipped = () => [...document.querySelectorAll('[data-slot=badge], #message, button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1);
+  for (const language of LANGUAGES) {
+    await mic.selectOption('#language', language);
+    await mic.waitForFunction(language => document.documentElement.lang === language, language);
+    assert.equal(await text(mic, '#message'), messages[language].relay);
+    assert.ok(await mic.evaluate(() => document.documentElement.scrollWidth <= innerWidth), language + ': error screen overflows');
+    assert.ok(await mic.evaluate(unclipped), language + ': clipped text on the error screen');
+    if (shots && (language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-relay-error.png'), fullPage: true });
+  }
+  await mic.selectOption('#language', 'en');
+  await noViolations(mic);
+  assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
+  await mic.close(); await host.close();
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; sheets and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+} finally {
+  await browser?.close();
+  await new Promise(resolve => server.close(resolve));
+  for (const subscriber of relayState.subscribers) subscriber.res.destroy();
+  await new Promise(resolve => relayServer.close(resolve));
+}

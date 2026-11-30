@@ -14,7 +14,7 @@
 //! and each blob (unique random IV) is accepted at most once, so the relay cannot replay
 //! a pairing later.
 //!
-//! Wire format (must match web-mic/public/relay.js):
+//! Wire format (must match web-mic/src/engine/relay.js):
 //!   enc key   = SHA-256("KaraokeLink relay key v1"   || K)
 //!   request   = "kl" + hex(SHA-256("KaraokeLink relay topic v1" || K))[0..40]
 //!   reply(id) = "kl" + hex(SHA-256("KaraokeLink relay reply v1" || K || utf8(id)))[0..40]

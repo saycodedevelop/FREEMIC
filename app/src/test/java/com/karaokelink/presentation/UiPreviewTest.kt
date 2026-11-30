@@ -1,69 +1,84 @@
 package com.karaokelink.presentation
 
+import android.Manifest
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.ImageButton
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.karaokelink.R
 import com.karaokelink.domain.*
 import java.io.File
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
 
-/** Real Android/Skia rendering artifacts for visual review, not a browser mockup. */
+/** Real Android/Skia renders for visual review: app/build/reports/ui-preview/<lang>-<screen>.png. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "th-w393dp-h852dp-xhdpi")
+@Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UiPreviewTest {
-    private fun all(view: View): List<View> = listOf(view) + if (view is ViewGroup)
-        (0 until view.childCount).flatMap { all(view.getChildAt(it)) } else emptyList()
-    private fun render(view: View, name: String, width: Int, height: Int) {
-        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-        view.layout(0, 0, width, height)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
+    @get:Rule val rule = createEmptyComposeRule()
+
+    private fun save(name: String) {
+        rule.waitForIdle()
+        val bitmap = renderWindow()
         val output = File("build/reports/ui-preview/$name.png")
         requireNotNull(output.parentFile).mkdirs()
         output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        bitmap.recycle()
     }
-    @Test fun renderHomeLiveMicrophoneAndGuide() {
-        val controller = Robolectric.buildActivity(PlayerRegressionTest.TestActivity::class.java).setup()
-        val activity = controller.get()
-        shadowOf(Looper.getMainLooper()).idle()
-        val density = activity.resources.displayMetrics.density
-        val width = (393*density).toInt(); val height = (852*density).toInt()
-        render(activity.window.decorView, "home", width, height)
-        for (label in listOf("เปิดเครื่องเล่นเพลง", "ใช้เครื่องนี้เป็นไมค์")) {
-            val action = all(activity.window.decorView).filterIsInstance<Button>().single { it.text == label }
-            val position = IntArray(2); action.getLocationInWindow(position)
-            assertTrue("Role selection must be visible without scrolling: $label", position[1]+action.height <= height)
-            assertTrue(action.height >= 48*density)
-        }
-        all(activity.window.decorView).filterIsInstance<ImageButton>().single { it.contentDescription == "วิธีใช้งาน" }.performClick()
-        val guide = ShadowDialog.getLatestDialog()
-        render(guide.window!!.decorView, "getting-started", width, minOf((680*density).toInt(), (height*.88f).toInt()))
-        guide.dismiss()
+
+    private fun renderAll(lang: String) {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        RuntimeEnvironment.setQualifiers("$lang-w393dp-h852dp-xhdpi")
+        var controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        var activity = controller.get()
+        rule.waitForIdle()
+        // Both roles must be reachable without scrolling on a typical phone.
+        for (label in listOf(R.string.start_main, R.string.start_sender)) rule.onNodeWithText(activity.getString(label)).assertIsDisplayed()
+        save("$lang-start")
+        rule.clickText(activity.getString(R.string.start_sender))
+        save("$lang-sender-source")
+        activity.fake.state.value = SessionState(mode = Mode.MIC, hosts = listOf(Host("192.168.1.5", "Galaxy A54", 0), Host("192.168.1.8", "KARAOKE-PC", 0)))
+        rule.waitForIdle()
+        save("$lang-discovery")
         activity.fake.background = true
         activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.62f)
-        shadowOf(Looper.getMainLooper()).idle()
-        render(activity.window.decorView, "microphone", width, height)
-        activity.fake.background = false
-        activity.fake.state.value = SessionState(mode = Mode.HOST, peers = 1)
-        shadowOf(Looper.getMainLooper()).idle()
-        all(activity.window.decorView).filterIsInstance<Button>().single { it.text == "ตั้งค่าเสียง" }.performClick()
-        val mixer = ShadowDialog.getLatestDialog()
-        render(mixer.window!!.decorView, "mixer", width, minOf((720*density).toInt(), (height*.86f).toInt()))
-        mixer.dismiss()
+        rule.waitForIdle()
+        save("$lang-mic-live")
+        activity.fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, peers = 1, vu = 0.48f)
+        rule.waitForIdle()
+        save("$lang-music-live")
+        rule.onNodeWithContentDescription(activity.getString(R.string.help)).performClick(); rule.waitForIdle()
+        save("$lang-getting-started")
+        controller.pause().stop().destroy()
+
+        // Tall canvas so all eight strips are visible in one image.
+        RuntimeEnvironment.setQualifiers("$lang-w393dp-h2000dp-xhdpi")
+        controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        activity = controller.get()
+        activity.fake.background = true
+        activity.fake.state.value = SessionState(mode = Mode.HOST, peers = 8, channels = eightChannels())
+        rule.waitForIdle()
+        save("$lang-mixer-8-channels")
+        rule.clickText(activity.getString(R.string.tab_connect))
+        save("$lang-mixer-connect")
+        controller.pause().stop().destroy()
+        RuntimeEnvironment.setQualifiers("$lang-w800dp-h420dp-land-xhdpi")
+        controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        controller.get().fake.background = true
+        controller.get().fake.state.value = SessionState(mode = Mode.HOST, peers = 3, channels = eightChannels().take(3))
+        rule.waitForIdle()
+        save("$lang-mixer-landscape")
         controller.pause().stop().destroy()
     }
+
+    @Test fun renderThai() = renderAll("th")
+    @Test fun renderEnglish() = renderAll("en")
 }

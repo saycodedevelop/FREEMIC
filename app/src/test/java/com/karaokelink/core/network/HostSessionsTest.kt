@@ -1,5 +1,6 @@
 package com.karaokelink.core.network
 
+import com.karaokelink.domain.ChannelKind
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.InetAddress
@@ -71,6 +72,44 @@ class HostSessionsTest {
         command("KL1 BYE $a", second); command("KL1 PING $a 10", second)
         command("KL1 BYE $a", first, 50002)
         assertEquals(2, host.size); assertEquals(count, replies.size)
+    }
+    @Test fun musicKindIsAcceptedStoredAndRetried() {
+        val mic = connect("m")
+        command("KL1 CONNECT s MUSIC", second)
+        val music = replies.last().first.removePrefix("KL1 ACCEPT s ").toInt()
+        assertEquals(listOf(HostSessions.Session(mic, ChannelKind.MIC, "192.168.1.11"),
+            HostSessions.Session(music, ChannelKind.MUSIC, "192.168.1.12")), host.sessions)
+        command("KL1 CONNECT s MUSIC", second)
+        assertEquals("KL1 ACCEPT s $music", replies.last().first)
+        assertEquals(mic, connect("m"))
+        assertEquals(2, host.size)
+        command("KL1 PING $music 5", second)
+        assertEquals("KL1 PONG $music 5", replies.last().first)
+        command("KL1 BYE $music", second)
+        assertEquals(listOf(mic), host.sessions.map { it.id })
+    }
+    @Test fun unknownConnectVariantsAreIgnored() {
+        val count = replies.size
+        command("KL1 CONNECT x STEREO"); command("KL1 CONNECT x MUSIC more"); command("KL1 CONNECT  MUSIC")
+        command("KL1 CONNECT ${"n".repeat(33)} MUSIC")
+        assertEquals(0, host.size); assertEquals(count, replies.size)
+    }
+    @Test fun ninthChannelIsFullRegardlessOfKind() {
+        repeat(HostSessions.MAX_MICROPHONES) {
+            command(if (it % 2 == 0) "KL1 CONNECT c$it MUSIC" else "KL1 CONNECT c$it", InetAddress.getByName("192.168.1.${30 + it}"))
+            assertTrue(replies.last().first.startsWith("KL1 ACCEPT c$it "))
+        }
+        val ninth = InetAddress.getByName("192.168.1.99")
+        command("KL1 CONNECT n9 MUSIC", ninth); assertEquals("KL1 FULL n9", replies.last().first)
+        command("KL1 CONNECT n9", ninth); assertEquals("KL1 FULL n9", replies.last().first)
+        assertEquals(4, host.sessions.count { it.kind == ChannelKind.MUSIC })
+    }
+    @Test fun senderConnectMessageKeepsTheOldMicrophoneFormat() {
+        assertEquals("KL1 CONNECT ab12", HostSessions.connectMessage("ab12", ChannelKind.MIC))
+        assertEquals("KL1 CONNECT ab12 MUSIC", HostSessions.connectMessage("ab12", ChannelKind.MUSIC))
+        // Round trip through the host parser.
+        command(HostSessions.connectMessage("z", ChannelKind.MUSIC))
+        assertEquals(ChannelKind.MUSIC, host.sessions.single().kind)
     }
     @Test fun failedNativeSlotNeverCreatesPhantomPeer() {
         val failed = HostSessions({ time }, { _, _ -> false }, {}) { _, _, _ -> fail("Should not accept failed native slot") }

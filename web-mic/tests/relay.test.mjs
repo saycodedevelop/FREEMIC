@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import fs from 'node:fs';
-// Run in this realm so WebCrypto/Uint8Array are node's own (relay.js only needs browser globals node also has).
-vm.runInThisContext(fs.readFileSync(new URL('../public/relay.js', import.meta.url), 'utf8'));
-const R = globalThis.KaraokeRelay;
+// relay.js only needs browser globals node also has (WebCrypto, CompressionStream, TextEncoder).
+import { KaraokeRelay as R } from '../src/engine/relay.js';
+import { CSP } from '../csp.mjs';
 const bytes = (value) => new TextEncoder().encode(value);
 const iv = (start) => Uint8Array.from({ length: 12 }, (_, i) => start + i);
 
@@ -65,10 +64,10 @@ test('keeps realistic offers uncompressed and compresses only oversized ones und
   await assert.rejects(R.encode(keys, keys.topic, random), /size/);
 });
 
-test('index.html loads relay.js before mic.js and allows only ntfy.sh as the extra connect origin', () => {
-  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('<script src="relay.js" defer></script><script src="mic.js" defer></script>'));
-  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.match(csp, /connect-src 'self' http: https:\/\/ntfy\.sh;/);
+test('the CSP allows only ntfy.sh as the extra connect origin and the relay has one base URL', () => {
+  assert.match(CSP, /connect-src 'self' http: https:\/\/ntfy\.sh(;|$)/);
   assert.equal(R.BASE, 'https://ntfy.sh');
+  const source = fs.readFileSync(new URL('../src/engine/relay.js', import.meta.url), 'utf8');
+  assert.equal(source.match(/https:\/\/ntfy\.sh/g).length, 1, 'one constant, rewritten by the browser test');
+  assert.match(fs.readFileSync(new URL('../src/engine/mic-engine.js', import.meta.url), 'utf8'), /import \{ KaraokeRelay \} from '\.\/relay\.js'/);
 });

@@ -1,0 +1,211 @@
+package com.karaokelink.presentation
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.karaokelink.R
+import com.karaokelink.domain.ChannelKind
+import com.karaokelink.domain.Host
+import com.karaokelink.domain.MicEffects
+import com.karaokelink.presentation.ui.*
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/** Peak below which captured music counts as silence (about -50 dBFS). */
+internal const val SILENCE_LEVEL = 0.003f
+/** Silence lasting this long while live shows the "app blocks capture" hint. */
+internal const val SILENCE_HINT_MS = 5_000L
+
+internal fun percent(value: Float) = "${(value * 100).roundToInt()}%"
+
+internal fun validIp(value: String): Boolean {
+    val parts = value.trim().split('.')
+    return parts.size == 4 && parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) && part.toIntOrNull() in 0..255 }
+}
+
+/** Sender role: live status and controls, plus discovery of main devices while not live. */
+@Composable
+internal fun SenderScreen(ui: AppUiState, actions: AppActions, onSettings: () -> Unit, onHelp: () -> Unit, onChangeSource: () -> Unit) {
+    val context = LocalContext.current
+    val session = ui.session
+    val kind = ui.activeKind
+    val music = kind == ChannelKind.MUSIC
+    val copy = SessionPresenter.describe(context, session, ui.background)
+    val live = session.peers > 0
+    var discoveryExpanded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(live) { if (!live) discoveryExpanded = false }
+    Page {
+        if (live || ui.background || copy.tone == StatusTone.ERROR)
+            LiveCard(ui, copy, music, actions, expanded = discoveryExpanded, onToggleDiscovery = { discoveryExpanded = !discoveryExpanded })
+        if (music && ui.captureDenied && !live && !ui.background) Notice(stringResource(R.string.capture_denied), Kl.danger, "capture-denied")
+        if (!live || discoveryExpanded) Discovery(ui, actions, music, onHelp, onChangeSource)
+        if (live && !music) VoiceCard(ui.fx, actions)
+        if (music) Text(stringResource(R.string.music_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
+        if (!music) {
+            KlButton(stringResource(R.string.mic_devices), onSettings, Modifier.fillMaxWidth().testTag("mic-settings"), ButtonVariant.OUTLINE, icon = R.drawable.ic_settings)
+            Text(stringResource(R.string.feedback_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
+        }
+    }
+}
+
+@Composable
+private fun Notice(text: String, color: androidx.compose.ui.graphics.Color, tag: String) {
+    KlCard(Modifier.testTag(tag), raised = true, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            StatusDot(color, Modifier.padding(top = 6.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Kl.foreground, modifier = Modifier.padding(start = 10.dp))
+        }
+    }
+}
+
+@Composable
+private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, actions: AppActions, expanded: Boolean, onToggleDiscovery: () -> Unit) {
+    val session = ui.session
+    val live = session.peers > 0
+    val silenced = live && session.micMuted
+    val tone = when (copy.tone) { StatusTone.READY -> Kl.live; StatusTone.WAITING -> Kl.warning; StatusTone.ERROR -> Kl.danger }
+    // Music that stays silent while live usually means the playing app blocks capture.
+    var silentTooLong by remember { mutableStateOf(false) }
+    val quiet = music && live && !silenced && session.vu < SILENCE_LEVEL
+    LaunchedEffect(quiet) {
+        silentTooLong = false
+        if (quiet) { delay(SILENCE_HINT_MS); silentTooLong = true }
+    }
+    KlCard(Modifier.testTag(if (music) "music-session" else "microphone-session")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(when { music -> R.drawable.ic_music; silenced -> R.drawable.ic_mic_off; else -> R.drawable.ic_mic },
+                size = 48.dp, tint = if (silenced) Kl.warning else Kl.foreground)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusDot(tone)
+                    Text(copy.title, style = MaterialTheme.typography.titleMedium, color = Kl.foreground,
+                        modifier = Modifier.padding(start = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                Text(copy.detail, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        val levelLabel = stringResource(when {
+            music && silenced -> R.string.music_level_muted
+            music -> R.string.music_level
+            silenced -> R.string.mic_level_muted
+            else -> R.string.mic_level
+        })
+        Text(levelLabel, style = MaterialTheme.typography.labelMedium, color = Kl.muted,
+            modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).testTag("level-label"))
+        LevelMeter(if (silenced) 0f else session.vu, Modifier.testTag("level-meter"), color = if (silenced) Kl.subtle else Kl.live, description = levelLabel)
+        if (silentTooLong) Text(stringResource(R.string.music_silent), style = MaterialTheme.typography.bodySmall, color = Kl.warning,
+            modifier = Modifier.padding(top = 10.dp).testTag("music-silent"))
+        if (live) Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val muteLabel = stringResource(when {
+                music && silenced -> R.string.unmute_music
+                music -> R.string.mute_music
+                silenced -> R.string.unmute_mic
+                else -> R.string.mute_mic
+            })
+            // Mute state lives in the repository, so it survives rotation and Activity recreation.
+            KlButton(muteLabel, actions::toggleMute, Modifier.weight(1f).testTag("mute"),
+                if (silenced) ButtonVariant.PRIMARY else ButtonVariant.OUTLINE,
+                icon = if (silenced) R.drawable.ic_mic else R.drawable.ic_mic_off, contentColor = if (silenced) null else Kl.danger)
+            KlButton(stringResource(if (expanded) R.string.hide_mains else R.string.change_main), onToggleDiscovery,
+                Modifier.weight(1f), ButtonVariant.OUTLINE)
+        }
+        if (live || ui.background) KlButton(stringResource(if (live) R.string.disconnect_mic else R.string.cancel_connection), actions::disconnect,
+            Modifier.fillMaxWidth().padding(top = 4.dp).testTag("disconnect"), ButtonVariant.GHOST, contentColor = Kl.danger)
+    }
+}
+
+@Composable
+private fun Discovery(ui: AppUiState, actions: AppActions, music: Boolean, onHelp: () -> Unit, onChangeSource: () -> Unit) {
+    var ip by rememberSaveable { mutableStateOf("") }
+    var ipError by rememberSaveable { mutableStateOf(false) }
+    var manual by rememberSaveable { mutableStateOf(false) }
+    KlCard(Modifier.testTag("discovery")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KlBadge(stringResource(R.string.sending_as, stringResource(sourceName(ui.activeKind))), Modifier.weight(1f, fill = false))
+            Spacer(Modifier.weight(1f))
+            if (!ui.background && ui.session.peers == 0) KlButton(stringResource(R.string.change_source), onChangeSource, variant = ButtonVariant.GHOST)
+        }
+        SectionTitle(stringResource(R.string.select_main), Modifier.padding(top = 8.dp), stringResource(R.string.open_main_first))
+        if (ui.session.hosts.isEmpty()) EmptyHosts(actions, onHelp)
+        ui.session.hosts.forEach { host -> HostRow(host) { actions.connect(host.ip) } }
+        if (music) Text(stringResource(R.string.capture_consent_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+            modifier = Modifier.padding(top = 8.dp))
+        KlButton((if (manual) "− " else "+ ") + stringResource(R.string.connect_ip), { manual = !manual },
+            Modifier.fillMaxWidth().padding(top = 8.dp), ButtonVariant.GHOST)
+        if (manual) {
+            Text(stringResource(R.string.ip_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(bottom = 6.dp))
+            val connect = { if (validIp(ip)) { ipError = false; actions.connect(ip.trim()) } else ipError = true }
+            KlTextField(ip, { ip = it; ipError = false }, stringResource(R.string.ip_example), Modifier.testTag("ip-input"),
+                error = if (ipError) stringResource(R.string.ip_invalid) else null, onDone = connect)
+            KlButton(stringResource(R.string.connect_this_ip), connect, Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun EmptyHosts(actions: AppActions, onHelp: () -> Unit) {
+    KlCard(raised = true, padding = 12.dp) {
+        Text(stringResource(R.string.no_mains), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
+        Text(stringResource(R.string.discovery_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KlButton(stringResource(R.string.search_again), actions::searchAgain, Modifier.weight(1f), ButtonVariant.OUTLINE)
+            KlButton(stringResource(R.string.connection_help), onHelp, Modifier.weight(1f), ButtonVariant.OUTLINE)
+        }
+    }
+}
+
+@Composable
+private fun HostRow(host: Host, onConnect: () -> Unit) {
+    KlCard(Modifier.padding(top = 8.dp).testTag("host-${host.ip}"), raised = true, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(R.drawable.ic_speaker, size = 36.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(host.name, style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
+                Text(host.ip, style = MaterialTheme.typography.bodySmall, color = Kl.muted)
+            }
+        }
+        KlButton(stringResource(R.string.connect_host, host.name), onConnect, Modifier.fillMaxWidth().padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun VoiceCard(fx: MicEffects, actions: AppActions) {
+    KlCard(Modifier.testTag("mic-controls")) {
+        SectionTitle(stringResource(R.string.your_voice), detail = stringResource(R.string.balance_hint))
+        KlSlider(stringResource(R.string.mic_gain), fx.gain, { actions.effects(fx.copy(gain = it)) }, 0f..4f, ::percent)
+        KlSlider(stringResource(R.string.echo), fx.echoMix, { actions.effects(fx.copy(echoMix = it)) }, 0f..1f, ::percent)
+        KlSlider(stringResource(R.string.reverb), fx.reverb, { actions.effects(fx.copy(reverb = it)) }, 0f..1f, ::percent)
+    }
+}
+
+@Composable
+internal fun MicSettingsSheet(ui: AppUiState, actions: AppActions, onDismiss: () -> Unit) {
+    val fx = ui.fx
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val off = stringResource(R.string.off)
+    KlSheet(stringResource(R.string.mic_settings), stringResource(R.string.mic_settings_hint), onDismiss, Modifier.testTag("settings-sheet")) {
+        KlButton(stringResource(R.string.select_input), actions::pickInput, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)
+        Text(stringResource(R.string.input_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(vertical = 8.dp))
+        KlButton((if (advanced) "− " else "+ ") + stringResource(R.string.advanced_voice), { advanced = !advanced }, Modifier.fillMaxWidth(), ButtonVariant.GHOST)
+        if (advanced) {
+            KlSlider(stringResource(R.string.noise_gate), fx.gate, { actions.effects(fx.copy(gate = it)) }, 0f..0.08f,
+                { if (it <= 0f) off else "%.3f".format(it) })
+            KlSlider(stringResource(R.string.echo_delay), fx.echoMs, { actions.effects(fx.copy(echoMs = it)) }, 5f..700f, { "${it.roundToInt()} ms" })
+            KlSlider(stringResource(R.string.echo_feedback), fx.feedback, { actions.effects(fx.copy(feedback = it)) }, 0f..0.85f, ::percent)
+            KlSlider(stringResource(R.string.bass), fx.low, { actions.effects(fx.copy(low = it)) }, 0f..2f, ::percent)
+            KlSlider(stringResource(R.string.mid), fx.mid, { actions.effects(fx.copy(mid = it)) }, 0f..2f, ::percent)
+            KlSlider(stringResource(R.string.treble), fx.high, { actions.effects(fx.copy(high = it)) }, 0f..2f, ::percent)
+        }
+    }
+}

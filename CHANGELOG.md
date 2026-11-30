@@ -4,13 +4,14 @@
 
 ### [th] ไทย
 
-- เว็บไมค์: บน Chrome Android รับเสียงไมค์ตรงจากไมโครโฟนโดยไม่ผ่านระบบเสียงของเบราว์เซอร์ เสียงถึง PC เร็วขึ้น (Safari/iPhone ใช้วิธีเดิม) และมีหัวข้อ ข้อมูลวินิจฉัย ท้ายหน้า แสดงเส้นทางรับเสียง เวลาไป-กลับถึง PC และความหน่วงในเครื่อง
-- PC: เอาช่องเปิดเพลงในแอปออก เปิดเพลงจากแอปหรือเบราว์เซอร์ใดก็ได้บน PC แทน ส่วนจัดการไมค์ขยายเต็มพื้นที่ การ์ดไมค์ 8 ช่องใหญ่ขึ้นอ่านง่าย มีสวิตช์เปิด/ปิด Host และสวิตช์เสียงไมค์ที่ปิดเสียงไมค์ทุกตัวบน PC ได้โดยไม่ตัดการเชื่อมต่อ (เปิดโปรแกรมใหม่เสียงไมค์จะกลับมาเปิดเสมอ)
-- Android: ปุ่ม ปิดเสียงไมค์ บนหน้าไมค์ พักเสียงโดยยังเชื่อมต่อเครื่องเล่นอยู่ แตะ เปิดเสียงไมค์ เพื่อร้องต่อได้ทันที ส่วน ตัดการเชื่อมต่อ ใช้เลิกใช้ไมค์และเลือกเครื่องเล่นใหม่
-- PC: ไมค์หน่วงต่ำเปิดเป็นค่าเริ่มต้น ลดดีเลย์เสียงไมค์ออกลำโพง PC โดยเฉพาะเว็บไมค์ และกลับมาหน่วงต่ำเร็วขึ้นหลังเครือข่ายกระตุก ถ้าเสียงแตกให้ปิดในการตั้งค่า แต่ละไมค์แสดงบัฟเฟอร์โดยประมาณ
-- PC: แสดง QR เว็บไมค์ครบทั้งรูป
-- PC: ปรับปุ่ม เกี่ยวกับและวิธีใช้ ให้เข้าชุดกับตัวเลือกภาษา
-- PC: เปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมา (รวมถึงตอนซ่อนอยู่ใน tray) แทนการเปิดซ้อนอีกตัว
+- บทบาทใหม่: เครื่องหลัก คือมือถือ Android หรือ PC Windows ที่ต่อลำโพงและผสมเสียงได้สูงสุด 8 ช่อง ส่วน เครื่องส่งเสียง ส่งเสียงหนึ่งช่องเป็น ไมค์ หรือ เพลง/เครื่องดนตรี ไมค์ เพลง และเว็บไมค์ใช้ 8 ช่องร่วมกัน
+- Android: ออกแบบแอปใหม่ทั้งหมด (Jetpack Compose ธีมมืด) หน้าแรกเลือก ใช้เป็นเครื่องหลัก หรือ ใช้เป็นเครื่องส่งเสียง เครื่องหลักเป็นมิกเซอร์ แต่ละช่องมีมาตรวัดเสียง ปรับความดัง 0–200% และปิดเสียงแยกได้ พร้อมความดังรวม โหมดหน่วงต่ำ แท็บ เชื่อมต่อ (IP, Wi-Fi ของเครื่องหลัก และ QR Wi-Fi) และแท็บ ตั้งค่า
+- Android: เครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี ส่งเสียงจากแอปอื่นในมือถือ เช่น แอปเพลงหรือแอปเปียโน (Android 10 ขึ้นไป ต้องอนุญาตแชร์หน้าจอทุกครั้งที่เชื่อมต่อ ใช้เฉพาะเสียง บางแอปไม่อนุญาตให้จับเสียง ส่งแบบโมโน) เครื่องหลักต้องเป็น 0.5 ขึ้นไป ถ้าเป็น 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลัก
+- Android: เอาเครื่องเล่นเพลงบนเว็บ การค้นหา YouTube เต็มจอ และล็อกการสัมผัสออก ให้เปิดเพลงจากเครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี หรือจากแอปบน PC แทน ปุ่มปิดเสียงไมค์/เพลงพักเสียงโดยยังเชื่อมต่ออยู่ และ ตัดการเชื่อมต่อ แยกต่างหาก
+- PC: ออกแบบหน้าจอใหม่ (React และ shadcn) เป็นมิกเซอร์ 8 ช่อง การ์ดแต่ละช่องแสดงชนิด (ไมค์ หรือ เพลง/เครื่องดนตรี) และที่มา (Android หรือ เบราว์เซอร์) ปรับระดับเสียง 0–200% และปิดเสียงแยกได้ มีระดับเสียงรวม สวิตช์ เสียงทั้งหมด ที่ปิดเสียงทุกช่องโดยไม่ตัดการเชื่อมต่อ และสวิตช์ เปิดรับเสียง เอาช่องเปิดเพลงในแอปออก เปิดเพลงจากแอปใดก็ได้บน PC แทน
+- PC: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น แต่ละช่องแสดงบัฟเฟอร์โดยประมาณ แสดง QR เว็บไมค์ครบทั้งรูป และเปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมาแทนการเปิดซ้อน
+- เว็บไมค์: ออกแบบหน้าใหม่ บน Chrome Android รับเสียงตรงจากไมโครโฟน เสียงถึง PC เร็วขึ้น และมีหัวข้อ ข้อมูลวินิจฉัย ท้ายหน้า ยังเป็นเครื่องส่งเสียงแบบไมค์สำหรับเครื่องหลัก PC (iPhone จับคู่ผ่านรีเลย์ที่เข้ารหัสเหมือนเดิม)
+- ทุกแพลตฟอร์มใช้ธีมมืดแบบเดียวกันและโลโก้ขาวดำใหม่ อัปเดตเครื่องหลักและเครื่องส่งเสียงทุกเครื่องให้เป็นเวอร์ชันเดียวกัน
 
 - Android: เครื่องเล่น 1 เครื่องรับไมค์พร้อมกันได้สูงสุด 8 เครื่อง แต่ละเครื่องเชื่อมต่อและหยุดได้แยกกัน
 - Android: ค้นหาเครื่องเล่นและ PC ใน Wi-Fi เดียวกันให้อัตโนมัติ แสดงยี่ห้อ รุ่น และ IP ถ้าหาไม่เจอใช้ เชื่อมต่อด้วย IP ได้
@@ -27,13 +28,14 @@
 
 ### [en] English
 
-- Web mic: on Android Chrome the voice is read straight from the microphone instead of through the browser audio engine, so it reaches the PC sooner (Safari/iPhone keep the previous path); a Diagnostics section at the bottom shows the capture path, round trip to the PC and on-phone delay
-- PC: removed the in-app music box; play music from any app or browser on the PC instead. The microphones panel now fills the space with larger, easier-to-read cards for all 8 slots, plus a Host on/off switch and a Microphone sound switch that mutes every microphone on the PC without disconnecting anyone (microphones are audible again after the app restarts).
-- Android: Mute mic on the microphone screen now silences you while staying connected to the player; tap Unmute mic to sing again instantly. Disconnect ends the session so you can pick another player.
-- PC: Low-latency microphones is on by default, cutting the delay from microphone to PC speaker (especially for web microphones) and recovering faster after network hiccups; turn it off in settings if voices crackle. Each microphone shows its approximate buffer.
-- PC: the web microphone QR code is now shown in full.
-- PC: the About & help button now matches the language picker.
-- PC: opening the app again brings the running window to the front (even from the tray) instead of starting a second copy.
+- New roles: the Main device is an Android phone or Windows PC connected to the speaker that mixes up to 8 channels; a Sender sends one channel, either Microphone or Music & instruments. Microphones, music and web microphones share the 8 channels.
+- Android: completely redesigned app (Jetpack Compose, dark theme). The start screen offers Use as main device or Use as sender. The main device is a mixer with a level meter, 0–200% volume and mute per channel, plus master volume, Low latency mode, a Connect tab (IP address, main device Wi-Fi and Wi-Fi QR code) and a Settings tab.
+- Android: the Music & instruments sender sends audio from other apps on the phone, such as a music or piano app (Android 10+, asks to share the screen on every connection, uses only the audio, some apps block capture, sent in mono). It needs a 0.5 main device; with a 0.4 main device the app asks you to update it.
+- Android: removed the web music player, YouTube search, full screen and touch lock; play music from a Music & instruments sender or an app on the PC instead. Mute mic / Mute music pauses the sound while staying connected, and Disconnect is separate.
+- PC: redesigned interface (React and shadcn) built around an 8-channel mixer. Each channel card shows its kind (Microphone or Music & instruments) and source (Android or Browser) with its own 0–200% volume and mute, plus master volume, an All sound switch that mutes every channel without disconnecting, and a Receive audio switch. The in-app music box is gone; play music from any app on the PC.
+- PC: Low-latency mode is on by default, each channel shows its approximate buffer, the web microphone QR code is shown in full, and opening the app again brings the running window to the front.
+- Web microphone: redesigned page; on Android Chrome the voice is read straight from the microphone so it reaches the PC sooner, and a Diagnostics section sits at the bottom. It is still a microphone sender for a PC main device (iPhone pairs through the encrypted relay as before).
+- Every platform shares the same dark theme and the new monochrome logo. Update the main device and every sender to the same version.
 
 - Android: one player takes up to 8 microphone phones at once; each connects and stops on its own.
 - Android: finds players and the PC on the same Wi-Fi automatically and shows maker, model and IP; Connect by IP is the fallback.
@@ -50,13 +52,14 @@
 
 ### [zh-CN] 简体中文
 
-- 网页麦克风：在 Android Chrome 上直接从麦克风读取声音，不再经过浏览器音频引擎，声音更快到达电脑（Safari/iPhone 保持原方式）；页面底部新增 诊断信息，显示采集路径、到电脑往返时间和手机端延迟
-- 电脑端：移除应用内打开音乐的输入框，改为用电脑上的任意应用或浏览器播放音乐。麦克风面板占满空出的区域，8 个麦克风卡片更大更易读；新增主机开关，以及可在电脑上将所有麦克风静音而不断开连接的麦克风声音开关（重启程序后麦克风声音恢复开启）。
-- Android：麦克风页面的“麦克风静音”现在只静音并保持与播放器的连接，点按“取消静音”即可立即继续演唱；“断开连接”才会结束使用并可选择其他播放器。
-- PC：麦克风低延迟模式默认开启，缩短麦克风到电脑扬声器的延迟（网页麦克风尤其明显），网络抖动后也能更快恢复低延迟；如有爆音可在设置中关闭。每个麦克风会显示大致的缓冲时长。
-- PC：网页麦克风二维码现在完整显示。
-- PC：“关于和帮助”按钮的样式与语言选择保持一致。
-- PC：再次打开程序时会把正在运行的窗口（包括隐藏在托盘中的）调到前面，不会再开第二个。
+- 新角色：主设备 是连接音箱的 Android 手机或 Windows 电脑，最多混合 8 个声道；发送设备 发送一个声道，可以是 麦克风 或 音乐/乐器。麦克风、音乐和网页麦克风共用 8 个声道。
+- Android：全新设计的应用（Jetpack Compose 深色主题）。首页可选择 用作主设备 或 用作发送设备。主设备是混音器，每个声道有电平表、0–200% 音量和静音，并提供总音量、低延迟模式、连接 页（IP、主设备 Wi-Fi 和 Wi-Fi 二维码）以及 设置 页。
+- Android：音乐/乐器 发送设备会发送手机上其他应用的声音，例如音乐或钢琴应用（Android 10+，每次连接都需允许共享屏幕，只使用音频，部分应用禁止采集，以单声道发送）。主设备需为 0.5 或更高版本；若主设备是 0.4，应用会提示更新主设备。
+- Android：移除了网页音乐播放器、YouTube 搜索、全屏和触控锁定，请改用 音乐/乐器 发送设备或电脑上的应用播放音乐。麦克风静音/音乐静音 只暂停声音并保持连接，断开连接 为单独按钮。
+- 电脑端：全新界面（React 和 shadcn），以 8 声道混音器为中心。每个声道卡片显示类型（麦克风 或 音乐/乐器）和来源（Android 或 浏览器），可单独调节 0–200% 音量和静音；另有总音量、可在不断开连接的情况下静音所有声道的 全部声音 开关，以及 接收音频 开关。移除了应用内的音乐输入框，请用电脑上的任意应用播放音乐。
+- 电脑端：低延迟模式默认开启，每个声道显示大致缓冲，网页麦克风二维码完整显示，再次打开程序会把正在运行的窗口调到前面。
+- 网页麦克风：重新设计页面；在 Android Chrome 上直接从麦克风读取声音，更快到达电脑，页面底部新增 诊断信息。它仍是配合电脑主设备使用的麦克风发送设备（iPhone 仍通过加密中继配对）。
+- 所有平台使用相同的深色主题和新的黑白标志。请把主设备和所有发送设备更新到同一版本。
 
 - Android：一台播放器最多可同时连接 8 部麦克风手机，每部可单独连接和停止。
 - Android：在同一 Wi-Fi 中自动找到播放器和电脑，并显示品牌、型号和 IP；找不到时可用“通过 IP 连接”。
@@ -73,13 +76,14 @@
 
 ### [vi] Tiếng Việt
 
-- Micro web: trên Chrome Android, giọng được đọc thẳng từ micro thay vì qua bộ xử lý âm thanh của trình duyệt nên tới PC sớm hơn (Safari/iPhone giữ cách cũ); mục Chẩn đoán ở cuối trang cho biết đường thu âm, thời gian khứ hồi tới PC và độ trễ trên điện thoại
-- PC: bỏ ô mở nhạc trong ứng dụng; hãy phát nhạc bằng bất kỳ ứng dụng hoặc trình duyệt nào trên PC. Khu vực micro chiếm toàn bộ chỗ trống với thẻ lớn, dễ đọc cho cả 8 micro, thêm công tắc bật/tắt máy chủ và công tắc Âm thanh micro để tắt tiếng mọi micro trên PC mà không ngắt kết nối (mở lại ứng dụng thì micro có tiếng trở lại).
-- Android: nút Tắt tiếng micrô trên màn hình micrô nay chỉ tắt tiếng mà vẫn giữ kết nối với máy phát; nhấn Bật tiếng micrô để hát tiếp ngay. Ngắt kết nối mới kết thúc để chọn máy phát khác.
-- PC: Micro độ trễ thấp bật sẵn, giảm độ trễ từ micro tới loa PC (nhất là micro trình duyệt) và phục hồi nhanh hơn sau khi mạng chập chờn; tắt trong cài đặt nếu tiếng bị rè. Mỗi micro hiển thị bộ đệm ước tính.
-- PC: mã QR micro web nay hiển thị đầy đủ.
-- PC: nút Giới thiệu & trợ giúp nay đồng bộ với ô chọn ngôn ngữ.
-- PC: mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở thêm một bản.
+- Vai trò mới: Máy chính là điện thoại Android hoặc PC Windows nối với loa, trộn tối đa 8 kênh; Máy gửi âm thanh gửi một kênh là Micrô hoặc Nhạc/nhạc cụ. Micrô, nhạc và micro web dùng chung 8 kênh.
+- Android: thiết kế lại toàn bộ ứng dụng (Jetpack Compose, giao diện tối). Màn hình đầu cho chọn Dùng làm máy chính hoặc Dùng làm máy gửi âm thanh. Máy chính là bộ trộn, mỗi kênh có đồng hồ mức, âm lượng 0–200% và tắt tiếng, kèm âm lượng tổng, Chế độ độ trễ thấp, thẻ Kết nối (IP, Wi-Fi máy chính và mã QR Wi-Fi) và thẻ Cài đặt.
+- Android: máy gửi Nhạc/nhạc cụ gửi âm thanh từ ứng dụng khác trên điện thoại, như ứng dụng nghe nhạc hay piano (Android 10+, hỏi quyền chia sẻ màn hình mỗi lần kết nối, chỉ dùng âm thanh, một số ứng dụng chặn thu, gửi dạng mono). Cần máy chính 0.5; với máy chính 0.4 ứng dụng sẽ nhắc cập nhật máy chính.
+- Android: bỏ trình phát nhạc web, tìm kiếm YouTube, toàn màn hình và khóa cảm ứng; hãy phát nhạc từ máy gửi Nhạc/nhạc cụ hoặc ứng dụng trên PC. Tắt tiếng micrô / Tắt tiếng nhạc chỉ tạm dừng âm thanh mà vẫn giữ kết nối, còn Ngắt kết nối là nút riêng.
+- PC: giao diện mới (React và shadcn) xoay quanh bộ trộn 8 kênh. Thẻ mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ) và nguồn (Android hoặc Trình duyệt) với âm lượng 0–200% và tắt tiếng riêng, kèm âm lượng tổng, công tắc Toàn bộ âm thanh để tắt tiếng mọi kênh mà không ngắt kết nối, và công tắc Nhận âm thanh. Đã bỏ ô mở nhạc trong ứng dụng; hãy phát nhạc bằng bất kỳ ứng dụng nào trên PC.
+- PC: Chế độ độ trễ thấp bật sẵn, mỗi kênh hiển thị bộ đệm ước tính, mã QR micro web hiển thị đầy đủ, và mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước.
+- Micro web: thiết kế lại trang; trên Chrome Android giọng được đọc thẳng từ micro nên tới PC sớm hơn, và có mục Chẩn đoán ở cuối trang. Đây vẫn là máy gửi micrô cho máy chính PC (iPhone vẫn ghép đôi qua relay mã hóa như trước).
+- Mọi nền tảng dùng chung giao diện tối và logo đơn sắc mới. Hãy cập nhật máy chính và mọi máy gửi lên cùng một phiên bản.
 
 - Android: một máy phát nhận tối đa 8 điện thoại micro cùng lúc; mỗi máy kết nối và dừng riêng.
 - Android: tự tìm máy phát và PC trong cùng Wi-Fi, hiện hãng, mẫu máy và IP; nếu không thấy thì dùng Kết nối bằng IP.
@@ -96,13 +100,14 @@
 
 ### [id] Bahasa Indonesia
 
-- Mik web: di Chrome Android suara dibaca langsung dari mikrofon, tidak lewat mesin audio peramban, sehingga lebih cepat sampai ke PC (Safari/iPhone tetap memakai cara lama); bagian Diagnostik di bawah halaman menampilkan jalur perekaman, waktu pulang-pergi ke PC dan jeda di ponsel
-- PC: kotak buka musik di dalam aplikasi dihapus; putar musik dari aplikasi atau browser apa pun di PC. Panel mikrofon kini memenuhi ruang dengan kartu yang lebih besar dan mudah dibaca untuk 8 slot, ditambah sakelar Host aktif/mati dan sakelar Suara mikrofon yang membisukan semua mikrofon di PC tanpa memutus koneksi (mikrofon bersuara lagi setelah aplikasi dibuka ulang).
-- Android: Bisukan mikrofon di layar mikrofon kini hanya membisukan suara dan tetap terhubung ke pemutar; ketuk Bunyikan mikrofon untuk langsung bernyanyi lagi. Putuskan mengakhiri sesi agar Anda bisa memilih pemutar lain.
-- PC: Mikrofon latensi rendah aktif secara bawaan, memangkas jeda dari mikrofon ke speaker PC (terutama mikrofon web) dan pulih lebih cepat setelah jaringan tersendat; matikan di pengaturan jika suara pecah. Setiap mikrofon menampilkan perkiraan buffer.
-- PC: kode QR mikrofon web kini tampil utuh.
-- PC: tombol Tentang & bantuan kini serasi dengan pemilih bahasa.
-- PC: membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan (termasuk yang tersembunyi di tray), bukan membuka salinan kedua.
+- Peran baru: Perangkat utama adalah ponsel Android atau PC Windows yang terhubung ke speaker dan mencampur hingga 8 kanal; Pengirim suara mengirim satu kanal, berupa Mikrofon atau Musik/instrumen. Mikrofon, musik, dan mikrofon web berbagi 8 kanal.
+- Android: aplikasi didesain ulang sepenuhnya (Jetpack Compose, tema gelap). Layar awal menawarkan Gunakan sebagai perangkat utama atau Gunakan sebagai pengirim suara. Perangkat utama adalah mixer dengan meter level, volume 0–200% dan bisukan per kanal, ditambah volume utama, Mode latensi rendah, tab Hubungkan (IP, Wi-Fi perangkat utama, dan kode QR Wi-Fi) serta tab Pengaturan.
+- Android: pengirim Musik/instrumen mengirim suara dari aplikasi lain di ponsel, seperti aplikasi musik atau piano (Android 10+, meminta izin berbagi layar setiap kali terhubung, hanya memakai audio, sebagian aplikasi memblokir perekaman, dikirim mono). Memerlukan perangkat utama 0.5; dengan perangkat utama 0.4 aplikasi meminta Anda memperbaruinya.
+- Android: pemutar musik web, pencarian YouTube, layar penuh, dan kunci sentuh dihapus; putar musik dari pengirim Musik/instrumen atau aplikasi di PC. Bisukan mikrofon / Bisukan musik menjeda suara sambil tetap terhubung, dan Putuskan adalah tombol terpisah.
+- PC: antarmuka baru (React dan shadcn) yang berpusat pada mixer 8 kanal. Kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen) dan sumber (Android atau Browser) dengan volume 0–200% dan bisukan sendiri, ditambah volume utama, sakelar Semua suara yang membisukan semua kanal tanpa memutus koneksi, dan sakelar Terima suara. Kotak buka musik di aplikasi dihapus; putar musik dari aplikasi apa pun di PC.
+- PC: Mode latensi rendah aktif secara bawaan, setiap kanal menampilkan perkiraan buffer, kode QR mikrofon web tampil utuh, dan membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan.
+- Mikrofon web: halaman didesain ulang; di Chrome Android suara dibaca langsung dari mikrofon sehingga lebih cepat sampai ke PC, dan ada bagian Diagnostik di bawah halaman. Ini tetap pengirim mikrofon untuk perangkat utama PC (iPhone tetap dipasangkan lewat relay terenkripsi).
+- Semua platform memakai tema gelap yang sama dan logo monokrom baru. Perbarui perangkat utama dan semua pengirim ke versi yang sama.
 
 - Android: satu pemutar menerima hingga 8 ponsel mikrofon sekaligus; masing-masing terhubung dan berhenti sendiri.
 - Android: menemukan pemutar dan PC di Wi-Fi yang sama secara otomatis serta menampilkan merek, model, dan IP; jika tidak ketemu, gunakan Hubungkan lewat IP.

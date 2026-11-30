@@ -5,9 +5,10 @@
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
 
-把手机变成无线卡拉 OK 麦克风，适合在家或聚会时一起唱。
-一部 Android 手机或一台 Windows 电脑负责播放音乐，最多 **8 部手机**可以通过同一 Wi-Fi 同时唱。
-无需注册账号，也没有我们自己的服务器：麦克风声音只在你的本地网络中传输。
+用手机组成的无线卡拉 OK 混音器，适合在家或聚会使用。
+一部 Android 手机或一台 Windows 电脑作为 **主设备**：连接音箱，最多混合 **8 个声道**。
+其他手机作为 **发送设备**：通过同一 Wi-Fi 发送 **麦克风** 或手机上其他应用播放的 **音乐/乐器**。
+无需账号，也没有我们自己的服务器，音频始终留在你的局域网内。
 
 开发者：**saycode development**
 
@@ -15,157 +16,181 @@
 
 | 设备 | 下载 / 打开 |
 |---|---|
-| 📱 Android 9 及以上手机（播放器和麦克风） | 从 [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) 下载 `KaraokeLink-<version>.apk` |
-| 💻 Windows x64 电脑（播放器） | 从 [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) 下载安装程序 `…-windows-x64-setup.exe` 或免安装的 `…-windows-x64.exe` |
-| 🎤 网页麦克风，适用于 iPhone 或 Android（无需安装，配合电脑使用） | [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) · 扫描电脑程序中的二维码打开 |
+| 📱 Android 9+ 手机（主设备和发送设备；发送音乐需 Android 10+） | 从 [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) 下载 `KaraokeLink-<version>.apk` |
+| 💻 Windows x64 电脑（主设备） | 从 [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) 下载安装程序 `…-windows-x64-setup.exe` 或免安装的 `…-windows-x64.exe` |
+| 🎤 网页麦克风，适用于 iPhone 或 Android（无需安装，配合电脑主设备使用） | [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) · 扫描电脑程序中的二维码打开 |
 
 ## 截图
 
 <table><tr>
-<td><img src="docs/screenshots/home.png" width="185" alt="选择播放器或麦克风"></td>
-<td><img src="docs/screenshots/microphone.png" width="185" alt="已连接时的麦克风界面"></td>
-<td><img src="docs/screenshots/mixer.png" width="185" alt="混音器"></td>
-<td><img src="docs/screenshots/getting-started.png" width="185" alt="三步入门指南"></td>
+<td><img src="docs/screenshots/android-start-en.png" width="185" alt="首页：选择主设备或发送设备"></td>
+<td><img src="docs/screenshots/android-mixer-en.png" width="185" alt="Android 主设备混音器"></td>
+<td><img src="docs/screenshots/android-mic-en.png" width="185" alt="连接中的麦克风发送设备"></td>
+<td><img src="docs/screenshots/android-music-en.png" width="185" alt="音乐/乐器发送设备"></td>
 </tr></table>
 
-Android 应用界面截图，使用示例数据和泰语界面。
+<table><tr>
+<td><img src="docs/screenshots/pc-mixer-en.png" width="560" alt="电脑主设备混音器"></td>
+<td><img src="docs/screenshots/web-mic-en.png" width="185" alt="网页麦克风"></td>
+</tr></table>
+
+使用示例数据渲染的 Android 应用、电脑程序和网页麦克风界面（英文界面）· [用户指南（泰语）](docs/USER_GUIDE.md)
 
 ## 快速开始
 
-**1. Android 手机做播放器 + Android 手机做麦克风**
+**1. Android 手机作为主设备 + Android 手机作为发送设备**
 
-1. 在所有手机上安装同一个 APK，并连接到同一个 Wi-Fi。
-2. 在连接音箱的手机上点 **启动音乐播放器**，搜索歌曲（或粘贴 HTTPS 链接），然后在视频上点播放。
-3. 在每位演唱者的手机上点 **将此手机用作麦克风**，允许麦克风和通知权限，选择播放器，等待显示 **麦克风已就绪**。
+1. 在所有手机上安装同一个 APK，并连接到同一 Wi-Fi（没有 Wi-Fi？主设备可以在 **连接** 页创建）。
+2. 在连接音箱的手机上点 **用作主设备**，并保持应用打开。每个连上的发送设备都会在 **混音** 页拥有自己的声道。
+3. 在每位演唱者的手机上点 **用作发送设备** → **发送麦克风**，允许麦克风和通知，选择主设备，等待显示 **麦克风已就绪**。
+4. 在播放音乐的手机上（Android 10+）点 **用作发送设备** → **发送音乐/乐器**，选择主设备，Android 询问共享屏幕时点 **立即开始**，然后在任意应用中播放音乐。
 
-**2. Windows 电脑做播放器 + 手机做麦克风**
+**2. Windows 电脑作为主设备 + Android 发送设备和网页麦克风**
 
-1. 在电脑上安装并打开 KaraokeLink，主机会自动启动。Windows 防火墙询问时，请允许其在专用网络上使用。
-2. 已安装应用的 Android 手机：点 **将此手机用作麦克风**，选择 **KaraokeLink PC**。
-3. 没有安装应用的手机（iPhone 或 Android）：扫描电脑屏幕上的二维码，打开网页麦克风。
-4. 在电脑上用任意应用或浏览器播放音乐（如 YouTube、Spotify），Windows 会把音乐和麦克风混合在一起。
+1. 在电脑上安装并打开 KaraokeLink，程序会自动开始接收。Windows 防火墙询问时，允许专用网络，然后选择 **输出扬声器**。
+2. 已安装应用的 Android 手机：点 **用作发送设备**，选择 **麦克风** 或 **音乐/乐器**，再选择 **KaraokeLink PC**。
+3. 没有安装应用的手机（iPhone 或 Android）：扫描电脑上 **网页麦克风** 面板中的二维码打开网页麦克风。
+4. 在电脑上用任意应用或浏览器播放音乐（如 YouTube、Spotify），Windows 会把它和混音器输出混在一起；也可以用手机以 **音乐/乐器** 方式发送。
 
-**3. iPhone 或 Android 上的网页麦克风（需要电脑程序）**
+**3. iPhone 或 Android 上的网页麦克风（需要电脑主设备）**
 
-1. 让手机连接到与电脑相同的 Wi-Fi，扫描电脑上的二维码（iPhone 用相机，Android 用 Chrome）。
-2. 点 **启动麦克风** 并允许麦克风（Android 上的 Chrome 还要允许访问本地网络）。
-3. 唱歌时保持页面打开并显示在前台。
+1. 把手机连接到与电脑相同的 Wi-Fi，扫描电脑上的二维码（iPhone 用相机，Android 用 Chrome）。
+2. 点 **启动麦克风** 并允许麦克风（Android Chrome 还需允许本地网络/Local Network 访问）。
+3. 唱歌期间请保持页面打开并位于前台。
 
-在 Android 上首次使用会显示三步指南，可以跳过，之后随时点顶部的 **?** 按钮再次打开。
+在 Android 上，首次打开会显示 3 步指南，可以跳过，也可以随时点顶部的 **?** 按钮重新打开。
 
 ---
 
-_点击下面的标题展开详细内容。_
+_点击下面的主题展开详情。_
 
 <details>
-<summary><b>查找播放器和通过 IP 连接</b></summary>
+<summary><b>主设备、发送设备和声道</b></summary>
 
-麦克风手机会自动在同一 Wi-Fi 中查找播放器和电脑（mDNS、UDP 广播；如果都没有回应，再在本地 Wi-Fi 网段内进行一次简短的单播扫描）。列表会显示每台播放器的品牌、型号和 IP。用这种方式找到电脑可能需要几秒钟。
+- **主设备** 连接音箱（Android 手机或 Windows 电脑），接收所有发送设备的声音并混合输出到音箱。它没有内置音乐播放器。
+- **发送设备** 向主设备发送一个声道：**麦克风**（APK 或网页麦克风）或 **音乐/乐器**（Android 10+ 上的 APK）。
+- 混音器中的每个声道显示类型（麦克风或音乐）、IP、电平表和大致缓冲（≈ ms）。音量可在 0–200% 之间调节，点 **静音** 可让该声道静音而不断开连接。新发送设备进入某个声道时从 100%、未静音开始。
+- 声道上方的 **总音量** 调整整体混音。
+- 回声、混响和人声调节在每部麦克风发送设备上设置。
 
-如果找不到播放器：
+</details>
 
-1. 确认播放器已打开、两台设备在同一 Wi-Fi，然后点 **重新搜索**。
-2. 在 Android 播放器上点状态框查看 IP；在电脑上，IP 显示在 **通过 IP 连接** 下面。
-3. 在麦克风手机上打开 **通过 IP 连接** 并输入这个地址。
+<details>
+<summary><b>查找主设备和通过 IP 连接</b></summary>
 
-访客 Wi-Fi、AP/客户端隔离、某些手机热点和 VPN 会阻止设备互相通信。
+发送设备会在同一 Wi-Fi 中自动查找 Android 和电脑主设备（mDNS、UDP 广播；如果暂时没有回应，会在本地 Wi-Fi 网段内做一次短暂的单播扫描）。列表显示每台设备的品牌、型号和 IP。用这种方式找到电脑可能需要几秒钟。
+
+如果找不到主设备：
+
+1. 确认主设备正在运行，且所有设备在同一 Wi-Fi 中，然后点 **重新搜索**。
+2. 在 Android 主设备的 **连接** 页（或顶部状态下方）查看 IP；在电脑上查看 **通过 IP 连接**。
+3. 在发送设备上打开 **通过 IP 连接** 并输入该地址。
+
+访客 Wi-Fi、AP/客户端隔离、部分手机热点和 VPN 可能会阻止设备互相连接。
+
+</details>
+
+<details>
+<summary><b>音乐/乐器（Android 10+）</b></summary>
+
+**音乐/乐器** 发送设备会把手机上其他应用正在播放的声音（音乐应用、钢琴或鼓应用等）以独立声道发送到主设备。
+
+- Android **每次连接** 都会请求共享或录制屏幕，请点 **立即开始**。应用只使用音频，从不录制屏幕。
+- 部分应用（通常是流媒体或带 DRM 的应用）禁止采集音频，声道会保持无声。一段时间没有声音时应用会提示，请换一个应用。
+- 不会采集通话声音，发送设备自己的扬声器也会继续播放，可按需调低音量。
+- 此版本中音乐以 **单声道** 发送。
+- 主设备必须运行 KaraokeLink 0.5 或更高版本。若主设备是 0.4，连接超时后应用会提示更新主设备。
+- Android 9 无法发送音乐（按钮会被禁用并附说明），但仍可作为主设备或麦克风发送设备。
+- 如果从系统通知中停止共享，音乐发送会停止，重新选择主设备即可继续。
 
 </details>
 
 <details>
 <summary><b>网页麦克风（iPhone 和 Android）</b></summary>
 
-网页麦克风是 [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) 上的一个页面，**只配合 Windows 电脑程序使用**（不能连接 Android 播放器）。通过扫描电脑程序中的二维码打开：二维码包含电脑的局域网地址和一次性密钥。页面提供开始、静音、停止、增益滑块、电平表和五种语言。
+网页麦克风是网页 [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/)，属于 **麦克风** 发送设备，**只能配合 Windows 电脑主设备使用**（不能配合 Android 主设备）。扫描电脑程序中的二维码打开，二维码包含电脑的局域网地址和一次性密钥。页面提供启动、静音、停止按钮、麦克风音量滑块、电平表、**诊断信息** 部分和 5 种语言。
 
-- **Android（Chrome）：**页面直接通过局域网连接电脑。Chrome 第一次会请求 **本地网络** 访问权限，请与麦克风权限一起允许。
-- **iPhone（Safari）：**Safari 不允许页面直接访问局域网中的电脑，所以改为通过公共中继 [ntfy.sh](https://ntfy.sh) 配对。配对消息用二维码中的密钥进行端到端加密（AES-256-GCM），中继只能看到无法读取的数据。这几秒钟内手机和电脑都需要联网。iPhone 支持是新加入的功能。
-- **两种方式**都只在打开页面和配对时需要互联网。声音本身通过本地网络从手机直接传到电脑（WebRTC，已加密），不经过 STUN/TURN 服务器。
-- ntfy.sh 对每个公网 IP 的匿名使用有限制（目前约每天 250 条消息）。一次 iPhone 配对使用 3 条消息，所以同一宽带下的家庭每天大约可以配对 80 次 iPhone。Android 直接配对不占用这个额度。
-- 唱歌时请让页面保持在前台；锁屏或切换应用可能会让浏览器停止麦克风。使用中页面会请求浏览器保持屏幕常亮。
-- 每次重新启动主机都会生成新的二维码。如果电脑重启过，请重新扫码。
-
-</details>
-
-<details>
-<summary><b>Windows 电脑主机</b></summary>
-
-- **要求：**Windows x64。安装程序（`…-windows-x64-setup.exe`）会处理 Microsoft Edge WebView2；免安装的 `…-windows-x64.exe` 需要电脑已安装 WebView2。
-- **防火墙：**Windows 询问时，请允许 KaraokeLink 使用 **专用网络**，并确认电脑的 Wi-Fi 设为专用网络。程序使用 UDP 40100（控制）、40101（发现）、40102（Android 麦克风音频）、TCP 40103（网页麦克风配对）和 UDP 5353（mDNS）。网页麦克风音频通过 WebRTC 使用动态 UDP 端口。
-- **主机**在打开程序时自动启动。关闭 **运行主机** 开关会释放扬声器和网络，直到再次打开开关为止。
-- **麦克风扬声器：**选择麦克风声音从哪个扬声器播放（会被记住）。插入 USB 音箱后点 **刷新设备**。扬声器需要支持 48 kHz 音频。主机运行时也可以切换，可能会短暂没声音。
-- **麦克风总音量**（0–200%）同时调整所有麦克风的音量。每位演唱者在自己的手机上调整音量和效果。
-- **麦克风声音开关：**关闭后电脑上的所有麦克风立即静音，但不会断开任何连接（显示 **电脑端已静音** 标记）。重新启动程序后麦克风声音总是开启。
-- **音乐：**用电脑上的任意应用或浏览器播放音乐，Windows 会把音乐和麦克风混合在一起。
-- **系统托盘：**开启 **关闭或最小化到系统托盘**（默认开启）时，关闭或最小化会隐藏窗口，主机继续运行。点托盘图标或选择 **显示 KaraokeLink** 恢复窗口，选择 **退出** 关闭程序。
-- **只运行一个：**再次打开 KaraokeLink 会把正在运行的窗口调到前面（包括隐藏在托盘中的），不会启动第二个。
-- 电脑不会创建 Wi-Fi 热点，请使用路由器或 Windows 的移动热点。电脑只接收声音，不需要麦克风权限。
-
-更多说明（英文）：[desktop/README.md](desktop/README.md)
+- **Android（Chrome）：** 页面在局域网内直接连接电脑，并直接从麦克风读取声音以减少延迟。首次使用时 Chrome 会请求 **本地网络（Local Network）** 权限，请与麦克风一起允许。
+- **iPhone（Safari）：** Safari 不允许网页直接访问局域网内的电脑，因此改为通过公共中继 [ntfy.sh](https://ntfy.sh) 配对。配对消息使用二维码中的密钥进行端到端加密（AES-256-GCM），中继只能看到无法读取的数据。手机和电脑在这几秒内都需要联网。
+- **两种方式** 都只在加载页面和配对时使用互联网。音频从手机经局域网直接发送到电脑（加密 WebRTC），不经过 STUN/TURN 服务器。
+- ntfy.sh 按公网 IP 限制匿名使用（目前每天约 250 条消息）。一次 iPhone 配对使用 3 条消息，因此共用一条宽带的家庭每天大约可配对 iPhone 80 次。Android 的直接配对不占用此额度。
+- 唱歌时请保持页面打开并位于前台。锁屏或切换应用可能导致浏览器停止麦克风。使用期间页面会请求浏览器保持屏幕常亮。
+- 电脑每次重新开始接收时二维码都会改变。如果电脑刚重启，请重新扫描。
 
 </details>
 
 <details>
-<summary><b>最多 8 个麦克风及原因</b></summary>
+<summary><b>Windows 电脑主设备</b></summary>
 
-一台播放器（Android 手机或电脑）最多同时连接 **8 个麦克风**。在电脑上，Android 麦克风和网页麦克风共用这 8 个名额。播放器会显示已连接数量（例如 **3/8**），第 9 个麦克风会收到播放器已满的提示。每个麦克风都可以单独连接和停止。
+- **系统要求：** Windows x64。安装程序（`…-windows-x64-setup.exe`）会处理 Microsoft Edge WebView2；免安装的 `…-windows-x64.exe` 需要电脑已安装 WebView2。
+- **防火墙：** Windows 询问时，允许 KaraokeLink 使用 **专用网络**，并把电脑的 Wi-Fi 设为专用网络。程序使用 UDP 40100（控制）、40101（发现）、40102（Android 音频）、TCP 40103（网页麦克风配对）和 UDP 5353（mDNS）。网页麦克风音频通过随机 UDP 端口的 WebRTC 传输。
+- **接收音频** 开关：打开程序时默认开启。关闭可释放扬声器和网络（会保持关闭，直到再次打开）。
+- **输出扬声器：** 所有混音声道都从这个扬声器输出（程序会记住）。插入 USB 扬声器后点 **刷新设备**。扬声器必须支持 48 kHz 音频。接收中也可以切换，声音可能短暂中断。
+- **8 声道混音器：** 每个声道卡片显示类型（麦克风 或 音乐/乐器）、来源（Android 或 浏览器）、IP、电平表、缓冲、0–200% 音量滑块和静音按钮。
+- **总音量** 调整整体混音。关闭 **全部声音** 开关可立即让电脑上的所有声道静音而不断开任何人；重启程序后声音总会恢复开启。
+- **音乐：** 电脑没有内置播放器。用电脑上的任意应用或浏览器播放（Windows 会混音），或用手机以 音乐/乐器 方式发送。
+- **系统托盘：** 开启 **关闭或最小化到系统托盘**（默认）时，关闭或最小化会隐藏窗口，接收继续运行。点击托盘图标可重新打开，用退出菜单真正关闭程序。
+- **单实例：** 再次打开 KaraokeLink 会把已有窗口调到前面（包括隐藏在托盘中的），不会启动第二个。
+- 电脑不会创建 Wi-Fi 热点，请使用路由器或 Windows 移动热点。电脑只接收音频，因此不需要麦克风权限。
 
-为什么是 8 个：每个麦克风每秒持续发送 200 个 504 字节的数据包（每包是 5 ms 的 48 kHz 单声道音频），音频约 0.8 Mbps，加上开销后在 Wi-Fi 上约 1 Mbps。8 个麦克风就是约 8 Mbps 持续、对延迟敏感的流量。再多的话，普通家用 Wi-Fi 更容易出现爆音和延迟。多人同时唱时，请靠近路由器，尽量使用 5 GHz，避开拥挤的访客网络。
+更多信息（英文）：[desktop/README.md](desktop/README.md)
+
+</details>
+
+<details>
+<summary><b>最多 8 个声道及原因</b></summary>
+
+一台主设备（Android 手机或电脑）最多同时接收 **8 个声道**。麦克风、音乐/乐器发送设备和网页麦克风共用这 8 个名额。主设备会显示已连接数量（例如 **3/8**），第 9 台发送设备会收到主设备已满的提示。每台发送设备可单独连接和停止。
+
+为什么是 8：每个声道每秒发送 200 个 504 字节的数据包（每包 5 ms 的 48 kHz 单声道音频），约 0.8 Mbps 音频，加上 Wi-Fi 包头约 1 Mbps，并且持续发送。因此 8 个声道约为 8 Mbps 持续且对延迟敏感的流量。超过这个数量，普通家用 Wi-Fi 更容易出现爆音和延迟。多台设备同时发送时，请靠近路由器，尽量使用 5 GHz，并避开拥挤的访客网络。
 
 </details>
 
 <details>
 <summary><b>熄屏和后台运行（Android）</b></summary>
 
-- **麦克风手机：**连接后可以熄屏或切换到其他应用继续唱。通知栏会显示麦克风正在工作。在应用中点 **麦克风静音** 可暂停声音并保持连接（再点一次继续唱）。要结束使用，在应用中点 **断开连接**，或在通知中点 **停止麦克风**。
-- **播放器手机：**后台服务会在熄屏或切换应用时保持麦克风、网络和应用热点。在通知中点 **停止播放器**，或确认返回首页即可停止。有些音乐网站在后台会自动暂停；如需继续播放，请用 **锁定触控** 代替熄屏。
-- 重启手机或 Android 关闭应用后，麦克风和播放器都不会自动重新启动。
+- **发送设备：** 连接后可以熄屏或切换到其他应用，通知会显示正在发送音频。**麦克风静音** / **音乐静音** 会暂停声音但保持连接（再点一次即可继续）。要停止发送，请在应用中点 **断开连接**，或在通知中点 **停止麦克风** / **停止音乐**。
+- **主设备：** 后台服务会在熄屏或切换应用时保持混音器、连接和应用热点。可在应用中点 **停止主设备**（需确认）或在通知中停止。
+- 主设备和发送设备都不会在重启后或 Android 关闭应用后自动启动。
 
 </details>
 
 <details>
-<summary><b>播放器热点和 Wi-Fi 二维码（Android）</b></summary>
+<summary><b>主设备热点和 Wi-Fi 二维码（Android）</b></summary>
 
-没有共用的 Wi-Fi？让播放器自己创建：**声音设置 → 播放器 Wi-Fi 热点 → 创建播放器 Wi-Fi**。允许所请求的权限（Android 13 及以上为附近设备，较旧版本为位置信息）。屏幕会显示 Wi-Fi 名称、密码和 **Wi-Fi 二维码**。
+没有共用的 Wi-Fi？让主设备自己创建：**连接** 页 → **创建主设备 Wi-Fi**，然后允许所请求的权限（Android 13+ 为附近设备，旧版 Android 为位置信息）。屏幕会显示 Wi-Fi 名称、密码和用于连接的二维码。
 
-在每部麦克风手机上打开 Wi-Fi 设置，点二维码扫描，扫码后确认连接。如果系统提示没有互联网，请选择保持连接。然后回到 KaraokeLink 选择播放器。二维码在手机本地生成，KaraokeLink 不需要相机权限。
+在每台发送设备上打开 Wi-Fi 设置，点扫码按钮，扫描后确认。如系统询问，请在没有互联网时也保持连接。然后回到 KaraokeLink 选择主设备。二维码在手机本地生成，应用不需要相机权限。
 
-- 这个热点不共享互联网。播放器上的在线音乐可能需要移动数据，某些手机还会断开原来的 Wi-Fi。
-- 如需共享网络或使用 5 GHz，请改用 **打开系统热点设置**。
-- 手机热点可接入的设备可能少于 8 台。
-- 停止播放器或返回首页时，热点会关闭。
-
-</details>
-
-<details>
-<summary><b>低延迟模式（Android 播放器）</b></summary>
-
-**低延迟模式** 默认开启（在播放器的 **声音设置** 中）。接收缓冲从 30 ms 改为 15 ms 起步，输出缓冲从 4 个 burst 改为 2 个。网络不稳定时缓冲仍会自动增大。这些是缓冲大小，不是从嘴到音箱的总延迟。
-
-PC 程序的设置中也有 **麦克风低延迟模式**（默认开启）；如果电脑扬声器里的人声有爆音，可将其关闭。
-
-如果人声有爆音或断续，请关闭此模式。比较延迟时，把 **增加麦克风延迟** 设为 0，并关闭麦克风上的回声/混响。更多建议：[延迟测试指南（泰语）](docs/LATENCY.md)。
+- 此热点不共享互联网，部分手机会断开当前 Wi-Fi。
+- 如需共享互联网或使用 5 GHz，请改用 **打开系统热点设置**。
+- 部分手机热点可连接的设备少于 8 台。
+- 主设备停止时热点也会停止。
 
 </details>
 
 <details>
-<summary><b>全屏和锁定触控（Android 播放器）</b></summary>
+<summary><b>低延迟模式（Android 和电脑）</b></summary>
 
-- **全屏**（音乐页面右下角）放大页面且不重新加载歌曲。视频自带的全屏按钮也可以使用。按返回键退出，麦克风保持连接。
-- **锁定触控** 用黑色遮罩盖住屏幕，点击和返回键都不起作用。长按 **长按解锁** 才能退出。电源键仍可关闭屏幕。
+Android 主设备的 **低延迟模式** 默认开启（在 **混音** 页），把每个声道的初始接收缓冲从 30 ms 降到 15 ms。网络不稳定时缓冲仍会自动增大。这些数字是缓冲大小，不是从嘴到音箱的总延迟。
+
+电脑主设备在 **桌面设置** 中有 **低延迟模式**（默认开启），使用最短的电脑缓冲。如有爆音可关闭（稳定模式）。
+
+如果人声有爆音或断续，请关闭此模式。要比较延迟，请把 Android 主设备上的 **增加麦克风延迟** 设为 0，并关闭麦克风发送设备上的回声/混响。参见 [延迟测试](docs/LATENCY.md)。
 
 </details>
 
 <details>
 <summary><b>声音、网络说明和限制</b></summary>
 
-- 麦克风手机上：音量、回声和混响，以及 **高级人声设置**（噪声门，默认关闭；回声延迟和反馈；低音、中音、高音）。连接前可在 **麦克风与设备设置** 中选择内置、有线或 USB 麦克风。
-- Android 播放器上：**声音设置** 包含 **混音器**（麦克风总音量和支持网站的音乐音量）、扬声器输出和网络信息。
-- 现场演唱建议用有线或 USB 音箱。**蓝牙会增加延迟**，因设备而异且无法消除；**增加麦克风延迟** 只能增加延迟。
-- 播放器会减轻网络波动（重新排序、自适应缓冲、短暂丢包淡化、时钟漂移校正），但 Wi-Fi 拥挤时仍可能断音。
-- 高级设置中的 RTT 和队列数值反映网络状况，不是从嘴到音箱的延迟。
-- **Android 麦克风的声音在局域网中不加密**（普通 UDP），请在可信网络中使用。网页麦克风的声音由 WebRTC（DTLS）加密。
-- 访客 Wi-Fi、AP/客户端隔离和 VPN 可能导致找不到设备或没有声音。
-- 音乐来自应用内打开的网站，有些网站会限制应用内、后台或全屏播放。只能打开 HTTPS 链接。
+- 麦克风发送设备上：音量、回声/混响和 **高级人声设置**（噪声门，默认关闭；回声延迟和反馈；低/中/高音）。连接前可在 **麦克风与设备设置** 中选择内置、有线或 USB 麦克风。
+- Android 主设备上：**设置** 页用于选择有线/USB 或蓝牙输出，并包含高级设置和连接信息。同时请在 Android 的媒体输出中选择相同的扬声器。
+- 现场演唱请使用有线或 USB 扬声器。**蓝牙有延迟**，取决于设备且无法消除；**增加麦克风延迟** 只能增加延迟。
+- 主设备会缓解网络抖动（数据包重排、自适应缓冲、短暂丢包补偿、时钟漂移校正），但拥挤的 Wi-Fi 仍可能导致断续。
+- 高级设置中的 RTT 和队列数值是网络信息，不是从嘴到音箱的延迟。
+- 每个声道都是 48 kHz 单声道，包括音乐/乐器。
+- **来自 Android 发送设备的音频在局域网内未加密**（普通 UDP），请在可信任的网络中使用。网页麦克风音频由 WebRTC（DTLS）加密。
+- 访客 Wi-Fi、AP/客户端隔离和 VPN 可能导致无法发现设备或没有声音。
 
 </details>
 
@@ -173,9 +198,10 @@ PC 程序的设置中也有 **麦克风低延迟模式**（默认开启）；如
 <summary><b>隐私</b></summary>
 
 - 无需账号、无需登录，也没有我们自己的数据库。
-- 麦克风声音只在你的本地网络中从手机传到播放器。
-- 互联网用于你打开的音乐网站、加载网页麦克风页面（由 GitHub Pages 提供），以及 iPhone/Safari 通过 ntfy.sh 进行几秒钟的加密配对。
-- 电脑程序只接收声音，从不请求麦克风权限。
+- 音频只在你的局域网内从发送设备传到主设备。
+- 音乐/乐器只使用音频，从不录制或发送屏幕画面。
+- 互联网用于加载网页麦克风页面（托管在 GitHub Pages），以及 iPhone/Safari 通过 ntfy.sh 进行几秒钟的加密配对。
+- 电脑程序只接收音频，不请求麦克风权限。
 
 </details>
 
@@ -184,60 +210,70 @@ PC 程序的设置中也有 **麦克风低延迟模式**（默认开启）；如
 
 Android 应用、电脑程序和网页麦克风支持泰语、英语、简体中文、越南语和印度尼西亚语。
 
-- **Android：**跟随手机语言（不支持时使用英语）。可在首页选择 **语言**，或使用 Android 13 及以上的应用语言设置。请在开始播放器或麦克风之前更改。
-- **电脑：**在窗口顶部选择语言（跟随系统或五种语言之一），程序会记住。
-- **网页麦克风：**跟随浏览器语言，可用页面顶部的选择框更改。
+- **Android：** 跟随手机语言（不支持时使用英语）。可在首页选择 **语言**，或使用 Android 13+ 的应用语言设置。
+- **电脑：** 在窗口顶部选择语言（跟随系统或 5 种语言之一），程序会记住。
+- **网页麦克风：** 跟随浏览器语言，可在页面顶部的选择器中更改。
 
 </details>
 
 <details>
 <summary><b>应用内的关于、用户手册和版本历史</b></summary>
 
-- **Android：**在首页两个角色按钮下方：**用户手册**、**版本历史** 和 **关于 KaraokeLink**（版本号和链接）。
-- **电脑：**窗口顶部的 **关于和帮助** 按钮，包含关于、用户手册和版本历史标签页。
-- **网页麦克风：**页面底部的链接。
+- **Android：** 首页的 **用户手册**、**版本历史** 和 **关于 KaraokeLink**（版本号和链接）。
+- **电脑：** 窗口顶部的 **关于和帮助** 按钮，包含关于、用户手册和版本历史标签页。
+- **网页麦克风：** 页面底部的关于、用户手册和版本历史链接。
 
 三处的版本历史都读取自 [CHANGELOG.md](CHANGELOG.md)，并按应用语言显示。
 
 </details>
 
 <details>
-<summary><b>安装和升级</b></summary>
+<summary><b>安装和更新</b></summary>
 
-- 从 [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) 下载：`KaraokeLink-<version>.apk`、`KaraokeLink-<version>-windows-x64-setup.exe`、`KaraokeLink-<version>-windows-x64.exe`，以及用于校验的 `SHA256SUMS.txt`。
-- APK 是使用永久密钥签名的正式版本。旧的预览版使用不同的密钥，需要先卸载一次；之后新版本可以直接覆盖安装。
-- 电脑和所有手机请使用同一版本。
+- 从 [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) 下载：`KaraokeLink-<version>.apk`、`KaraokeLink-<version>-windows-x64-setup.exe`、`KaraokeLink-<version>-windows-x64.exe`，以及用于校验文件的 `SHA256SUMS.txt`。
+- APK 是使用永久密钥签名的正式版本。旧预览版使用不同密钥，需要先卸载一次；之后的新版本可直接覆盖更新。
+- 请把主设备和所有发送设备更新到同一版本。0.5 发送设备需要 0.5 主设备；向 0.4 主设备发送音乐时会提示更新主设备。
+- 从 0.5.0 起，Android 应用不再提供音乐播放器、YouTube 搜索、全屏和触控锁定。请用 音乐/乐器 发送设备发送音乐，或在电脑上的应用中播放。
 
 </details>
 
 <details>
 <summary><b>开发者</b></summary>
 
-**Android**（`app/`）：JDK 17 或 21（Gradle 8.11 不能在 JDK 25 上运行）、Android SDK 35、NDK 27.0.12077973 和 CMake 3.22.1。设置 `JAVA_HOME` 和 `ANDROID_HOME` 后运行：
+**Android**（`app/`，Kotlin + Jetpack Compose + Oboe）：JDK 17 或 21（Gradle 8.11 无法在 JDK 25 上运行）、Android SDK 35、NDK 27.0.12077973 和 CMake 3.22.1。设置 `JAVA_HOME` 和 `ANDROID_HOME` 后运行：
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
 ```
 
-Debug APK：`app/build/outputs/apk/debug/app-debug.apk`。
+调试 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
-**Windows 电脑**（`desktop/`，Tauri 2）：Rust stable（MSVC）、带 Windows SDK 的 Visual Studio C++ 生成工具、WebView2 和 Node.js LTS。
+**Windows 电脑**（`desktop/`，Tauri 2 + React/shadcn）：Rust stable（MSVC）、带 Windows SDK 的 Visual Studio C++ 生成工具、WebView2 和 Node.js LTS。
 
 ```powershell
 cd desktop
 npm ci
-npm run dev        # 开发构建
-npm test           # Rust 协议和原生音频测试
-npm run test:ui    # 界面测试
-npm run build      # 发布 EXE + NSIS 安装程序
+npm run dev           # 开发构建
+npm test              # 协议和原生音频测试（Rust）
+npm run test:ui       # TypeScript 检查和界面测试（Vitest）
+npm run test:browser  # 构建界面并在浏览器中测试
+npm run build         # 构建 React 界面，再生成 EXE + NSIS 安装程序
 ```
 
-在仓库根目录同时构建两者：`powershell -File scripts/build.ps1`（用 `-Target Android` 或 `-Target Desktop` 只构建一个）。
+在仓库根目录构建：`powershell -File scripts/build.ps1`（Android 调试 APK 和电脑程序；加 `-Target Android` 或 `-Target Desktop` 只构建其一）。
 
-**网页麦克风**（`web-mic/`）：Node 24 及以上，`npm test` 和 `npm run build`（把 `public/` 复制到 `dist/`）。
+**网页麦克风**（`web-mic/`，React/shadcn + Vite）：Node 24 或更高版本。
 
-**发布流程：**每次推送到 `main` 都会选定一个共用版本号，并行构建和测试 Android 与 Windows，全部通过后才发布一个 GitHub Release，其中包含已签名的 APK、两个 EXE、`SHA256SUMS.txt`，以及根据 [CHANGELOG.md](CHANGELOG.md) 中 `[Unreleased]` 部分生成的五种语言说明。Pull request 只构建和测试。网页麦克风由单独的工作流部署到 GitHub Pages。
+```powershell
+cd web-mic
+npm ci
+npm test              # 单元测试
+npm run test:browser  # 浏览器测试
+npm run build         # 把页面构建到 dist/
+```
 
-文档：[架构](docs/ARCHITECTURE.md) · [局域网协议（泰语）](docs/PROTOCOL.md) · [真机测试](docs/TESTING.md) · [发布流程（英文）](docs/RELEASING.md) · [延迟测试（泰语）](docs/LATENCY.md) · [用户指南（泰语）](docs/USER_GUIDE.md) · [电脑主机（英文）](desktop/README.md) · [网页麦克风（英文）](web-mic/README.md)
+**发布：** 每次推送到 `main` 时会选定一个共享版本号，并行构建和测试 Android 与 Windows，全部通过后创建一个 GitHub Release，包含已签名的 APK、两个 EXE 文件、`SHA256SUMS.txt`，以及来自 [CHANGELOG.md](CHANGELOG.md) `[Unreleased]` 部分的 5 语言发布说明。Pull request 只构建和测试。网页麦克风通过自己的工作流部署到 GitHub Pages。
+
+文档：[0.5 混音器约定（英文）](docs/MIXER.md) · [架构](docs/ARCHITECTURE.md) · [局域网协议](docs/PROTOCOL.md) · [真机测试](docs/TESTING.md) · [发布流程（英文）](docs/RELEASING.md) · [延迟测试](docs/LATENCY.md) · [用户指南（泰语）](docs/USER_GUIDE.md) · [电脑程序（英文）](desktop/README.md) · [网页麦克风（英文）](web-mic/README.md)
 
 </details>

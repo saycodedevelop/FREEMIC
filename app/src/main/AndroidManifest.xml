@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
@@ -16,10 +17,11 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <application android:label="KaraokeLink" android:theme="@style/AppTheme" android:icon="@drawable/ic_launcher"
+    <application android:label="KaraokeLink" android:theme="@style/AppTheme" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true" android:localeConfig="@xml/locales_config" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
         <service android:name=".service.PlayerService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".service.MicrophoneService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service android:name=".service.MusicCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
         <activity android:name=".presentation.MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize" android:windowSoftInputMode="stateAlwaysHidden|adjustResize">
             <intent-filter>

@@ -23,8 +23,9 @@ open class MicrophoneService : Service() {
         const val NOTIFICATION = 41
         var running = false
             private set
-        fun start(context: Context, ip: String) {
-            context.startForegroundService(Intent(context, MicrophoneService::class.java).setAction(START).putExtra("ip", ip))
+        fun start(context: Context, ip: String, kind: ChannelKind = ChannelKind.MIC) {
+            context.startForegroundService(Intent(context, MicrophoneService::class.java).setAction(START)
+                .putExtra("ip", ip).putExtra("kind", kind.name))
         }
         fun stop(context: Context) { context.stopService(Intent(context, MicrophoneService::class.java)) }
     }
@@ -64,7 +65,8 @@ open class MicrophoneService : Service() {
             else startForeground(NOTIFICATION, notification)
             running = true
             acquireNetworkLease()
-            scope.launch { repository.connect(ip) }
+            val kind = ChannelKind.entries.firstOrNull { it.name == intent.getStringExtra("kind") } ?: ChannelKind.MIC
+            scope.launch { repository.connect(ip, kind) }
             updates?.cancel()
             updates = scope.launch {
                 var previous = ""
@@ -108,7 +110,9 @@ open class MicrophoneService : Service() {
     override fun onDestroy() {
         running = false
         updates?.cancel(); lease?.cancel()
-        if (repository.state.value.mode == Mode.MIC && repository.continuesInBackground) {
+        val state = repository.state.value
+        // Only end the session this service fed (a switch to music keeps its own).
+        if (state.mode == Mode.MIC && state.kind == ChannelKind.MIC && repository.continuesInBackground) {
             scope.launch { repository.pause() }
         }
         cpu?.let { if (it.isHeld) it.release() }; cpu = null

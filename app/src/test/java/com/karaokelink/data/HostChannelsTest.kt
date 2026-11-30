@@ -1,0 +1,68 @@
+package com.karaokelink.data
+
+import com.karaokelink.core.audio.PeerStats
+import com.karaokelink.core.audio.parsePeerStats
+import com.karaokelink.core.network.HostSessions
+import com.karaokelink.domain.Channel
+import com.karaokelink.domain.ChannelKind
+import org.junit.Assert.*
+import org.junit.Test
+
+class HostChannelsTest {
+    private val gains = mutableListOf<Pair<Int, Float>>()
+    private val mutes = mutableListOf<Pair<Int, Boolean>>()
+    private val channels = HostChannels({ id, gain -> gains += id to gain }, { id, muted -> mutes += id to muted })
+    private val mic = HostSessions.Session(11, ChannelKind.MIC, "192.168.1.11")
+    private val music = HostSessions.Session(22, ChannelKind.MUSIC, "192.168.1.22")
+
+    @Test fun channelListCarriesKindAddressLevelAndBuffer() {
+        val list = channels.update(listOf(mic, music), listOf(PeerStats(22, 0.5f, 15), PeerStats(11, 0.25f, 20)))
+        assertEquals(listOf(
+            Channel(11, ChannelKind.MIC, "192.168.1.11", 0.25f, 20, 1f, false),
+            Channel(22, ChannelKind.MUSIC, "192.168.1.22", 0.5f, 15, 1f, false)), list)
+        // A control-message refresh (no stats) keeps the last measurements.
+        assertEquals(list, channels.update(listOf(mic, music), null))
+        // A slot without stats this poll reads as idle; levels are clamped to 0..1.
+        val next = channels.update(listOf(mic, music), listOf(PeerStats(11, 3f, 20)))
+        assertEquals(1f, next[0].level); assertEquals(0f, next[1].level); assertEquals(0, next[1].bufferMs)
+    }
+    @Test fun settersApplyNativelyClampAndShowInTheList() {
+        channels.update(listOf(mic, music), null)
+        assertTrue(channels.setGain(11, 1.5f))
+        assertTrue(channels.setGain(22, 5f))
+        assertTrue(channels.setMuted(22, true))
+        assertEquals(listOf(11 to 1.5f, 22 to 2f), gains)
+        assertEquals(listOf(22 to true), mutes)
+        assertEquals(listOf(1.5f, 2f), channels.channels.map { it.gain })
+        assertEquals(listOf(false, true), channels.channels.map { it.muted })
+        // Survives refreshes while the session lives.
+        val refreshed = channels.update(listOf(mic, music), listOf(PeerStats(11, 0.1f, 15)))
+        assertEquals(listOf(1.5f, 2f), refreshed.map { it.gain }); assertTrue(refreshed[1].muted)
+        channels.setGain(11, -1f)
+        assertEquals(0f, channels.channels[0].gain)
+    }
+    @Test fun unknownIdsAndInvalidGainsAreIgnored() {
+        channels.update(listOf(mic), null)
+        assertFalse(channels.setGain(99, 1f)); assertFalse(channels.setMuted(99, true))
+        assertFalse(channels.setGain(11, Float.NaN)); assertFalse(channels.setGain(11, Float.POSITIVE_INFINITY))
+        assertTrue(gains.isEmpty()); assertTrue(mutes.isEmpty())
+        assertEquals(1f, channels.channels.single().gain)
+    }
+    @Test fun aNewSessionStartsAtDefaults() {
+        channels.update(listOf(mic, music), null)
+        channels.setGain(22, 0.3f); channels.setMuted(22, true)
+        channels.update(listOf(mic), null) // music sender left
+        val again = HostSessions.Session(33, ChannelKind.MUSIC, "192.168.1.22")
+        val list = channels.update(listOf(mic, again), null)
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22"), list[1])
+        // Its old id is forgotten too, should a stale UI still send it.
+        assertFalse(channels.setGain(22, 1f))
+        channels.clear()
+        assertTrue(channels.channels.isEmpty())
+    }
+    @Test fun nativePeerStatsDecodeSkipsEmptySlots() {
+        val raw = intArrayOf(0, 0, 0, 42, 0.75f.toRawBits(), 15, 0, 0, 0, 7, 0f.toRawBits(), 30)
+        assertEquals(listOf(PeerStats(42, 0.75f, 15), PeerStats(7, 0f, 30)), parsePeerStats(raw))
+        assertTrue(parsePeerStats(IntArray(24)).isEmpty())
+    }
+}

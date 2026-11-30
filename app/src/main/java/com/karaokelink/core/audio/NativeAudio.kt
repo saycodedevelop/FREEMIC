@@ -7,6 +7,11 @@ class NativeAudio {
     companion object { init { System.loadLibrary("karaokelink") } }
     external fun startHost(deviceId: Int): Boolean
     external fun startMic(ip: String, session: Int, deviceId: Int): Boolean
+    /** Music sender: like [startMic] but without an audio input; PCM arrives via [pushCapture]. */
+    external fun startSender(ip: String, session: Int): Boolean
+    /** Music capture thread: [frames] interleaved little-endian PCM16 frames at 48 kHz in a
+     *  direct [pcm] buffer, downmixed to mono and packetized. Ignored without a music sender. */
+    external fun pushCapture(pcm: java.nio.ByteBuffer, frames: Int, channels: Int)
     external fun allowPeer(session: Int, ip: String): Boolean
     external fun removePeer(session: Int)
     external fun stop()
@@ -18,6 +23,22 @@ class NativeAudio {
     /** Mic mute: capture keeps running and sends silent packets, so the host session stays live. */
     external fun setMicMuted(muted: Boolean)
     external fun setHostMix(gain: Float, delayMs: Int)
+    /** Host: per-channel fader 0..2 by session id (clamped; unknown ids ignored). */
+    external fun setPeerGain(id: Int, gain: Float)
+    /** Host: per-channel mute by session id; the channel keeps draining, so unmute is live. */
+    external fun setPeerMuted(id: Int, muted: Boolean)
+    /** Host: per mixer slot `[sessionId, levelFloatBits, bufferMs]`; use [peers]. Reading
+     *  clears each slot's peak, so poll from one place only. */
+    external fun peerStats(): IntArray
+    /** Host: occupied mixer slots with their pre-fader peak since the previous call. */
+    fun peers(): List<PeerStats> = parsePeerStats(peerStats())
     fun effects(e: MicEffects) = setEffects(e.gain, e.gate, e.echoMs, e.feedback,
         e.echoMix, e.reverb, e.low, e.mid, e.high)
+}
+/** One occupied native mixer slot. [level] is the pre-fader peak (0..1) since the previous poll. */
+data class PeerStats(val id: Int, val level: Float, val bufferMs: Int)
+/** Decodes [NativeAudio.peerStats]: stride 3, id 0 marks an empty slot. */
+fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / 3).mapNotNull { slot ->
+    val id = raw[slot * 3]
+    if (id == 0) null else PeerStats(id, Float.fromBits(raw[slot * 3 + 1]), raw[slot * 3 + 2])
 }

@@ -1,13 +1,11 @@
 package com.karaokelink.presentation
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
-import com.karaokelink.R
 import java.util.Locale
 
 /** Native app locales on Android 13+, persisted context override on Android 9–12. */
@@ -38,12 +36,6 @@ object AppLanguage {
         }
     }
 
-    fun show(activity: Activity) {
-        val names = arrayOf(activity.getString(R.string.system_language), "ไทย", "English", "简体中文", "Tiếng Việt", "Bahasa Indonesia")
-        AlertDialog.Builder(activity).setTitle(R.string.language)
-            .setSingleChoiceItems(names, tags.indexOf(selected(activity))) { dialog, index ->
-                dialog.dismiss()
-                select(activity, tags[index])
-            }.setNegativeButton(R.string.cancel, null).show()
-    }
+    /** Native names shown in the picker, index-aligned with [tags]; [tags][0] is the system default. */
+    val names = listOf("ไทย", "English", "简体中文", "Tiếng Việt", "Bahasa Indonesia")
 }

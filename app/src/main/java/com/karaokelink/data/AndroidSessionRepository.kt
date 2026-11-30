@@ -2,6 +2,7 @@ package com.karaokelink.data
 
 import android.content.Context
 import com.karaokelink.service.MicrophoneService
+import com.karaokelink.service.MusicCaptureService
 import com.karaokelink.service.PlayerService
 import android.net.wifi.WifiManager
 import android.os.SystemClock
@@ -22,8 +23,16 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var playerBackgroundRequested = false
     override val continuesInBackground: Boolean get() = backgroundRequested || playerBackgroundRequested
     private fun stopBackgroundMicrophone() {
-        if (backgroundRequested) { backgroundRequested = false; MicrophoneService.stop(appContext) }
+        if (backgroundRequested) {
+            backgroundRequested = false
+            MicrophoneService.stop(appContext); MusicCaptureService.stop(appContext)
+        }
     }
+    /** The foreground service that owns this sender's audio source (mic or playback capture). */
+    private fun senderServiceRunning(kind: ChannelKind) =
+        if (kind == ChannelKind.MUSIC) MusicCaptureService.running else MicrophoneService.running
+    private fun startSenderService(ip: String, kind: ChannelKind) =
+        if (kind == ChannelKind.MUSIC) MusicCaptureService.start(appContext, ip) else MicrophoneService.start(appContext, ip, kind)
     private val mutable = MutableStateFlow(SessionState())
     override val state = mutable.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -38,10 +47,13 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var target: InetAddress? = null
     private var session = 0
     private var nonce = ""
+    /** Sender role: what this phone sends; chosen by [connect]. */
+    private var kind = ChannelKind.MIC
     private var lastReply = 0L
     private var lastConnect = 0L
     private var pendingPing = ""
     private val peers = HostSessions(::now, native::allowPeer, native::removePeer) { message, ip, port -> lan.command(message, ip, port) }
+    private val channels = HostChannels(native::setPeerGain, native::setPeerMuted)
     private val random = SecureRandom()
 
     init {
@@ -81,7 +93,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             mutable.value = SessionState(mode = mode, status = e.message ?: "เริ่มโหมดไม่สำเร็จ")
         }
     }
-    override suspend fun connect(ip: String) {
+    override suspend fun connect(ip: String) = connect(ip, ChannelKind.MIC)
+    override suspend fun connect(ip: String, kind: ChannelKind) {
         if (state.value.mode != Mode.MIC) return
         // Numeric IPv4 only: no blocking DNS lookup on the UI thread.
         val parts = ip.trim().split('.')
@@ -91,9 +104,12 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         // A failed/ended microphone session closes transport. Reopen it before retrying.
         if (timer == null) select(Mode.MIC)
         if (timer == null) return
-        if (!backgroundRequested || !MicrophoneService.running) {
+        mutable.update { it.copy(kind = kind, captureIssue = null) }
+        if (!backgroundRequested || !senderServiceRunning(kind)) {
+            // Switching source (mic <-> music) hands over to the other service.
+            if (backgroundRequested) stopBackgroundMicrophone()
             backgroundRequested = true
-            try { MicrophoneService.start(appContext, ip.trim()) }
+            try { startSenderService(ip.trim(), kind) }
             catch (_: RuntimeException) {
                 backgroundRequested = false
                 mutable.update { it.copy(status = "เปิดไมค์ปิดจอไม่ได้ กรุณาเปิดแอปและอนุญาตไมโครโฟนแล้วลองใหม่") }
@@ -101,25 +117,28 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             return
         }
         disconnectMic(false)
+        this.kind = kind
         target = InetAddress.getByAddress(parts.map { it.toInt().toByte() }.toByteArray()) as Inet4Address
         nonce = java.lang.Long.toUnsignedString(random.nextLong(), 16)
         lastConnect = now(); lastReply = now()
         mutable.update { it.copy(status = "กำลังเชื่อมต่อ ${target!!.hostAddress}", rttMs = null) }
         sendConnect()
     }
-    private fun sendConnect() { target?.let { lan.command("KL1 CONNECT $nonce", it) } }
+    private fun sendConnect() { target?.let { lan.command(HostSessions.connectMessage(nonce, kind), it) } }
     private fun control(message: String, ip: InetAddress, port: Int) {
         val p = message.split(' ')
         if (p.size < 3 || p[0] != "KL1") return
         if (state.value.mode == Mode.HOST) {
             peers.receive(p, ip, port)
-            mutable.update { it.copy(peers = peers.size) }
+            mutable.update { it.copy(peers = peers.size, channels = channels.update(peers.sessions, null)) }
         } else if (state.value.mode == Mode.MIC && ip == target && port == LanTransport.CONTROL) {
             when (p[1]) {
                 "ACCEPT" -> if (p.size == 4 && p[2] == nonce && session == 0) {
                     val id = p[3].toIntOrNull()?.takeIf { it > 0 } ?: return
                     native.setMicNetwork(lan.networkHandle)
-                    if (native.startMic(ip.hostAddress!!, id, input)) {
+                    val started = if (kind == ChannelKind.MUSIC) native.startSender(ip.hostAddress!!, id)
+                        else native.startMic(ip.hostAddress!!, id, input)
+                    if (started) {
                         session = id; lastReply = now()
                         // A player change keeps the current mute choice (native restores it on start).
                         mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1) }
@@ -148,6 +167,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             } else if (time - lastConnect > 500) { lastConnect = time; sendConnect() }
         }
         val m = native.metrics()
+        val hostChannels = if (state.value.mode == Mode.HOST) channels.update(peers.sessions, native.peers()) else emptyList()
         if (backgroundRequested && m[3] != 0f) {
             disconnectMic()
             mutable.update { it.copy(peers = 0, engineError = true, status = "อุปกรณ์ไมค์หยุดทำงาน กรุณาเปิดแอปแล้วเชื่อมต่อใหม่") }
@@ -156,7 +176,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 },
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
-            engineError = m[3] != 0f) }
+            engineError = m[3] != 0f, channels = hostChannels) }
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
@@ -178,7 +198,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         stopBackgroundMicrophone()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        lan.stop(); native.stop(); peers.clear(); target = null; session = 0
+        lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0
+        kind = ChannelKind.MIC
         clearMute()
         lock?.let { if (it.isHeld) it.release() }; lock = null
     }
@@ -190,6 +211,20 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (state.value.mode != Mode.MIC) return
         native.setMicMuted(muted)
         mutable.update { it.copy(micMuted = muted, vu = if (muted) 0f else it.vu) }
+    }
+    override suspend fun captureEnded(issue: CaptureIssue) {
+        if (state.value.mode != Mode.MIC) return
+        reset()
+        mutable.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, captureIssue = issue,
+            status = "การจับเสียงเพลงหยุดแล้ว")
+    }
+    override fun setChannelGain(id: Int, gain: Float) {
+        if (state.value.mode != Mode.HOST || !channels.setGain(id, gain)) return
+        mutable.update { it.copy(channels = channels.channels) }
+    }
+    override fun setChannelMuted(id: Int, muted: Boolean) {
+        if (state.value.mode != Mode.HOST || !channels.setMuted(id, muted)) return
+        mutable.update { it.copy(channels = channels.channels) }
     }
     override fun effects(value: MicEffects) = native.effects(value)
     override fun lowLatency(enabled: Boolean) = native.setLowLatency(enabled)

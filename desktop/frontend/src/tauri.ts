@@ -1,0 +1,64 @@
+// Bridge to the Rust commands (withGlobalTauri). Kept tiny so tests can mock window.__TAURI__.
+
+export interface OutputDevice { id: string; name: string; supported: boolean }
+
+/** One mixer channel (docs/MIXER.md PeerInfo). */
+export interface PeerInfo {
+  slot: number;
+  kind: 'mic' | 'music' | string;
+  transport?: 'android' | 'browser' | string;
+  address?: string;
+  level?: number;
+  bufferMs?: number;
+  gain?: number;
+  muted?: boolean;
+}
+
+export interface HostStatus {
+  running: boolean;
+  addresses?: string[];
+  microphones?: string[];
+  peers?: PeerInfo[];
+  output?: string;
+  outputId?: string | null;
+  outputBufferMs?: number;
+  packets?: number;
+  dropped?: number;
+  uptimeMs?: number;
+  webState?: string;
+  webUrl?: string;
+  webQrSvg?: string;
+  webRelay?: string;
+  webError?: string;
+  warning?: string;
+  error?: string;
+}
+
+export interface DesktopInfo { version?: string; maxMicrophones?: number; micMuted?: boolean; gain?: number }
+
+type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+declare global {
+  interface Window { __TAURI__?: { core?: { invoke?: Invoke } } }
+}
+
+export function invoke<T = unknown>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const call = window.__TAURI__?.core?.invoke;
+  if (!call) return Promise.reject(new Error('Tauri bridge unavailable'));
+  return call(command, args) as Promise<T>;
+}
+
+/** A normalized mixer channel. */
+export interface Channel { slot: number; kind: 'mic' | 'music'; transport: 'android' | 'browser'; address: string; level: number; bufferMs: number; gain: number; muted: boolean }
+
+export function channels(status: HostStatus): Channel[] {
+  return (status.peers ?? []).map((peer) => ({
+    slot: peer.slot,
+    kind: peer.kind === 'music' ? 'music' : 'mic',
+    transport: peer.transport === 'browser' ? 'browser' : 'android',
+    address: peer.address || '',
+    level: Math.max(0, Math.min(1, Number(peer.level) || 0)),
+    bufferMs: Number(peer.bufferMs) || 0,
+    gain: Number.isFinite(peer.gain) ? Math.max(0, Math.min(2, Number(peer.gain))) : 1,
+    muted: peer.muted === true,
+  }));
+}

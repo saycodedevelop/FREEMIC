@@ -3,7 +3,7 @@ use crate::{
     browser_audio::Event,
     discovery,
     mixer::Mixer,
-    protocol::{Sessions, MAX_MICS},
+    protocol::{Kind, Sessions, MAX_MICS},
     web_mic,
 };
 use serde::Serialize;
@@ -42,15 +42,60 @@ pub struct Status {
     pub error: Option<String>,
     pub warning: Option<String>,
 }
-#[derive(Clone, Serialize)]
+/// One mixer channel in `Status::peers` (contract: docs/MIXER.md).
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PeerInfo {
+    /// 1-based mixer slot; the key for `set_channel_gain` / `set_channel_muted`.
     pub slot: usize,
-    pub kind: String,
+    /// "mic" or "music" (browser channels are always "mic").
+    pub kind: &'static str,
+    /// "android" (UDP sender) or "browser" (web mic).
+    pub transport: &'static str,
+    /// Sender IPv4 for Android channels, empty for browser channels.
     pub address: String,
+    /// Recent pre-fader peak, 0..1.
     pub level: f32,
-    /// PC playout reserve for this microphone in ms.
+    /// PC playout reserve for this channel in ms.
     pub buffer_ms: u32,
+    /// Channel fader 0..2 (default 1).
+    pub gain: f32,
+    /// Channel mute (default false); the sender stays connected.
+    pub muted: bool,
+}
+fn peer_infos(
+    sessions: &Sessions,
+    browser_sessions: &HashSet<u32>,
+    levels: &[f32; MAX_MICS],
+    mixer: &Mixer,
+) -> Vec<PeerInfo> {
+    sessions
+        .peers
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, peer)| {
+            let peer = peer.as_ref()?;
+            let browser = browser_sessions.contains(&peer.id);
+            Some(PeerInfo {
+                slot: slot + 1,
+                kind: if browser {
+                    Kind::Mic.as_str()
+                } else {
+                    peer.kind.as_str()
+                },
+                transport: if browser { "browser" } else { "android" },
+                address: if browser {
+                    String::new()
+                } else {
+                    peer.address.ip().to_string()
+                },
+                level: levels[slot],
+                buffer_ms: mixer.buffer_ms(slot),
+                gain: mixer.channel_gain(slot),
+                muted: mixer.channel_muted(slot),
+            })
+        })
+        .collect()
 }
 fn reserve_browser(sessions: &mut Sessions, nonce: &str, source: SocketAddr) -> Option<u32> {
     sessions
@@ -359,29 +404,7 @@ pub fn start(
                             .flatten()
                             .map(|p| p.address.ip().to_string())
                             .collect();
-                        s.peers = sessions
-                            .peers
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(slot, peer)| {
-                                peer.as_ref().map(|peer| PeerInfo {
-                                    slot: slot + 1,
-                                    kind: if browser_sessions.contains(&peer.id) {
-                                        "browser"
-                                    } else {
-                                        "android"
-                                    }
-                                    .into(),
-                                    address: if browser_sessions.contains(&peer.id) {
-                                        String::new()
-                                    } else {
-                                        peer.address.ip().to_string()
-                                    },
-                                    level: levels[slot],
-                                    buffer_ms: worker_mixer.buffer_ms(slot),
-                                })
-                            })
-                            .collect();
+                        s.peers = peer_infos(&sessions, &browser_sessions, &levels, &worker_mixer);
                         s.output_buffer_ms = worker_mixer.callback_frames() as f32 / 48.0;
                         s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
@@ -463,6 +486,66 @@ mod tests {
             Some("KL1 FULL ninth".into())
         );
         assert!(reserve_browser(&mut sessions, "browser9", web).is_none());
+    }
+    #[test]
+    fn peer_info_reports_kind_transport_gain_and_mute() {
+        let mut sessions = Sessions::default();
+        let mixer = Mixer::new().unwrap();
+        let web: SocketAddr = "127.0.0.1:0".parse().unwrap();
+        let phone: SocketAddr = "192.168.1.21:45000".parse().unwrap();
+        let player: SocketAddr = "192.168.1.22:45000".parse().unwrap();
+        sessions.receive("KL1 CONNECT mic", phone, Instant::now());
+        sessions.receive("KL1 CONNECT song MUSIC", player, Instant::now());
+        let browser = reserve_browser(&mut sessions, "web", web).unwrap();
+        let browsers = HashSet::from([browser]);
+        for (slot, peer) in sessions.peers.iter().enumerate() {
+            mixer.peer(slot, peer.as_ref().map_or(0, |p| p.id));
+        }
+        mixer.set_channel_gain(1, 1.5);
+        mixer.set_channel_muted(2, true);
+        let mut levels = [0.0; MAX_MICS];
+        levels[0] = 0.5;
+        let peers = peer_infos(&sessions, &browsers, &levels, &mixer);
+        assert_eq!(peers.len(), 3);
+        assert_eq!(
+            (peers[0].slot, peers[0].kind, peers[0].transport),
+            (1, "mic", "android")
+        );
+        assert_eq!(peers[0].address, "192.168.1.21");
+        assert_eq!(
+            (peers[0].level, peers[0].gain, peers[0].muted),
+            (0.5, 1.0, false)
+        );
+        assert_eq!(
+            (peers[1].slot, peers[1].kind, peers[1].transport),
+            (2, "music", "android")
+        );
+        assert_eq!(peers[1].gain, 1.5);
+        assert_eq!(
+            (peers[2].slot, peers[2].kind, peers[2].transport),
+            (3, "mic", "browser")
+        );
+        assert_eq!(peers[2].address, "");
+        assert!(peers[2].muted);
+        let json = serde_json::to_value(&peers[1]).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "slot": 2, "kind": "music", "transport": "android",
+                "address": "192.168.1.22", "level": 0.0, "bufferMs": 0,
+                "gain": 1.5, "muted": false
+            })
+        );
+        // The slot's next session starts at the defaults again.
+        let id = sessions.peers[1].as_ref().unwrap().id;
+        sessions.receive(&format!("KL1 BYE {id}"), player, Instant::now());
+        sessions.receive("KL1 CONNECT next", player, Instant::now());
+        mixer.peer(1, sessions.peers[1].as_ref().unwrap().id);
+        let peers = peer_infos(&sessions, &browsers, &levels, &mixer);
+        assert_eq!(
+            (peers[1].kind, peers[1].gain, peers[1].muted),
+            ("mic", 1.0, false)
+        );
     }
     #[test]
     fn browser_cannot_send_pcm_for_another_browser_on_the_same_internal_address() {

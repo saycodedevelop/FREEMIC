@@ -1,0 +1,221 @@
+import { Copy, Info, Languages, Laptop, RefreshCw } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { languageNames, languages, translateError } from '@/i18n';
+import { cn } from '@/lib/utils';
+import type { useDashboard } from '@/useDashboard';
+import { LabeledSwitch } from './LabeledSwitch';
+import { Logo } from './Logo';
+
+type Dashboard = ReturnType<typeof useDashboard>;
+
+function uptime(ms = 0) {
+  const seconds = Math.floor(ms / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
+}
+
+function StatusBadge({ live, error, id, children }: { live?: boolean; error?: boolean; id?: string; children: React.ReactNode }) {
+  return (
+    <Badge
+      id={id}
+      variant="outline"
+      data-state={error ? 'error' : live ? 'live' : 'off'}
+      className={cn('gap-1.5 text-muted-foreground', live && 'border-live/40 text-live', error && 'border-danger/50 text-danger')}
+    >
+      <span aria-hidden="true" className={cn('size-1.5 rounded-full bg-muted-foreground', live && 'bg-live', error && 'bg-danger')} />
+      {children}
+    </Badge>
+  );
+}
+
+export function Header({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  return (
+    <header className="flex min-w-0 items-center gap-3" data-slot="app-header">
+      <Logo className="size-11 short:size-9" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground">KARAOKELINK</p>
+        <h1 className="truncate text-lg leading-tight font-semibold short:text-base">{t('headline')}</h1>
+        <p className="truncate text-xs text-muted-foreground short:hidden">{t('subtitle')}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <label htmlFor="language" className="sr-only">{t('language')}</label>
+        <Languages className="size-4 text-muted-foreground" aria-hidden="true" />
+        <NativeSelect id="language" size="sm" className="w-40 narrow:w-36" value={m.languageChoice} onChange={(event) => d.setLanguage(event.target.value)}>
+          <NativeSelectOption value="system">{t('systemLanguage')}</NativeSelectOption>
+          {languages.map((code) => <NativeSelectOption key={code} value={code}>{languageNames[code]}</NativeSelectOption>)}
+        </NativeSelect>
+        <Button id="help-open" variant="outline" size="sm" aria-haspopup="dialog" onClick={() => d.setHelpOpen(true)}>
+          <Info />
+          {t('helpButton')}
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+export function HostCard({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const notice = d.notificationText();
+  const status = m.status;
+  const statusText = m.startupError !== null ? t('statusError') : t(m.running ? 'statusLive' : 'statusOff');
+  const outputName = status.output || t('defaultOutput');
+  return (
+    <Card className="shrink-0 gap-2 px-3.5 py-3 short:gap-1.5 short:px-3 short:py-2.5" data-section="host">
+      <div className="flex min-w-0 items-center justify-between gap-3" data-slot="section-heading">
+        <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+          <Laptop className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <h2 className="truncate text-base font-semibold short:text-sm">{t('hostTitle')}</h2>
+          <StatusBadge id="status" live={m.running && m.startupError === null} error={m.startupError !== null}>{statusText}</StatusBadge>
+        </div>
+        <LabeledSwitch
+          id="host-switch"
+          label={t('hostSwitch')}
+          checked={m.running}
+          onChange={() => void d.toggleHost()}
+          disabled={!d.canSwitchHost()}
+          busy={m.busy}
+          onText={t('switchOn')}
+          offText={t('switchOff')}
+        />
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <label htmlFor="output-device" className="shrink-0 text-sm text-muted-foreground">{t('outputLabel')}</label>
+        <div className="min-w-0 flex-1 [&>[data-slot=native-select-wrapper]]:w-full">
+          <NativeSelect
+            id="output-device"
+            size="sm"
+            value={m.selectedOutput}
+            disabled={m.busy || m.loadingOutputs}
+            onChange={(event) => void d.selectOutput(event.target.value)}
+          >
+            <NativeSelectOption value="">{t('defaultOutput')}</NativeSelectOption>
+            {m.devices.map((device) => (
+              <NativeSelectOption key={device.id} value={device.id} disabled={!device.supported}>
+                {device.supported ? device.name : `${device.name} (${t('outputUnsupportedSuffix')})`}
+              </NativeSelectOption>
+            ))}
+            {m.selectedOutput && !m.devices.some((device) => device.id === m.selectedOutput) && (
+              <NativeSelectOption value={m.selectedOutput} disabled>
+                {t('outputMissing', { name: m.selectedOutput.slice(m.selectedOutput.indexOf(':') + 1) })}
+              </NativeSelectOption>
+            )}
+          </NativeSelect>
+        </div>
+        <Button id="refresh-outputs" variant="outline" size="sm" disabled={m.busy || m.loadingOutputs} onClick={() => void d.refreshOutputs()}>
+          <RefreshCw />
+          {t('refreshOutputs')}
+        </Button>
+      </div>
+      <div className="flex min-w-0 items-baseline gap-4 text-xs text-muted-foreground">
+        <span className="flex min-w-0 flex-1 items-baseline gap-1.5" title={outputName}>
+          <span className="shrink-0">{t('outputLabel')}:</span>
+          <strong id="output" className="truncate font-medium text-foreground">{outputName}</strong>
+        </span>
+        <span className="flex shrink-0 items-baseline gap-1.5">
+          <span>{t('uptime')}</span>
+          <strong id="uptime" className="font-medium text-foreground tabular-nums">{uptime(status.uptimeMs)}</strong>
+        </span>
+      </div>
+      <p className="truncate text-xs text-muted-foreground short:hidden" title={t('outputHint')}>{t('outputHint')}</p>
+      <p
+        id="message"
+        role="status"
+        aria-live="polite"
+        title={notice.text}
+        data-state={notice.error ? 'error' : 'info'}
+        className={cn('min-h-4 line-clamp-1 text-xs leading-4 break-words', notice.error ? 'text-danger' : 'text-live')}
+      >
+        {notice.text}
+      </p>
+      {status.warning && <p id="warning" role="status" className="line-clamp-1 text-xs text-warn" title={translateError(d.language, status.warning)}>{translateError(d.language, status.warning)}</p>}
+    </Card>
+  );
+}
+
+export function WebMicCard({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const status = m.status;
+  const webKey = !m.running ? 'webOff' : status.webState === 'ready' ? 'webReady' : status.webState === 'retrying' ? 'webRetry' : 'webPreparing';
+  const hasQr = Boolean(m.running && status.webQrSvg && status.webUrl);
+  // The iPhone relay is optional: when it is unreachable show a soft note, never an error state.
+  const note = status.webError
+    ? translateError(d.language, status.webError)
+    : m.running && status.webState === 'ready' && status.webRelay === 'offline' ? t('webRelayOffline') : '';
+  return (
+    <Card className="min-h-0 flex-1 gap-2 overflow-hidden px-3.5 py-3 short:gap-1.5 short:px-3 short:py-2.5" data-section="web-mic">
+      <div className="flex min-w-0 items-center justify-between gap-2" data-slot="section-heading">
+        <h2 className="truncate text-base font-semibold short:text-sm">{t('webTitle')}</h2>
+        <StatusBadge id="web-status" live={m.running && status.webState === 'ready'}>{t(webKey)}</StatusBadge>
+      </div>
+      <div className="grid min-h-20 flex-1 place-items-center [container-type:size]" data-slot="qr-frame">
+        {hasQr ? (
+          <img
+            id="web-qr"
+            alt="QR"
+            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(status.webQrSvg!)}`}
+            className="size-[min(100cqw,100cqh)] rounded-md bg-white object-contain p-1.5"
+          />
+        ) : (
+          <div id="web-placeholder" className="grid size-[min(100cqw,100cqh)] place-items-center rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">
+            {t(webKey)}
+          </div>
+        )}
+      </div>
+      <p className="text-center text-sm leading-snug short:text-xs">{t('webHint')}</p>
+      <Button id="copy-web" variant="secondary" size="sm" className="w-full" disabled={!m.running || !status.webUrl} onClick={() => void d.copyWebLink()}>
+        <Copy />
+        {t('webCopy')}
+      </Button>
+      <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground short:line-clamp-1" title={t('webInternet')}>{t('webInternet')}</p>
+      {note && <p id="web-error" role="status" className="line-clamp-2 text-xs leading-snug text-warn" title={note}>{note}</p>}
+    </Card>
+  );
+}
+
+function SettingRow({ id, label, help, checked, onChange }: { id: string; label: string; help: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label htmlFor={id} className="min-w-0 cursor-pointer text-sm leading-tight">{label}</label>
+        <Switch id={id} checked={checked} onCheckedChange={onChange} className="data-[state=checked]:bg-live" />
+      </div>
+      <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground short:hidden">{help}</p>
+    </div>
+  );
+}
+
+export function SettingsCard({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const addresses = (m.status.addresses || []).join(' / ');
+  return (
+    <Card className="shrink-0 gap-2 px-3.5 py-3 short:gap-1.5 short:px-3 short:py-2.5" data-section="settings">
+      <h2 className="truncate text-sm font-semibold">{t('settingsTitle')}</h2>
+      <SettingRow id="minimize-tray" label={t('minimizeTray')} help={t('trayHelp')} checked={m.trayEnabled} onChange={(value) => void d.setTray(value)} />
+      <SettingRow id="low-latency" label={t('lowLatency')} help={t('lowLatencyHelp')} checked={m.lowLatency} onChange={(value) => void d.setLowLatency(value)} />
+      <Separator />
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{t('addresses')}</p>
+        <p id="addresses" className="line-clamp-2 font-mono text-xs break-all" title={addresses}>{addresses || t('addressesEmpty')}</p>
+      </div>
+    </Card>
+  );
+}
+
+export function Footer({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const format = new Intl.NumberFormat(d.language);
+  const bufferMs = m.status.outputBufferMs || 0;
+  return (
+    <footer className="flex min-w-0 items-center justify-between gap-3 text-[11px] whitespace-nowrap text-muted-foreground" data-slot="app-footer">
+      <span id="packets" className="truncate">{t('packets', { packets: format.format(m.status.packets || 0), dropped: format.format(m.status.dropped || 0) })}</span>
+      <span id="output-buffer" className="truncate">{m.running && bufferMs > 0 ? t('outputBuffer', { ms: format.format(Math.round(bufferMs * 10) / 10) }) : ''}</span>
+      <span className="truncate narrow:hidden">48 kHz · PCM / WebRTC · LAN</span>
+      <span id="app-version" className="shrink-0">{m.appVersion ? `v${m.appVersion}` : ''}</span>
+    </footer>
+  );
+}

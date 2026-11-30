@@ -1,0 +1,113 @@
+import { ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { entries } from '@/changelog';
+import { styleNonce } from '@/csp';
+import type { MessageKey } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { linkKeys, type useDashboard } from '@/useDashboard';
+import { Logo } from './Logo';
+
+type Dashboard = ReturnType<typeof useDashboard>;
+
+const links: Record<(typeof linkKeys)[number], { label: MessageKey; url: string }> = {
+  project: { label: 'linkProject', url: 'github.com/saycodedevelop/FREEMIC' },
+  releases: { label: 'linkReleases', url: 'github.com/saycodedevelop/FREEMIC/releases' },
+  webMic: { label: 'linkWebMic', url: 'saycodedevelop.github.io/FREEMIC' },
+};
+const manualSteps: MessageKey[] = ['manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5', 'manualStep6', 'manualStep7'];
+
+function Changelog({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const releases = m.changelogText ? entries(m.changelogText, d.language) : [];
+  if (!releases.length) return <p className="text-sm text-muted-foreground">{m.changelogText === null ? t('working') : t('changelogEmpty')}</p>;
+  // Text nodes only: the changelog is never rendered as HTML.
+  return (
+    <div id="changelog-list" className="flex flex-col gap-4">
+      {releases.map((release, index) => (
+        <section key={index} className="release" data-latest={release.latest || undefined}>
+          <h3 className={cn('mb-1.5 text-sm font-semibold', release.latest && 'text-live')}>
+            {release.latest ? t('changelogLatest', { version: m.appVersion || '?' }) : `v${release.version}${release.suffix ? ` ${release.suffix}` : ''}`}
+          </h3>
+          {release.groups.map((group, groupIndex) => (
+            <div key={groupIndex}>
+              {group.heading && <h4 className="mt-2 mb-1 text-xs font-semibold text-muted-foreground">{group.heading}</h4>}
+              <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed break-words">
+                {group.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export function HelpDialog({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  return (
+    <Dialog open={m.helpOpen} onOpenChange={(open) => d.setHelpOpen(open)}>
+      <DialogContent
+
+        showCloseButton={false}
+        className="flex h-[min(600px,calc(100vh-2rem))] w-[min(700px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+      >
+        <Tabs value={m.helpTab} onValueChange={(tab) => void d.showHelpTab(tab)} className="flex min-h-0 flex-1 flex-col gap-0">
+          <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
+            <DialogTitle className="sr-only">{t('helpButton')}</DialogTitle>
+            <DialogDescription className="sr-only">KaraokeLink</DialogDescription>
+            <TabsList className="min-w-0">
+              <TabsTrigger data-tab="about" value="about">{t('tabAbout')}</TabsTrigger>
+              <TabsTrigger data-tab="manual" value="manual">{t('tabManual')}</TabsTrigger>
+              <TabsTrigger data-tab="changelog" value="changelog">{t('tabChangelog')}</TabsTrigger>
+            </TabsList>
+            <Button id="help-close" variant="outline" size="sm" onClick={() => d.setHelpOpen(false)}>{t('close')}</Button>
+          </div>
+          <ScrollArea className="min-h-0 flex-1" nonce={styleNonce}>
+            <div className="px-5 py-4 text-sm leading-relaxed">
+              <TabsContent value="about" data-pane="about" className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <Logo className="size-12" />
+                  <div>
+                    <h3 className="text-lg font-semibold">KaraokeLink PC</h3>
+                    <p id="about-version" className="text-xs text-muted-foreground">{t('aboutVersion', { version: m.appVersion || '?' })}</p>
+                    <p className="text-xs text-muted-foreground" id="about-developer">{t('aboutDeveloper')}</p>
+                  </div>
+                </div>
+                <p>{t('aboutDescription')}</p>
+                <p className="rounded-lg border border-l-2 border-l-live bg-secondary/40 px-3 py-2">{t('aboutPrivacy')}</p>
+                <div className="grid grid-cols-3 gap-2" data-slot="links">
+                  {linkKeys.map((key) => (
+                    <Button
+                      key={key}
+                      id={`link-${key}`}
+                      variant="outline"
+                      className="h-auto min-w-0 flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
+                      onClick={() => void d.openLink(key)}
+                    >
+                      <span className="flex items-center gap-1.5 font-semibold"><ExternalLink className="size-3.5" />{t(links[key].label)}</span>
+                      <small className="text-[11px] font-normal break-all text-muted-foreground">{links[key].url}</small>
+                    </Button>
+                  ))}
+                </div>
+                {m.helpMessage && <p id="help-message" role="status" className="text-xs text-danger">{m.helpMessage}</p>}
+              </TabsContent>
+              <TabsContent value="manual" data-pane="manual" className="flex flex-col gap-3">
+                <p className="rounded-lg border bg-secondary/40 px-3 py-2">{t('manualRoles')}</p>
+                <ol className="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-muted-foreground">
+                  {manualSteps.map((key) => <li key={key}>{t(key)}</li>)}
+                </ol>
+                <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-warn">{t('manualTip')}</p>
+              </TabsContent>
+              <TabsContent value="changelog" data-pane="changelog">
+                <Changelog d={d} />
+              </TabsContent>
+            </div>
+          </ScrollArea>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}

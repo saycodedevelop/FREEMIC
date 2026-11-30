@@ -7,6 +7,10 @@ extern "C" {
     fn kl_desktop_free(p: *mut c_void);
     fn kl_desktop_peer(p: *mut c_void, slot: u32, id: u32);
     fn kl_desktop_gain(p: *mut c_void, gain: f32);
+    fn kl_desktop_channel_gain(p: *mut c_void, slot: u32, gain: f32);
+    fn kl_desktop_channel_muted(p: *mut c_void, slot: u32, muted: bool);
+    fn kl_desktop_channel_gain_value(p: *mut c_void, slot: u32) -> f32;
+    fn kl_desktop_channel_muted_value(p: *mut c_void, slot: u32) -> bool;
     fn kl_desktop_low_latency(p: *mut c_void, enabled: bool);
     fn kl_desktop_mute(p: *mut c_void, muted: bool);
     fn kl_desktop_buffer_ms(p: *mut c_void, slot: u32) -> i32;
@@ -28,11 +32,33 @@ impl Mixer {
             .map(Self)
             .ok_or("Audio allocation failed".into())
     }
+    /// Only the host worker calls this. A changed session resets the slot's fader and mute.
     pub fn peer(&self, slot: usize, id: u32) {
         unsafe { kl_desktop_peer(self.0.as_ptr(), slot as u32, id) }
     }
     pub fn gain(&self, gain: f32) {
         unsafe { kl_desktop_gain(self.0.as_ptr(), gain) }
+    }
+    /// Fader of one channel (0-based slot), clamped to 0..2; out-of-range slots are ignored.
+    pub fn set_channel_gain(&self, slot: usize, gain: f32) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_gain(self.0.as_ptr(), slot as u32, gain) }
+        }
+    }
+    /// Mute of one channel (0-based slot); the session stays connected and keeps draining.
+    pub fn set_channel_muted(&self, slot: usize, muted: bool) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_muted(self.0.as_ptr(), slot as u32, muted) }
+        }
+    }
+    pub fn channel_gain(&self, slot: usize) -> f32 {
+        if slot >= MAX_MICS {
+            return 1.0;
+        }
+        unsafe { kl_desktop_channel_gain_value(self.0.as_ptr(), slot as u32) }
+    }
+    pub fn channel_muted(&self, slot: usize) -> bool {
+        slot < MAX_MICS && unsafe { kl_desktop_channel_muted_value(self.0.as_ptr(), slot as u32) }
     }
     /// Low-latency playout (15 ms minimum reserve) or the stable profile (30 ms).
     /// The audio callback applies it, so it is safe while a stream is running.
@@ -273,6 +299,62 @@ mod tests {
         muted.render(&mut quiet, 2);
         reference.render(&mut loud, 2);
         assert_eq!(quiet, loud);
+    }
+    #[test]
+    fn channel_gain_and_mute_apply_per_slot() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.peer(1, 2);
+        assert_eq!(m.channel_gain(0), 1.0);
+        assert!(!m.channel_muted(0));
+        // Ramp (5 ms per unit of gain) completes within the first 960-frame render.
+        m.set_channel_gain(0, 0.5);
+        m.set_channel_muted(1, true);
+        for seq in 0..8 {
+            assert!(m.push(0, &packet(1, seq)));
+            assert!(m.push(1, &packet(2, seq)));
+        }
+        let mut output = [0f32; 960];
+        m.render(&mut output, 2);
+        // Slot 0: 0.25 * 0.5; slot 1 muted.
+        assert!((output[959] - 0.125).abs() < 0.001);
+        assert_eq!(m.channel_gain(0), 0.5);
+        assert!(m.channel_muted(1));
+        m.set_channel_muted(1, false);
+        m.set_channel_gain(0, 9.0);
+        m.render(&mut output, 2);
+        assert_eq!(m.channel_gain(0), 2.0);
+        assert!((output[959] - 0.75).abs() < 0.001);
+        m.set_channel_gain(0, f32::NAN);
+        assert_eq!(m.channel_gain(0), 2.0);
+        // Out-of-range slots are ignored.
+        m.set_channel_gain(MAX_MICS, 0.0);
+        m.set_channel_muted(MAX_MICS, true);
+        assert_eq!(m.channel_gain(MAX_MICS), 1.0);
+        assert!(!m.channel_muted(MAX_MICS));
+    }
+    #[test]
+    fn new_session_in_a_slot_resets_its_gain_and_mute() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.set_channel_gain(0, 0.2);
+        m.set_channel_muted(0, true);
+        // The same session again (every worker loop) keeps the settings.
+        m.peer(0, 1);
+        assert_eq!(m.channel_gain(0), 0.2);
+        assert!(m.channel_muted(0));
+        let mut output = [0f32; 480];
+        m.render(&mut output, 2);
+        m.peer(0, 2);
+        assert_eq!(m.channel_gain(0), 1.0);
+        assert!(!m.channel_muted(0));
+        for seq in 0..8 {
+            assert!(m.push(0, &packet(2, seq)));
+        }
+        // Full level from the first sample: no ramp up from the previous session's mute.
+        m.render(&mut output, 2);
+        // (A ramp from 0 would still be below 0.11 at frame 100.)
+        assert!(output[120..200].iter().all(|x| (*x - 0.25).abs() < 0.001));
     }
     #[test]
     fn network_queue_is_bounded() {

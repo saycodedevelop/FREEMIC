@@ -79,7 +79,7 @@ class MicrophoneServiceTest {
         assertEquals("กำลังส่งเสียงไมค์ • ปิดหน้าจอได้", text())
         service.fake.setMicMuted(true)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("ปิดเสียงไมค์อยู่ • ยังเชื่อมต่อเครื่องเล่น", text())
+        assertEquals("ปิดเสียงไมค์อยู่ • ยังเชื่อมต่อเครื่องหลัก", text())
         assertFalse(shadowOf(service).isStoppedBySelf)
         assertEquals(0, service.fake.paused)
         assertTrue(MicrophoneService.running)

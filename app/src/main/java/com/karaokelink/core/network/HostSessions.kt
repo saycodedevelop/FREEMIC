@@ -1,5 +1,6 @@
 package com.karaokelink.core.network
 
+import com.karaokelink.domain.ChannelKind
 import java.net.InetAddress
 import java.security.SecureRandom
 
@@ -14,23 +15,38 @@ internal class HostSessions(
         /** Hard cap: every extra mic adds ~200 UDP packets/s on the Wi-Fi. Keep equal to Engine.cpp MaxPeers. */
         const val MAX_MICROPHONES = 8
         const val TIMEOUT_MS = 4000L
+        /** Sender CONNECT. A microphone keeps the exact 0.4 message, so 0.4.x hosts accept it. */
+        fun connectMessage(nonce: String, kind: ChannelKind) =
+            if (kind == ChannelKind.MUSIC) "KL1 CONNECT $nonce MUSIC" else "KL1 CONNECT $nonce"
     }
-    private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, var seen: Long)
+    private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind, var seen: Long)
+    /** A live channel as the mixer UI needs it. */
+    data class Session(val id: Int, val kind: ChannelKind, val address: String)
     private val peers = mutableListOf<Peer>()
     private val random = SecureRandom()
     val size get() = peers.size
+    /** Live channels in connection order. */
+    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "") }
 
     fun receive(parts: List<String>, ip: InetAddress, port: Int) {
         if (parts.size < 3 || parts[0] != "KL1") return
         expire()
-        if (parts[1] == "CONNECT" && parts.size == 3 && parts[2].length in 1..32) {
-            var peer = peers.find { it.ip == ip && it.port == port && it.nonce == parts[2] }
+        val kind = when {
+            parts[1] != "CONNECT" -> null
+            parts.size == 3 -> ChannelKind.MIC
+            parts.size == 4 && parts[3] == "MUSIC" -> ChannelKind.MUSIC
+            else -> null
+        }
+        if (parts[1] == "CONNECT") {
+            if (kind == null || parts[2].length !in 1..32) return
+            // A retry (same address, port, nonce and kind) gets the same session back.
+            var peer = peers.find { it.ip == ip && it.port == port && it.nonce == parts[2] && it.kind == kind }
             if (peer == null) {
                 if (peers.size >= MAX_MICROPHONES) { send("KL1 FULL ${parts[2]}", ip, port); return }
                 var id: Int
                 do { id = random.nextInt(Int.MAX_VALUE - 1) + 1 } while (peers.any { it.id == id })
                 if (!allow(id, ip.hostAddress!!)) return
-                peer = Peer(id, ip, port, parts[2], now()); peers += peer
+                peer = Peer(id, ip, port, parts[2], kind, now()); peers += peer
             }
             peer.seen = now()
             send("KL1 ACCEPT ${peer.nonce} ${peer.id}", ip, port)
