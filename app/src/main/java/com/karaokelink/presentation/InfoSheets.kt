@@ -122,7 +122,7 @@ private fun Paragraph(text: String, muted: Boolean = false) {
 }
 
 @Composable
-internal fun AboutSheet(actions: AppActions, onDismiss: () -> Unit) {
+internal fun AboutSheet(actions: AppActions, update: com.karaokelink.update.UpdateState, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val version = remember { AppInfo.version(context) }
     KlSheet(stringResource(R.string.info_about), stringResource(R.string.about_version, version), onDismiss, Modifier.testTag("about-sheet")) {
@@ -138,6 +138,7 @@ internal fun AboutSheet(actions: AppActions, onDismiss: () -> Unit) {
             modifier = Modifier.padding(top = 12.dp, bottom = 8.dp).testTag("about-developer"))
         Paragraph(stringResource(R.string.about_description, HostSessions.MAX_MICROPHONES))
         Paragraph(stringResource(R.string.about_privacy), muted = true)
+        UpdateSection(update, actions)
         for ((label, url) in listOf(R.string.about_project to AppInfo.PROJECT_URL, R.string.about_downloads to AppInfo.RELEASES_URL,
                 R.string.about_web_mic to AppInfo.WEB_MIC_URL)) {
             KlButton(stringResource(label), { actions.openLink(url) }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag(url), ButtonVariant.OUTLINE)

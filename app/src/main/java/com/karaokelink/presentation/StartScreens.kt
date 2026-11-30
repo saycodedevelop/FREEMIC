@@ -45,10 +45,11 @@ private fun RoleCard(icon: Int, title: String, detail: String, action: String, v
 }
 
 @Composable
-internal fun StartScreen(actions: AppActions, onSender: () -> Unit, onLanguage: () -> Unit, onGuide: () -> Unit, onInfo: (Overlay) -> Unit) {
+internal fun StartScreen(actions: AppActions, update: com.karaokelink.update.UpdateState, onSender: () -> Unit, onLanguage: () -> Unit, onGuide: () -> Unit, onInfo: (Overlay) -> Unit) {
     Page {
         Text(stringResource(R.string.start_title), style = MaterialTheme.typography.headlineSmall, color = Kl.foreground,
             modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+        UpdateBanner(update, actions)
         Row(verticalAlignment = Alignment.CenterVertically) {
             KlIcon(R.drawable.ic_wifi, tint = Kl.muted, size = 18.dp)
             Text(stringResource(R.string.start_detail), style = MaterialTheme.typography.bodyMedium, color = Kl.muted, modifier = Modifier.padding(start = 8.dp))

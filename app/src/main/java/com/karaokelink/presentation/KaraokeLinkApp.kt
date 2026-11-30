@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.karaokelink.R
 import com.karaokelink.domain.Mode
 import com.karaokelink.presentation.ui.*
+import com.karaokelink.update.UpdateState
 
 /** Sheets and dialogs that survive rotation and Activity recreation (saved by name). */
 internal enum class Overlay { GUIDE, LANGUAGE, MANUAL, CHANGELOG, ABOUT, MIC_SETTINGS, CONNECTION_HELP, STOP_MAIN, LEAVE_SENDER, BLUETOOTH_WARNING }
@@ -63,7 +64,7 @@ internal fun KaraokeLinkApp(ui: AppUiState, actions: AppActions, offerGuide: Boo
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (mode) {
                 Mode.HOME -> if (senderStep) SourceScreen(ui, actions) else StartScreen(
-                    actions, onSender = { senderStep = true },
+                    actions, update = if (ui.background) UpdateState.Idle else ui.update, onSender = { senderStep = true },
                     onLanguage = { show(Overlay.LANGUAGE) }, onGuide = { show(Overlay.GUIDE) },
                     onInfo = { show(it) })
                 Mode.MIC -> SenderScreen(ui, actions, onSettings = { show(Overlay.MIC_SETTINGS) },
@@ -79,7 +80,7 @@ internal fun KaraokeLinkApp(ui: AppUiState, actions: AppActions, offerGuide: Boo
         Overlay.LANGUAGE -> LanguageDialog(onSelect = { close(); actions.selectLanguage(it) }, onDismiss = close)
         Overlay.MANUAL -> ManualSheet(onDismiss = close, onGuide = { show(Overlay.GUIDE) })
         Overlay.CHANGELOG -> ChangelogSheet(onDismiss = close)
-        Overlay.ABOUT -> AboutSheet(actions, onDismiss = close)
+        Overlay.ABOUT -> AboutSheet(actions, ui.update, onDismiss = close)
         Overlay.MIC_SETTINGS -> MicSettingsSheet(ui, actions, onDismiss = close)
         Overlay.CONNECTION_HELP -> KlDialog(stringResource(R.string.main_not_found), stringResource(R.string.connection_steps),
             stringResource(R.string.got_it), onConfirm = close, onDismiss = close)

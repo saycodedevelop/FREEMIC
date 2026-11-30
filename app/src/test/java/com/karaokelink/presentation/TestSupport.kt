@@ -8,6 +8,11 @@ import android.view.View
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import com.karaokelink.domain.*
+import com.karaokelink.update.FakeHttp
+import com.karaokelink.update.FakeVerifier
+import com.karaokelink.update.Updater
+import com.karaokelink.update.testUpdater
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.robolectric.Shadows.shadowOf
 
@@ -55,6 +60,14 @@ open class TestActivity : MainActivity() {
     override fun createRepository(): SessionRepository = fake
     override fun automaticWelcome() = false
     override fun requestCaptureConsent(intent: Intent) { consentRequests++ }
+    /** GitHub is offline unless a test scripts a release; the updater never touches the network. */
+    val updateHttp by lazy { FakeHttp(null) }
+    val updateVerifier by lazy { FakeVerifier() }
+    val updates: Updater by lazy { testUpdater(updateHttp, File(cacheDir, "updates"), updateVerifier, current = AppInfo.version(this)) }
+    override fun createUpdater(): Updater = updates
+    // FileProvider matches roots with '/', so it cannot map Windows paths; Linux CI uses the real provider.
+    override fun updateUri(file: File): android.net.Uri = if (File.separatorChar == '/') super.updateUri(file)
+        else android.net.Uri.parse("content://$packageName.updates/updates/${file.name}")
 }
 
 /** Shares one repository across recreation, like the process-wide runtime does. */

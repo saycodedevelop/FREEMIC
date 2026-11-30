@@ -4,6 +4,7 @@ import com.karaokelink.core.network.HotspotState
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.MicEffects
 import com.karaokelink.domain.SessionState
+import com.karaokelink.update.UpdateState
 
 /** An audio device the user can pick (input for a microphone, output for the main device). */
 data class AudioChoice(val id: Int, val name: String)
@@ -30,7 +31,9 @@ internal data class AppUiState(
     val androidRelease: String = "",
     val deviceName: String = "",
     val localIps: String = "",
-    val deviceChoice: DeviceChoice? = null
+    val deviceChoice: DeviceChoice? = null,
+    /** In-app APK update (shown on the start screen and in About only). */
+    val update: UpdateState = UpdateState.Idle
 ) {
     /** The source this sender screen is about: the live one while a session exists. */
     val activeKind: ChannelKind get() =
@@ -64,4 +67,9 @@ internal interface AppActions {
     fun openLink(url: String)
     fun selectLanguage(tag: String)
     fun guideCompleted()
+    fun checkUpdate()
+    fun downloadUpdate()
+    fun cancelUpdate()
+    fun retryUpdate()
+    fun installUpdate()
 }

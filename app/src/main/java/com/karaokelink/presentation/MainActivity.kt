@@ -3,6 +3,7 @@ package com.karaokelink.presentation
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -21,6 +23,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.core.content.FileProvider
 import com.karaokelink.R
 import com.karaokelink.core.network.DeviceName
 import com.karaokelink.core.network.HotspotState
@@ -32,6 +35,8 @@ import com.karaokelink.service.AndroidVolume
 import com.karaokelink.service.MusicCaptureService
 import com.karaokelink.service.SpeakerPreferences
 import com.karaokelink.service.SpeakerSilencer
+import com.karaokelink.update.UpdateRuntime
+import com.karaokelink.update.Updater
 import kotlinx.coroutines.*
 import java.net.NetworkInterface
 import java.util.Collections
@@ -46,6 +51,9 @@ internal object SessionSettings {
 open class MainActivity : ComponentActivity(), AppActions {
     private val ui = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var repository: SessionRepository
+    private lateinit var updater: Updater
+    /** Sent to "Install unknown apps"; install when the user comes back with it allowed. */
+    private var installAfterPermission = false
     private val hotspot by lazy { SessionRuntime.hotspot(applicationContext) }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val preferences by lazy { getSharedPreferences("karaokelink-ui", MODE_PRIVATE) }
@@ -81,6 +89,9 @@ open class MainActivity : ComponentActivity(), AppActions {
     }
 
     protected open fun createRepository(): SessionRepository = SessionRuntime.get(applicationContext)
+    protected open fun createUpdater(): Updater = UpdateRuntime.get(applicationContext)
+    /** content:// URI the package installer reads the verified APK from (res/xml/update_paths.xml). */
+    protected open fun updateUri(file: java.io.File): Uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
     protected open fun automaticWelcome(): Boolean = !preferences.getBoolean("welcomeComplete", false)
     /** Shows Android's screen/audio sharing consent; tests replace it. */
     protected open fun requestCaptureConsent(intent: Intent) = captureConsent.launch(intent)
@@ -97,6 +108,8 @@ open class MainActivity : ComponentActivity(), AppActions {
         pendingCaptureIp = savedInstanceState?.getString("pendingCaptureIp")
         captureDenied = savedInstanceState?.getBoolean("captureDenied") ?: false
         repository = createRepository()
+        updater = createUpdater()
+        installAfterPermission = savedInstanceState?.getBoolean("installAfterPermission") ?: false
         // A music session that did not end cleanly (process killed) may have left the media
         // volume at 0; a live one still owns it.
         if (!MusicCaptureService.running) SpeakerSilencer.restoreAfterCrash(AndroidVolume(applicationContext), speakerSettings)
@@ -109,6 +122,7 @@ open class MainActivity : ComponentActivity(), AppActions {
         setContent {
             KlTheme {
                 val session by repository.state.collectAsState()
+                val update by updater.state.collectAsState()
                 LaunchedEffect(session.mode) {
                     // The main device keeps the screen on; senders may turn it off.
                     if (session.mode == Mode.HOST) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -120,7 +134,7 @@ open class MainActivity : ComponentActivity(), AppActions {
                     hotspot = hotspotState, lowLatency = lowLatencyOn, masterVolume = masterGain, delayMs = delayMs, fx = fx,
                     captureDenied = captureDenied, silencePhone = silencePhoneOn, musicSupported = MusicCaptureService.supported,
                     androidRelease = Build.VERSION.RELEASE ?: "", deviceName = DeviceName.current(), localIps = ips,
-                    deviceChoice = deviceChoice
+                    deviceChoice = deviceChoice, update = update
                 ), this, offerGuide)
             }
         }
@@ -132,6 +146,16 @@ open class MainActivity : ComponentActivity(), AppActions {
         firstMode = null
         // Returning from a browser or another app resumes the role, not the start screen.
         if (!repository.continuesInBackground) ui.launch { repository.select(mode) }
+        // At most every 12 hours, never while a session runs in the background.
+        if (!repository.continuesInBackground) updater.autoCheck()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (installAfterPermission) {
+            installAfterPermission = false
+            if (packageManager.canRequestPackageInstalls()) installUpdate()
+        }
     }
 
     // ---- AppActions ----
@@ -254,6 +278,28 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun openLink(url: String) = AppInfo.open(this, url)
     override fun selectLanguage(tag: String) = AppLanguage.select(this, tag)
     override fun guideCompleted() { preferences.edit().putBoolean("welcomeComplete", true).apply() }
+    override fun checkUpdate() = updater.check()
+    override fun downloadUpdate() = updater.download()
+    override fun cancelUpdate() = updater.cancel()
+    override fun retryUpdate() = updater.retry()
+
+    /** Hands the verified APK to Android's package installer, asking for "Install unknown apps" first if needed. */
+    override fun installUpdate() {
+        // Installing replaces the running app: never while a session is live.
+        if (repository.continuesInBackground) return
+        val file = updater.readyFile() ?: return
+        if (!packageManager.canRequestPackageInstalls()) {
+            installAfterPermission = true
+            updater.permissionNeeded()
+            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+                .onFailure { installAfterPermission = false; toast(getString(R.string.update_error_installer)) }
+            return
+        }
+        val uri = updateUri(file)
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivity(intent) } catch (_: ActivityNotFoundException) { toast(getString(R.string.update_error_installer)) }
+    }
 
     // ---- helpers ----
     private fun hasPermission(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -272,6 +318,7 @@ open class MainActivity : ComponentActivity(), AppActions {
         outState.putString("senderKind", senderKind.name)
         pendingCaptureIp?.let { outState.putString("pendingCaptureIp", it) }
         outState.putBoolean("captureDenied", captureDenied)
+        outState.putBoolean("installAfterPermission", installAfterPermission)
         super.onSaveInstanceState(outState)
     }
     override fun onStop() {

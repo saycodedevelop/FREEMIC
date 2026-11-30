@@ -124,7 +124,7 @@
     <string name="info_about">About KaraokeLink</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Turn phones into wireless karaoke microphones and music senders. One main device (Android phone or Windows PC) plays to the speaker and mixes up to %1$d channels over your local Wi-Fi.</string>
-    <string name="about_privacy">Privacy: audio stays on your local Wi-Fi. No account and no server are needed. Music capture uses only audio, never the screen.</string>
+    <string name="about_privacy">Privacy: audio stays on your local Wi-Fi. No account and no server are needed. Music capture uses only audio, never the screen. Update checks contact only GitHub.</string>
     <string name="about_developer">Developed by saycode development</string>
     <string name="about_project">Project page (GitHub)</string>
     <string name="about_downloads">Downloads (APK and PC)</string>
@@ -248,4 +248,22 @@
     <string name="speaker_unavailable">This phone does not let KaraokeLink change its volume. Turn the volume down yourself or use earphones.</string>
     <string name="speaker_manual">You changed the volume, so KaraokeLink leaves it as you set it.</string>
     <string name="channel_stereo">Stereo</string>
+    <string name="update_title">App update</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_latest">You have the latest version.</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_now">Update</string>
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_verifying">Checking the download…</string>
+    <string name="update_ready">Version %1$s is ready to install</string>
+    <string name="update_install">Install</string>
+    <string name="update_confirm">Android asks you to confirm the update. Your settings stay.</string>
+    <string name="update_permission">Allow “Install unknown apps” for KaraokeLink, then tap Install again.</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_error_network">Could not reach GitHub. Check the internet connection.</string>
+    <string name="update_error_busy">GitHub is busy. Try again later.</string>
+    <string name="update_error_unsafe">The download did not pass the safety check and was deleted. Download the APK from the project page instead.</string>
+    <string name="update_error_storage">Not enough free storage for the update.</string>
+    <string name="update_error_installer">Could not open the Android installer.</string>
 </resources>

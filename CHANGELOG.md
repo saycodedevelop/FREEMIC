@@ -4,6 +4,7 @@
 
 ### [th] ไทย
 
+- Android: อัปเดตในแอป ตรวจหารุ่นใหม่จาก GitHub วันละไม่เกิน 2 ครั้ง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับ KaraokeLink) แสดงแถบ อัปเดต ในหน้าแรก ดาวน์โหลด APK ตรวจ SHA-256 และใบรับรองการเซ็นว่าตรงกับแอปที่ติดตั้ง แล้วส่งให้ตัวติดตั้งของ Android ไม่แสดงระหว่างเป็นเครื่องหลักหรือกำลังส่งเสียง
 - PC: อัปเดตในโปรแกรม เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เองหลังเปิดโปรแกรมและทุก 24 ชั่วโมง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับและวิธีใช้) แล้วแสดงปุ่ม อัปเดต ที่ดาวน์โหลดพร้อมแสดงความคืบหน้า ตรวจลายเซ็น ติดตั้ง และเปิดโปรแกรมใหม่ให้ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง EXE ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
 - เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
 - บทบาทใหม่: เครื่องหลัก คือมือถือ Android หรือ PC Windows ที่ต่อลำโพงและผสมเสียงได้สูงสุด 8 ช่อง ส่วน เครื่องส่งเสียง ส่งเสียงหนึ่งช่องเป็น ไมค์ หรือ เพลง/เครื่องดนตรี ไมค์ เพลง และเว็บไมค์ใช้ 8 ช่องร่วมกัน
@@ -30,6 +31,7 @@
 
 ### [en] English
 
+- Android: in-app updates. The app checks GitHub for a new release at most twice a day (or with Check for updates in About KaraokeLink), shows an Update banner on the start screen, downloads the APK, checks its SHA-256 and that it is signed with the same certificate as the installed app, then hands it to Android's installer. Nothing is shown while acting as main device or sender.
 - PC: in-app updates. The installed version checks for a new release shortly after launch and every 24 hours (or with Check for updates in About & help) and shows an Update button that downloads with progress, verifies the signature, installs and restarts the app. Receiving audio stops for a moment and senders reconnect by themselves. The portable EXE shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
 - Music & instruments is now sent in stereo to main devices on this version (about twice a microphone's Wi-Fi use; a 0.5.0 main device still gets mono), and Silence this phone while sending (on by default) sets the sender's media volume to 0 after checking that the music still reaches the main device. Phones that also mute the captured audio get their volume back and a tip to use earphones; the volume is always restored when sending stops.
 - New roles: the Main device is an Android phone or Windows PC connected to the speaker that mixes up to 8 channels; a Sender sends one channel, either Microphone or Music & instruments. Microphones, music and web microphones share the 8 channels.
@@ -56,6 +58,7 @@
 
 ### [zh-CN] 简体中文
 
+- Android：应用内更新。每天最多两次从 GitHub 检查新版本（也可在 关于 KaraokeLink 中点 检查更新），在首页显示 更新 横幅，下载 APK 后校验 SHA-256 以及签名证书与已安装应用一致，再交给 Android 安装程序。作为主设备或发送设备运行时不会显示。
 - 电脑：应用内更新。用安装程序安装的版本会在启动后不久以及每 24 小时检查新版本（也可在 关于和帮助 中点 检查更新），并显示 更新 按钮：下载时显示进度，验证签名后安装并重新启动应用。接收音频会短暂停止，发送设备会自动重新连接。免安装的 EXE 则显示下载页面链接。第一个支持应用内更新的版本需要手动安装一次。
 - 音乐/乐器 现以立体声发送到本版本的主设备（Wi-Fi 用量约为麦克风的 2 倍；0.5.0 主设备仍接收单声道），并新增 发送时让本机静音（默认开启）：确认音乐仍能送到主设备后，把发送设备的媒体音量设为 0。若手机连采集到的声音也一起静音，会恢复音量并建议使用耳机；停止发送时总会恢复原音量。
 - 新角色：主设备 是连接音箱的 Android 手机或 Windows 电脑，最多混合 8 个声道；发送设备 发送一个声道，可以是 麦克风 或 音乐/乐器。麦克风、音乐和网页麦克风共用 8 个声道。
@@ -82,6 +85,7 @@
 
 ### [vi] Tiếng Việt
 
+- Android: cập nhật trong ứng dụng. Ứng dụng kiểm tra bản phát hành mới trên GitHub tối đa hai lần mỗi ngày (hoặc nhấn Kiểm tra cập nhật trong Giới thiệu KaraokeLink), hiện thanh Cập nhật ở màn hình đầu, tải APK, kiểm tra SHA-256 và chứng chỉ ký trùng với ứng dụng đã cài, rồi chuyển cho trình cài đặt của Android. Không hiện khi đang là máy chính hoặc máy gửi.
 - PC: cập nhật ngay trong ứng dụng. Bản đã cài kiểm tra phiên bản mới ngay sau khi mở và mỗi 24 giờ (hoặc bấm Kiểm tra cập nhật trong Giới thiệu & trợ giúp), rồi hiện nút Cập nhật để tải về có hiển thị tiến độ, kiểm tra chữ ký, cài đặt và mở lại ứng dụng. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay (EXE) hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
 - Nhạc/nhạc cụ giờ được gửi dạng stereo đến máy chính phiên bản này (dùng Wi-Fi khoảng gấp đôi micrô; máy chính 0.5.0 vẫn nhận mono), và có Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 sau khi kiểm tra nhạc vẫn đến máy chính. Máy tắt tiếng cả âm thanh được thu sẽ được trả lại âm lượng kèm gợi ý dùng tai nghe; âm lượng luôn được trả lại khi dừng gửi.
 - Vai trò mới: Máy chính là điện thoại Android hoặc PC Windows nối với loa, trộn tối đa 8 kênh; Máy gửi âm thanh gửi một kênh là Micrô hoặc Nhạc/nhạc cụ. Micrô, nhạc và micro web dùng chung 8 kênh.
@@ -108,6 +112,7 @@
 
 ### [id] Bahasa Indonesia
 
+- Android: pembaruan dalam aplikasi. Aplikasi memeriksa rilis baru di GitHub paling banyak dua kali sehari (atau lewat Periksa pembaruan di Tentang KaraokeLink), menampilkan banner Perbarui di layar awal, mengunduh APK, memeriksa SHA-256 dan sertifikat tanda tangan yang sama dengan aplikasi terpasang, lalu menyerahkannya ke penginstal Android. Tidak tampil saat menjadi perangkat utama atau pengirim.
 - PC: pembaruan di dalam aplikasi. Versi yang dipasang dengan installer memeriksa rilis baru sesaat setelah dibuka dan setiap 24 jam (atau lewat Periksa pembaruan di Tentang & bantuan), lalu menampilkan tombol Perbarui yang mengunduh dengan progres, memverifikasi tanda tangan, memasang, dan membuka ulang aplikasi. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel (EXE) menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
 - Musik/instrumen kini dikirim dalam stereo ke perangkat utama versi ini (pemakaian Wi-Fi sekitar dua kali mikrofon; perangkat utama 0.5.0 tetap menerima mono), dan Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media pengirim ke 0 setelah memeriksa musik tetap sampai ke perangkat utama. Ponsel yang ikut membisukan audio yang direkam mendapat volumenya kembali dan saran memakai earphone; volume selalu dikembalikan saat berhenti mengirim.
 - Peran baru: Perangkat utama adalah ponsel Android atau PC Windows yang terhubung ke speaker dan mencampur hingga 8 kanal; Pengirim suara mengirim satu kanal, berupa Mikrofon atau Musik/instrumen. Mikrofon, musik, dan mikrofon web berbagi 8 kanal.

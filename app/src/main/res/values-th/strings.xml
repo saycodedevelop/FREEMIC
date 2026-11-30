@@ -124,7 +124,7 @@
     <string name="info_about">เกี่ยวกับ KaraokeLink</string>
     <string name="about_version">เวอร์ชัน %1$s</string>
     <string name="about_description">เปลี่ยนมือถือเป็นไมค์คาราโอเกะไร้สายและเครื่องส่งเพลง เครื่องหลัก 1 เครื่อง (มือถือ Android หรือ PC Windows) เล่นเสียงออกลำโพงและผสมเสียงได้สูงสุด %1$d ช่องผ่าน Wi-Fi ในบ้าน</string>
-    <string name="about_privacy">ความเป็นส่วนตัว: เสียงอยู่ใน Wi-Fi ของคุณเท่านั้น ไม่ต้องมีบัญชีและไม่ใช้เซิร์ฟเวอร์ การส่งเพลงใช้เฉพาะเสียง ไม่บันทึกหน้าจอ</string>
+    <string name="about_privacy">ความเป็นส่วนตัว: เสียงอยู่ใน Wi-Fi ของคุณเท่านั้น ไม่ต้องมีบัญชีและไม่ใช้เซิร์ฟเวอร์ การส่งเพลงใช้เฉพาะเสียง ไม่บันทึกหน้าจอ การตรวจหาอัปเดตติดต่อเฉพาะ GitHub</string>
     <string name="about_developer">พัฒนาโดย saycode development</string>
     <string name="about_project">หน้าโปรเจกต์ (GitHub)</string>
     <string name="about_downloads">ดาวน์โหลด (APK และ PC)</string>
@@ -248,4 +248,22 @@
     <string name="speaker_unavailable">เครื่องนี้ไม่อนุญาตให้ KaraokeLink เปลี่ยนระดับเสียง ลดเสียงเองหรือใช้หูฟัง</string>
     <string name="speaker_manual">คุณปรับระดับเสียงเองแล้ว KaraokeLink จะคงระดับเสียงตามที่คุณตั้งไว้</string>
     <string name="channel_stereo">สเตอริโอ</string>
+    <string name="update_title">อัปเดตแอป</string>
+    <string name="update_check">ตรวจหาอัปเดต</string>
+    <string name="update_checking">กำลังตรวจหาอัปเดต…</string>
+    <string name="update_latest">คุณใช้เวอร์ชันล่าสุดแล้ว</string>
+    <string name="update_available">มีเวอร์ชัน %1$s แล้ว</string>
+    <string name="update_now">อัปเดต</string>
+    <string name="update_downloading">กำลังดาวน์โหลดอัปเดต… %1$d%%</string>
+    <string name="update_verifying">กำลังตรวจสอบไฟล์ที่ดาวน์โหลด…</string>
+    <string name="update_ready">เวอร์ชัน %1$s พร้อมติดตั้ง</string>
+    <string name="update_install">ติดตั้ง</string>
+    <string name="update_confirm">Android จะให้ยืนยันการอัปเดต การตั้งค่าของคุณยังอยู่ครบ</string>
+    <string name="update_permission">อนุญาต “ติดตั้งแอปที่ไม่รู้จัก” ให้ KaraokeLink แล้วกด ติดตั้ง อีกครั้ง</string>
+    <string name="update_retry">ลองอีกครั้ง</string>
+    <string name="update_error_network">เชื่อมต่อ GitHub ไม่ได้ ตรวจสอบอินเทอร์เน็ต</string>
+    <string name="update_error_busy">GitHub ไม่ว่างในตอนนี้ ลองใหม่ภายหลัง</string>
+    <string name="update_error_unsafe">ไฟล์ที่ดาวน์โหลดไม่ผ่านการตรวจสอบความปลอดภัยและถูกลบแล้ว ให้ดาวน์โหลด APK จากหน้าโปรเจกต์แทน</string>
+    <string name="update_error_storage">พื้นที่เก็บข้อมูลไม่พอสำหรับอัปเดต</string>
+    <string name="update_error_installer">เปิดตัวติดตั้งของ Android ไม่ได้</string>
 </resources>

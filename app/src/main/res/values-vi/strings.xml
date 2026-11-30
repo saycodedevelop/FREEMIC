@@ -124,7 +124,7 @@
     <string name="info_about">Giới thiệu KaraokeLink</string>
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_description">Biến điện thoại thành micrô karaoke không dây và máy gửi nhạc. Một máy chính (điện thoại Android hoặc PC Windows) phát ra loa và trộn tối đa %1$d kênh qua Wi-Fi nội bộ.</string>
-    <string name="about_privacy">Quyền riêng tư: âm thanh chỉ ở trong Wi-Fi nội bộ của bạn. Không cần tài khoản, không dùng máy chủ. Gửi nhạc chỉ dùng âm thanh, không ghi màn hình.</string>
+    <string name="about_privacy">Quyền riêng tư: âm thanh chỉ ở trong Wi-Fi nội bộ của bạn. Không cần tài khoản, không dùng máy chủ. Gửi nhạc chỉ dùng âm thanh, không ghi màn hình. Kiểm tra cập nhật chỉ kết nối tới GitHub.</string>
     <string name="about_developer">Phát triển bởi saycode development</string>
     <string name="about_project">Trang dự án (GitHub)</string>
     <string name="about_downloads">Tải xuống (APK và PC)</string>
@@ -248,4 +248,22 @@
     <string name="speaker_unavailable">Máy này không cho KaraokeLink đổi âm lượng. Hãy tự giảm âm lượng hoặc dùng tai nghe.</string>
     <string name="speaker_manual">Bạn đã tự đổi âm lượng, KaraokeLink sẽ giữ nguyên như bạn đặt.</string>
     <string name="channel_stereo">Stereo</string>
+    <string name="update_title">Cập nhật ứng dụng</string>
+    <string name="update_check">Kiểm tra cập nhật</string>
+    <string name="update_checking">Đang kiểm tra cập nhật…</string>
+    <string name="update_latest">Bạn đang dùng phiên bản mới nhất.</string>
+    <string name="update_available">Đã có phiên bản %1$s</string>
+    <string name="update_now">Cập nhật</string>
+    <string name="update_downloading">Đang tải bản cập nhật… %1$d%%</string>
+    <string name="update_verifying">Đang kiểm tra tệp đã tải…</string>
+    <string name="update_ready">Phiên bản %1$s sẵn sàng để cài</string>
+    <string name="update_install">Cài đặt</string>
+    <string name="update_confirm">Android sẽ hỏi xác nhận cập nhật. Cài đặt của bạn được giữ nguyên.</string>
+    <string name="update_permission">Hãy cho phép KaraokeLink “Cài ứng dụng không rõ nguồn gốc”, rồi nhấn Cài đặt lần nữa.</string>
+    <string name="update_retry">Thử lại</string>
+    <string name="update_error_network">Không kết nối được GitHub. Hãy kiểm tra Internet.</string>
+    <string name="update_error_busy">GitHub đang bận. Hãy thử lại sau.</string>
+    <string name="update_error_unsafe">Tệp tải về không qua được kiểm tra an toàn và đã bị xóa. Hãy tải APK từ trang dự án.</string>
+    <string name="update_error_storage">Không đủ dung lượng trống cho bản cập nhật.</string>
+    <string name="update_error_installer">Không mở được trình cài đặt của Android.</string>
 </resources>
