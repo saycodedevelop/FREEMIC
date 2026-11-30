@@ -9,7 +9,7 @@
 - **Android（主设备和每台发送设备）：**`KaraokeLink-{version}.apk`，需要 Android 9 或更高版本；发送音乐/乐器需要 Android 10 或更高版本。所有手机安装同一个 APK。
 - **Windows x64 电脑（主设备）：**用 `KaraokeLink-{version}-windows-x64-setup.exe` 安装；如果电脑已安装 Microsoft Edge WebView2，也可以直接运行 `KaraokeLink-{version}-windows-x64.exe`。
 - **网页麦克风（iPhone 或 Android，仅配合电脑主设备使用）：**无需安装，扫描电脑程序中显示的二维码即可。
-- 请把主设备和所有发送设备更新到同一版本。0.5 发送设备需要 0.5 主设备。
+- 请把主设备和所有发送设备更新到同一版本。
 - 如果装过旧的预览版，需要先卸载一次（签名密钥不同），之后的版本可直接覆盖更新。
 - 如果 Windows 显示 "Windows protected your PC"，请点 **More info → Run anyway**。可用 SHA256SUMS.txt 校验文件（代码签名证书办理中）。
 

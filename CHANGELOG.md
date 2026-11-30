@@ -4,11 +4,70 @@
 
 ### [th] ไทย
 
+- ประวัติเวอร์ชันในแอปและบันทึกรุ่นแยกตามเวอร์ชันแล้ว (0.6.0, 0.5.x, 0.4.x) บันทึกรุ่นแต่ละครั้งแสดงเฉพาะสิ่งที่ใหม่ในรุ่นนั้น
+
+### [en] English
+
+- Version history in the apps is now split by version (0.6.0, 0.5.x, 0.4.x), and each release's notes list only what is new in it.
+
+### [zh-CN] 简体中文
+
+- 应用内的版本历史现按版本分开（0.6.0、0.5.x、0.4.x），每次发行说明只列出该版本的新内容。
+
+### [vi] Tiếng Việt
+
+- Lịch sử phiên bản trong ứng dụng nay được tách theo phiên bản (0.6.0, 0.5.x, 0.4.x), và ghi chú mỗi bản phát hành chỉ liệt kê nội dung mới của bản đó.
+
+### [id] Bahasa Indonesia
+
+- Riwayat versi di aplikasi kini dipisah per versi (0.6.0, 0.5.x, 0.4.x), dan catatan setiap rilis hanya mencantumkan yang baru di rilis itu.
+
+## [0.6.0]
+
+### [th] ไทย
+
 - ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC): ตั้งชื่อช่องเอง ปรับเสียงทุ้มและเสียงแหลม ±12 dB และเสียงก้อง (เสียงก้องหนึ่งชุดใช้ร่วมกัน แต่ละช่องเลือกปริมาณที่ส่งเข้าได้) ใช้ได้ทั้งช่องไมค์ ช่องเพลง และเว็บไมค์ มีปุ่ม รีเซ็ตช่อง
 - ตัดเสียงร้อง สำหรับช่องเพลงสเตอริโอ: ลดเสียงร้องที่อยู่ตรงกลางเพลงลงมาก แต่เก็บเสียงเบสไว้ เปิด/ปิดแยกทีละช่องได้
 - วัดดีเลย์ ที่ช่องไมค์: เครื่องหลักเปิดเสียงทดสอบออกลำโพงราว 3 วินาที ไมค์ของช่องนั้นรับเสียงกลับมา แล้วแสดงดีเลย์จริงทั้งรอบเป็น ms ระหว่างวัด ช่องนั้นจะถูกปิดเสียงชั่วคราว
 - ชื่อเครื่องส่งเสียง: เครื่องส่งเสียงส่งชื่อมาแสดงบนช่องให้อัตโนมัติ เปลี่ยนชื่อตัวเองได้ทั้งในแอป Android และเว็บไมค์ เครื่องหลักจำชื่อ ความดัง ทุ้ม/แหลม เสียงก้อง และตัดเสียงร้อง ของแต่ละเครื่องได้สูงสุด 64 เครื่อง ต่อเข้ามาครั้งหน้าได้ค่าเดิมทันที และกด ลืมเครื่องนี้ ได้
 - เพิ่ม 8 ภาษาในแอป Android โปรแกรม PC และเว็บไมค์ (รวม 13 ภาษา): รัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน และฮินดี ประวัติเวอร์ชันและบันทึกรุ่นในภาษาใหม่แสดงเป็นภาษาอังกฤษ
+
+### [en] English
+
+- Channel settings on the main device (Android and PC): give a channel its own name, adjust bass and treble ±12 dB and reverb (one shared reverb, each channel chooses how much it sends). Works for microphone, music and web microphone channels, with Reset channel.
+- Remove vocals for stereo music channels: strongly reduces vocals in the centre of the song while keeping the bass. On/off per channel.
+- Measure latency on microphone channels: the main device plays a test sound from the speaker for about 3 s, the channel's microphone picks it up, and the real round-trip delay is shown in ms. The channel is muted while measuring.
+- Sender names: senders send their name, which appears on their channel, and can change it in the Android app or the web microphone. The main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 devices and restores them on the next connection; Forget this device clears them.
+- 8 more languages in the Android app, PC app and web microphone (13 in total): Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi. Version history and release notes show English in the new languages.
+
+### [zh-CN] 简体中文
+
+- 主设备上的声道设置（Android 和 PC）：可自定义声道名称，调节低音和高音 ±12 dB 以及混响（共用一套混响，每个声道可选择发送量）。适用于麦克风、音乐和网页麦克风声道，并提供“重置声道”。
+- 立体声音乐声道可“去除人声”：大幅减弱歌曲中间的人声，同时保留低音。每个声道可单独开关。
+- 麦克风声道可“测量延迟”：主设备从扬声器播放约 3 秒测试音，由该声道的麦克风收音，显示真实往返延迟（ms）。测量期间该声道暂时静音。
+- 发送设备名称：发送设备会自动把名称显示在声道上，可在 Android 应用或网页麦克风中修改。主设备最多记住 64 台设备的名称、音量、低音/高音、混响和去除人声设置，下次连接时立即恢复，也可“忘记此设备”。
+- Android 应用、电脑程序和网页麦克风新增 8 种语言（共 13 种）：俄语、日语、韩语、西班牙语、葡萄牙语（巴西）、法语、德语和印地语。新语言中的版本历史和发行说明显示英语。
+
+### [vi] Tiếng Việt
+
+- Cài đặt kênh trên thiết bị chính (Android và PC): đặt tên riêng cho kênh, chỉnh âm trầm và âm cao ±12 dB và vang (một bộ vang dùng chung, mỗi kênh chọn mức gửi vào). Dùng cho kênh micro, nhạc và micro web, có nút Đặt lại kênh.
+- Loại bỏ giọng hát cho kênh nhạc stereo: giảm mạnh giọng hát ở giữa bài nhưng giữ âm trầm. Bật/tắt riêng từng kênh.
+- Đo độ trễ trên kênh micro: thiết bị chính phát âm thanh thử ra loa khoảng 3 giây, micro của kênh đó thu lại và hiển thị độ trễ khứ hồi thực tế bằng ms. Kênh bị tắt tiếng trong lúc đo.
+- Tên thiết bị gửi: thiết bị gửi tự gửi tên để hiện trên kênh và có thể đổi tên trong ứng dụng Android hoặc micro web. Thiết bị chính nhớ tên, âm lượng, trầm/cao, vang và loại bỏ giọng hát của tối đa 64 thiết bị, khôi phục ngay ở lần kết nối sau; có nút Quên thiết bị này.
+- Thêm 8 ngôn ngữ cho ứng dụng Android, ứng dụng PC và micro web (tổng 13): tiếng Nga, Nhật, Hàn, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức và Hindi. Lịch sử phiên bản và ghi chú phát hành hiển thị tiếng Anh ở các ngôn ngữ mới.
+
+### [id] Bahasa Indonesia
+
+- Pengaturan saluran di perangkat utama (Android dan PC): beri nama sendiri untuk saluran, atur bass dan treble ±12 dB serta reverb (satu reverb bersama, tiap saluran memilih seberapa banyak yang dikirim). Berlaku untuk saluran mikrofon, musik, dan mikrofon web, dengan Reset saluran.
+- Hapus vokal untuk saluran musik stereo: sangat mengurangi vokal di tengah lagu sambil tetap menjaga bass. Aktif/nonaktif per saluran.
+- Ukur latensi pada saluran mikrofon: perangkat utama memutar suara uji dari speaker sekitar 3 detik, mikrofon saluran itu menangkapnya, lalu jeda pulang-pergi sebenarnya ditampilkan dalam ms. Saluran dibisukan selama pengukuran.
+- Nama pengirim: pengirim mengirim namanya yang tampil di salurannya dan bisa mengubahnya di aplikasi Android atau mikrofon web. Perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 perangkat dan langsung memulihkannya saat terhubung lagi; Lupakan perangkat ini menghapusnya.
+- 8 bahasa baru di aplikasi Android, aplikasi PC, dan mikrofon web (total 13): Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, dan Hindi. Riwayat versi dan catatan rilis ditampilkan dalam bahasa Inggris pada bahasa baru.
+
+## [0.5.x]
+
+### [th] ไทย
+
 - Android: อัปเดตในแอป ตรวจหารุ่นใหม่จาก GitHub วันละไม่เกิน 2 ครั้ง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับ KaraokeLink) แสดงแถบ อัปเดต ในหน้าแรก ดาวน์โหลด APK ตรวจ SHA-256 และใบรับรองการเซ็นว่าตรงกับแอปที่ติดตั้ง แล้วส่งให้ตัวติดตั้งของ Android ไม่แสดงระหว่างเป็นเครื่องหลักหรือกำลังส่งเสียง
 - PC: อัปเดตในโปรแกรม เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เองหลังเปิดโปรแกรมและทุก 24 ชั่วโมง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับและวิธีใช้) แล้วแสดงปุ่ม อัปเดต ที่ดาวน์โหลดพร้อมแสดงความคืบหน้า ตรวจลายเซ็น ติดตั้ง และเปิดโปรแกรมใหม่ให้ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง EXE ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
 - เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
@@ -20,6 +79,66 @@
 - PC: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น แต่ละช่องแสดงบัฟเฟอร์โดยประมาณ แสดง QR เว็บไมค์ครบทั้งรูป และเปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมาแทนการเปิดซ้อน
 - เว็บไมค์: ออกแบบหน้าใหม่ บน Chrome Android รับเสียงตรงจากไมโครโฟน เสียงถึง PC เร็วขึ้น และมีหัวข้อ ข้อมูลวินิจฉัย ท้ายหน้า ยังเป็นเครื่องส่งเสียงแบบไมค์สำหรับเครื่องหลัก PC (iPhone จับคู่ผ่านรีเลย์ที่เข้ารหัสเหมือนเดิม)
 - ทุกแพลตฟอร์มใช้ธีมมืดแบบเดียวกันและโลโก้ขาวดำใหม่ อัปเดตเครื่องหลักและเครื่องส่งเสียงทุกเครื่องให้เป็นเวอร์ชันเดียวกัน
+
+### [en] English
+
+- Android: in-app updates. The app checks GitHub for a new release at most twice a day (or with Check for updates in About KaraokeLink), shows an Update banner on the start screen, downloads the APK, checks its SHA-256 and that it is signed with the same certificate as the installed app, then hands it to Android's installer. Nothing is shown while acting as main device or sender.
+- PC: in-app updates. The installed version checks for a new release shortly after launch and every 24 hours (or with Check for updates in About & help) and shows an Update button that downloads with progress, verifies the signature, installs and restarts the app. Receiving audio stops for a moment and senders reconnect by themselves. The portable EXE shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
+- Music & instruments is now sent in stereo to main devices on this version (about twice a microphone's Wi-Fi use; a 0.5.0 main device still gets mono), and Silence this phone while sending (on by default) sets the sender's media volume to 0 after checking that the music still reaches the main device. Phones that also mute the captured audio get their volume back and a tip to use earphones; the volume is always restored when sending stops.
+- New roles: the Main device is an Android phone or Windows PC connected to the speaker that mixes up to 8 channels; a Sender sends one channel, either Microphone or Music & instruments. Microphones, music and web microphones share the 8 channels.
+- Android: completely redesigned app (Jetpack Compose, dark theme). The start screen offers Use as main device or Use as sender. The main device is a mixer with a level meter, 0–200% volume and mute per channel, plus master volume, Low latency mode, a Connect tab (IP address, main device Wi-Fi and Wi-Fi QR code) and a Settings tab.
+- Android: the Music & instruments sender sends audio from other apps on the phone, such as a music or piano app (Android 10+, asks to share the screen on every connection, uses only the audio, some apps block capture). It needs a 0.5 main device; with a 0.4 main device the app asks you to update it.
+- Android: removed the web music player, YouTube search, full screen and touch lock; play music from a Music & instruments sender or an app on the PC instead. Mute mic / Mute music pauses the sound while staying connected, and Disconnect is separate.
+- PC: redesigned interface (React and shadcn) built around an 8-channel mixer. Each channel card shows its kind (Microphone or Music & instruments) and source (Android or Browser) with its own 0–200% volume and mute, plus master volume, an All sound switch that mutes every channel without disconnecting, and a Receive audio switch. The in-app music box is gone; play music from any app on the PC.
+- PC: Low-latency mode is on by default, each channel shows its approximate buffer, the web microphone QR code is shown in full, and opening the app again brings the running window to the front.
+- Web microphone: redesigned page; on Android Chrome the voice is read straight from the microphone so it reaches the PC sooner, and a Diagnostics section sits at the bottom. It is still a microphone sender for a PC main device (iPhone pairs through the encrypted relay as before).
+- Every platform shares the same dark theme and the new monochrome logo. Update the main device and every sender to the same version.
+
+### [zh-CN] 简体中文
+
+- Android：应用内更新。每天最多两次从 GitHub 检查新版本（也可在 关于 KaraokeLink 中点 检查更新），在首页显示 更新 横幅，下载 APK 后校验 SHA-256 以及签名证书与已安装应用一致，再交给 Android 安装程序。作为主设备或发送设备运行时不会显示。
+- 电脑：应用内更新。用安装程序安装的版本会在启动后不久以及每 24 小时检查新版本（也可在 关于和帮助 中点 检查更新），并显示 更新 按钮：下载时显示进度，验证签名后安装并重新启动应用。接收音频会短暂停止，发送设备会自动重新连接。免安装的 EXE 则显示下载页面链接。第一个支持应用内更新的版本需要手动安装一次。
+- 音乐/乐器 现以立体声发送到本版本的主设备（Wi-Fi 用量约为麦克风的 2 倍；0.5.0 主设备仍接收单声道），并新增 发送时让本机静音（默认开启）：确认音乐仍能送到主设备后，把发送设备的媒体音量设为 0。若手机连采集到的声音也一起静音，会恢复音量并建议使用耳机；停止发送时总会恢复原音量。
+- 新角色：主设备 是连接音箱的 Android 手机或 Windows 电脑，最多混合 8 个声道；发送设备 发送一个声道，可以是 麦克风 或 音乐/乐器。麦克风、音乐和网页麦克风共用 8 个声道。
+- Android：全新设计的应用（Jetpack Compose 深色主题）。首页可选择 用作主设备 或 用作发送设备。主设备是混音器，每个声道有电平表、0–200% 音量和静音，并提供总音量、低延迟模式、连接 页（IP、主设备 Wi-Fi 和 Wi-Fi 二维码）以及 设置 页。
+- Android：音乐/乐器 发送设备会发送手机上其他应用的声音，例如音乐或钢琴应用（Android 10+，每次连接都需允许共享屏幕，只使用音频，部分应用禁止采集）。主设备需为 0.5 或更高版本；若主设备是 0.4，应用会提示更新主设备。
+- Android：移除了网页音乐播放器、YouTube 搜索、全屏和触控锁定，请改用 音乐/乐器 发送设备或电脑上的应用播放音乐。麦克风静音/音乐静音 只暂停声音并保持连接，断开连接 为单独按钮。
+- 电脑端：全新界面（React 和 shadcn），以 8 声道混音器为中心。每个声道卡片显示类型（麦克风 或 音乐/乐器）和来源（Android 或 浏览器），可单独调节 0–200% 音量和静音；另有总音量、可在不断开连接的情况下静音所有声道的 全部声音 开关，以及 接收音频 开关。移除了应用内的音乐输入框，请用电脑上的任意应用播放音乐。
+- 电脑端：低延迟模式默认开启，每个声道显示大致缓冲，网页麦克风二维码完整显示，再次打开程序会把正在运行的窗口调到前面。
+- 网页麦克风：重新设计页面；在 Android Chrome 上直接从麦克风读取声音，更快到达电脑，页面底部新增 诊断信息。它仍是配合电脑主设备使用的麦克风发送设备（iPhone 仍通过加密中继配对）。
+- 所有平台使用相同的深色主题和新的黑白标志。请把主设备和所有发送设备更新到同一版本。
+
+### [vi] Tiếng Việt
+
+- Android: cập nhật trong ứng dụng. Ứng dụng kiểm tra bản phát hành mới trên GitHub tối đa hai lần mỗi ngày (hoặc nhấn Kiểm tra cập nhật trong Giới thiệu KaraokeLink), hiện thanh Cập nhật ở màn hình đầu, tải APK, kiểm tra SHA-256 và chứng chỉ ký trùng với ứng dụng đã cài, rồi chuyển cho trình cài đặt của Android. Không hiện khi đang là máy chính hoặc máy gửi.
+- PC: cập nhật ngay trong ứng dụng. Bản đã cài kiểm tra phiên bản mới ngay sau khi mở và mỗi 24 giờ (hoặc bấm Kiểm tra cập nhật trong Giới thiệu & trợ giúp), rồi hiện nút Cập nhật để tải về có hiển thị tiến độ, kiểm tra chữ ký, cài đặt và mở lại ứng dụng. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay (EXE) hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
+- Nhạc/nhạc cụ giờ được gửi dạng stereo đến máy chính phiên bản này (dùng Wi-Fi khoảng gấp đôi micrô; máy chính 0.5.0 vẫn nhận mono), và có Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 sau khi kiểm tra nhạc vẫn đến máy chính. Máy tắt tiếng cả âm thanh được thu sẽ được trả lại âm lượng kèm gợi ý dùng tai nghe; âm lượng luôn được trả lại khi dừng gửi.
+- Vai trò mới: Máy chính là điện thoại Android hoặc PC Windows nối với loa, trộn tối đa 8 kênh; Máy gửi âm thanh gửi một kênh là Micrô hoặc Nhạc/nhạc cụ. Micrô, nhạc và micro web dùng chung 8 kênh.
+- Android: thiết kế lại toàn bộ ứng dụng (Jetpack Compose, giao diện tối). Màn hình đầu cho chọn Dùng làm máy chính hoặc Dùng làm máy gửi âm thanh. Máy chính là bộ trộn, mỗi kênh có đồng hồ mức, âm lượng 0–200% và tắt tiếng, kèm âm lượng tổng, Chế độ độ trễ thấp, thẻ Kết nối (IP, Wi-Fi máy chính và mã QR Wi-Fi) và thẻ Cài đặt.
+- Android: máy gửi Nhạc/nhạc cụ gửi âm thanh từ ứng dụng khác trên điện thoại, như ứng dụng nghe nhạc hay piano (Android 10+, hỏi quyền chia sẻ màn hình mỗi lần kết nối, chỉ dùng âm thanh, một số ứng dụng chặn thu). Cần máy chính 0.5; với máy chính 0.4 ứng dụng sẽ nhắc cập nhật máy chính.
+- Android: bỏ trình phát nhạc web, tìm kiếm YouTube, toàn màn hình và khóa cảm ứng; hãy phát nhạc từ máy gửi Nhạc/nhạc cụ hoặc ứng dụng trên PC. Tắt tiếng micrô / Tắt tiếng nhạc chỉ tạm dừng âm thanh mà vẫn giữ kết nối, còn Ngắt kết nối là nút riêng.
+- PC: giao diện mới (React và shadcn) xoay quanh bộ trộn 8 kênh. Thẻ mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ) và nguồn (Android hoặc Trình duyệt) với âm lượng 0–200% và tắt tiếng riêng, kèm âm lượng tổng, công tắc Toàn bộ âm thanh để tắt tiếng mọi kênh mà không ngắt kết nối, và công tắc Nhận âm thanh. Đã bỏ ô mở nhạc trong ứng dụng; hãy phát nhạc bằng bất kỳ ứng dụng nào trên PC.
+- PC: Chế độ độ trễ thấp bật sẵn, mỗi kênh hiển thị bộ đệm ước tính, mã QR micro web hiển thị đầy đủ, và mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước.
+- Micro web: thiết kế lại trang; trên Chrome Android giọng được đọc thẳng từ micro nên tới PC sớm hơn, và có mục Chẩn đoán ở cuối trang. Đây vẫn là máy gửi micrô cho máy chính PC (iPhone vẫn ghép đôi qua relay mã hóa như trước).
+- Mọi nền tảng dùng chung giao diện tối và logo đơn sắc mới. Hãy cập nhật máy chính và mọi máy gửi lên cùng một phiên bản.
+
+### [id] Bahasa Indonesia
+
+- Android: pembaruan dalam aplikasi. Aplikasi memeriksa rilis baru di GitHub paling banyak dua kali sehari (atau lewat Periksa pembaruan di Tentang KaraokeLink), menampilkan banner Perbarui di layar awal, mengunduh APK, memeriksa SHA-256 dan sertifikat tanda tangan yang sama dengan aplikasi terpasang, lalu menyerahkannya ke penginstal Android. Tidak tampil saat menjadi perangkat utama atau pengirim.
+- PC: pembaruan di dalam aplikasi. Versi yang dipasang dengan installer memeriksa rilis baru sesaat setelah dibuka dan setiap 24 jam (atau lewat Periksa pembaruan di Tentang & bantuan), lalu menampilkan tombol Perbarui yang mengunduh dengan progres, memverifikasi tanda tangan, memasang, dan membuka ulang aplikasi. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel (EXE) menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
+- Musik/instrumen kini dikirim dalam stereo ke perangkat utama versi ini (pemakaian Wi-Fi sekitar dua kali mikrofon; perangkat utama 0.5.0 tetap menerima mono), dan Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media pengirim ke 0 setelah memeriksa musik tetap sampai ke perangkat utama. Ponsel yang ikut membisukan audio yang direkam mendapat volumenya kembali dan saran memakai earphone; volume selalu dikembalikan saat berhenti mengirim.
+- Peran baru: Perangkat utama adalah ponsel Android atau PC Windows yang terhubung ke speaker dan mencampur hingga 8 kanal; Pengirim suara mengirim satu kanal, berupa Mikrofon atau Musik/instrumen. Mikrofon, musik, dan mikrofon web berbagi 8 kanal.
+- Android: aplikasi didesain ulang sepenuhnya (Jetpack Compose, tema gelap). Layar awal menawarkan Gunakan sebagai perangkat utama atau Gunakan sebagai pengirim suara. Perangkat utama adalah mixer dengan meter level, volume 0–200% dan bisukan per kanal, ditambah volume utama, Mode latensi rendah, tab Hubungkan (IP, Wi-Fi perangkat utama, dan kode QR Wi-Fi) serta tab Pengaturan.
+- Android: pengirim Musik/instrumen mengirim suara dari aplikasi lain di ponsel, seperti aplikasi musik atau piano (Android 10+, meminta izin berbagi layar setiap kali terhubung, hanya memakai audio, sebagian aplikasi memblokir perekaman). Memerlukan perangkat utama 0.5; dengan perangkat utama 0.4 aplikasi meminta Anda memperbaruinya.
+- Android: pemutar musik web, pencarian YouTube, layar penuh, dan kunci sentuh dihapus; putar musik dari pengirim Musik/instrumen atau aplikasi di PC. Bisukan mikrofon / Bisukan musik menjeda suara sambil tetap terhubung, dan Putuskan adalah tombol terpisah.
+- PC: antarmuka baru (React dan shadcn) yang berpusat pada mixer 8 kanal. Kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen) dan sumber (Android atau Browser) dengan volume 0–200% dan bisukan sendiri, ditambah volume utama, sakelar Semua suara yang membisukan semua kanal tanpa memutus koneksi, dan sakelar Terima suara. Kotak buka musik di aplikasi dihapus; putar musik dari aplikasi apa pun di PC.
+- PC: Mode latensi rendah aktif secara bawaan, setiap kanal menampilkan perkiraan buffer, kode QR mikrofon web tampil utuh, dan membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan.
+- Mikrofon web: halaman didesain ulang; di Chrome Android suara dibaca langsung dari mikrofon sehingga lebih cepat sampai ke PC, dan ada bagian Diagnostik di bawah halaman. Ini tetap pengirim mikrofon untuk perangkat utama PC (iPhone tetap dipasangkan lewat relay terenkripsi).
+- Semua platform memakai tema gelap yang sama dan logo monokrom baru. Perbarui perangkat utama dan semua pengirim ke versi yang sama.
+
+## [0.4.x]
+
+### [th] ไทย
 
 - Android: เครื่องเล่น 1 เครื่องรับไมค์พร้อมกันได้สูงสุด 8 เครื่อง แต่ละเครื่องเชื่อมต่อและหยุดได้แยกกัน
 - Android: ค้นหาเครื่องเล่นและ PC ใน Wi-Fi เดียวกันให้อัตโนมัติ แสดงยี่ห้อ รุ่น และ IP ถ้าหาไม่เจอใช้ เชื่อมต่อด้วย IP ได้
@@ -36,23 +155,6 @@
 
 ### [en] English
 
-- Channel settings on the main device (Android and PC): give a channel its own name, adjust bass and treble ±12 dB and reverb (one shared reverb, each channel chooses how much it sends). Works for microphone, music and web microphone channels, with Reset channel.
-- Remove vocals for stereo music channels: strongly reduces vocals in the centre of the song while keeping the bass. On/off per channel.
-- Measure latency on microphone channels: the main device plays a test sound from the speaker for about 3 s, the channel's microphone picks it up, and the real round-trip delay is shown in ms. The channel is muted while measuring.
-- Sender names: senders send their name, which appears on their channel, and can change it in the Android app or the web microphone. The main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 devices and restores them on the next connection; Forget this device clears them.
-- 8 more languages in the Android app, PC app and web microphone (13 in total): Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi. Version history and release notes show English in the new languages.
-- Android: in-app updates. The app checks GitHub for a new release at most twice a day (or with Check for updates in About KaraokeLink), shows an Update banner on the start screen, downloads the APK, checks its SHA-256 and that it is signed with the same certificate as the installed app, then hands it to Android's installer. Nothing is shown while acting as main device or sender.
-- PC: in-app updates. The installed version checks for a new release shortly after launch and every 24 hours (or with Check for updates in About & help) and shows an Update button that downloads with progress, verifies the signature, installs and restarts the app. Receiving audio stops for a moment and senders reconnect by themselves. The portable EXE shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
-- Music & instruments is now sent in stereo to main devices on this version (about twice a microphone's Wi-Fi use; a 0.5.0 main device still gets mono), and Silence this phone while sending (on by default) sets the sender's media volume to 0 after checking that the music still reaches the main device. Phones that also mute the captured audio get their volume back and a tip to use earphones; the volume is always restored when sending stops.
-- New roles: the Main device is an Android phone or Windows PC connected to the speaker that mixes up to 8 channels; a Sender sends one channel, either Microphone or Music & instruments. Microphones, music and web microphones share the 8 channels.
-- Android: completely redesigned app (Jetpack Compose, dark theme). The start screen offers Use as main device or Use as sender. The main device is a mixer with a level meter, 0–200% volume and mute per channel, plus master volume, Low latency mode, a Connect tab (IP address, main device Wi-Fi and Wi-Fi QR code) and a Settings tab.
-- Android: the Music & instruments sender sends audio from other apps on the phone, such as a music or piano app (Android 10+, asks to share the screen on every connection, uses only the audio, some apps block capture). It needs a 0.5 main device; with a 0.4 main device the app asks you to update it.
-- Android: removed the web music player, YouTube search, full screen and touch lock; play music from a Music & instruments sender or an app on the PC instead. Mute mic / Mute music pauses the sound while staying connected, and Disconnect is separate.
-- PC: redesigned interface (React and shadcn) built around an 8-channel mixer. Each channel card shows its kind (Microphone or Music & instruments) and source (Android or Browser) with its own 0–200% volume and mute, plus master volume, an All sound switch that mutes every channel without disconnecting, and a Receive audio switch. The in-app music box is gone; play music from any app on the PC.
-- PC: Low-latency mode is on by default, each channel shows its approximate buffer, the web microphone QR code is shown in full, and opening the app again brings the running window to the front.
-- Web microphone: redesigned page; on Android Chrome the voice is read straight from the microphone so it reaches the PC sooner, and a Diagnostics section sits at the bottom. It is still a microphone sender for a PC main device (iPhone pairs through the encrypted relay as before).
-- Every platform shares the same dark theme and the new monochrome logo. Update the main device and every sender to the same version.
-
 - Android: one player takes up to 8 microphone phones at once; each connects and stops on its own.
 - Android: finds players and the PC on the same Wi-Fi automatically and shows maker, model and IP; Connect by IP is the fallback.
 - Android: the player can create its own Wi-Fi hotspot and show a Wi-Fi QR code for microphone phones to scan.
@@ -67,23 +169,6 @@
 - Every release has the APK, the Windows installer, the portable EXE and SHA256SUMS.txt under one shared version number.
 
 ### [zh-CN] 简体中文
-
-- 主设备上的声道设置（Android 和 PC）：可自定义声道名称，调节低音和高音 ±12 dB 以及混响（共用一套混响，每个声道可选择发送量）。适用于麦克风、音乐和网页麦克风声道，并提供“重置声道”。
-- 立体声音乐声道可“去除人声”：大幅减弱歌曲中间的人声，同时保留低音。每个声道可单独开关。
-- 麦克风声道可“测量延迟”：主设备从扬声器播放约 3 秒测试音，由该声道的麦克风收音，显示真实往返延迟（ms）。测量期间该声道暂时静音。
-- 发送设备名称：发送设备会自动把名称显示在声道上，可在 Android 应用或网页麦克风中修改。主设备最多记住 64 台设备的名称、音量、低音/高音、混响和去除人声设置，下次连接时立即恢复，也可“忘记此设备”。
-- Android 应用、电脑程序和网页麦克风新增 8 种语言（共 13 种）：俄语、日语、韩语、西班牙语、葡萄牙语（巴西）、法语、德语和印地语。新语言中的版本历史和发行说明显示英语。
-- Android：应用内更新。每天最多两次从 GitHub 检查新版本（也可在 关于 KaraokeLink 中点 检查更新），在首页显示 更新 横幅，下载 APK 后校验 SHA-256 以及签名证书与已安装应用一致，再交给 Android 安装程序。作为主设备或发送设备运行时不会显示。
-- 电脑：应用内更新。用安装程序安装的版本会在启动后不久以及每 24 小时检查新版本（也可在 关于和帮助 中点 检查更新），并显示 更新 按钮：下载时显示进度，验证签名后安装并重新启动应用。接收音频会短暂停止，发送设备会自动重新连接。免安装的 EXE 则显示下载页面链接。第一个支持应用内更新的版本需要手动安装一次。
-- 音乐/乐器 现以立体声发送到本版本的主设备（Wi-Fi 用量约为麦克风的 2 倍；0.5.0 主设备仍接收单声道），并新增 发送时让本机静音（默认开启）：确认音乐仍能送到主设备后，把发送设备的媒体音量设为 0。若手机连采集到的声音也一起静音，会恢复音量并建议使用耳机；停止发送时总会恢复原音量。
-- 新角色：主设备 是连接音箱的 Android 手机或 Windows 电脑，最多混合 8 个声道；发送设备 发送一个声道，可以是 麦克风 或 音乐/乐器。麦克风、音乐和网页麦克风共用 8 个声道。
-- Android：全新设计的应用（Jetpack Compose 深色主题）。首页可选择 用作主设备 或 用作发送设备。主设备是混音器，每个声道有电平表、0–200% 音量和静音，并提供总音量、低延迟模式、连接 页（IP、主设备 Wi-Fi 和 Wi-Fi 二维码）以及 设置 页。
-- Android：音乐/乐器 发送设备会发送手机上其他应用的声音，例如音乐或钢琴应用（Android 10+，每次连接都需允许共享屏幕，只使用音频，部分应用禁止采集）。主设备需为 0.5 或更高版本；若主设备是 0.4，应用会提示更新主设备。
-- Android：移除了网页音乐播放器、YouTube 搜索、全屏和触控锁定，请改用 音乐/乐器 发送设备或电脑上的应用播放音乐。麦克风静音/音乐静音 只暂停声音并保持连接，断开连接 为单独按钮。
-- 电脑端：全新界面（React 和 shadcn），以 8 声道混音器为中心。每个声道卡片显示类型（麦克风 或 音乐/乐器）和来源（Android 或 浏览器），可单独调节 0–200% 音量和静音；另有总音量、可在不断开连接的情况下静音所有声道的 全部声音 开关，以及 接收音频 开关。移除了应用内的音乐输入框，请用电脑上的任意应用播放音乐。
-- 电脑端：低延迟模式默认开启，每个声道显示大致缓冲，网页麦克风二维码完整显示，再次打开程序会把正在运行的窗口调到前面。
-- 网页麦克风：重新设计页面；在 Android Chrome 上直接从麦克风读取声音，更快到达电脑，页面底部新增 诊断信息。它仍是配合电脑主设备使用的麦克风发送设备（iPhone 仍通过加密中继配对）。
-- 所有平台使用相同的深色主题和新的黑白标志。请把主设备和所有发送设备更新到同一版本。
 
 - Android：一台播放器最多可同时连接 8 部麦克风手机，每部可单独连接和停止。
 - Android：在同一 Wi-Fi 中自动找到播放器和电脑，并显示品牌、型号和 IP；找不到时可用“通过 IP 连接”。
@@ -100,23 +185,6 @@
 
 ### [vi] Tiếng Việt
 
-- Cài đặt kênh trên thiết bị chính (Android và PC): đặt tên riêng cho kênh, chỉnh âm trầm và âm cao ±12 dB và vang (một bộ vang dùng chung, mỗi kênh chọn mức gửi vào). Dùng cho kênh micro, nhạc và micro web, có nút Đặt lại kênh.
-- Loại bỏ giọng hát cho kênh nhạc stereo: giảm mạnh giọng hát ở giữa bài nhưng giữ âm trầm. Bật/tắt riêng từng kênh.
-- Đo độ trễ trên kênh micro: thiết bị chính phát âm thanh thử ra loa khoảng 3 giây, micro của kênh đó thu lại và hiển thị độ trễ khứ hồi thực tế bằng ms. Kênh bị tắt tiếng trong lúc đo.
-- Tên thiết bị gửi: thiết bị gửi tự gửi tên để hiện trên kênh và có thể đổi tên trong ứng dụng Android hoặc micro web. Thiết bị chính nhớ tên, âm lượng, trầm/cao, vang và loại bỏ giọng hát của tối đa 64 thiết bị, khôi phục ngay ở lần kết nối sau; có nút Quên thiết bị này.
-- Thêm 8 ngôn ngữ cho ứng dụng Android, ứng dụng PC và micro web (tổng 13): tiếng Nga, Nhật, Hàn, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức và Hindi. Lịch sử phiên bản và ghi chú phát hành hiển thị tiếng Anh ở các ngôn ngữ mới.
-- Android: cập nhật trong ứng dụng. Ứng dụng kiểm tra bản phát hành mới trên GitHub tối đa hai lần mỗi ngày (hoặc nhấn Kiểm tra cập nhật trong Giới thiệu KaraokeLink), hiện thanh Cập nhật ở màn hình đầu, tải APK, kiểm tra SHA-256 và chứng chỉ ký trùng với ứng dụng đã cài, rồi chuyển cho trình cài đặt của Android. Không hiện khi đang là máy chính hoặc máy gửi.
-- PC: cập nhật ngay trong ứng dụng. Bản đã cài kiểm tra phiên bản mới ngay sau khi mở và mỗi 24 giờ (hoặc bấm Kiểm tra cập nhật trong Giới thiệu & trợ giúp), rồi hiện nút Cập nhật để tải về có hiển thị tiến độ, kiểm tra chữ ký, cài đặt và mở lại ứng dụng. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay (EXE) hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
-- Nhạc/nhạc cụ giờ được gửi dạng stereo đến máy chính phiên bản này (dùng Wi-Fi khoảng gấp đôi micrô; máy chính 0.5.0 vẫn nhận mono), và có Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy gửi về 0 sau khi kiểm tra nhạc vẫn đến máy chính. Máy tắt tiếng cả âm thanh được thu sẽ được trả lại âm lượng kèm gợi ý dùng tai nghe; âm lượng luôn được trả lại khi dừng gửi.
-- Vai trò mới: Máy chính là điện thoại Android hoặc PC Windows nối với loa, trộn tối đa 8 kênh; Máy gửi âm thanh gửi một kênh là Micrô hoặc Nhạc/nhạc cụ. Micrô, nhạc và micro web dùng chung 8 kênh.
-- Android: thiết kế lại toàn bộ ứng dụng (Jetpack Compose, giao diện tối). Màn hình đầu cho chọn Dùng làm máy chính hoặc Dùng làm máy gửi âm thanh. Máy chính là bộ trộn, mỗi kênh có đồng hồ mức, âm lượng 0–200% và tắt tiếng, kèm âm lượng tổng, Chế độ độ trễ thấp, thẻ Kết nối (IP, Wi-Fi máy chính và mã QR Wi-Fi) và thẻ Cài đặt.
-- Android: máy gửi Nhạc/nhạc cụ gửi âm thanh từ ứng dụng khác trên điện thoại, như ứng dụng nghe nhạc hay piano (Android 10+, hỏi quyền chia sẻ màn hình mỗi lần kết nối, chỉ dùng âm thanh, một số ứng dụng chặn thu). Cần máy chính 0.5; với máy chính 0.4 ứng dụng sẽ nhắc cập nhật máy chính.
-- Android: bỏ trình phát nhạc web, tìm kiếm YouTube, toàn màn hình và khóa cảm ứng; hãy phát nhạc từ máy gửi Nhạc/nhạc cụ hoặc ứng dụng trên PC. Tắt tiếng micrô / Tắt tiếng nhạc chỉ tạm dừng âm thanh mà vẫn giữ kết nối, còn Ngắt kết nối là nút riêng.
-- PC: giao diện mới (React và shadcn) xoay quanh bộ trộn 8 kênh. Thẻ mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ) và nguồn (Android hoặc Trình duyệt) với âm lượng 0–200% và tắt tiếng riêng, kèm âm lượng tổng, công tắc Toàn bộ âm thanh để tắt tiếng mọi kênh mà không ngắt kết nối, và công tắc Nhận âm thanh. Đã bỏ ô mở nhạc trong ứng dụng; hãy phát nhạc bằng bất kỳ ứng dụng nào trên PC.
-- PC: Chế độ độ trễ thấp bật sẵn, mỗi kênh hiển thị bộ đệm ước tính, mã QR micro web hiển thị đầy đủ, và mở ứng dụng lần nữa sẽ đưa cửa sổ đang chạy lên trước.
-- Micro web: thiết kế lại trang; trên Chrome Android giọng được đọc thẳng từ micro nên tới PC sớm hơn, và có mục Chẩn đoán ở cuối trang. Đây vẫn là máy gửi micrô cho máy chính PC (iPhone vẫn ghép đôi qua relay mã hóa như trước).
-- Mọi nền tảng dùng chung giao diện tối và logo đơn sắc mới. Hãy cập nhật máy chính và mọi máy gửi lên cùng một phiên bản.
-
 - Android: một máy phát nhận tối đa 8 điện thoại micro cùng lúc; mỗi máy kết nối và dừng riêng.
 - Android: tự tìm máy phát và PC trong cùng Wi-Fi, hiện hãng, mẫu máy và IP; nếu không thấy thì dùng Kết nối bằng IP.
 - Android: máy phát có thể tự tạo điểm phát Wi-Fi và hiện mã QR Wi-Fi để điện thoại micro quét.
@@ -131,23 +199,6 @@
 - Mỗi bản phát hành có APK, bộ cài Windows, EXE chạy trực tiếp và SHA256SUMS.txt với cùng một số phiên bản.
 
 ### [id] Bahasa Indonesia
-
-- Pengaturan saluran di perangkat utama (Android dan PC): beri nama sendiri untuk saluran, atur bass dan treble ±12 dB serta reverb (satu reverb bersama, tiap saluran memilih seberapa banyak yang dikirim). Berlaku untuk saluran mikrofon, musik, dan mikrofon web, dengan Reset saluran.
-- Hapus vokal untuk saluran musik stereo: sangat mengurangi vokal di tengah lagu sambil tetap menjaga bass. Aktif/nonaktif per saluran.
-- Ukur latensi pada saluran mikrofon: perangkat utama memutar suara uji dari speaker sekitar 3 detik, mikrofon saluran itu menangkapnya, lalu jeda pulang-pergi sebenarnya ditampilkan dalam ms. Saluran dibisukan selama pengukuran.
-- Nama pengirim: pengirim mengirim namanya yang tampil di salurannya dan bisa mengubahnya di aplikasi Android atau mikrofon web. Perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 perangkat dan langsung memulihkannya saat terhubung lagi; Lupakan perangkat ini menghapusnya.
-- 8 bahasa baru di aplikasi Android, aplikasi PC, dan mikrofon web (total 13): Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, dan Hindi. Riwayat versi dan catatan rilis ditampilkan dalam bahasa Inggris pada bahasa baru.
-- Android: pembaruan dalam aplikasi. Aplikasi memeriksa rilis baru di GitHub paling banyak dua kali sehari (atau lewat Periksa pembaruan di Tentang KaraokeLink), menampilkan banner Perbarui di layar awal, mengunduh APK, memeriksa SHA-256 dan sertifikat tanda tangan yang sama dengan aplikasi terpasang, lalu menyerahkannya ke penginstal Android. Tidak tampil saat menjadi perangkat utama atau pengirim.
-- PC: pembaruan di dalam aplikasi. Versi yang dipasang dengan installer memeriksa rilis baru sesaat setelah dibuka dan setiap 24 jam (atau lewat Periksa pembaruan di Tentang & bantuan), lalu menampilkan tombol Perbarui yang mengunduh dengan progres, memverifikasi tanda tangan, memasang, dan membuka ulang aplikasi. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel (EXE) menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
-- Musik/instrumen kini dikirim dalam stereo ke perangkat utama versi ini (pemakaian Wi-Fi sekitar dua kali mikrofon; perangkat utama 0.5.0 tetap menerima mono), dan Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media pengirim ke 0 setelah memeriksa musik tetap sampai ke perangkat utama. Ponsel yang ikut membisukan audio yang direkam mendapat volumenya kembali dan saran memakai earphone; volume selalu dikembalikan saat berhenti mengirim.
-- Peran baru: Perangkat utama adalah ponsel Android atau PC Windows yang terhubung ke speaker dan mencampur hingga 8 kanal; Pengirim suara mengirim satu kanal, berupa Mikrofon atau Musik/instrumen. Mikrofon, musik, dan mikrofon web berbagi 8 kanal.
-- Android: aplikasi didesain ulang sepenuhnya (Jetpack Compose, tema gelap). Layar awal menawarkan Gunakan sebagai perangkat utama atau Gunakan sebagai pengirim suara. Perangkat utama adalah mixer dengan meter level, volume 0–200% dan bisukan per kanal, ditambah volume utama, Mode latensi rendah, tab Hubungkan (IP, Wi-Fi perangkat utama, dan kode QR Wi-Fi) serta tab Pengaturan.
-- Android: pengirim Musik/instrumen mengirim suara dari aplikasi lain di ponsel, seperti aplikasi musik atau piano (Android 10+, meminta izin berbagi layar setiap kali terhubung, hanya memakai audio, sebagian aplikasi memblokir perekaman). Memerlukan perangkat utama 0.5; dengan perangkat utama 0.4 aplikasi meminta Anda memperbaruinya.
-- Android: pemutar musik web, pencarian YouTube, layar penuh, dan kunci sentuh dihapus; putar musik dari pengirim Musik/instrumen atau aplikasi di PC. Bisukan mikrofon / Bisukan musik menjeda suara sambil tetap terhubung, dan Putuskan adalah tombol terpisah.
-- PC: antarmuka baru (React dan shadcn) yang berpusat pada mixer 8 kanal. Kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen) dan sumber (Android atau Browser) dengan volume 0–200% dan bisukan sendiri, ditambah volume utama, sakelar Semua suara yang membisukan semua kanal tanpa memutus koneksi, dan sakelar Terima suara. Kotak buka musik di aplikasi dihapus; putar musik dari aplikasi apa pun di PC.
-- PC: Mode latensi rendah aktif secara bawaan, setiap kanal menampilkan perkiraan buffer, kode QR mikrofon web tampil utuh, dan membuka aplikasi lagi akan menampilkan jendela yang sedang berjalan.
-- Mikrofon web: halaman didesain ulang; di Chrome Android suara dibaca langsung dari mikrofon sehingga lebih cepat sampai ke PC, dan ada bagian Diagnostik di bawah halaman. Ini tetap pengirim mikrofon untuk perangkat utama PC (iPhone tetap dipasangkan lewat relay terenkripsi).
-- Semua platform memakai tema gelap yang sama dan logo monokrom baru. Perbarui perangkat utama dan semua pengirim ke versi yang sama.
 
 - Android: satu pemutar menerima hingga 8 ponsel mikrofon sekaligus; masing-masing terhubung dan berhenti sendiri.
 - Android: menemukan pemutar dan PC di Wi-Fi yang sama secara otomatis serta menampilkan merek, model, dan IP; jika tidak ketemu, gunakan Hubungkan lewat IP.

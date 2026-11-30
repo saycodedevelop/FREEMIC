@@ -9,7 +9,7 @@ Mixer karaoke nirkabel dari ponsel. Satu ponsel Android atau PC Windows menjadi 
 - **Android (perangkat utama dan setiap pengirim suara):** `KaraokeLink-{version}.apk`, perlu Android 9 atau lebih baru; mengirim musik/instrumen perlu Android 10 atau lebih baru. Pasang APK yang sama di semua ponsel.
 - **PC Windows x64 (perangkat utama):** pasang dengan `KaraokeLink-{version}-windows-x64-setup.exe`, atau jalankan langsung `KaraokeLink-{version}-windows-x64.exe` jika Microsoft Edge WebView2 sudah terpasang.
 - **Mikrofon web (iPhone atau Android, hanya dengan perangkat utama PC):** tanpa instalasi. Pindai kode QR yang tampil di aplikasi PC.
-- Perbarui perangkat utama dan semua pengirim suara ke versi yang sama. Pengirim 0.5 memerlukan perangkat utama 0.5.
+- Perbarui perangkat utama dan semua pengirim suara ke versi yang sama.
 - Pernah memasang versi pratinjau lama? Copot sekali (kunci tanda tangan berbeda). Rilis berikutnya bisa diperbarui langsung.
 - Jika Windows menampilkan "Windows protected your PC", pilih **More info → Run anyway**. Periksa file dengan SHA256SUMS.txt (sertifikat penandatanganan kode sedang diproses).
 

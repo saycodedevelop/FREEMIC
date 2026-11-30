@@ -9,7 +9,7 @@ Bộ trộn karaoke không dây làm từ điện thoại. Một điện thoại
 - **Android (máy chính và mọi máy gửi âm thanh):** `KaraokeLink-{version}.apk`, cần Android 9 trở lên; gửi nhạc/nhạc cụ cần Android 10 trở lên. Cài cùng một APK trên tất cả điện thoại.
 - **PC Windows x64 (máy chính):** cài bằng `KaraokeLink-{version}-windows-x64-setup.exe`, hoặc chạy trực tiếp `KaraokeLink-{version}-windows-x64.exe` nếu máy đã có Microsoft Edge WebView2.
 - **Micro web (iPhone hoặc Android, chỉ dùng với máy chính PC):** không cần cài đặt. Quét mã QR hiển thị trong ứng dụng PC.
-- Cập nhật máy chính và mọi máy gửi âm thanh lên cùng một phiên bản. Máy gửi 0.5 cần máy chính 0.5.
+- Cập nhật máy chính và mọi máy gửi âm thanh lên cùng một phiên bản.
 - Nếu đã cài bản xem trước cũ, hãy gỡ một lần (khóa ký khác nhau). Các bản sau cập nhật đè bình thường.
 - Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway**. Có thể kiểm tra tệp bằng SHA256SUMS.txt (đang xin chứng chỉ ký mã).
 

@@ -285,7 +285,7 @@ try {
     const fits = () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('body *')].every(node => { const r = node.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); });
     assert.ok(await mic.evaluate(fits), language + ': main screen overflows');
     assert.ok(await mic.evaluate(() => [...document.querySelectorAll('[data-slot=badge], button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': clipped text');
-    // Truncated (ellipsis) labels: Start here, and Mute/Unmute/Stop in the half-width buttons shown while live.
+    // Truncated (ellipsis) Start label, and Mute/Unmute/Stop in the half-width live buttons: they may wrap to two lines but never clip.
     const truncated = await mic.evaluate(labels => {
       const start = document.getElementById('start'), clipped = [];
       if (start.querySelector('span').scrollWidth > start.querySelector('span').clientWidth + 1) clipped.push(start.textContent);
@@ -293,8 +293,10 @@ try {
       for (const label of labels) {
         const copy = start.cloneNode(true); copy.removeAttribute('id'); copy.style.width = half + 'px'; copy.querySelector('span').textContent = label;
         copy.querySelector('svg').classList.remove('size-5'); // live buttons use the default 16 px icon
+        copy.className += ' min-w-0 h-auto min-h-14 whitespace-normal py-2 px-3 text-sm has-[>svg]:px-3'; copy.querySelector('span').className = 'min-w-0 break-words text-center leading-tight'; // same classes as the live buttons in App.tsx
         start.parentNode.appendChild(copy);
-        const span = copy.querySelector('span'); if (span.scrollWidth > span.clientWidth + 1) clipped.push(label + ' (' + span.scrollWidth + '>' + span.clientWidth + ')');
+        const span = copy.querySelector('span'), lines = Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight));
+        if (span.scrollWidth > span.clientWidth + 1 || lines > 2) clipped.push(label + ' (' + span.scrollWidth + '>' + span.clientWidth + ', ' + lines + ' lines)');
         copy.remove();
       }
       return clipped;

@@ -4,8 +4,8 @@ import java.util.Locale
 
 /**
  * Plain-text reader for the repository CHANGELOG.md bundled as an asset at build time.
- * `## [Unreleased]` holds one `### [tag] Language` subsection per app language; older
- * releases are Thai-only with free `### heading` subsections and are shown as written.
+ * `## [Unreleased]` and newer releases hold one `### [tag] Language` subsection per changelog
+ * language; older releases are Thai-only with free `### heading` subsections and are shown as written.
  */
 object Changelog {
     const val ASSET = "CHANGELOG.md"
@@ -44,7 +44,7 @@ object Changelog {
         fun flush() {
             val name = title ?: return
             val unreleased = name.startsWith("[Unreleased]", ignoreCase = true)
-            val lines = if (unreleased) localized(body, language) else body.mapNotNull(::line)
+            val lines = localized(body, language)
             if (lines.isNotEmpty()) releases += Release(if (unreleased) latestTitle else releaseTitle(name), lines)
         }
         markdown.lineSequence().forEach { raw ->

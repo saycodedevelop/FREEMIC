@@ -58,6 +58,16 @@ class ChangelogTest {
         for ((tag, first) in expected) assertEquals(tag, first, Changelog.parse(sample, tag, "latest")[0].lines.first().text)
         assertEquals(2, Changelog.parse(sample, "th", "latest")[0].lines.size)
     }
+    @Test fun taggedVersionSectionsShowOnlyTheAppLanguage() {
+        val markdown = "## [Unreleased]\n\n### [th] ไทย\n\n- ใหม่\n\n### [en] English\n\n- New\n\n" +
+            "## [0.6.0]\n\n### [th] ไทย\n\n- ตั้งค่าช่อง\n\n### [en] English\n\n- Channel settings\n\n## [0.3.1]\n\n- เก่า\n"
+        val en = Changelog.parse(markdown, "en", "latest")
+        assertEquals(listOf("latest", "v0.6.0", "v0.3.1"), en.map { it.title })
+        assertEquals(listOf(Line(Kind.BULLET, "Channel settings")), en[1].lines)
+        assertEquals(listOf(Line(Kind.BULLET, "ตั้งค่าช่อง")), Changelog.parse(markdown, "th", "latest")[1].lines)
+        assertEquals(listOf(Line(Kind.BULLET, "Channel settings")), Changelog.parse(markdown, "ja", "latest")[1].lines)
+        assertEquals(listOf(Line(Kind.BULLET, "เก่า")), en[2].lines)
+    }
     @Test fun appLocalesMapToChangelogTags() {
         assertEquals("th", Changelog.tagFor(Locale.forLanguageTag("th-TH")))
         assertEquals("zh-CN", Changelog.tagFor(Locale.SIMPLIFIED_CHINESE))

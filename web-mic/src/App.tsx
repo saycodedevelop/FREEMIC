@@ -79,13 +79,13 @@ export function App({ engine }: { engine: MicEngine }) {
 
             {state.active ? (
               <div className="grid w-full grid-cols-2 gap-3">
-                <Button id="mute" size="xl" variant={state.muted ? 'default' : 'secondary'} disabled={state.status !== 'live'} aria-pressed={state.muted} onClick={() => engine.toggleMute()} className="min-w-0">
+                <Button id="mute" size="xl" variant={state.muted ? 'default' : 'secondary'} disabled={state.status !== 'live'} aria-pressed={state.muted} onClick={() => engine.toggleMute()} className="min-w-0 h-auto min-h-14 whitespace-normal py-2 px-3 text-sm has-[>svg]:px-3">
                   {state.muted ? <MicIcon /> : <MicOffIcon />}
-                  <span className="truncate">{t(state.muted ? 'unmute' : 'mute')}</span>
+                  <span className="min-w-0 break-words text-center leading-tight">{t(state.muted ? 'unmute' : 'mute')}</span>
                 </Button>
-                <Button id="stop" size="xl" variant="outline" onClick={() => engine.stop()} className="min-w-0">
+                <Button id="stop" size="xl" variant="outline" onClick={() => engine.stop()} className="min-w-0 h-auto min-h-14 whitespace-normal py-2 px-3 text-sm has-[>svg]:px-3">
                   <SquareIcon className="fill-current" />
-                  <span className="truncate">{t('stop')}</span>
+                  <span className="min-w-0 break-words text-center leading-tight">{t('stop')}</span>
                 </Button>
               </div>
             ) : (

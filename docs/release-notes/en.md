@@ -9,7 +9,7 @@ A wireless karaoke mixer made of phones. One Android phone or Windows PC is the 
 - **Android (main device and every sender):** `KaraokeLink-{version}.apk`. Android 9 or later; sending music & instruments needs Android 10 or later. Install the same APK on all phones.
 - **Windows x64 PC (main device):** install with `KaraokeLink-{version}-windows-x64-setup.exe`, or run `KaraokeLink-{version}-windows-x64.exe` directly if Microsoft Edge WebView2 is already installed.
 - **Web microphone (iPhone or Android, PC main device only):** nothing to install. Scan the QR code shown in the PC app.
-- Update the main device and every sender to the same version. A 0.5 sender needs a 0.5 main device.
+- Update the main device and every sender to the same version.
 - Coming from an old preview build? Uninstall it once (different signing key). Later releases update in place.
 - If Windows shows "Windows protected your PC", choose **More info → Run anyway**. Verify the file with SHA256SUMS.txt (code-signing certificate in progress).
 
