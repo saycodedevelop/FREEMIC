@@ -86,7 +86,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
         </Badge>
       </div>
       <div className="flex min-w-0 items-center justify-between gap-1 text-xs narrow:gap-0.5" title={kind}>
-        <span className="truncate text-foreground/85" data-slot="channel-kind">{kind}</span>
+        <span className="truncate text-foreground/85" data-slot="channel-kind">{channel.kind === 'music' ? t('kindMusicCard') : kind}</span>
         {channel.stereo && (
           // Narrow windows show an icon: the kind label ("Music & instruments") keeps its full width.
           <span className="flex shrink-0 items-center text-muted-foreground" data-slot="channel-stereo" title={t('channelStereo')}>

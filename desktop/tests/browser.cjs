@@ -14,7 +14,7 @@ const NONCE = 'browser-test-nonce';
 const conf = require('../src-tauri/tauri.conf.json');
 // Tauri stamps a nonce on <style> elements and adds it to style-src; emulate exactly that.
 const csp = conf.app.security.csp.replace("style-src 'self'", `style-src 'self' 'nonce-${NONCE}'`);
-const languages = ['th', 'en', 'zh-CN', 'vi', 'id'];
+const languages = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
 
 function mockTauri(changelogText) {
   const peers = [
@@ -242,6 +242,8 @@ async function closeDialog(page) {
           if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
           assert.deepEqual(failures, [], name);
           cases++;
+          // One dashboard screenshot per language at the small size, for reviewing translations.
+          if (!muted && size.width === 900) { await page.mouse.move(0, 0); await page.screenshot({ path: path.join(shots, `desktop-dashboard-900-${language}.png`) }); }
           if (muted) {
             assert.equal(await page.getAttribute('#master-sound', 'aria-checked'), 'false');
             // Keyboard operable: Space on the focused switch turns the sound back on.
@@ -278,6 +280,10 @@ async function closeDialog(page) {
           await page.click('[data-tab=manual]'); await page.waitForTimeout(200);
           await page.screenshot({ path: path.join(shots, 'desktop-manual.png') });
         }
+        if (size.width === 900) {
+          await page.click('[data-tab=about]'); await page.waitForTimeout(200);
+          await page.screenshot({ path: path.join(shots, `desktop-about-900-${language}.png`) });
+        }
         await page.keyboard.press('Escape');
         await page.waitForSelector('[role=dialog]', { state: 'detached' });
         // Update dialog: notes scroll inside it, the warning and both buttons stay in the window.
@@ -311,7 +317,7 @@ async function closeDialog(page) {
           assert.equal(Boolean(await page.$('#channel-vocal-removal')), slot === 3, name + ' vocal removal only for stereo');
           assert.equal(Boolean(await page.$('#channel-latency-measure')), slot !== 3, name + ' latency only for microphones');
           assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
-          if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 ms/);
+          if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 (ms|мс)/);
           await page.mouse.move(0, 0);
           await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}.png`) });
           await closeDialog(page);
@@ -340,7 +346,7 @@ async function closeDialog(page) {
       await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(shots, `desktop-dashboard-${size.width}-en.png`) });
     }
-    assert.deepEqual(await page.evaluate(() => window.qa.mute), Array.from({ length: 10 }, (_, index) => index % 2 === 0));
+    assert.deepEqual(await page.evaluate(() => window.qa.mute), Array.from({ length: 2 * languages.length }, (_, index) => index % 2 === 0));
     // Channel strip controls: mute button and keyboard on the gain slider.
     await page.click('#channel-1 [data-slot=channel-mute]');
     await page.waitForSelector('#channel-1[data-muted=true]');
@@ -435,7 +441,7 @@ async function closeDialog(page) {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (5 languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

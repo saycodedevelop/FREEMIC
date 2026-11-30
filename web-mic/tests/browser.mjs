@@ -6,21 +6,22 @@
 // through the encrypted relay with the LAN blocked (local ntfy.sh mock), the relay-down error
 // without capture, the strict CSP (no violations), the "Your name on the PC" field (hello with the
 // name, renamed while live, kept after a reload), About/manual/history sheets and no horizontal
-// scroll in all five languages at 360x740. SCREENSHOT_DIR=<dir> saves screenshots.
+// scroll in all 13 languages at 360x740. SCREENSHOT_DIR=<dir> saves screenshots.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { messages } from '../src/engine/messages.js';
+import { messages, LANGUAGES as LANGUAGE_LIST } from '../src/engine/messages.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
 if (!existsSync(path.join(dist, 'index.html'))) { console.error('dist/ missing: run `npm run build` first'); process.exit(1); }
 const shots = process.env.SCREENSHOT_DIR ? path.resolve(process.env.SCREENSHOT_DIR) : '';
 if (shots) mkdirSync(shots, { recursive: true });
-const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+const LANGUAGES = LANGUAGE_LIST.map(([code]) => code);
+assert.equal(LANGUAGES.length, 13);
 const KEY = 'b'.repeat(64);
 const VIEWPORT = { width: 360, height: 740 };
 
@@ -276,6 +277,7 @@ try {
   // Every language: no horizontal scroll on the main screen, in the name editor or in the sheets
   // (with a long 32-character name).
   await mic.click('#name-edit'); await mic.fill('#name-input', 'Ｗ'.repeat(32)); await mic.click('#name-save');
+  const truncatedLabels = [];
   for (const language of LANGUAGES) {
     await mic.selectOption('#language', language);
     await mic.waitForFunction(language => document.documentElement.lang === language, language);
@@ -283,13 +285,28 @@ try {
     const fits = () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('body *')].every(node => { const r = node.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); });
     assert.ok(await mic.evaluate(fits), language + ': main screen overflows');
     assert.ok(await mic.evaluate(() => [...document.querySelectorAll('[data-slot=badge], button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': clipped text');
+    // Truncated (ellipsis) labels: Start here, and Mute/Unmute/Stop in the half-width buttons shown while live.
+    const truncated = await mic.evaluate(labels => {
+      const start = document.getElementById('start'), clipped = [];
+      if (start.querySelector('span').scrollWidth > start.querySelector('span').clientWidth + 1) clipped.push(start.textContent);
+      const half = (start.getBoundingClientRect().width - 12) / 2; // grid-cols-2 gap-3
+      for (const label of labels) {
+        const copy = start.cloneNode(true); copy.removeAttribute('id'); copy.style.width = half + 'px'; copy.querySelector('span').textContent = label;
+        copy.querySelector('svg').classList.remove('size-5'); // live buttons use the default 16 px icon
+        start.parentNode.appendChild(copy);
+        const span = copy.querySelector('span'); if (span.scrollWidth > span.clientWidth + 1) clipped.push(label + ' (' + span.scrollWidth + '>' + span.clientWidth + ')');
+        copy.remove();
+      }
+      return clipped;
+    }, [messages[language].mute, messages[language].unmute, messages[language].stop]);
+    if (truncated.length) truncatedLabels.push(language + ': ' + truncated.join(', '));
     if (shots) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '.png'), fullPage: true });
     assert.equal(await text(mic, '#name-row > span'), messages[language].nameLabel);
     await mic.click('#name-edit');
     await mic.waitForSelector('#name-input');
     assert.ok(await mic.evaluate(fits), language + ': name editor overflows');
     assert.ok(await mic.evaluate(() => [...document.querySelectorAll('button')].every(node => node.scrollWidth <= node.clientWidth + 1)), language + ': clipped name buttons');
-    if (shots && (language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-name.png'), fullPage: true });
+    if (shots) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-name.png'), fullPage: true });
     await mic.keyboard.press('Escape');
     await mic.waitForSelector('#name-edit');
     for (const sheet of ['about', 'manual', 'changelog']) {
@@ -300,11 +317,12 @@ try {
       await mic.waitForTimeout(550); // open animation
       assert.ok(await mic.evaluate(fits), language + ': ' + sheet + ' overflows');
       assert.ok(await mic.$eval('#' + sheet, node => node.scrollWidth <= node.clientWidth), language + ': ' + sheet + ' scrolls sideways');
-      if (shots && (language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-' + sheet + '.png') });
+      if (shots && (sheet === 'manual' || language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-' + sheet + '.png') });
       await mic.keyboard.press('Escape');
       await mic.waitForSelector('#' + sheet, { state: 'detached' });
     }
   }
+  assert.deepEqual(truncatedLabels, [], 'truncated button labels');
   const manual = messages.th.manualRoles;
   await mic.selectOption('#language', 'th');
   await mic.click('#manual-open'); await mic.waitForSelector('#manual[data-state=open]');
@@ -382,7 +400,7 @@ try {
     assert.equal(await text(mic, '#message'), messages[language].relay);
     assert.ok(await mic.evaluate(() => document.documentElement.scrollWidth <= innerWidth), language + ': error screen overflows');
     assert.ok(await mic.evaluate(unclipped), language + ': clipped text on the error screen');
-    if (shots && (language === 'th' || language === 'en')) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-relay-error.png'), fullPage: true });
+    if (shots) await mic.screenshot({ path: path.join(shots, 'web-mic-' + language + '-relay-error.png'), fullPage: true });
   }
   await mic.selectOption('#language', 'en');
   await noViolations(mic);

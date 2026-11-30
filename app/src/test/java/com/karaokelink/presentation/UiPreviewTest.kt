@@ -101,4 +101,12 @@ class UiPreviewTest {
 
     @Test fun renderThai() = renderAll("th")
     @Test fun renderEnglish() = renderAll("en")
+    @Test fun renderRussian() = renderAll("ru")
+    @Test fun renderJapanese() = renderAll("ja")
+    @Test fun renderKorean() = renderAll("ko")
+    @Test fun renderSpanish() = renderAll("es")
+    @Test fun renderBrazilianPortuguese() = renderAll("pt-rBR")
+    @Test fun renderFrench() = renderAll("fr")
+    @Test fun renderGerman() = renderAll("de")
+    @Test fun renderHindi() = renderAll("hi")
 }

@@ -97,16 +97,19 @@ internal fun LanguageDialog(onSelect: (String) -> Unit, onDismiss: () -> Unit) {
         ) {
             Text(stringResource(R.string.language), style = MaterialTheme.typography.titleLarge, color = Kl.foreground,
                 modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp).semantics { heading() })
-            AppLanguage.tags.forEachIndexed { index, tag ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .selectable(selected = tag == current, role = Role.RadioButton, onClick = { onSelect(tag) })
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = tag == current, onClick = null,
-                        colors = RadioButtonDefaults.colors(selectedColor = Kl.foreground, unselectedColor = Kl.muted))
-                    Text(names[index], style = MaterialTheme.typography.bodyLarge, color = Kl.foreground, modifier = Modifier.padding(start = 12.dp))
+            // 13 languages + system default: scroll on short screens, keeping the title and Cancel visible.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("language-options")) {
+                AppLanguage.tags.forEachIndexed { index, tag ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(selected = tag == current, role = Role.RadioButton, onClick = { onSelect(tag) })
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = tag == current, onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = Kl.foreground, unselectedColor = Kl.muted))
+                        Text(names[index], style = MaterialTheme.typography.bodyLarge, color = Kl.foreground, modifier = Modifier.padding(start = 12.dp))
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {

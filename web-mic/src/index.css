@@ -75,6 +75,10 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+  /* Japanese has no spaces: wrap at phrase boundaries instead of mid-word where supported. */
+  :lang(ja) {
+    word-break: auto-phrase;
+  }
   /* Scroll lock while a sheet is open (see src/lib/remove-scroll-bar.ts). */
   body[data-scroll-locked] {
     overflow: hidden !important;

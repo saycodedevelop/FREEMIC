@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { messages, LANGUAGES } from '../src/engine/messages.js';
+import { messages, LANGUAGES, pickLanguage } from '../src/engine/messages.js';
 import { ERROR_KEYS } from '../src/engine/mic-engine.js';
 import { CSP } from '../csp.mjs';
 
@@ -11,7 +11,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const sources = (dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).filter(name => /\.(tsx?|jsx?)$/.test(name)).map(name => path.join(dir, name));
 const ui = sources('src').map(file => [file, read(file)]);
-const CODES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+const CODES = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
+const NATIVE = ['ไทย', 'English', '简体中文', 'Tiếng Việt', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', 'Español', 'Português (Brasil)', 'Français', 'Deutsch', 'हिन्दी'];
 
 // Keys the components pass to t() at runtime instead of as literals.
 const DYNAMIC = {
@@ -23,12 +24,24 @@ const DYNAMIC = {
   mute: ['mute', 'unmute'],
 };
 
-test('languages are the five supported ones in a fixed order', () => {
+test('languages are the 13 supported ones in a fixed order with native names', () => {
   assert.deepEqual(LANGUAGES.map(([code]) => code), CODES);
+  assert.deepEqual(LANGUAGES.map(([, name]) => name), NATIVE);
   assert.deepEqual(Object.keys(messages), CODES);
+  assert.ok(!CODES.includes('ar'), 'Arabic is deliberately not offered');
 });
 
-test('every key the components use is translated in all five languages', () => {
+test('the browser language list picks the first supported language', () => {
+  for (const [preferred, expected] of [
+    [['de-DE', 'en'], 'de'], [['pt-PT'], 'pt-BR'], [['pt'], 'pt-BR'], [['pt-BR'], 'pt-BR'], [['zh-TW'], 'zh-CN'], [['zh-Hans-CN'], 'zh-CN'],
+    [['ar-SA', 'fr-CA', 'en'], 'fr'], [['hi-IN'], 'hi'], [['ja-JP'], 'ja'], [['ko-KR'], 'ko'], [['es-419'], 'es'], [['ru'], 'ru'], [['th-TH'], 'th'],
+    [['ar'], 'en'], [[], 'en'], [undefined, 'en'], [[''], 'en'], [['VI-vn'], 'vi'],
+  ]) assert.equal(pickLanguage(preferred), expected, JSON.stringify(preferred));
+  assert.match(read('src/i18n.tsx'), /pickLanguage\(navigator\.languages/);
+  assert.match(read('src/i18n.tsx'), /document\.documentElement\.lang = language/);
+});
+
+test('every key the components use is translated in all 13 languages', () => {
   const literal = new Set();
   for (const [, code] of ui) for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9]+)'\s*\)/g)) literal.add(match[1]);
   for (const key of ['title', 'subtitle', 'start', 'stop', 'gain', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualSound']) assert.ok(literal.has(key), 'component uses ' + key);
@@ -48,8 +61,10 @@ test('every engine error reason has a message', () => {
 test('role names follow docs/MIXER.md in every language', () => {
   const doc = fs.readFileSync(path.join(root, '..', 'docs', 'MIXER.md'), 'utf8');
   const row = (name) => doc.match(new RegExp('^\\| ' + name + ' \\| (.+) \\|$', 'm'))[1].split(' | ');
+  const columns = row('key'); // language codes in the table's own order
+  assert.ok(CODES.every(code => columns.includes(code)), 'MIXER.md lists every web language: ' + columns.join(' '));
   for (const [key, name] of [['roleMain', 'main'], ['roleSender', 'sender'], ['roleMic', 'mic']]) {
-    row(name).forEach((value, index) => assert.equal(messages[CODES[index]][key], value, CODES[index] + '.' + key));
+    row(name).forEach((value, index) => assert.equal(messages[columns[index]][key], value, columns[index] + '.' + key));
   }
   for (const language of CODES) assert.ok(messages[language].manualRoles.toLowerCase().includes(messages[language].roleMain.toLowerCase()), language + ' manual names the main device');
   assert.ok(messages.th.manualRoles.includes('เครื่องหลัก') && messages.th.step1.includes('เครื่องหลัก'));

@@ -110,7 +110,7 @@ A **Music & instruments** sender sends what other apps on the phone are playing 
 <details>
 <summary><b>Web microphone (iPhone and Android)</b></summary>
 
-The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, a microphone volume slider, a level meter, a **Diagnostics** section and 5 languages.
+The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, a microphone volume slider, a level meter, a **Diagnostics** section and 13 languages.
 
 - **Android (Chrome):** the page connects straight to the PC on the LAN and reads the voice directly from the microphone for less delay. The first time, Chrome asks for **Local Network** access; allow it together with the microphone.
 - **iPhone (Safari):** Safari does not let web pages reach a PC on the LAN directly, so pairing goes through the public [ntfy.sh](https://ntfy.sh) relay instead. Pairing messages are end-to-end encrypted (AES-256-GCM) with the key in the QR code, so the relay only sees unreadable data. Both the phone and the PC need internet for those few seconds.
@@ -146,6 +146,19 @@ More details: [desktop/README.md](desktop/README.md)
 One main device (Android phone or PC) takes up to **8 channels** at once. Microphones, Music & instruments senders and web microphones share these 8 places. The main device shows how many are connected (for example **3/8**). The ninth sender is told the main device is full. Each sender connects and stops on its own.
 
 Why 8: each channel sends 200 packets of 504 bytes per second (5 ms of 48 kHz mono audio each). That is about 0.8 Mbps of audio, or about 1 Mbps on Wi-Fi with headers, sent continuously. Eight channels are therefore about 8 Mbps of steady, delay-sensitive traffic. Beyond that, a typical home Wi-Fi is more likely to crackle and lag. With many senders, stay close to the router, use 5 GHz if you can, and avoid busy guest networks.
+
+</details>
+
+<details>
+<summary><b>Channel settings, latency and names</b></summary>
+
+Tap the settings button on a channel in the main device's mixer (Android or PC) to open **Channel settings**.
+- **Name:** senders send their name automatically (change your own in the Android app or web microphone). The main device can rename a channel, up to 32 characters.
+- **Bass / Treble:** ±12 dB on every channel.
+- **Reverb:** one shared reverb; each channel chooses how much it sends, 0–100%.
+- **Remove vocals:** stereo music channels only. Reduces vocals in the centre of the song while keeping the bass; works with songs whose vocals are centred.
+- **Measure latency:** microphone channels only. Put the microphone near the speaker and start the measurement. The main device plays a test sound for about 3 s (the channel is muted meanwhile) and shows the real round-trip delay in ms: speaker, air, microphone and Wi-Fi.
+- **Remembered devices:** the main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 senders and restores them on the next connection (mute is not remembered). Use **Reset channel** for defaults or **Forget this device** to delete what was remembered.
 
 </details>
 
@@ -211,10 +224,10 @@ If voices crackle or drop out, turn the mode off. To compare delay, set **Added 
 <details>
 <summary><b>Languages</b></summary>
 
-The Android app, PC app and web microphone are available in Thai, English, Simplified Chinese, Vietnamese and Indonesian.
+The Android app, PC app and web microphone are available in 13 languages: Thai, English, Simplified Chinese, Vietnamese, Indonesian, Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi. Version history and release notes are in the first 5; other languages show English.
 
 - **Android:** follows the phone language (English if unsupported). Choose **Language** on the start screen, or use Android 13+ per-app language settings.
-- **PC:** choose the language at the top of the window (System language or one of the 5 languages); it is remembered.
+- **PC:** choose the language at the top of the window (System language or one of the 13 languages); it is remembered.
 - **Web microphone:** follows the browser language; change it from the picker at the top of the page.
 
 </details>

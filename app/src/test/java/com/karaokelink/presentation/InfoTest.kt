@@ -37,7 +37,7 @@ class InfoTest {
         for ((tag, label) in labels) rule.onNodeWithTag(tag).assertTextContains(label)
         rule.clickTag("language-picker")
         rule.onNodeWithTag("language-dialog").assertExists()
-        rule.onAllNodes(hasAnyAncestor(hasTestTag("language-dialog")) and isSelectable()).assertCountEquals(6)
+        rule.onAllNodes(hasAnyAncestor(hasTestTag("language-dialog")) and isSelectable()).assertCountEquals(AppLanguage.tags.size)
         rule.clickText(controller.get().getString(R.string.cancel))
         rule.onNodeWithTag("language-dialog").assertDoesNotExist()
         controller.pause().stop().destroy()

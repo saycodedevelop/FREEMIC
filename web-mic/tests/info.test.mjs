@@ -6,7 +6,9 @@ import { messages } from '../src/engine/messages.js';
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const parse = (text) => plain(changelog.parse(text)), localize = (release, language) => plain(changelog.localize(release, language)), clean = changelog.clean;
-const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+// The changelog keeps five languages; the other UI languages read its English section.
+const CHANGELOG_LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
+const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
 const SAMPLE = `# Changelog
 
 ## [Unreleased]
@@ -61,6 +63,7 @@ test('localizes the unreleased release with English fallback and keeps Thai-only
   const [latest, older] = parse(SAMPLE);
   assert.deepEqual(localize(latest, 'zh-CN'), [{ heading: '', language: 'zh-CN', items: ['支持 8 个麦克风'] }]);
   assert.equal(localize(latest, 'vi')[0].language, 'en');
+  for (const language of ['ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi']) assert.deepEqual(localize(latest, language), localize(latest, 'en'), language);
   assert.equal(localize(latest, 'th')[0].items.length, 2);
   assert.deepEqual(localize(older, 'en'), older.sections);
 });
@@ -71,7 +74,7 @@ test('parses the repository CHANGELOG with every web language for the latest rel
   assert.equal(releases[0].unreleased, true);
   for (const language of LANGUAGES) {
     const [part] = localize(releases[0], language);
-    assert.equal(part.language, language);
+    assert.equal(part.language, CHANGELOG_LANGUAGES.includes(language) ? language : 'en', language);
     assert.ok(part.items.length > 0);
     assert.ok(part.items.every(item => !/\]\(|`/.test(item)), language);
   }
@@ -79,7 +82,7 @@ test('parses the repository CHANGELOG with every web language for the latest rel
   assert.deepEqual(parse('not a changelog'), []);
 });
 
-test('every message key exists and is non-empty in all five languages', () => {
+test('every message key exists and is non-empty in all 13 languages', () => {
   assert.deepEqual(Object.keys(messages).sort(), [...LANGUAGES].sort());
   const keys = new Set(LANGUAGES.flatMap(language => Object.keys(messages[language])));
   for (const language of LANGUAGES) for (const key of keys) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
@@ -87,6 +90,9 @@ test('every message key exists and is non-empty in all five languages', () => {
     assert.ok(messages[language].latest.includes('{version}'), language + '.latest');
     assert.match(messages[language].full, /8/, language + '.full');
     assert.doesNotMatch(messages[language].full, /two|สอง|两|hai|dua/i, language + '.full');
+    for (const [key, value] of Object.entries(messages[language])) assert.deepEqual(value.match(/\{\w+\}/g) || [], messages.en[key].match(/\{\w+\}/g) || [], language + '.' + key + ' placeholders');
+    assert.match(messages[language].developer, /saycode development/, language + '.developer');
+    assert.equal(messages[language].aboutTitle, messages.en.aboutTitle, language + '.aboutTitle');
   }
 });
 

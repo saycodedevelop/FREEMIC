@@ -37,6 +37,14 @@ pub fn configure(app: &tauri::AppHandle, enabled: bool, language: &str) -> Resul
         "zh-CN" => ("显示 KaraokeLink", "退出"),
         "vi" => ("Hiện KaraokeLink", "Thoát"),
         "id" => ("Tampilkan KaraokeLink", "Keluar"),
+        "ru" => ("Показать KaraokeLink", "Выход"),
+        "ja" => ("KaraokeLink を表示", "終了"),
+        "ko" => ("KaraokeLink 표시", "끝내기"),
+        "es" => ("Mostrar KaraokeLink", "Salir"),
+        "pt-BR" => ("Mostrar KaraokeLink", "Sair"),
+        "fr" => ("Afficher KaraokeLink", "Quitter"),
+        "de" => ("KaraokeLink anzeigen", "Beenden"),
+        "hi" => ("KaraokeLink दिखाएँ", "बाहर निकलें"),
         _ => ("Show KaraokeLink", "Quit"),
     };
     if let Some((show, exit)) = state.tray.items.lock().unwrap().as_ref() {

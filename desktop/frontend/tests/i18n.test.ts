@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { errorKeys, languages, messages, resolveLanguage, translate, translateError, type MessageKey } from '@/i18n';
+import { errorKeys, languageNames, languages, messages, resolveLanguage, translate, translateError, type MessageKey } from '@/i18n';
 
 const placeholders = (value: string) => [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 function sources(dir: string): string[] {
@@ -13,9 +13,11 @@ function sources(dir: string): string[] {
 const src = path.resolve(__dirname, '../src');
 
 describe('i18n', () => {
-  test('all five locales have every key, non-empty, with the same placeholders', () => {
+  test('all thirteen locales have every key, non-empty, with the same placeholders', () => {
     const english = messages.en;
+    expect(languages).toHaveLength(13);
     expect(Object.keys(messages).sort()).toEqual([...languages].sort());
+    for (const language of languages) expect(languageNames[language].trim(), language).not.toBe('');
     for (const language of languages) {
       const values = messages[language];
       expect(Object.keys(values).sort(), language).toEqual(Object.keys(english).sort());
@@ -45,7 +47,20 @@ describe('i18n', () => {
     expect(resolveLanguage('system', 'vi-VN')).toBe('vi');
     expect(resolveLanguage('system', 'zh-TW')).toBe('zh-CN');
     expect(resolveLanguage('system', 'th-TH')).toBe('th');
-    expect(resolveLanguage('system', 'fr-FR')).toBe('en');
+    expect(resolveLanguage('system', 'fr-FR')).toBe('fr');
+    expect(resolveLanguage('system', 'fr-CA')).toBe('fr');
+    expect(resolveLanguage('system', 'pt-PT')).toBe('pt-BR');
+    expect(resolveLanguage('system', 'pt-BR')).toBe('pt-BR');
+    expect(resolveLanguage('system', 'pt')).toBe('pt-BR');
+    expect(resolveLanguage('system', 'es-419')).toBe('es');
+    expect(resolveLanguage('system', 'de-AT')).toBe('de');
+    expect(resolveLanguage('system', 'ru-RU')).toBe('ru');
+    expect(resolveLanguage('system', 'ja-JP')).toBe('ja');
+    expect(resolveLanguage('system', 'ko-KR')).toBe('ko');
+    expect(resolveLanguage('system', 'hi-IN')).toBe('hi');
+    expect(resolveLanguage('system', 'ar-SA')).toBe('en');
+    expect(resolveLanguage('system', 'it-IT')).toBe('en');
+    expect(resolveLanguage('pt-BR', 'th')).toBe('pt-BR');
     expect(resolveLanguage('id', 'th')).toBe('id');
   });
 
@@ -56,18 +71,50 @@ describe('i18n', () => {
       'zh-CN': ['主设备', '发送设备', '麦克风', '音乐/乐器'],
       vi: ['Máy chính', 'Máy gửi âm thanh', 'Micrô', 'Nhạc/nhạc cụ'],
       id: ['Perangkat utama', 'Pengirim suara', 'Mikrofon', 'Musik/instrumen'],
+      ru: ['Основное устройство', 'Передатчик', 'Микрофон', 'Музыка и инструменты'],
+      ja: ['メインデバイス', '送信デバイス', 'マイク', '音楽・楽器'],
+      ko: ['메인 기기', '송신 기기', '마이크', '음악·악기'],
+      es: ['Dispositivo principal', 'Emisor', 'Micrófono', 'Música e instrumentos'],
+      'pt-BR': ['Dispositivo principal', 'Transmissor', 'Microfone', 'Música e instrumentos'],
+      fr: ['Appareil principal', 'Émetteur', 'Micro', 'Musique et instruments'],
+      de: ['Hauptgerät', 'Sender', 'Mikrofon', 'Musik & Instrumente'],
+      hi: ['मुख्य डिवाइस', 'भेजने वाला डिवाइस', 'माइक', 'संगीत और वाद्य'],
     } as const;
     for (const language of languages) {
       const [main, sender, mic, music] = terms[language];
       const values = messages[language];
       expect(values.kindMic, language).toBe(mic);
       expect(values.kindMusic, language).toBe(music);
+      // The narrow mixer card may abbreviate it ("Музыка и инстр."), never rename it.
+      expect(values.kindMusicCard === music || (values.kindMusicCard.endsWith('.') && music.startsWith(values.kindMusicCard.slice(0, -1))), language).toBe(true);
       expect(values.hostTitle.toLowerCase(), language).toContain(main.toLowerCase());
       expect(values.manualRoles.toLowerCase(), language).toContain(main.toLowerCase());
       expect(values.manualRoles.toLowerCase(), language).toContain(sender.toLowerCase());
       expect(values.manualStep3, language).toContain(music);
       expect(values.manualStep3, language).toMatch(/Android 10/);
       expect(values.aboutDeveloper, language).toContain('saycode development');
+    }
+  });
+
+  test('new locales use the glossary shared with the Android app and the web microphone', () => {
+    const glossary = {
+      ru: ['Веб-микрофон', 'Канал', 'Убрать вокал', 'Измерить задержку', 'Низкие', 'Высокие', 'Реверберация', 'Режим низкой задержки'],
+      ja: ['Webマイク', 'チャンネル', 'ボーカルを除去', '遅延を測定', '低音', '高音', 'リバーブ', '低遅延モード'],
+      ko: ['웹 마이크', '채널', '보컬 제거', '지연 측정', '저음', '고음', '리버브', '저지연 모드'],
+      es: ['Micrófono web', 'Canal', 'Quitar voz', 'Medir latencia', 'Graves', 'Agudos', 'Reverberación', 'Modo de baja latencia'],
+      'pt-BR': ['Microfone web', 'Canal', 'Remover voz', 'Medir latência', 'Graves', 'Agudos', 'Reverb', 'Modo de baixa latência'],
+      fr: ['Micro web', 'Canal', 'Supprimer la voix', 'Mesurer la latence', 'Graves', 'Aigus', 'Réverbération', 'Mode faible latence'],
+      de: ['Web-Mikrofon', 'Kanal', 'Gesang entfernen', 'Latenz messen', 'Bass', 'Höhen', 'Hall', 'Niedrige Latenz'],
+      hi: ['वेब माइक', 'चैनल', 'वोकल हटाएँ', 'लेटेंसी मापें', 'बेस', 'ट्रेबल', 'रिवर्ब', 'कम लेटेंसी मोड'],
+    } as const;
+    for (const [language, [web, channel, vocals, latency, bass, treble, reverb, lowLatency]] of Object.entries(glossary)) {
+      const values = messages[language as keyof typeof glossary];
+      expect(values.linkWebMic, language).toBe(web);
+      expect(values.channel, language).toContain(channel);
+      expect(values.vocalRemoval, language).toBe(vocals);
+      expect(values.latencyMeasure, language).toBe(latency);
+      expect([values.channelBass, values.channelTreble, values.channelReverb], language).toEqual([bass, treble, reverb]);
+      expect(values.lowLatency, language).toBe(lowLatency);
     }
   });
 

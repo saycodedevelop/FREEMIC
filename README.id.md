@@ -110,7 +110,7 @@ Pengirim **Musik/instrumen** mengirim suara yang sedang diputar aplikasi lain di
 <details>
 <summary><b>Mikrofon web (iPhone dan Android)</b></summary>
 
-Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ini adalah pengirim **Mikrofon** yang **hanya bekerja dengan perangkat utama PC Windows** (tidak dengan perangkat utama Android). Buka dengan memindai kode QR di aplikasi PC; kode itu berisi alamat LAN PC dan kunci sekali pakai. Halaman ini punya tombol mulai, bisukan, berhenti, slider volume mikrofon, meter level, bagian **Diagnostik**, dan 5 bahasa.
+Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ini adalah pengirim **Mikrofon** yang **hanya bekerja dengan perangkat utama PC Windows** (tidak dengan perangkat utama Android). Buka dengan memindai kode QR di aplikasi PC; kode itu berisi alamat LAN PC dan kunci sekali pakai. Halaman ini punya tombol mulai, bisukan, berhenti, slider volume mikrofon, meter level, bagian **Diagnostik**, dan 13 bahasa.
 
 - **Android (Chrome):** halaman terhubung langsung ke PC di LAN dan membaca suara langsung dari mikrofon agar jeda lebih kecil. Pertama kali, Chrome meminta akses **Jaringan Lokal (Local Network)**; izinkan bersama mikrofon.
 - **iPhone (Safari):** Safari tidak mengizinkan halaman web menghubungi PC di LAN secara langsung, jadi pemasangan lewat relay publik [ntfy.sh](https://ntfy.sh). Pesan pemasangan dienkripsi ujung ke ujung (AES-256-GCM) dengan kunci di kode QR, sehingga relay hanya melihat data yang tidak terbaca. Ponsel dan PC perlu internet selama beberapa detik itu.
@@ -146,6 +146,19 @@ Detail lainnya (bahasa Inggris): [desktop/README.md](desktop/README.md)
 Satu perangkat utama (ponsel Android atau PC) menerima hingga **8 kanal** sekaligus. Mikrofon, pengirim Musik/instrumen, dan mikrofon web berbagi 8 tempat ini. Perangkat utama menampilkan jumlah yang terhubung (misalnya **3/8**). Pengirim kesembilan diberi tahu bahwa perangkat utama penuh. Setiap pengirim terhubung dan berhenti sendiri-sendiri.
 
 Mengapa 8: setiap kanal mengirim 200 paket 504 byte per detik (masing-masing 5 ms audio mono 48 kHz). Itu sekitar 0,8 Mbps audio, atau sekitar 1 Mbps di Wi-Fi termasuk header, dan dikirim terus-menerus. Jadi 8 kanal berarti sekitar 8 Mbps lalu lintas yang stabil dan peka jeda. Lebih dari itu, Wi-Fi rumah biasa lebih mudah membuat suara pecah dan tertunda. Jika banyak pengirim sekaligus, dekatlah ke router, pakai 5 GHz jika ada, dan hindari jaringan tamu yang ramai.
+
+</details>
+
+<details>
+<summary><b>Pengaturan saluran, ukur latensi, dan nama</b></summary>
+
+Ketuk tombol pengaturan pada saluran di mixer perangkat utama (Android atau PC) untuk membuka **Pengaturan saluran**.
+- **Nama:** pengirim mengirim namanya secara otomatis (ubah nama Anda di aplikasi Android atau mikrofon web). Perangkat utama dapat mengganti nama saluran, maksimal 32 karakter.
+- **Bass / Treble:** ±12 dB di setiap saluran.
+- **Reverb:** satu reverb bersama; tiap saluran memilih seberapa banyak yang dikirim, 0–100%.
+- **Hapus vokal:** hanya saluran musik stereo. Mengurangi vokal di tengah lagu sambil menjaga bass; efektif untuk lagu dengan vokal di tengah.
+- **Ukur latensi:** hanya saluran mikrofon. Letakkan mikrofon dekat speaker lalu mulai mengukur. Perangkat utama memutar suara uji sekitar 3 detik (saluran dibisukan selama itu) dan menampilkan jeda pulang-pergi sebenarnya dalam ms: speaker, udara, mikrofon, dan Wi-Fi.
+- **Perangkat yang diingat:** perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 pengirim dan memulihkannya saat terhubung lagi (status bisu tidak diingat). Gunakan **Reset saluran** untuk bawaan atau **Lupakan perangkat ini** untuk menghapus yang diingat.
 
 </details>
 
@@ -211,10 +224,10 @@ Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, a
 <details>
 <summary><b>Bahasa</b></summary>
 
-Aplikasi Android, aplikasi PC, dan mikrofon web tersedia dalam bahasa Thai, Inggris, Tionghoa Sederhana, Vietnam, dan Indonesia.
+Aplikasi Android, aplikasi PC, dan mikrofon web tersedia dalam 13 bahasa: Thai, Inggris, Tionghoa Sederhana, Vietnam, Indonesia, Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, dan Hindi. Riwayat versi dan catatan rilis hanya ada dalam 5 bahasa pertama; bahasa lain menampilkan bahasa Inggris.
 
 - **Android:** mengikuti bahasa ponsel (bahasa Inggris jika tidak didukung). Pilih **Bahasa** di layar awal, atau gunakan pengaturan bahasa per aplikasi di Android 13+.
-- **PC:** pilih bahasa di bagian atas jendela (bahasa sistem atau salah satu dari 5 bahasa); pilihan diingat.
+- **PC:** pilih bahasa di bagian atas jendela (bahasa sistem atau salah satu dari 13 bahasa); pilihan diingat.
 - **Mikrofon web:** mengikuti bahasa browser; ubah dari pemilih di bagian atas halaman.
 
 </details>

@@ -17,6 +17,13 @@ test('the real CHANGELOG.md gives each UI language its unreleased notes and keep
   }
 });
 
+test('UI languages without changelog notes (ru, ja, ko, es, pt-BR, fr, de, hi) get the English notes', () => {
+  const sample = '## [Unreleased]\n### [th] ไทย\n- ไทย\n### [en] English\n- English note\n### [zh-CN] 简体中文\n- 中文\n## [0.5.0] 2026-01-01\n### Added\n- Older\n';
+  const english = entries(sample, 'en');
+  expect(english[0].groups[0].items).toEqual(['English note']);
+  for (const language of ['ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi']) expect(entries(sample, language), language).toEqual(english);
+});
+
 test('parser strips markdown, joins continuation lines and falls back to English', () => {
   const sample = ['## [Unreleased]', '### [en] English', '- See [the docs](https://example.test) and `npm test`', '  continued line',
     '### [th] ไทย', '- ไทย', '', '## [0.1.0] — Preview', '- First', ''].join('\n');

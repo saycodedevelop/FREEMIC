@@ -65,6 +65,10 @@ class ChangelogTest {
         assertEquals("id", Changelog.tagFor(Locale("in")))
         assertEquals("id", Changelog.tagFor(Locale.forLanguageTag("id-ID")))
         assertEquals("en", Changelog.tagFor(Locale.FRENCH))
+        // Languages added to the UI in 0.6 have no changelog section yet: they read English.
+        for (tag in listOf("ru", "ja", "ko", "es", "pt-BR", "pt", "pt-PT", "fr", "de", "hi"))
+            assertEquals(tag, "en", Changelog.tagFor(Locale.forLanguageTag(tag)))
+        assertEquals("Support up to 8 microphones, see README", Changelog.parse(sample, Changelog.tagFor(Locale.forLanguageTag("pt-BR")), "latest")[0].lines.first().text)
     }
     @Test fun olderReleasesKeepFreeHeadingsBulletsAndTextButNotLinkDefinitions() {
         val releases = Changelog.parse(sample, "en", "latest")

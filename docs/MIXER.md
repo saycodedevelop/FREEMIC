@@ -11,14 +11,14 @@ Shared contract for the 0.5.0 redesign. Every platform implements against this f
 | ↳ ไมค์ / Microphone | Phone microphone (APK, or web mic in a browser with a PC main device). |
 | ↳ เพลง/เครื่องดนตรี / Music & instruments | APK only, Android 10+: captures audio played by other apps on the phone (music app, piano app...) with AudioPlaybackCapture (MediaProjection consent each session; apps that disallow capture stay silent). |
 
-Localized names (5 languages) live in each app's strings; use these meanings consistently:
+Localized names live in each app's strings; use these meanings consistently. The Android app has 13 UI languages (the 5 below plus ru, ja, ko, es, pt-BR, fr, de, hi); the changelog and release notes stay in the first 5 and other languages read English.
 
-| key | th | en | zh-CN | vi | id |
-|---|---|---|---|---|---|
-| main | เครื่องหลัก | Main device | 主设备 | Máy chính | Perangkat utama |
-| sender | เครื่องส่งเสียง | Sender | 发送设备 | Máy gửi âm thanh | Pengirim suara |
-| mic | ไมค์ | Microphone | 麦克风 | Micrô | Mikrofon |
-| music | เพลง/เครื่องดนตรี | Music & instruments | 音乐/乐器 | Nhạc/nhạc cụ | Musik/instrumen |
+| key | th | en | zh-CN | vi | id | ru | ja | ko | es | pt-BR | fr | de | hi |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| main | เครื่องหลัก | Main device | 主设备 | Máy chính | Perangkat utama | Основное устройство | メインデバイス | 메인 기기 | Dispositivo principal | Dispositivo principal | Appareil principal | Hauptgerät | मुख्य डिवाइस |
+| sender | เครื่องส่งเสียง | Sender | 发送设备 | Máy gửi âm thanh | Pengirim suara | Передатчик | 送信デバイス | 송신 기기 | Emisor | Transmissor | Émetteur | Sender | भेजने वाला डिवाइस |
+| mic | ไมค์ | Microphone | 麦克风 | Micrô | Mikrofon | Микрофон | マイク | 마이크 | Micrófono | Microfone | Micro | Mikrofon | माइक |
+| music | เพลง/เครื่องดนตรี | Music & instruments | 音乐/乐器 | Nhạc/nhạc cụ | Musik/instrumen | Музыка и инструменты | 音楽・楽器 | 음악·악기 | Música e instrumentos | Música e instrumentos | Musique et instruments | Musik & Instrumente | संगीत और वाद्य |
 
 ## Channels
 

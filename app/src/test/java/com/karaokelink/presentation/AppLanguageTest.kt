@@ -24,13 +24,21 @@ import org.robolectric.annotation.Config
 class AppLanguageTest {
     @get:Rule val rule = createEmptyComposeRule()
 
-    @Test fun allFiveLanguagesRenderRolesSourcesStatusAndNotifications() {
+    @Test fun allLanguagesRenderRolesSourcesStatusAndNotifications() {
         val cases = listOf(
             "en" to listOf("Main device", "Sender", "Microphone", "Music & instruments"),
             "th" to listOf("เครื่องหลัก", "เครื่องส่งเสียง", "ไมค์", "เพลง/เครื่องดนตรี"),
             "zh-rCN" to listOf("主设备", "发送设备", "麦克风", "音乐/乐器"),
             "vi" to listOf("Máy chính", "Máy gửi âm thanh", "Micrô", "Nhạc/nhạc cụ"),
-            "in" to listOf("Perangkat utama", "Pengirim suara", "Mikrofon", "Musik/instrumen"))
+            "in" to listOf("Perangkat utama", "Pengirim suara", "Mikrofon", "Musik/instrumen"),
+            "ru" to listOf("Основное устройство", "Передатчик", "Микрофон", "Музыка и инструменты"),
+            "ja" to listOf("メインデバイス", "送信デバイス", "マイク", "音楽・楽器"),
+            "ko" to listOf("메인 기기", "송신 기기", "마이크", "음악·악기"),
+            "es" to listOf("Dispositivo principal", "Emisor", "Micrófono", "Música e instrumentos"),
+            "pt-rBR" to listOf("Dispositivo principal", "Transmissor", "Microfone", "Música e instrumentos"),
+            "fr" to listOf("Appareil principal", "Émetteur", "Micro", "Musique et instruments"),
+            "de" to listOf("Hauptgerät", "Sender", "Mikrofon", "Musik & Instrumente"),
+            "hi" to listOf("मुख्य डिवाइस", "भेजने वाला डिवाइस", "माइक", "संगीत और वाद्य"))
         for ((qualifier, terms) in cases) {
             RuntimeEnvironment.setQualifiers("$qualifier-w393dp-h852dp-xhdpi")
             val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
@@ -64,15 +72,29 @@ class AppLanguageTest {
     }
 
     @Test fun unsupportedSystemLanguageFallsBackToEnglish() {
-        RuntimeEnvironment.setQualifiers("fr")
-        assertEquals("Use as main device", RuntimeEnvironment.getApplication().getString(R.string.start_main))
+        for (qualifier in listOf("it", "pl", "ar")) {
+            RuntimeEnvironment.setQualifiers(qualifier)
+            assertEquals(qualifier, "Use as main device", RuntimeEnvironment.getApplication().getString(R.string.start_main))
+        }
+    }
+
+    @Test fun pickerListsSystemDefaultPlusThirteenLanguagesWithNativeNames() {
+        assertEquals(listOf("", "th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi"), AppLanguage.tags)
+        assertEquals(AppLanguage.tags.size - 1, AppLanguage.names.size)
+        assertEquals(listOf("Русский", "日本語", "한국어", "Español", "Português (Brasil)", "Français", "Deutsch", "हिन्दी"), AppLanguage.names.drop(5))
+        // Every picker tag must resolve to its own resource folder, not the English fallback.
+        val english = RuntimeEnvironment.getApplication().getString(R.string.role_sender)
+        for (qualifier in listOf("ru", "ja", "ko", "es", "pt-rBR", "fr", "hi")) {
+            RuntimeEnvironment.setQualifiers(qualifier)
+            assertNotEquals(qualifier, english, RuntimeEnvironment.getApplication().getString(R.string.role_sender))
+        }
     }
 
     @Test fun android13LanguageSelectionUsesSystemAppLocalesAndCanReset() {
         val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
         val activity = controller.get()
         val manager = activity.getSystemService(LocaleManager::class.java)
-        for (tag in listOf("th", "en", "zh-CN", "vi", "id", "")) {
+        for (tag in AppLanguage.tags.drop(1) + "") {
             AppLanguage.select(activity, tag)
             assertEquals(tag, manager.applicationLocales.toLanguageTags())
         }
@@ -85,6 +107,12 @@ class AppLanguageTest {
         rule.clickTag("language-picker")
         rule.clickText("Tiếng Việt")
         assertEquals("vi", controller.get().getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags())
+        // The last entries scroll into view on short screens.
+        rule.clickTag("language-picker")
+        for (name in AppLanguage.names) rule.onNodeWithText(name).assertExists()
+        rule.onNodeWithText("हिन्दी").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("hi", controller.get().getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags())
         AppLanguage.select(controller.get(), "")
         controller.pause().stop().destroy()
     }

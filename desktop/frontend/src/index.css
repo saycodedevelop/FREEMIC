@@ -79,6 +79,13 @@
     font-synthesis: none;
     overscroll-behavior: none;
   }
+  /* Japanese and Korean use their own Windows UI fonts so kanji/hanja do not take Chinese glyph forms. */
+  html:lang(ja) body {
+    font-family: "Segoe UI", "Segoe UI Variable Text", "Yu Gothic UI", "Meiryo UI", "Meiryo", system-ui, sans-serif;
+  }
+  html:lang(ko) body {
+    font-family: "Segoe UI", "Segoe UI Variable Text", "Malgun Gothic", system-ui, sans-serif;
+  }
 }
 
 /* Startup failure fallback written by public/boot-error.js before React mounts. */

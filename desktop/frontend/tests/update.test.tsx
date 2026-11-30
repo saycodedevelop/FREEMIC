@@ -151,7 +151,7 @@ describe('Check for updates in About & help', () => {
 });
 
 describe('update strings', () => {
-  test('banner, dialog and errors are translated in all five languages', () => {
+  test('banner, dialog and errors are translated in every language', () => {
     for (const language of languages) {
       const values = messages[language];
       expect(translate(language, 'updateBannerTitle', { version: '9.9.9' }), language).toContain('9.9.9');

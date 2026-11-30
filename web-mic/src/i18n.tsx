@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { messages, LANGUAGES } from './engine/messages.js';
+import { messages, LANGUAGES, pickLanguage } from './engine/messages.js';
 
 export type Language = keyof typeof messages;
 export type MessageKey = keyof (typeof messages)['en'];
@@ -9,8 +9,7 @@ const STORAGE = 'karaokelink.webLanguage';
 const isLanguage = (value: unknown): value is Language => typeof value === 'string' && Object.hasOwn(messages, value);
 
 export function detectLanguage(): Language {
-  const browser = navigator.language || 'en';
-  let language: string = browser.toLowerCase().startsWith('zh') ? 'zh-CN' : browser.split('-')[0];
+  let language: string = pickLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
   try { language = localStorage.getItem(STORAGE) || language; } catch { /* storage blocked */ }
   return isLanguage(language) ? language : 'en';
 }

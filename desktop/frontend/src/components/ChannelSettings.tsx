@@ -36,7 +36,7 @@ function ControlRow({ id, label, value, min, max, valueText, onChange, centered 
   id: string; label: string; value: number; min: number; max: number; valueText: string; onChange: (value: number) => void; centered?: boolean;
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)_3.25rem] items-center gap-2" data-slot="channel-control">
+    <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)_3.25rem] items-center gap-2" data-slot="channel-control">
       <span id={`${id}-label`} className="truncate text-sm" title={label}>{label}</span>
       <div className="relative flex min-w-0 items-center">
         {centered && <span aria-hidden="true" className="absolute top-1/2 left-1/2 h-3 w-px -translate-1/2 bg-muted-foreground/50" />}

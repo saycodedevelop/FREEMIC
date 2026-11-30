@@ -110,7 +110,7 @@ Máy gửi **Nhạc/nhạc cụ** gửi âm thanh mà các ứng dụng khác tr
 <details>
 <summary><b>Micro web (iPhone và Android)</b></summary>
 
-Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Đây là máy gửi **Micrô** chỉ dùng được **với máy chính PC Windows** (không dùng với máy chính Android). Mở trang bằng cách quét mã QR trong ứng dụng PC; mã chứa địa chỉ LAN của PC và một khóa dùng một lần. Trang có nút bắt đầu, tắt tiếng, dừng, thanh âm lượng micro, đồng hồ mức, mục **Chẩn đoán** và 5 ngôn ngữ.
+Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Đây là máy gửi **Micrô** chỉ dùng được **với máy chính PC Windows** (không dùng với máy chính Android). Mở trang bằng cách quét mã QR trong ứng dụng PC; mã chứa địa chỉ LAN của PC và một khóa dùng một lần. Trang có nút bắt đầu, tắt tiếng, dừng, thanh âm lượng micro, đồng hồ mức, mục **Chẩn đoán** và 13 ngôn ngữ.
 
 - **Android (Chrome):** trang kết nối thẳng tới PC trong LAN và đọc giọng trực tiếp từ micro để giảm độ trễ. Lần đầu, Chrome hỏi quyền **Mạng cục bộ (Local Network)**; hãy cho phép cùng với micro.
 - **iPhone (Safari):** Safari không cho trang web liên lạc trực tiếp với PC trong LAN, nên việc ghép đôi đi qua relay công cộng [ntfy.sh](https://ntfy.sh). Tin nhắn ghép đôi được mã hóa đầu cuối (AES-256-GCM) bằng khóa trong mã QR, nên relay chỉ thấy dữ liệu không đọc được. Cả điện thoại và PC cần Internet trong vài giây đó.
@@ -146,6 +146,19 @@ Thêm chi tiết (tiếng Anh): [desktop/README.md](desktop/README.md)
 Một máy chính (điện thoại Android hoặc PC) nhận tối đa **8 kênh** cùng lúc. Micrô, máy gửi Nhạc/nhạc cụ và micro web dùng chung 8 chỗ này. Máy chính hiển thị số đã kết nối (ví dụ **3/8**). Máy gửi thứ 9 sẽ được báo máy chính đã đầy. Mỗi máy gửi kết nối và dừng riêng.
 
 Vì sao là 8: mỗi kênh gửi 200 gói 504 byte mỗi giây (mỗi gói 5 ms âm thanh mono 48 kHz), khoảng 0,8 Mbps âm thanh, hay khoảng 1 Mbps trên Wi-Fi kể cả phần đầu gói, và gửi liên tục. Vì vậy 8 kênh là khoảng 8 Mbps lưu lượng liên tục, nhạy với độ trễ. Nhiều hơn thế, Wi-Fi gia đình thông thường dễ bị rè tiếng và trễ hơn. Khi nhiều máy gửi cùng lúc, hãy ở gần router, dùng 5 GHz nếu có, và tránh mạng khách đông người.
+
+</details>
+
+<details>
+<summary><b>Cài đặt kênh, đo độ trễ và tên</b></summary>
+
+Nhấn nút cài đặt trên một kênh trong bộ trộn của thiết bị chính (Android hoặc PC) để mở **Cài đặt kênh**.
+- **Tên:** thiết bị gửi tự gửi tên (đổi tên của bạn trong ứng dụng Android hoặc micro web). Thiết bị chính có thể đổi tên kênh, tối đa 32 ký tự.
+- **Âm trầm / Âm cao:** ±12 dB cho mọi kênh.
+- **Vang:** một bộ vang dùng chung; mỗi kênh chọn mức gửi vào 0–100%.
+- **Loại bỏ giọng hát:** chỉ cho kênh nhạc stereo. Giảm giọng hát ở giữa bài nhưng giữ âm trầm; hiệu quả với bài có giọng hát ở giữa.
+- **Đo độ trễ:** chỉ cho kênh micro. Đặt micro gần loa rồi bắt đầu đo. Thiết bị chính phát âm thanh thử khoảng 3 giây (kênh bị tắt tiếng trong lúc đó) và hiển thị độ trễ khứ hồi thực tế bằng ms: loa, không khí, micro và Wi-Fi.
+- **Ghi nhớ thiết bị:** thiết bị chính nhớ tên, âm lượng, trầm/cao, vang và loại bỏ giọng hát của tối đa 64 thiết bị gửi và khôi phục ở lần kết nối sau (không nhớ trạng thái tắt tiếng). Dùng **Đặt lại kênh** để về mặc định hoặc **Quên thiết bị này** để xóa dữ liệu đã nhớ.
 
 </details>
 
@@ -211,10 +224,10 @@ Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để 
 <details>
 <summary><b>Ngôn ngữ</b></summary>
 
-Ứng dụng Android, ứng dụng PC và micro web có tiếng Thái, tiếng Anh, tiếng Trung giản thể, tiếng Việt và tiếng Indonesia.
+Ứng dụng Android, ứng dụng PC và micro web có 13 ngôn ngữ: tiếng Thái, tiếng Anh, tiếng Trung giản thể, tiếng Việt, tiếng Indonesia, tiếng Nga, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Pháp, tiếng Đức và tiếng Hindi. Lịch sử phiên bản và ghi chú phát hành chỉ có 5 ngôn ngữ đầu; ngôn ngữ khác hiển thị tiếng Anh.
 
 - **Android:** theo ngôn ngữ của điện thoại (tiếng Anh nếu chưa hỗ trợ). Chọn **Ngôn ngữ** ở màn hình đầu, hoặc dùng cài đặt ngôn ngữ theo ứng dụng của Android 13+.
-- **PC:** chọn ngôn ngữ ở đầu cửa sổ (theo hệ thống hoặc một trong 5 ngôn ngữ); lựa chọn được ghi nhớ.
+- **PC:** chọn ngôn ngữ ở đầu cửa sổ (theo hệ thống hoặc một trong 13 ngôn ngữ); lựa chọn được ghi nhớ.
 - **Micro web:** theo ngôn ngữ trình duyệt; đổi bằng bộ chọn ở đầu trang.
 
 </details>
