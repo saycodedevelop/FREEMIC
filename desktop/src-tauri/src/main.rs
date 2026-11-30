@@ -3,6 +3,7 @@ mod about;
 mod audio;
 mod browser_audio;
 mod desktop_window;
+mod devices;
 mod discovery;
 mod host;
 mod mixer;
@@ -19,6 +20,8 @@ struct AppState {
     gain: Mutex<f32>,
     low_latency: Mutex<bool>,
     muted: Mutex<bool>,
+    /// Per-device memory (devices.json in the app data directory), loaded in `setup`.
+    devices: Arc<Mutex<devices::DeviceMemory>>,
     tray: desktop_window::TrayState,
     update: update::UpdateState,
 }
@@ -94,6 +97,7 @@ async fn start_host(
         low_latency,
         muted,
         output_id.unwrap_or_default(),
+        state.devices.clone(),
     )?);
     Ok(())
 }
@@ -178,8 +182,53 @@ fn channel_index(slot: usize) -> Result<usize, String> {
         Err(format!("Slot must be between 1 and {}", protocol::MAX_MICS))
     }
 }
+/// Runs `apply` on the live host for a checked 1-based slot, then remembers the channel's
+/// settings for its device (when it sent HELLO).
+fn with_channel(
+    state: &AppState,
+    slot: usize,
+    apply: impl FnOnce(&host::Runtime, usize) -> Result<(), String>,
+) -> Result<(), String> {
+    let index = channel_index(slot)?;
+    let runtime = state.runtime.lock().unwrap();
+    let runtime = runtime.as_ref().ok_or("HOST_STOPPED|")?;
+    apply(runtime, index)?;
+    runtime.remember(index);
+    Ok(())
+}
+fn check_gain(gain: f32) -> Result<(), String> {
+    if !gain.is_finite() || !(0.0..=2.0).contains(&gain) {
+        return Err("Gain must be between 0 and 2".into());
+    }
+    Ok(())
+}
+fn check_eq(bass: f32, treble: f32) -> Result<(), String> {
+    let range = -mixer::MAX_EQ_DB..=mixer::MAX_EQ_DB;
+    if !bass.is_finite()
+        || !treble.is_finite()
+        || !range.contains(&bass)
+        || !range.contains(&treble)
+    {
+        return Err("Bass and treble must be between -12 and 12 dB".into());
+    }
+    Ok(())
+}
+fn check_send(send: f32) -> Result<(), String> {
+    if !send.is_finite() || !(0.0..=1.0).contains(&send) {
+        return Err("Reverb send must be between 0 and 1".into());
+    }
+    Ok(())
+}
+/// Longest `set_channel_name` argument accepted before cleaning (the result keeps 32 chars).
+const MAX_NAME_INPUT: usize = 256;
+fn check_name(name: Option<&str>) -> Result<(), String> {
+    if name.is_some_and(|n| n.len() > MAX_NAME_INPUT) {
+        return Err("Name is too long".into());
+    }
+    Ok(())
+}
 /// Fader of one channel (1-based `slot` from `host_status().peers`), 0..2. Applied live;
-/// resets to 1 when the slot is taken by a new session. Not kept across Host restarts.
+/// resets to 1 when the slot is taken by a new session, unless that device is remembered.
 #[tauri::command]
 fn set_channel_gain(
     window: tauri::WebviewWindow,
@@ -188,16 +237,139 @@ fn set_channel_gain(
     gain: f32,
 ) -> Result<(), String> {
     dashboard(&window)?;
+    check_gain(gain)?;
+    with_channel(&state, slot, |runtime, index| {
+        runtime.mixer.set_channel_gain(index, gain);
+        Ok(())
+    })
+}
+/// Bass and treble shelves of one channel in dB (-12..12, 0 = flat; half-gain points 120 Hz
+/// and 6 kHz). Smoothed live; remembered for the device.
+#[tauri::command]
+fn set_channel_eq(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    bass: f32,
+    treble: f32,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_eq(bass, treble)?;
+    with_channel(&state, slot, |runtime, index| {
+        runtime.mixer.set_channel_eq(index, bass, treble);
+        Ok(())
+    })
+}
+/// Send of one channel (0..1) into the shared master reverb; remembered for the device.
+#[tauri::command]
+fn set_channel_reverb(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    send: f32,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_send(send)?;
+    with_channel(&state, slot, |runtime, index| {
+        runtime.mixer.set_channel_reverb(index, send);
+        Ok(())
+    })
+}
+/// Karaoke vocal removal of a stereo music channel ("NOT_STEREO|" for mono channels and
+/// empty slots when enabling; disabling always succeeds). Remembered for the device.
+#[tauri::command]
+fn set_channel_vocal_removal(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    enabled: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    with_channel(&state, slot, |runtime, index| {
+        if enabled && !runtime.mixer.channel_stereo(index) {
+            return Err("NOT_STEREO|".into());
+        }
+        runtime.mixer.set_channel_vocal_removal(index, enabled);
+        Ok(())
+    })
+}
+/// Custom channel name (cleaned, at most 32 characters); `null` or blank restores the name
+/// the sender announced. Remembered for the device.
+#[tauri::command]
+fn set_channel_name(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    name: Option<String>,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_name(name.as_deref())?;
+    with_channel(&state, slot, |runtime, index| {
+        runtime
+            .channels
+            .lock()
+            .unwrap()
+            .set_custom_name(index, name.as_deref());
+        Ok(())
+    })
+}
+/// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, sender's name;
+/// mute unchanged) and its device forgotten.
+#[tauri::command]
+fn reset_channel(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+) -> Result<(), String> {
+    dashboard(&window)?;
     let index = channel_index(slot)?;
-    if !gain.is_finite() || !(0.0..=2.0).contains(&gain) {
-        return Err("Gain must be between 0 and 2".into());
-    }
     let runtime = state.runtime.lock().unwrap();
-    runtime
-        .as_ref()
-        .ok_or("HOST_STOPPED|")?
-        .mixer
-        .set_channel_gain(index, gain);
+    let runtime = runtime.as_ref().ok_or("HOST_STOPPED|")?;
+    let mut table = runtime.channels.lock().unwrap();
+    table.reset(index, &runtime.mixer, &mut runtime.devices.lock().unwrap());
+    Ok(())
+}
+/// Forgets a remembered device (`deviceId` from `peers[]` or `remembered_devices`). A
+/// connected channel keeps its current settings for this session.
+#[tauri::command]
+fn forget_device(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    device_id: String,
+) -> Result<bool, String> {
+    dashboard(&window)?;
+    Ok(state.devices.lock().unwrap().forget(&device_id))
+}
+/// Remembered devices, most recently used first (at most 64).
+#[tauri::command]
+fn remembered_devices(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+) -> Result<Vec<devices::RememberedDevice>, String> {
+    dashboard(&window)?;
+    Ok(state.devices.lock().unwrap().list())
+}
+/// Starts a round-trip latency measurement of one channel (about 3.5 s); progress and result
+/// in `host_status().latency`. "CHANNEL_EMPTY|" for an empty slot, "LATENCY_BUSY|" while one
+/// runs.
+#[tauri::command]
+fn measure_latency(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let index = channel_index(slot)?;
+    let runtime = state.runtime.lock().unwrap();
+    let runtime = runtime.as_ref().ok_or("HOST_STOPPED|")?;
+    if !runtime.mixer.channel_live(index) {
+        return Err("CHANNEL_EMPTY|".into());
+    }
+    if !runtime.mixer.start_latency(index) {
+        return Err("LATENCY_BUSY|".into());
+    }
+    // Visible to the next host_status poll without waiting for the worker's refresh.
+    state.status.lock().unwrap().latency = host::latency_info(&runtime.mixer);
     Ok(())
 }
 /// Mute of one channel (1-based `slot`); the sender stays connected. Resets to unmuted
@@ -259,7 +431,13 @@ fn main() {
             low_latency: Mutex::new(true),
             ..AppState::default()
         })
-        .setup(desktop_window::setup)
+        .setup(|app| {
+            if let Ok(directory) = app.path().app_data_dir() {
+                let memory = devices::DeviceMemory::load(directory.join("devices.json"));
+                *app.state::<AppState>().devices.lock().unwrap() = memory;
+            }
+            desktop_window::setup(app)
+        })
         .invoke_handler(tauri::generate_handler![
             host_status,
             desktop_info,
@@ -275,6 +453,14 @@ fn main() {
             set_mic_muted,
             set_channel_gain,
             set_channel_muted,
+            set_channel_eq,
+            set_channel_reverb,
+            set_channel_vocal_removal,
+            set_channel_name,
+            reset_channel,
+            forget_device,
+            remembered_devices,
+            measure_latency,
             check_update,
             install_update
         ])
@@ -302,5 +488,39 @@ mod tests {
         );
         assert!(channel_index(0).is_err());
         assert!(channel_index(protocol::MAX_MICS + 1).is_err());
+    }
+    #[test]
+    fn channel_command_values_are_validated() {
+        assert!(check_gain(0.0).is_ok() && check_gain(2.0).is_ok());
+        for gain in [-0.1, 2.1, f32::NAN, f32::INFINITY] {
+            assert!(check_gain(gain).is_err());
+        }
+        assert!(check_eq(-12.0, 12.0).is_ok() && check_eq(0.0, 0.0).is_ok());
+        for (bass, treble) in [
+            (-12.5, 0.0),
+            (0.0, 12.1),
+            (f32::NAN, 0.0),
+            (0.0, f32::NEG_INFINITY),
+        ] {
+            assert!(check_eq(bass, treble).is_err(), "{bass} {treble}");
+        }
+        assert!(check_send(0.0).is_ok() && check_send(1.0).is_ok());
+        for send in [-0.01, 1.01, f32::NAN] {
+            assert!(check_send(send).is_err());
+        }
+        assert!(check_name(None).is_ok() && check_name(Some("ก".repeat(85).as_str())).is_ok());
+        assert!(check_name(Some("x".repeat(257).as_str())).is_err());
+    }
+    #[test]
+    fn channel_commands_need_a_running_host_and_a_valid_slot() {
+        let state = AppState::default();
+        let ok = |_: &host::Runtime, _: usize| Ok(());
+        assert_eq!(with_channel(&state, 1, ok), Err("HOST_STOPPED|".into()));
+        assert!(with_channel(&state, 0, ok)
+            .unwrap_err()
+            .starts_with("Slot must be"));
+        assert!(with_channel(&state, protocol::MAX_MICS + 1, ok)
+            .unwrap_err()
+            .starts_with("Slot must be"));
     }
 }

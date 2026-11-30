@@ -9,5 +9,6 @@ fn main() {
     println!("cargo:rerun-if-changed=../native/mixer.cpp");
     println!("cargo:rerun-if-changed={shared}/AudioCore.h");
     println!("cargo:rerun-if-changed={shared}/PlayoutBuffer.h");
+    println!("cargo:rerun-if-changed={shared}/MixerDsp.h");
     tauri_build::build();
 }

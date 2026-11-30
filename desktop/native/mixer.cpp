@@ -1,4 +1,5 @@
 #include "PlayoutBuffer.h"
+#include "MixerDsp.h"
 #include <new>
 namespace {
 struct Peer {
@@ -8,11 +9,13 @@ struct Peer {
     std::atomic<int> channels{1}; // 2 for a stereo music session; written before `desired`
     std::atomic<int> bufferMs{0}; // written by the audio callback, read for status
     kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
+    kl::ChannelStrip strip; // vocal removal, bass/treble, reverb send; reset with the fader
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
 // so 8 peers stay ~2.5 MB with or without stereo music (blocks hold PCM16, see AudioCore.h);
-// the callback only reads peers with a live session.
+// the callback only reads peers with a live session. The shared reverb adds ~108 KB, the
+// latency probe 640 KB on its first use.
 constexpr unsigned MaxPeers = 8;
 struct Mixer {
     std::array<Peer, MaxPeers> peers;
@@ -23,6 +26,8 @@ struct Mixer {
     // buffer at the normal rate, so unmuting resumes live audio without a backlog.
     std::atomic<bool> muted{false};
     std::atomic<uint32_t> callbackFrames{0};
+    kl::Reverb reverb; // one shared stereo reverb fed by every channel's send (audio callback only)
+    kl::LatencyProbe probe; // measure_latency (docs/MIXER.md)
 };
 }
 extern "C" {
@@ -39,6 +44,7 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     // A new session (or an empty slot) starts at the default fader and unmuted. Reset first:
     // the release store below makes the defaults visible to the callback with the new id.
     peer.control.resetControls();
+    peer.strip.resetControls();
     peer.desired.store(id, std::memory_order_release);
 }
 void kl_desktop_channel_gain(void* p, unsigned slot, float gain) {
@@ -52,6 +58,41 @@ float kl_desktop_channel_gain_value(void* p, unsigned slot) {
 }
 bool kl_desktop_channel_muted_value(void* p, unsigned slot) {
     return slot < MaxPeers && static_cast<Mixer*>(p)->peers[slot].control.mutedValue();
+}
+// Per-channel DSP (any thread): bass/treble in dB (+-12), reverb send 0..1, vocal removal
+// (applied to stereo sessions only).
+void kl_desktop_channel_eq(void* p, unsigned slot, float bass, float treble) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].strip.setEq(bass, treble);
+}
+void kl_desktop_channel_reverb(void* p, unsigned slot, float send) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].strip.setReverbSend(send);
+}
+void kl_desktop_channel_vocal(void* p, unsigned slot, bool enabled) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].strip.setVocalRemoval(enabled);
+}
+// 2 for a slot holding a stereo session, 1 for a mono one, 0 when empty (host worker view).
+unsigned kl_desktop_channel_layout(void* p, unsigned slot) {
+    if (slot >= MaxPeers) return 0;
+    const auto& peer = static_cast<Mixer*>(p)->peers[slot];
+    return peer.desired.load(std::memory_order_acquire) ? unsigned(peer.channels.load(std::memory_order_relaxed)) : 0u;
+}
+// out[4]: bass dB, treble dB, reverb send, vocal removal flag (0/1).
+
+void kl_desktop_channel_dsp(void* p, unsigned slot, float* out) {
+    if (slot >= MaxPeers) { out[0] = out[1] = out[2] = out[3] = 0.f; return; }
+    const auto& strip = static_cast<Mixer*>(p)->peers[slot].strip;
+    out[0] = strip.bassValue(); out[1] = strip.trebleValue(); out[2] = strip.sendValue();
+    out[3] = strip.vocalRemovalValue() ? 1.f : 0.f;
+}
+// Latency probe: start (false while one runs), analysis on a non-audio thread (the host worker
+// calls it every loop), result out[5] = phase, slot, ms, confidence, detections.
+bool kl_desktop_latency_start(void* p, unsigned slot) {
+    return slot < MaxPeers && static_cast<Mixer*>(p)->probe.start(static_cast<int>(slot));
+}
+void kl_desktop_latency_analyze(void* p, int64_t nowMs) { static_cast<Mixer*>(p)->probe.analyze(nowMs); }
+void kl_desktop_latency_result(void* p, float* out) {
+    const auto r = static_cast<Mixer*>(p)->probe.result();
+    out[0] = float(r.phase); out[1] = float(r.slot); out[2] = r.ms; out[3] = r.confidence; out[4] = float(r.detections);
 }
 void kl_desktop_gain(void* p, float gain) {
     static_cast<Mixer*>(p)->gain.store(std::clamp(gain, 0.f, 2.f), std::memory_order_relaxed);
@@ -86,8 +127,9 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
         const auto id = peer.desired.load(std::memory_order_acquire);
         peer.playout.configureLowLatency(lowLatency);
         if (peer.current != id) {
-            peer.playout.reset(id, peer.channels.load(std::memory_order_relaxed));
-            peer.current = id; peer.control.snap();
+            const int layout = peer.channels.load(std::memory_order_relaxed);
+            peer.playout.reset(id, layout);
+            peer.current = id; peer.control.snap(); peer.strip.snap(layout == 2);
         }
         peer.playout.reserveForCallback(static_cast<int>(frames));
         kl::Block block;
@@ -96,20 +138,41 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             if (id && block.session == id) peer.playout.push(block);
         peer.bufferMs.store(id ? peer.playout.targetMs() : 0, std::memory_order_relaxed);
     }
+    auto& probe = mixer.probe;
+    const bool measuring = probe.block([&](int slot) { return mixer.peers[static_cast<size_t>(slot)].current; });
+    const int measured = measuring ? probe.measuredSlot() : -1;
+    const int ducked = probe.duckSlot();
     const float gain = mixer.muted.load(std::memory_order_relaxed) ? 0.f : mixer.gain.load(std::memory_order_relaxed);
     for (size_t frame = 0; frame < frames; ++frame) {
         // Stereo bus: a mono channel is centered (the same sample on both sides, as loud as
-        // in 0.5.0); a stereo music channel keeps its left and right.
-        float left = 0.f, right = 0.f;
-        for (auto& peer : mixer.peers) {
+        // in 0.5.0); a stereo music channel keeps its left and right. Per channel: vocal
+        // removal + EQ (pre-fader), fader, post-fader reverb send.
+        float left = 0.f, right = 0.f, send = 0.f, probeInput = 0.f;
+        const float duck = ducked >= 0 ? probe.duck() : 1.f;
+        for (int n = 0; n < static_cast<int>(MaxPeers); ++n) {
+            auto& peer = mixer.peers[static_cast<size_t>(n)];
             if (!peer.current) continue;
             float l = 0.f, r = 0.f;
             peer.playout.read(l, r);
-            const float g = peer.control.next();
-            left += l * g; right += r * g;
+            if (n == measured) probeInput = 0.5f * (l + r); // decoded, pre-fader
+            peer.strip.process(l, r);
+            float g = peer.control.next();
+            if (n == ducked) g *= duck;
+            l *= g; r *= g;
+            left += l; right += r;
+            send += peer.strip.sendGain() * (l + r);
         }
-        left = std::clamp(left * gain, -1.f, 1.f);
-        right = std::clamp(right * gain, -1.f, 1.f);
+        float wetL, wetR;
+        mixer.reverb.process(send, wetL, wetR);
+        left = (left + wetL) * gain;
+        right = (right + wetR) * gain;
+        if (measuring) {
+            // The test signal skips the master gain/mute: measuring is an explicit request.
+            const float chirp = probe.tick(probeInput);
+            left += chirp; right += chirp;
+        }
+        left = std::clamp(left, -1.f, 1.f);
+        right = std::clamp(right, -1.f, 1.f);
         float* out = output + frame * channels;
         if (channels == 1) { out[0] = 0.5f * (left + right); continue; } // mono device: downmix
         out[0] = left; out[1] = right;

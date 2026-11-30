@@ -14,7 +14,34 @@ export interface PeerInfo {
   muted?: boolean;
   /** Music channel that negotiated stereo (984-byte packets). */
   stereo?: boolean;
+  /** Custom name (set_channel_name), else the name the sender announced, else "". */
+  name?: string;
+  /** True when `name` is a custom name. */
+  customName?: boolean;
+  /** Short device key (12 hex) once the sender sent HELLO, else "". Key for forget_device. */
+  deviceId?: string;
+  /** Bass / treble in dB, -12..12 (set_channel_eq). */
+  bass?: number;
+  treble?: number;
+  /** Reverb send 0..1 (set_channel_reverb). */
+  reverb?: number;
+  /** Vocal removal active (stereo channels only; set_channel_vocal_removal). */
+  vocalRemoval?: boolean;
 }
+
+/** `host_status().latency` (measure_latency, docs/MIXER.md). */
+export interface LatencyStatus {
+  slot: number;
+  state: 'measuring' | 'done' | 'failed' | string;
+  /** Round trip in ms when done. */
+  ms: number | null;
+  /** 0..1 when done. */
+  confidence: number;
+  reason: 'notDetected' | 'channelGone' | 'timeout' | string | null;
+}
+
+/** One entry of `remembered_devices`. */
+export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean }
 
 export interface HostStatus {
   running: boolean;
@@ -34,7 +61,10 @@ export interface HostStatus {
   webError?: string;
   warning?: string;
   error?: string;
+  /** Last latency measurement, null until one is started. */
+  latency?: LatencyStatus | null;
 }
+
 
 export interface DesktopInfo { version?: string; maxMicrophones?: number; micMuted?: boolean; gain?: number }
 

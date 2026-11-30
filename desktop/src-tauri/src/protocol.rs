@@ -1,3 +1,4 @@
+use crate::devices::{self, Hello};
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 /// Total microphones (Android + browser) sharing one host. Kept small on purpose:
@@ -36,6 +37,8 @@ pub struct Peer {
 #[derive(Default)]
 pub struct Sessions {
     pub peers: [Option<Peer>; MAX_MICS],
+    /// `KL1 HELLO` received since the last [`Sessions::take_hellos`]: slot, session, hello.
+    hellos: Vec<(usize, u32, Hello)>,
 }
 impl Sessions {
     pub fn expire(&mut self, now: Instant) {
@@ -99,6 +102,19 @@ impl Sessions {
             let layout = if peer.stereo { " STEREO" } else { "" };
             return Some(format!("KL1 ACCEPT {} {}{layout}", peer.nonce, peer.id));
         }
+        if parts[1] == "HELLO" {
+            // `KL1 HELLO <id> <deviceId> <base64url(name)>` (0.6+, after ACCEPT). No reply;
+            // 0.5 hosts ignore it like any unknown word (see the PING/BYE branch below).
+            let (id, hello) = devices::parse_hello(&parts)?;
+            let slot = self.peers.iter().position(|p| {
+                p.as_ref()
+                    .is_some_and(|p| p.id == id && p.address == source)
+            })?;
+            if self.hellos.len() < 4 * MAX_MICS {
+                self.hellos.push((slot, id, hello));
+            }
+            return None;
+        }
         let id: u32 = parts[2].parse().ok()?;
         let slot = self.peers.iter().position(|p| {
             p.as_ref()
@@ -113,6 +129,10 @@ impl Sessions {
             }
             None
         }
+    }
+    /// Hellos received since the previous call (the host worker applies them).
+    pub fn take_hellos(&mut self) -> Vec<(usize, u32, Hello)> {
+        std::mem::take(&mut self.hellos)
     }
     /// Slot of a live session for an audio packet from `source`: 504 bytes for mono sessions,
     /// 984 bytes only for sessions that negotiated stereo.
@@ -314,6 +334,80 @@ mod tests {
                 None
             );
         }
+    }
+    #[test]
+    fn hello_identifies_only_the_sending_session_and_never_replies() {
+        use base64::Engine as _;
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        s.receive("KL1 CONNECT a", address(1), now);
+        s.receive("KL1 CONNECT b MUSIC STEREO", address(2), now);
+        let a = s.peers[0].as_ref().unwrap().id;
+        let b = s.peers[1].as_ref().unwrap().id;
+        let name = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode("Somchai");
+        let device = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+        assert_eq!(
+            s.receive(&format!("KL1 HELLO {b} {device} {name}"), address(2), now),
+            None
+        );
+        // Wrong address (spoofing another session), unknown id, malformed: ignored.
+        s.receive(&format!("KL1 HELLO {a} {device} {name}"), address(2), now);
+        s.receive(&format!("KL1 HELLO 12345 {device} {name}"), address(2), now);
+        s.receive(&format!("KL1 HELLO {a} {device} {name} x"), address(1), now);
+        s.receive(&format!("KL1 HELLO {a} {device} ***"), address(1), now);
+        let hellos = s.take_hellos();
+        assert_eq!(hellos.len(), 1);
+        assert_eq!(hellos[0].0, 1);
+        assert_eq!(hellos[0].1, b);
+        assert_eq!(hellos[0].2.name.as_deref(), Some("Somchai"));
+        assert_eq!(hellos[0].2.device, crate::devices::device_key(device));
+        assert!(s.take_hellos().is_empty());
+        // The table and PING/BYE are unaffected.
+        assert_eq!(s.peers.iter().flatten().count(), 2);
+        assert_eq!(
+            s.receive(&format!("KL1 PING {b} 1"), address(2), now),
+            Some(format!("KL1 PONG {b} 1"))
+        );
+        // Bounded while nobody drains it.
+        for _ in 0..100 {
+            s.receive(&format!("KL1 HELLO {a} {device} {name}"), address(1), now);
+        }
+        assert_eq!(s.take_hellos().len(), 4 * MAX_MICS);
+    }
+    /// The 0.5 parser (this file before HELLO existed) on a HELLO: parses the session id,
+    /// finds the slot, matches neither PING nor BYE and answers nothing.
+    #[test]
+    fn a_0_5_host_ignores_hello() {
+        fn old_receive(
+            peers: &mut Vec<(u32, SocketAddr)>,
+            message: &str,
+            source: SocketAddr,
+        ) -> Option<String> {
+            let parts: Vec<_> = message.split(' ').collect();
+            if parts.len() < 3 || parts[0] != "KL1" || parts[1] == "CONNECT" {
+                return None;
+            }
+            let id: u32 = parts[2].parse().ok()?;
+            let slot = peers.iter().position(|p| p.0 == id && p.1 == source)?;
+            if parts[1] == "PING" && parts.len() == 4 && parts[3].len() < 24 {
+                Some(format!("KL1 PONG {id} {}", parts[3]))
+            } else {
+                if parts[1] == "BYE" && parts.len() == 3 {
+                    peers.remove(slot);
+                }
+                None
+            }
+        }
+        let mut peers = vec![(7, address(1))];
+        assert_eq!(
+            old_receive(
+                &mut peers,
+                "KL1 HELLO 7 0123456789abcdef U29tY2hhaQ",
+                address(1)
+            ),
+            None
+        );
+        assert_eq!(peers.len(), 1);
     }
     #[test]
     fn audio_requires_same_ip_and_live_session() {

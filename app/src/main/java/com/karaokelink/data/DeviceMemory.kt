@@ -1,0 +1,74 @@
+package com.karaokelink.data
+
+import com.karaokelink.core.network.Hello
+import com.karaokelink.domain.RememberedDevice
+import java.util.Base64
+
+/**
+ * Settings the main device remembers per sender device ([Hello.deviceKey]): custom name, fader,
+ * bass/treble, reverb send and vocal removal (never the mute). At most [MAX_DEVICES], most
+ * recently used first. Changes are kept in memory and written by [flush] (the repository calls
+ * it on its 500 ms tick and when the host stops), so dragging a slider does not write a file per
+ * step. Serialized as a small versioned text format (one tab-separated line per device); the
+ * Android store is SharedPreferences. Main thread only; pure, so it is unit-tested.
+ */
+internal class DeviceMemory(
+    private val load: () -> String? = { null },
+    private val save: (String) -> Unit = {}
+) {
+    companion object {
+        const val MAX_DEVICES = 64
+        private const val HEADER = "KLDEV1"
+        fun validKey(key: String) = key.length == Hello.KEY_CHARS && key.all { it in '0'..'9' || it in 'a'..'f' }
+        /** Clamped copy, or null for an invalid key or non-finite values. */
+        fun sanitize(device: RememberedDevice): RememberedDevice? {
+            if (!validKey(device.deviceId)) return null
+            if (listOf(device.gain, device.bass, device.treble, device.reverb).any { !it.isFinite() }) return null
+            return device.copy(name = device.name?.let(Hello::cleanName), gain = device.gain.coerceIn(0f, 2f),
+                bass = device.bass.coerceIn(-12f, 12f), treble = device.treble.coerceIn(-12f, 12f),
+                reverb = device.reverb.coerceIn(0f, 1f))
+        }
+        fun encode(devices: List<RememberedDevice>): String = buildString {
+            append(HEADER)
+            for (d in devices) {
+                val name = d.name?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray(Charsets.UTF_8)) } ?: ""
+                append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name).joinToString("\t"))
+            }
+        }
+        /** Damaged lines are skipped; an unknown header reads as empty. */
+        fun decode(text: String?): List<RememberedDevice> {
+            val lines = text?.split('\n') ?: return emptyList()
+            if (lines.firstOrNull() != HEADER) return emptyList()
+            val out = mutableListOf<RememberedDevice>()
+            for (line in lines.drop(1)) {
+                val f = line.split('\t')
+                if (f.size != 7) continue
+                val name = if (f[6].isEmpty()) null else runCatching { String(Base64.getUrlDecoder().decode(f[6]), Charsets.UTF_8) }.getOrNull() ?: continue
+                val device = RememberedDevice(f[0], name, f[1].toFloatOrNull() ?: continue, f[2].toFloatOrNull() ?: continue,
+                    f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1")
+                val clean = sanitize(device) ?: continue
+                if (out.none { it.deviceId == clean.deviceId } && out.size < MAX_DEVICES) out += clean
+            }
+            return out
+        }
+    }
+    private val entries: MutableList<RememberedDevice> = decode(runCatching(load).getOrNull()).toMutableList()
+    private var dirty = false
+    val devices: List<RememberedDevice> get() = entries.toList()
+    fun get(device: String): RememberedDevice? = entries.find { it.deviceId == device }
+    /** Moves a device to the front (just used). */
+    fun touch(device: String) {
+        val index = entries.indexOfFirst { it.deviceId == device }
+        if (index > 0) { entries.add(0, entries.removeAt(index)); dirty = true }
+    }
+    fun remember(device: RememberedDevice) {
+        val clean = sanitize(device) ?: return
+        if (entries.firstOrNull() == clean) return
+        entries.removeAll { it.deviceId == clean.deviceId }
+        entries.add(0, clean)
+        while (entries.size > MAX_DEVICES) entries.removeAt(entries.lastIndex)
+        dirty = true
+    }
+    fun forget(device: String): Boolean = entries.removeAll { it.deviceId == device }.also { if (it) dirty = true }
+    fun flush() { if (dirty) { dirty = false; save(encode(entries)) } }
+}

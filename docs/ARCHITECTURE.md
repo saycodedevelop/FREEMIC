@@ -21,8 +21,10 @@
 Mic input / USB → Oboe 48k float callback → gain + gate + EQ + echo + reverb
        → PCM frame accumulator → SPSC queue → network worker → UDP
 Host UDP worker → validate IP/session/header → per-peer SPSC queue
-       → Oboe callback: up to 8 channels (MAX_MICROPHONES, mic or music) × per-channel gain/mute
-       → stereo bus (mono centered, stereo music L/R) → master gain → extra delay → clip
+       → Oboe callback: up to 8 channels (MAX_MICROPHONES, mic or music)
+         × [vocal removal (stereo) → bass/treble → gain/mute] (+ post-fader reverb send)
+       → stereo bus (mono centered, stereo music L/R) + shared reverb return
+       → master gain → extra delay → (+ latency test chirp while measuring) → clip
        → output (stereo stream; mono route = (L+R)/2)
 Music sender: AudioPlaybackCapture stereo PCM16 → pushExternal → L/R blocks (STEREO accepted)
        or mono downmix (older host) → SPSC queue → network worker → UDP 984/504 bytes
@@ -30,6 +32,8 @@ WebView media → Android media stack → Android system mixer → selected syst
 ```
 
 มิกเซอร์ต่อช่อง (0.5): ทั้ง Android `Engine.cpp` และ PC `desktop/native/mixer.cpp` ใช้ `kl::ChannelControl` (AudioCore.h) ต่อ slot: gain/mute เป็น atomics ที่ UI เขียน ส่วน callback ไล่ค่าที่ใช้จริงเข้าหาเป้าหมายแบบ linear ramp (5 ms ต่อ gain 1.0) จึงไม่มีเสียงคลิก เมื่อ slot ได้ session ใหม่ ค่าจะรีเซ็ตเป็น gain 1/ไม่ mute ก่อน publish session id และ callback ใช้ค่าใหม่ทันทีโดยไม่ ramp ระดับเสียง (pre-fader peak) และ buffer ms ต่อช่องอ่านได้จาก `NativeAudio.peerStats()` (Android) และ `host_status().peers[]` (PC) master gain/master mute/low-latency ทำงานเหมือนเดิม
+
+Channel DSP และ latency (0.6): `app/src/main/cpp/MixerDsp.h` ใช้ร่วมกันทั้ง Android `Engine.cpp` และ PC `desktop/native/mixer.cpp` (แบบเดียวกับ AudioCore.h/PlayoutBuffer.h) มี `kl::ChannelStrip` ต่อ slot (vocal removal เฉพาะ stereo, bass/treble shelf, reverb send; ค่าเป็น atomics ที่ UI เขียน callback ไล่ค่าแบบ smooth และ reset พร้อม gain/mute เมื่อ slot ได้ session ใหม่), `kl::Reverb` (Freeverb ตัวเดียวบน master bus, delay lines จองไว้ล่วงหน้า) และ `kl::LatencyProbe` (state machine ของ atomics ที่ callback เดิน; ส่ง chirp เข้า output และเก็บ playout ของช่องที่วัดลง buffer ที่จองไว้ ส่วน FFT วิเคราะห์บน thread อื่น: PC คือ host worker, Android คือ analyzer thread ที่มีเฉพาะระหว่างวัด) ชื่อช่องและการจำค่าต่ออุปกรณ์ (HELLO) อยู่ที่ `core/network/Hello.kt` + `SenderIdentity.kt` (ผู้ส่ง), `data/HostChannels.kt` + `data/DeviceMemory.kt` (Android main) และ `desktop/src-tauri/src/devices.rs` (PC) รายละเอียด: docs/MIXER.md
 
 Stereo (หลัง 0.5.0): `kl::Block` เก็บ PCM16 ตาม wire (สูงสุด 480 ค่า interleaved) แทน float 240 ค่า หน่วยความจำต่อ slot จึงเท่าเดิม `PlayoutBuffer` เป็น mono หรือ stereo ต่อ session (กำหนดตอน `reset(id, channels)` และปฏิเสธแพ็กเก็ตอีกแบบ) concealment/drift correction ทำทั้งสองข้างด้วย clock เดียวกัน การตกลง STEREO อยู่ใน `core/network/SenderHandshake` (ผู้ส่ง) และ `HostSessions`/`protocol.rs` (Host) ดู docs/PROTOCOL.md เครื่องส่งเพลงมี `service/SpeakerSilencer` ที่ตั้งเสียงสื่อเป็น 0 ระหว่างส่งหลังตรวจว่าเสียงที่จับได้ยังไม่เงียบ ดู docs/MIXER.md
 
@@ -39,7 +43,8 @@ Oboe ขอ LowLatency และ Exclusive ก่อน มี Shared fallback; 
 
 รุ่น v0.2 ใช้ SPSC queue และ reorder window ขนาด 64 แพ็กเก็ต บัฟเฟอร์เริ่มประมาณ 30 ms และปรับตามข้อมูลขาด/ขนาด callback มีการผ่อนเสียงเมื่อแพ็กเก็ตหาย และ fractional resampling ชดเชย clock drift โดยไม่ retransmit เสียง ดูรายละเอียดท้ายเอกสาร
 
-DSP เป็น reference implementation ไม่ใช่ studio plugin: reverb เป็นสาม comb filters, EQ ใช้ crossover สองจุด 200 Hz/3 kHz และลดการกระชากของ gain ด้วย smoothing echo delay และ delay compensation เปลี่ยนได้ทันทีจึงอาจมีเสียงคลิกระหว่างเลื่อน ปลายทางมี hard clip ป้องกันค่าเกินช่วง ควรเพิ่ม limiter และ crossfade delay ก่อน production
+DSP ฝั่งไมค์ (เครื่องส่ง) เป็น reference implementation ไม่ใช่ studio plugin: reverb เป็นสาม comb filters, EQ ใช้ crossover สองจุด 200 Hz/3 kHz
+ และลดการกระชากของ gain ด้วย smoothing echo delay และ delay compensation เปลี่ยนได้ทันทีจึงอาจมีเสียงคลิกระหว่างเลื่อน ปลายทางมี hard clip ป้องกันค่าเกินช่วง ควรเพิ่ม limiter และ crossfade delay ก่อน production
 
 ## การนำเพลงมามิกซ์อย่างถูกต้อง
 

@@ -1,0 +1,137 @@
+package com.karaokelink.data
+
+import com.karaokelink.core.audio.parseLatency
+import com.karaokelink.core.network.Hello
+import com.karaokelink.core.network.HostSessions
+import com.karaokelink.domain.Channel
+import com.karaokelink.domain.ChannelKind
+import com.karaokelink.domain.LatencyFailure
+import com.karaokelink.domain.LatencyMeasurement
+import com.karaokelink.domain.LatencyState
+import com.karaokelink.domain.RememberedDevice
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Per-device memory, channel DSP/name setters and the latency result decoding. */
+class DeviceMemoryTest {
+    private fun key(n: Int) = Hello.deviceKey("device-%04d".format(n))
+    private var stored: String? = null
+    private var writes = 0
+    private fun memory() = DeviceMemory({ stored }, { stored = it; writes++ })
+
+    @Test fun memoryPersistsBoundedInLruOrderAndWritesOnlyOnFlush() {
+        val memory = memory()
+        for (n in 0 until 70) memory.remember(RememberedDevice(key(n), "Nok $n", n / 100f, 3f, -2f, 0.25f, true))
+        assertEquals(0, writes)
+        memory.flush(); memory.flush()
+        assertEquals(1, writes)
+        assertEquals(DeviceMemory.MAX_DEVICES, memory.devices.size)
+        assertNull(memory.get(key(5))); assertNotNull(memory.get(key(6)))
+        memory.touch(key(6))
+        memory.flush()
+        val loaded = memory()
+        assertEquals(memory.devices, loaded.devices)
+        assertEquals(key(6), loaded.devices.first().deviceId)
+        assertEquals(RememberedDevice(key(69), "Nok 69", 0.69f, 3f, -2f, 0.25f, true), loaded.get(key(69)))
+        assertTrue(memory.forget(key(69))); assertFalse(memory.forget(key(69)))
+        memory.flush()
+        assertNull(memory().get(key(69)))
+    }
+    @Test fun damagedDataIsClampedOrSkipped() {
+        val good = RememberedDevice("abcdefabcdef", "A\u0000B", 9f, -40f, 0f, 2f, false)
+        stored = DeviceMemory.encode(listOf(good)) + "\nnot-a-key\t1\t0\t0\t0\t0\t" + "\nabcdefabcde0\tNaN\t0\t0\t0\t0\t" +
+            "\nabcdefabcde1\t1\t0\t0\t0\t0\t***" + "\nshort\tline"
+        val memory = memory()
+        assertEquals(listOf(RememberedDevice("abcdefabcdef", "AB", 2f, -12f, 0f, 1f, false)), memory.devices)
+        stored = "something else"
+        assertTrue(memory().devices.isEmpty())
+        stored = null
+        assertTrue(memory().devices.isEmpty())
+    }
+
+    private class FakeMixer : ChannelMixer {
+        val calls = mutableListOf<String>()
+        override fun gain(id: Int, gain: Float) { calls += "gain $id $gain" }
+        override fun muted(id: Int, muted: Boolean) { calls += "muted $id $muted" }
+        override fun eq(id: Int, bass: Float, treble: Float) { calls += "eq $id $bass $treble" }
+        override fun reverb(id: Int, send: Float) { calls += "reverb $id $send" }
+        override fun vocalRemoval(id: Int, enabled: Boolean) { calls += "vocal $id $enabled" }
+    }
+    private val device = Hello.deviceKey("0123456789abcdef")
+    private val mic = HostSessions.Session(11, ChannelKind.MIC, "192.168.1.11")
+    private val music = HostSessions.Session(22, ChannelKind.MUSIC, "192.168.1.22", stereo = true)
+
+    @Test fun dspAndNameSettersApplyClampAndShowInTheList() {
+        val mixer = FakeMixer()
+        val channels = HostChannels(mixer, memory())
+        channels.update(listOf(mic, music), null)
+        assertTrue(channels.setEq(11, 20f, -3f))
+        assertTrue(channels.setReverb(11, 0.4f))
+        assertTrue(channels.setReverb(22, 5f))
+        assertFalse("mono channels cannot remove vocals", channels.setVocalRemoval(11, true))
+        assertTrue(channels.setVocalRemoval(11, false))
+        assertTrue(channels.setVocalRemoval(22, true))
+        assertTrue(channels.setName(22, "  Backing\ntrack "))
+        assertFalse(channels.setEq(11, Float.NaN, 0f)); assertFalse(channels.setReverb(99, 0f)); assertFalse(channels.setName(99, "x"))
+        assertEquals(listOf("eq 11 12.0 -3.0", "reverb 11 0.4", "reverb 22 1.0", "vocal 11 false", "vocal 22 true"), mixer.calls)
+        val (first, second) = channels.channels
+        assertEquals(Channel(11, ChannelKind.MIC, "192.168.1.11", bass = 12f, treble = -3f, reverb = 0.4f), first)
+        assertEquals(Channel(22, ChannelKind.MUSIC, "192.168.1.22", stereo = true, name = "Backing track", customName = true,
+            reverb = 1f, vocalRemoval = true), second)
+        // Refreshes keep the settings while the session lives.
+        assertEquals(channels.channels, channels.update(listOf(mic, music), null))
+        // Blank name: back to the sender's (none yet).
+        channels.setName(22, " ")
+        assertEquals("", channels.channels[1].name); assertFalse(channels.channels[1].customName)
+        // Without a HELLO nothing is remembered.
+        channels.flush(); assertEquals(0, writes)
+    }
+    @Test fun aDeviceGetsItsSettingsBackWhenItReconnects() {
+        val mixer = FakeMixer()
+        val channels = HostChannels(mixer, memory())
+        // The sender identified itself (HELLO) with its own name.
+        val named = music.copy(device = device, name = "Tablet")
+        channels.update(listOf(mic, named), null)
+        assertEquals("Tablet", channels.channels[1].name); assertEquals(device, channels.channels[1].deviceId)
+        channels.setGain(22, 1.5f); channels.setMuted(22, true); channels.setEq(22, 4f, -2f)
+        channels.setReverb(22, 0.5f); channels.setVocalRemoval(22, true); channels.setName(22, "Karaoke")
+        channels.flush()
+        assertEquals(1, writes)
+        assertEquals(RememberedDevice(device, "Karaoke", 1.5f, 4f, -2f, 0.5f, true), memory().get(device))
+        // It leaves; the same device returns as a new session: defaults until HELLO, then restored.
+        channels.update(listOf(mic), null)
+        val again = HostSessions.Session(33, ChannelKind.MUSIC, "192.168.1.22", stereo = true)
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", stereo = true), channels.update(listOf(mic, again), null)[1])
+        mixer.calls.clear()
+        val restored = channels.update(listOf(mic, again.copy(device = device, name = "Tablet")), null)[1]
+        assertEquals(listOf("gain 33 1.5", "eq 33 4.0 -2.0", "reverb 33 0.5", "vocal 33 true"), mixer.calls)
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", gain = 1.5f, stereo = true, name = "Karaoke",
+            customName = true, deviceId = device, bass = 4f, treble = -2f, reverb = 0.5f, vocalRemoval = true), restored)
+        assertFalse("the mute is not remembered", restored.muted)
+        // Applied once: later refreshes don't re-apply over live changes.
+        channels.setGain(33, 0.8f); mixer.calls.clear()
+        channels.update(listOf(mic, again.copy(device = device, name = "Tablet")), null)
+        assertTrue(mixer.calls.isEmpty()); assertEquals(0.8f, channels.channels[1].gain)
+        // Reset: defaults (mute kept), sender's name, device forgotten.
+        channels.setMuted(33, true)
+        assertTrue(channels.reset(33))
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", muted = true, stereo = true, name = "Tablet", deviceId = device),
+            channels.channels[1])
+        assertTrue(channels.remembered.isEmpty())
+        channels.flush()
+        assertNull(memory().get(device))
+        // forget() on a device that is not connected.
+        channels.setGain(33, 1.2f)
+        assertTrue(channels.forget(device)); assertFalse(channels.forget(device))
+    }
+    @Test fun nativeLatencyResultsDecode() {
+        assertNull(parseLatency(IntArray(5)))
+        assertNull(parseLatency(IntArray(2)))
+        assertEquals(LatencyMeasurement(7, LatencyState.MEASURING), parseLatency(intArrayOf(2, 7, 0, 0, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.MEASURING), parseLatency(intArrayOf(1, 7, 0, 0, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.DONE, 84.25f, 0.875f), parseLatency(intArrayOf(4, 7, 8425, 875, 5)))
+        assertEquals(LatencyFailure.NOT_DETECTED, parseLatency(intArrayOf(5, 7, 0, 0, 1))!!.failure)
+        assertEquals(LatencyFailure.CHANNEL_GONE, parseLatency(intArrayOf(6, 7, 0, 0, 0))!!.failure)
+        assertEquals(LatencyFailure.TIMEOUT, parseLatency(intArrayOf(7, 7, 0, 0, 0))!!.failure)
+    }
+}

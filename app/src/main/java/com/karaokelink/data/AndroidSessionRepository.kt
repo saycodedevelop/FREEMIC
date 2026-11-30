@@ -10,6 +10,8 @@ import com.karaokelink.core.audio.NativeAudio
 import com.karaokelink.core.network.LanTransport
 import com.karaokelink.core.network.HostSessions
 import com.karaokelink.core.network.SenderHandshake
+import com.karaokelink.core.network.SenderHello
+import com.karaokelink.core.network.SenderIdentity
 import com.karaokelink.domain.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -55,7 +57,21 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var lastConnect = 0L
     private var pendingPing = ""
     private val peers = HostSessions(::now, native::allowPeer, native::removePeer) { message, ip, port -> lan.command(message, ip, port) }
-    private val channels = HostChannels(native::setPeerGain, native::setPeerMuted)
+    /** Main device: settings remembered per sender device (SharedPreferences, debounced). */
+    private val devicePreferences = appContext.getSharedPreferences("karaokelink.devices", Context.MODE_PRIVATE)
+    private val channels = HostChannels(object : ChannelMixer {
+        override fun gain(id: Int, gain: Float) = native.setPeerGain(id, gain)
+        override fun muted(id: Int, muted: Boolean) = native.setPeerMuted(id, muted)
+        override fun eq(id: Int, bass: Float, treble: Float) = native.setPeerEq(id, bass, treble)
+        override fun reverb(id: Int, send: Float) = native.setPeerReverb(id, send)
+        override fun vocalRemoval(id: Int, enabled: Boolean) = native.setPeerVocalRemoval(id, enabled)
+    }, DeviceMemory({ devicePreferences.getString("devices", null) },
+        { devicePreferences.edit().putString("devices", it).apply() }))
+    /** Sender: stable random device id + display name announced with HELLO after ACCEPT. */
+    private val identity = SenderIdentity.create(appContext)
+    private val hello by lazy { SenderHello(identity.deviceId) { senderName } }
+    private var senderName = ""
+        get() { if (field.isEmpty()) field = identity.name; return field }
     private val random = SecureRandom()
 
     init {
@@ -78,6 +94,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         reset(keepPlayer = mode == Mode.HOST)
         mutable.value = SessionState(mode = mode, status = if (mode == Mode.HOST) "กำลังเปิด Host" else "กำลังค้นหา Host ใน Wi-Fi")
         if (mode == Mode.HOME) { mutable.value = SessionState(); return }
+        if (mode == Mode.MIC) mutable.update { it.copy(senderName = senderName) }
         try {
             lock = wifi.createMulticastLock("KaraokeLink.discovery").apply { setReferenceCounted(false); acquire() }
             if (mode == Mode.HOST) check(native.startHost(output)) { "เปิด audio output ไม่สำเร็จ" }
@@ -155,6 +172,9 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         else native.startMic(ip.hostAddress!!, id, input)
                     if (started) {
                         session = id; lastReply = now()
+                        // Who this sender is (0.6+ main devices name the channel and restore its
+                        // settings; older ones ignore it). Repeated on the next ticks.
+                        lan.command(hello.accepted(id), ip)
                         // A player change keeps the current mute choice (native restores it on start).
                         mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1, stereo = accepted.stereo) }
                     } else {
@@ -179,10 +199,14 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) }
             } else if (session != 0) {
                 pendingPing = time.toString(); lan.command("KL1 PING $session $pendingPing", target!!)
+                hello.tick()?.let { lan.command(it, target!!) }
             } else if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
         }
         val m = native.metrics()
-        val hostChannels = if (state.value.mode == Mode.HOST) channels.update(peers.sessions, native.peers()) else emptyList()
+        val host = state.value.mode == Mode.HOST
+        val hostChannels = if (host) channels.update(peers.sessions, native.peers()) else emptyList()
+        if (host) channels.flush()
+        val latency = if (host) native.latency() ?: state.value.latency else null
         if (backgroundRequested && m[3] != 0f) {
             disconnectMic()
             mutable.update { it.copy(peers = 0, engineError = true, status = "อุปกรณ์ไมค์หยุดทำงาน กรุณาเปิดแอปแล้วเชื่อมต่อใหม่") }
@@ -191,11 +215,11 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 },
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
-            engineError = m[3] != 0f, channels = hostChannels) }
+            engineError = m[3] != 0f, channels = hostChannels, latency = latency) }
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        native.stop(); target = null; session = 0; handshake = null
+        native.stop(); target = null; session = 0; handshake = null; hello.reset()
         if (stopService) {
             clearMute()
             stopBackgroundMicrophone()
@@ -214,6 +238,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
+        hello.reset()
         kind = ChannelKind.MIC
         clearMute()
         lock?.let { if (it.isHeld) it.release() }; lock = null
@@ -244,6 +269,33 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (state.value.mode != Mode.HOST || !channels.setMuted(id, muted)) return
         mutable.update { it.copy(channels = channels.channels) }
     }
+    /** Host role: runs a HostChannels change and publishes the list when it applied. */
+    private fun channelChange(action: HostChannels.() -> Boolean) {
+        if (state.value.mode != Mode.HOST || !channels.action()) return
+        mutable.update { it.copy(channels = channels.channels) }
+    }
+    override fun setChannelEq(id: Int, bass: Float, treble: Float) = channelChange { setEq(id, bass, treble) }
+    override fun setChannelReverb(id: Int, send: Float) = channelChange { setReverb(id, send) }
+    override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = channelChange { setVocalRemoval(id, enabled) }
+    override fun setChannelName(id: Int, name: String?) = channelChange { setName(id, name) }
+    override fun resetChannel(id: Int) = channelChange { reset(id) }
+    override fun forgetDevice(deviceId: String) { channels.forget(deviceId); channels.flush() }
+    override fun rememberedDevices() = channels.remembered
+    override fun measureLatency(id: Int) {
+        if (state.value.mode != Mode.HOST) return
+        val measurement = when {
+            state.value.channels.none { it.id == id } -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE)
+            native.measureLatency(id) -> LatencyMeasurement(id, LatencyState.MEASURING)
+            else -> return // one is running
+        }
+        mutable.update { it.copy(latency = measurement) }
+    }
+    override fun setSenderName(name: String?) {
+        senderName = identity.rename(name)
+        mutable.update { it.copy(senderName = senderName) }
+        if (state.value.mode == Mode.MIC) target?.let { address -> hello.renamed()?.let { lan.command(it, address) } }
+    }
+
     override fun effects(value: MicEffects) = native.effects(value)
     override fun lowLatency(enabled: Boolean) = native.setLowLatency(enabled)
     override fun hostMix(gain: Float, delayMs: Int) = native.setHostMix(gain, delayMs)

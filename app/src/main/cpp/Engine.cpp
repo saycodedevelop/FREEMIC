@@ -1,5 +1,6 @@
 #include "AudioCore.h"
 #include "PlayoutBuffer.h"
+#include "MixerDsp.h"
 #include <oboe/Oboe.h>
 #include <jni.h>
 #include <arpa/inet.h>
@@ -29,6 +30,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         Queue<64> queue;
         PlayoutBuffer playout;
         ChannelControl control; // Per-channel fader/mute, reset when the slot gets a new session.
+        ChannelStrip strip; // Vocal removal, bass/treble, reverb send; reset with the fader.
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         uint32_t playingId=0;
@@ -57,6 +59,14 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     std::array<float, Rate/2+1> delayLeft{}, delayRight{};
     size_t delayPos=0;
     float smoothHostGain=1;
+    // Host only (created by start before the stream opens): shared master reverb (~108 KB)
+    // and the latency probe (640 KB on its first measurement).
+    std::unique_ptr<Reverb> reverb;
+    std::unique_ptr<LatencyProbe> probe;
+    std::atomic<uint32_t> probeSession{0}; // session id of the last measureLatency request
+    // Runs the probe's FFT analysis during a measurement (not the audio callback, not the
+    // network worker: a phone may need ~10 ms per repeat). Ends with the measurement.
+    std::thread analyzer;
 
     bool openAudio(int deviceId) {
         oboe::AudioStreamBuilder builder;
@@ -127,7 +137,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     void preparePeer(Peer& p) {
         const auto id=p.id.load(std::memory_order_acquire);
         if (p.playingId!=id) {
-            p.playingId=id; p.playout.reset(id,p.channels.load(std::memory_order_relaxed)); p.control.snap();
+            const int layout=p.channels.load(std::memory_order_relaxed);
+            p.playingId=id; p.playout.reset(id,layout); p.control.snap(); p.strip.snap(layout==2);
         }
         Block block;
         int budget=64;
@@ -143,6 +154,7 @@ public:
                bool stereoSource=false) {
         mic=isMic; external=isMic && externalSource; stereo=external && stereoSource; session=id;
         capture.session=id; capture.channels=stereo ? 2 : 1;
+        if (!mic) { reverb=std::make_unique<Reverb>(); probe=std::make_unique<LatencyProbe>(); }
         socketFd=socket(AF_INET,SOCK_DGRAM,0);
         if (socketFd<0) return false;
         if (mic && network && android_setsocknetwork(network, socketFd) != 0) { stop(); return false; }
@@ -166,6 +178,7 @@ public:
         if (stream) { stream->requestStop(); stream->close(); stream.reset(); }
         running.store(false,std::memory_order_release);
         if (worker.joinable()) worker.join();
+        if (analyzer.joinable()) analyzer.join();
         if (socketFd>=0) { close(socketFd); socketFd=-1; }
     }
     bool allow(uint32_t id, const char* ip, bool stereoPeer) {
@@ -173,7 +186,7 @@ public:
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
-            p.control.resetControls(); p.level.store(0); p.channels.store(stereoPeer ? 2 : 1);
+            p.control.resetControls(); p.strip.resetControls(); p.level.store(0); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -186,6 +199,38 @@ public:
     }
     void peerGain(uint32_t id, float gain) { if (auto* p=find(id)) p->control.setGain(gain); }
     void peerMuted(uint32_t id, bool on) { if (auto* p=find(id)) p->control.setMuted(on); }
+    void peerEq(uint32_t id, float bass, float treble) { if (auto* p=find(id)) p->strip.setEq(bass,treble); }
+    void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
+    void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
+    /** Host: starts measuring the channel with session [id]; false if unknown or busy. */
+    bool measureLatency(uint32_t id) {
+        if (mic || !probe || !id) return false;
+        if (!LatencyProbe::terminal(probe->result().phase)) return false; // one is running
+        for (size_t i=0;i<MaxPeers;++i) if (peers[i].id.load(std::memory_order_acquire)==id) {
+            // The previous analyzer stops within one 5 ms step once its measurement ended.
+            if (analyzer.joinable()) analyzer.join();
+            if (!probe->start(static_cast<int>(i))) return false;
+            probeSession.store(id);
+            analyzer=std::thread([this] {
+                while (running.load(std::memory_order_acquire)) {
+                    probe->analyze(std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count());
+                    if (LatencyProbe::terminal(probe->result().phase)) break;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
+            });
+            return true;
+        }
+        return false;
+
+    }
+    /** [phase, session id, ms * 100, confidence * 1000, detections] (LatencyProbe::Phase). */
+    std::array<int32_t,5> latency() const {
+        if (!probe) return {};
+        const auto r=probe->result();
+        return {r.phase, static_cast<int32_t>(probeSession.load()), static_cast<int32_t>(std::lround(r.ms*100)),
+                static_cast<int32_t>(std::lround(r.confidence*1000)), r.detections};
+    }
     /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms. */
     std::array<int32_t,MaxPeers*3> peerStats() {
         std::array<int32_t,MaxPeers*3> out{};
@@ -260,24 +305,44 @@ public:
             const float gain=hostGain.load();
             std::array<float,MaxPeers> peaks{};
             const int out=outputChannels;
+            const bool measuring=probe && probe->block([this](int slot) { return peers[static_cast<size_t>(slot)].playingId; });
+            const int measured=measuring ? probe->measuredSlot() : -1;
+            const int ducked=probe ? probe->duckSlot() : -1;
             for (int i=0;i<frames;++i) {
                 // Stereo bus: mono channels centered (same sample both sides, 0.5.0 loudness),
-                // stereo music keeps L/R. Channel level = max of L/R.
-                float left=0, right=0;
+                // stereo music keeps L/R. Channel level = max of L/R (pre-DSP, pre-fader).
+                // Per channel: vocal removal + EQ, fader, post-fader send to the shared reverb.
+                float left=0, right=0, send=0, probeInput=0;
+                const float duck=ducked>=0 ? probe->duck() : 1.f;
                 for (size_t n=0;n<MaxPeers;++n) {
                     auto& p=peers[n];
                     if (!p.playingId) continue;
                     float l=0, r=0;
                     p.playout.read(l,r);
                     peaks[n]=std::max(peaks[n],std::max(std::abs(l),std::abs(r)));
-                    const float g=p.control.next();
-                    left+=l*g; right+=r*g;
+                    if (static_cast<int>(n)==measured) probeInput=0.5f*(l+r);
+                    p.strip.process(l,r);
+                    float g=p.control.next();
+                    if (static_cast<int>(n)==ducked) g*=duck;
+                    l*=g; r*=g;
+                    left+=l; right+=r;
+                    send+=p.strip.sendGain()*(l+r);
                 }
+                float wetL=0, wetR=0;
+                if (reverb) reverb->process(send,wetL,wetR);
+                left+=wetL; right+=wetR;
                 smoothHostGain+=0.001f*(gain-smoothHostGain);
                 left*=smoothHostGain; right*=smoothHostGain;
                 delayLeft[delayPos]=left; delayRight[delayPos]=right;
                 const size_t from=(delayPos+delayLeft.size()-delay)%delayLeft.size();
-                left=std::clamp(delayLeft[from],-1.f,1.f); right=std::clamp(delayRight[from],-1.f,1.f);
+                left=delayLeft[from]; right=delayRight[from];
+                if (measuring) {
+                    // After master gain and the extra delay: the probe measures the acoustic
+                    // loop, not the user's video-sync delay.
+                    const float chirp=probe->tick(probeInput);
+                    left+=chirp; right+=chirp;
+                }
+                left=std::clamp(left,-1.f,1.f); right=std::clamp(right,-1.f,1.f);
                 delayPos=(delayPos+1)%delayLeft.size();
                 float* frame=samples+static_cast<size_t>(i)*out;
                 if (out==1) frame[0]=0.5f*(left+right); // Mono route: downmix (L+R)/2.
@@ -374,7 +439,26 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerGain(J
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerMuted(JNIEnv*,jobject,jint id,jboolean on) {
     if(engine) engine->peerMuted(static_cast<uint32_t>(id),on==JNI_TRUE);
 }
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerEq(JNIEnv*,jobject,jint id,jfloat bass,jfloat treble) {
+    if(engine) engine->peerEq(static_cast<uint32_t>(id),bass,treble);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerReverb(JNIEnv*,jobject,jint id,jfloat send) {
+    if(engine) engine->peerReverb(static_cast<uint32_t>(id),send);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerVocalRemoval(JNIEnv*,jobject,jint id,jboolean on) {
+    if(engine) engine->peerVocalRemoval(static_cast<uint32_t>(id),on==JNI_TRUE);
+}
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_measureLatency(JNIEnv*,jobject,jint id) {
+    return engine && engine->measureLatency(static_cast<uint32_t>(id)) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_latencyResult(JNIEnv* env,jobject) {
+    const auto values=engine ? engine->latency() : std::array<int32_t,5>{};
+    auto out=env->NewIntArray(static_cast<jsize>(values.size()));
+    if(out) env->SetIntArrayRegion(out,0,static_cast<jsize>(values.size()),reinterpret_cast<const jint*>(values.data()));
+    return out;
+}
 JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_peerStats(JNIEnv* env,jobject) {
+
     const auto values=engine ? engine->peerStats() : std::array<int32_t,MaxPeers*3>{};
     auto out=env->NewIntArray(static_cast<jsize>(values.size()));
     if(out) env->SetIntArrayRegion(out,0,static_cast<jsize>(values.size()),reinterpret_cast<const jint*>(values.data()));

@@ -48,7 +48,54 @@ data class Channel(
     /** Channel mute, default off; the sender stays connected. */
     val muted: Boolean = false,
     /** Music channel that negotiated stereo (L/R kept on the main device's output). */
-    val stereo: Boolean = false
+    val stereo: Boolean = false,
+    /** Custom name given on this main device, else the name the sender announced, else "". */
+    val name: String = "",
+    /** True when [name] is a custom name ([SessionRepository.setChannelName]). */
+    val customName: Boolean = false,
+    /** Short stable key of the sending device (12 hex, a hash of its random id); "" until it
+     *  sent HELLO (0.5 senders never do). Key for [SessionRepository.forgetDevice]. */
+    val deviceId: String = "",
+    /** Bass / treble shelves in dB, -12..12 (default 0; half-gain points 120 Hz / 6 kHz). */
+    val bass: Float = 0f,
+    val treble: Float = 0f,
+    /** Send into the main device's shared reverb, 0..1 (default 0). */
+    val reverb: Float = 0f,
+    /** Vocal removal active (stereo channels only; always false for mono ones). */
+    val vocalRemoval: Boolean = false
+)
+/** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
+enum class LatencyState { MEASURING, DONE, FAILED }
+enum class LatencyFailure {
+    /** Fewer than 3 of 5 test signals came back (sender muted, too far away, music channel). */
+    NOT_DETECTED,
+    /** The channel disconnected (or was unknown). */
+    CHANNEL_GONE,
+    /** The audio output stopped calling back. */
+    TIMEOUT
+}
+/**
+ * [ms]: output buffer + speaker + air + sender capture + network + playout buffer, i.e. how late a
+ * singer hears themselves plus ~2.9 ms per metre between the speaker and the phone (docs/MIXER.md).
+ */
+data class LatencyMeasurement(
+    val channelId: Int,
+    val state: LatencyState,
+    /** Round trip in ms (when [LatencyState.DONE]). */
+    val ms: Float? = null,
+    /** 0..1, median normalized correlation of the agreeing detections. */
+    val confidence: Float = 0f,
+    val failure: LatencyFailure? = null
+)
+/** What the main device remembers for one sender device (never the mute). */
+data class RememberedDevice(
+    val deviceId: String,
+    val name: String?,
+    val gain: Float = 1f,
+    val bass: Float = 0f,
+    val treble: Float = 0f,
+    val reverb: Float = 0f,
+    val vocalRemoval: Boolean = false
 )
 data class SessionState(
     val mode: Mode = Mode.HOME,
@@ -71,7 +118,11 @@ data class SessionState(
     /** Sender role: the live music session sends stereo (the main device accepted STEREO). */
     val stereo: Boolean = false,
     /** Music sender: this phone's own speaker while sending. */
-    val speaker: SpeakerSilence = SpeakerSilence.OFF
+    val speaker: SpeakerSilence = SpeakerSilence.OFF,
+    /** Host role: the current or last latency measurement (null until one is started). */
+    val latency: LatencyMeasurement? = null,
+    /** Sender role: the name this phone announces to main devices (HELLO). */
+    val senderName: String = ""
 )
 data class MicEffects(
     val gain: Float = 1f, val gate: Float = 0f,
@@ -94,6 +145,27 @@ interface SessionRepository {
     fun setChannelGain(id: Int, gain: Float) {}
     /** Host role: mute the channel with session [id] without disconnecting it. */
     fun setChannelMuted(id: Int, muted: Boolean) {}
+    /** Host role: bass and treble of channel [id] in dB (clamped to -12..12). Remembered for its device. */
+    fun setChannelEq(id: Int, bass: Float, treble: Float) {}
+    /** Host role: reverb send of channel [id], 0..1. Remembered for its device. */
+    fun setChannelReverb(id: Int, send: Float) {}
+    /** Host role: vocal removal of a stereo channel; ignored for mono channels. Remembered. */
+    fun setChannelVocalRemoval(id: Int, enabled: Boolean) {}
+    /** Host role: custom channel name (cleaned, max 32 characters); null/blank restores the
+     *  sender's name. Remembered for its device. */
+    fun setChannelName(id: Int, name: String?) {}
+    /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, sender's name; the
+     *  mute is left alone) and its device forgotten. */
+    fun resetChannel(id: Int) {}
+    /** Host role: forget a remembered device (see [Channel.deviceId], [rememberedDevices]). */
+    fun forgetDevice(deviceId: String) {}
+    /** Host role: remembered devices, most recently used first (max 64). */
+    fun rememberedDevices(): List<RememberedDevice> = emptyList()
+    /** Host role: measure the round-trip latency of channel [id] (~3.5 s); see [SessionState.latency]. */
+    fun measureLatency(id: Int) {}
+    /** Sender role: the name announced to main devices; null/blank restores the phone's name. */
+    fun setSenderName(name: String?) {}
+
     /** Music sender: the speaker silencer's state, shown on the live screen. */
     fun reportSpeaker(value: SpeakerSilence) {}
     /** Music sender: playback capture ended without the user stopping it; ends the session. */

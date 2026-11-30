@@ -1,8 +1,9 @@
 use crate::{
     audio,
     browser_audio::Event,
+    devices::{ChannelTable, DeviceMemory},
     discovery,
-    mixer::Mixer,
+    mixer::{LatencyPhase, Mixer},
     protocol::{Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
     web_mic,
 };
@@ -41,6 +42,43 @@ pub struct Status {
     pub dropped: u64,
     pub error: Option<String>,
     pub warning: Option<String>,
+    /// Last latency measurement (`measure_latency`), `null` until one is started.
+    pub latency: Option<LatencyInfo>,
+}
+/// `Status::latency` (contract: docs/MIXER.md).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LatencyInfo {
+    /// 1-based slot being or last measured.
+    pub slot: usize,
+    /// "measuring", "done" or "failed".
+    pub state: &'static str,
+    /// Round trip in ms (0.1 ms steps) when done, `null` otherwise.
+    pub ms: Option<f32>,
+    /// 0..1, median normalized correlation of the agreeing detections (0 unless done).
+    pub confidence: f32,
+    /// "notDetected", "channelGone" or "timeout" when failed, `null` otherwise.
+    pub reason: Option<&'static str>,
+}
+pub fn latency_info(mixer: &Mixer) -> Option<LatencyInfo> {
+    let latency = mixer.latency();
+    let (state, ms, reason) = match latency.phase {
+        LatencyPhase::Idle => return None,
+        LatencyPhase::Measuring => ("measuring", None, None),
+        LatencyPhase::Done => ("done", Some((latency.ms * 10.0).round() / 10.0), None),
+        LatencyPhase::Failed(failure) => ("failed", None, Some(failure.as_str())),
+    };
+    Some(LatencyInfo {
+        slot: latency.slot + 1,
+        state,
+        ms,
+        confidence: if ms.is_some() {
+            latency.confidence
+        } else {
+            0.0
+        },
+        reason,
+    })
 }
 /// One mixer channel in `Status::peers` (contract: docs/MIXER.md).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -64,12 +102,27 @@ pub struct PeerInfo {
     pub muted: bool,
     /// Music channel that negotiated stereo (984-byte packets); false for mono channels.
     pub stereo: bool,
+    /// Custom name given on this PC, else the name the sender announced, else "".
+    pub name: String,
+    /// True when `name` is a custom name (`set_channel_name`).
+    pub custom_name: bool,
+    /// Short stable key of the sending device (12 hex characters, a hash of its random id;
+    /// "" until it sent HELLO). The key for `forget_device`.
+    pub device_id: String,
+    /// Bass and treble shelves in dB, -12..12 (default 0).
+    pub bass: f32,
+    pub treble: f32,
+    /// Send into the shared master reverb, 0..1 (default 0).
+    pub reverb: f32,
+    /// Vocal removal active (stereo channels only; always false for mono ones).
+    pub vocal_removal: bool,
 }
 fn peer_infos(
     sessions: &Sessions,
     browser_sessions: &HashSet<u32>,
     levels: &[f32; MAX_MICS],
     mixer: &Mixer,
+    table: &ChannelTable,
 ) -> Vec<PeerInfo> {
     sessions
         .peers
@@ -78,6 +131,9 @@ fn peer_infos(
         .filter_map(|(slot, peer)| {
             let peer = peer.as_ref()?;
             let browser = browser_sessions.contains(&peer.id);
+            let stereo = !browser && peer.stereo;
+            let dsp = mixer.channel_dsp(slot);
+            let meta = table.slots.get(slot).filter(|m| m.session == peer.id);
             Some(PeerInfo {
                 slot: slot + 1,
                 kind: if browser {
@@ -95,7 +151,14 @@ fn peer_infos(
                 buffer_ms: mixer.buffer_ms(slot),
                 gain: mixer.channel_gain(slot),
                 muted: mixer.channel_muted(slot),
-                stereo: !browser && peer.stereo,
+                stereo,
+                name: meta.map(|m| m.name()).unwrap_or_default(),
+                custom_name: meta.is_some_and(|m| m.custom_name.is_some()),
+                device_id: meta.and_then(|m| m.device.clone()).unwrap_or_default(),
+                bass: dsp.bass,
+                treble: dsp.treble,
+                reverb: dsp.reverb,
+                vocal_removal: stereo && dsp.vocal_removal,
             })
         })
         .collect()
@@ -138,6 +201,9 @@ pub struct Runtime {
     stop: Arc<AtomicBool>,
     worker: Option<thread::JoinHandle<()>>,
     pub mixer: Arc<Mixer>,
+    /// Names and device identities per slot (lock before `devices`).
+    pub channels: Arc<Mutex<ChannelTable>>,
+    pub devices: Arc<Mutex<DeviceMemory>>,
     output_requests: mpsc::Sender<OutputRequest>,
 }
 impl Drop for Runtime {
@@ -170,6 +236,11 @@ struct OutputRequest {
     reply: mpsc::SyncSender<Result<(), String>>,
 }
 impl Runtime {
+    /// After a dashboard change to a channel: remembers its settings for its device.
+    pub fn remember(&self, index: usize) {
+        let table = self.channels.lock().unwrap();
+        table.remember(index, &self.mixer, &mut self.devices.lock().unwrap());
+    }
     pub fn select_output(&self, id: String) -> Result<(), String> {
         let (reply, response) = mpsc::sync_channel(1);
         self.output_requests
@@ -232,6 +303,7 @@ pub fn start(
     low_latency: bool,
     muted: bool,
     output_id: String,
+    devices: Arc<Mutex<DeviceMemory>>,
 ) -> Result<Runtime, String> {
     *status.lock().unwrap() = Status::default();
     let stop = Arc::new(AtomicBool::new(false));
@@ -241,6 +313,9 @@ pub fn start(
     mixer.mute(muted);
     let worker_stop = stop.clone();
     let worker_mixer = mixer.clone();
+    let channels = Arc::new(Mutex::new(ChannelTable::default()));
+    let worker_channels = channels.clone();
+    let worker_devices = devices.clone();
     let (ready_tx, ready_rx) = mpsc::sync_channel(1);
     let (output_requests, requests) = mpsc::channel::<OutputRequest>();
     let worker = thread::spawn(move || {
@@ -282,6 +357,7 @@ pub fn start(
             let mut packets = 0u64;
             let mut dropped = 0u64;
             let mut updated = Instant::now();
+            let mut flushed = Instant::now();
             let run = (|| -> Result<(), String> {
                 while !worker_stop.load(Ordering::Acquire) {
                     if let Ok(request) = requests.try_recv() {
@@ -340,6 +416,23 @@ pub fn start(
                                     Instant::now(),
                                 );
                             }
+                            Event::Hello { session, hello }
+                                if browser_sessions.contains(&session) =>
+                            {
+                                if let Some(slot) = sessions.peers.iter().position(|peer| {
+                                    peer.as_ref().is_some_and(|peer| peer.id == session)
+                                }) {
+                                    let mut table = worker_channels.lock().unwrap();
+                                    table.sync(slot, session);
+                                    table.identify(
+                                        slot,
+                                        session,
+                                        hello,
+                                        &mut worker_devices.lock().unwrap(),
+                                        &worker_mixer,
+                                    );
+                                }
+                            }
                             Event::Packet { session, bytes }
                                 if browser_sessions.contains(&session) =>
                             {
@@ -381,9 +474,23 @@ pub fn start(
                             }
                         }
                     }
-                    for (slot, peer) in sessions.peers.iter().enumerate() {
-                        let (id, stereo) = peer.as_ref().map_or((0, false), |p| (p.id, p.stereo));
-                        worker_mixer.session(slot, id, stereo);
+                    {
+                        // A new session resets the slot's controls (mixer) and its name and
+                        // identity (table); its HELLO then restores what the device remembers.
+                        let mut table = worker_channels.lock().unwrap();
+                        for (slot, peer) in sessions.peers.iter().enumerate() {
+                            let (id, stereo) =
+                                peer.as_ref().map_or((0, false), |p| (p.id, p.stereo));
+                            worker_mixer.session(slot, id, stereo);
+                            table.sync(slot, id);
+                        }
+                        let hellos = sessions.take_hellos();
+                        if !hellos.is_empty() {
+                            let mut memory = worker_devices.lock().unwrap();
+                            for (slot, id, hello) in hellos {
+                                table.identify(slot, id, hello, &mut memory, &worker_mixer);
+                            }
+                        }
                     }
                     for _ in 0..256 {
                         let Some((length, source)) = receive(&pcm, &mut bytes)? else {
@@ -401,7 +508,20 @@ pub fn start(
                             dropped += 1;
                         }
                     }
+                    // Latency analysis: at most one FFT pair per loop, never on the audio thread.
+                    worker_mixer.analyze_latency(started.elapsed().as_millis() as i64);
+                    if flushed.elapsed() >= Duration::from_secs(1) {
+                        let _ = worker_devices.lock().unwrap().flush();
+                        flushed = Instant::now();
+                    }
                     if updated.elapsed() >= Duration::from_millis(200) {
+                        let peers = peer_infos(
+                            &sessions,
+                            &browser_sessions,
+                            &levels,
+                            &worker_mixer,
+                            &worker_channels.lock().unwrap(),
+                        );
                         let mut s = status.lock().unwrap();
                         s.microphones = sessions
                             .peers
@@ -409,7 +529,8 @@ pub fn start(
                             .flatten()
                             .map(|p| p.address.ip().to_string())
                             .collect();
-                        s.peers = peer_infos(&sessions, &browser_sessions, &levels, &worker_mixer);
+                        s.peers = peers;
+                        s.latency = latency_info(&worker_mixer);
                         s.output_buffer_ms = worker_mixer.callback_frames() as f32 / 48.0;
                         s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
@@ -426,6 +547,7 @@ pub fn start(
             for slot in 0..MAX_MICS {
                 worker_mixer.peer(slot, 0);
             }
+            let _ = worker_devices.lock().unwrap().flush();
             if let Some(daemon) = mdns {
                 let _ = daemon.shutdown();
             }
@@ -439,13 +561,17 @@ pub fn start(
         s.running = false;
         s.microphones.clear();
         s.peers.clear();
+        s.latency = None;
     });
     let runtime = Runtime {
         stop,
         worker: Some(worker),
         mixer,
+        channels,
+        devices,
         output_requests,
     };
+
     match ready_rx.recv_timeout(Duration::from_secs(15)) {
         Ok(Ok(())) => Ok(runtime),
         Ok(Err(e)) => Err(e),
@@ -510,7 +636,13 @@ mod tests {
         mixer.set_channel_muted(2, true);
         let mut levels = [0.0; MAX_MICS];
         levels[0] = 0.5;
-        let peers = peer_infos(&sessions, &browsers, &levels, &mixer);
+        let peers = peer_infos(
+            &sessions,
+            &browsers,
+            &levels,
+            &mixer,
+            &ChannelTable::default(),
+        );
         assert_eq!(peers.len(), 3);
         assert_eq!(
             (peers[0].slot, peers[0].kind, peers[0].transport),
@@ -538,7 +670,9 @@ mod tests {
             serde_json::json!({
                 "slot": 2, "kind": "music", "transport": "android",
                 "address": "192.168.1.22", "level": 0.0, "bufferMs": 0,
-                "gain": 1.5, "muted": false, "stereo": false
+                "gain": 1.5, "muted": false, "stereo": false,
+                "name": "", "customName": false, "deviceId": "",
+                "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false
             })
         );
         // The slot's next session starts at the defaults again.
@@ -546,7 +680,13 @@ mod tests {
         sessions.receive(&format!("KL1 BYE {id}"), player, Instant::now());
         sessions.receive("KL1 CONNECT next", player, Instant::now());
         mixer.peer(1, sessions.peers[1].as_ref().unwrap().id);
-        let peers = peer_infos(&sessions, &browsers, &levels, &mixer);
+        let peers = peer_infos(
+            &sessions,
+            &browsers,
+            &levels,
+            &mixer,
+            &ChannelTable::default(),
+        );
         assert_eq!(
             (peers[1].kind, peers[1].gain, peers[1].muted),
             ("mic", 1.0, false)
@@ -561,7 +701,13 @@ mod tests {
             .receive("KL1 CONNECT song MUSIC STEREO", player, Instant::now())
             .unwrap();
         assert!(reply.ends_with(" STEREO"));
-        let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer);
+        let peers = peer_infos(
+            &sessions,
+            &HashSet::new(),
+            &[0.0; MAX_MICS],
+            &mixer,
+            &ChannelTable::default(),
+        );
         assert!(peers[0].stereo);
         assert_eq!(peers[0].kind, "music");
         let mut packet = [0u8; STEREO_PACKET];
@@ -571,6 +717,88 @@ mod tests {
         assert_eq!(peak(&packet), 0.5);
         assert_eq!(peak(&packet[..MONO_PACKET]), 1000.0 / 32768.0);
         assert_eq!(peak(&packet[..500]), 0.0);
+    }
+    #[test]
+    fn peer_info_reports_names_devices_and_channel_dsp() {
+        use crate::devices::{hello, DeviceMemory};
+        use crate::mixer::ChannelDsp;
+        let mut sessions = Sessions::default();
+        let mixer = Mixer::new().unwrap();
+        let mut table = ChannelTable::default();
+        let mut memory = DeviceMemory::default();
+        let phone: SocketAddr = "192.168.1.21:45000".parse().unwrap();
+        let player: SocketAddr = "192.168.1.22:45000".parse().unwrap();
+        sessions.receive("KL1 CONNECT mic", phone, Instant::now());
+        sessions.receive("KL1 CONNECT song MUSIC STEREO", player, Instant::now());
+        for (slot, peer) in sessions.peers.iter().enumerate() {
+            let (id, stereo) = peer.as_ref().map_or((0, false), |p| (p.id, p.stereo));
+            mixer.session(slot, id, stereo);
+            table.sync(slot, id);
+        }
+        let mic = sessions.peers[0].as_ref().unwrap().id;
+        let song = sessions.peers[1].as_ref().unwrap().id;
+        let device = hello("0123456789abcdef", Some("Phone A")).unwrap();
+        table.identify(0, mic, device.clone(), &mut memory, &mixer);
+        table.identify(
+            1,
+            song,
+            hello("fedcba9876543210", Some("Tablet")).unwrap(),
+            &mut memory,
+            &mixer,
+        );
+        table.set_custom_name(1, Some("Backing track"));
+        let dsp = ChannelDsp {
+            bass: 3.5,
+            treble: -6.0,
+            reverb: 0.25,
+            vocal_removal: true,
+        };
+        mixer.set_channel_dsp(0, dsp);
+        mixer.set_channel_dsp(1, dsp);
+        let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer, &table);
+        assert_eq!(
+            serde_json::to_value(&peers[0]).unwrap(),
+            serde_json::json!({
+                "slot": 1, "kind": "mic", "transport": "android",
+                "address": "192.168.1.21", "level": 0.0, "bufferMs": 0,
+                "gain": 1.0, "muted": false, "stereo": false,
+                "name": "Phone A", "customName": false, "deviceId": device.device,
+                "bass": 3.5, "treble": -6.0, "reverb": 0.25,
+                // Requested but a microphone is mono: not active.
+                "vocalRemoval": false
+            })
+        );
+        assert_eq!(peers[1].name, "Backing track");
+        assert!(peers[1].custom_name);
+        assert!(peers[1].vocal_removal && peers[1].stereo);
+        assert_eq!(peers[1].device_id.len(), 12);
+        // A stale table entry (the slot's session changed) is never shown.
+        table.sync(0, 999);
+        let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer, &table);
+        assert_eq!(
+            (peers[0].name.as_str(), peers[0].device_id.as_str()),
+            ("", "")
+        );
+    }
+    #[test]
+    fn latency_status_json() {
+        let mixer = Mixer::new().unwrap();
+        assert_eq!(latency_info(&mixer), None);
+        assert_eq!(
+            serde_json::to_value(Status::default()).unwrap()["latency"],
+            serde_json::Value::Null
+        );
+        assert!(mixer.start_latency(2));
+        assert_eq!(
+            serde_json::to_value(latency_info(&mixer)).unwrap(),
+            serde_json::json!({"slot": 3, "state": "measuring", "ms": null, "confidence": 0.0, "reason": null})
+        );
+        let mut output = [0f32; 480];
+        mixer.render(&mut output, 2); // slot 3 is empty
+        assert_eq!(
+            serde_json::to_value(latency_info(&mixer)).unwrap(),
+            serde_json::json!({"slot": 3, "state": "failed", "ms": null, "confidence": 0.0, "reason": "channelGone"})
+        );
     }
     #[test]
     fn browser_cannot_send_pcm_for_another_browser_on_the_same_internal_address() {

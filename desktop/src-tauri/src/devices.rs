@@ -1,0 +1,610 @@
+//! Channel names and per-device memory (docs/MIXER.md "Channel names and device memory").
+//!
+//! Senders announce a stable random device id and a display name after they are accepted:
+//! Android with `KL1 HELLO <session> <deviceId> <base64url(name)>` on the control port, the web
+//! microphone with `{"type":"hello","deviceId":..,"name":..}` on its data channel. The host
+//! never stores or shows the raw id: it keeps a short SHA-256 key ([`device_key`]). Per key it
+//! remembers the main device's custom name, fader, EQ, reverb send and vocal removal (not the
+//! mute) and re-applies them when that device connects again. At most [`MAX_DEVICES`] devices,
+//! most recently used first, in `devices.json` in the app data directory.
+use crate::mixer::{ChannelDsp, Mixer, MAX_EQ_DB};
+use crate::protocol::MAX_MICS;
+use base64::Engine as _;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::path::PathBuf;
+
+/// Longest display name in characters (Unicode scalar values); longer names are cut.
+pub const MAX_NAME_CHARS: usize = 32;
+/// Longest base64url name field accepted in HELLO (128 bytes of UTF-8).
+pub const MAX_NAME_FIELD: usize = 172;
+/// Remembered devices kept (least recently used dropped first).
+pub const MAX_DEVICES: usize = 64;
+/// Hex characters of the SHA-256 device key shown to the dashboard.
+pub const KEY_CHARS: usize = 12;
+
+/// Identity a sender announced, already validated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hello {
+    /// Short key derived from the sender's device id ([`device_key`]).
+    pub device: String,
+    /// Cleaned display name, `None` when empty.
+    pub name: Option<String>,
+}
+/// A sender's raw device id: 8..64 characters of `A-Z a-z 0-9 - _`.
+pub fn valid_device_id(id: &str) -> bool {
+    (8..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+/// First [`KEY_CHARS`] hex characters of SHA-256(device id): stable, but not the id itself.
+pub fn device_key(id: &str) -> String {
+    let digest = Sha256::digest(id.as_bytes());
+    digest
+        .iter()
+        .take(KEY_CHARS / 2)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+fn invisible(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+/// Display name rules shared by every platform: control and bidi/zero-width formatting
+/// characters removed, whitespace runs collapsed to one space, trimmed, cut to
+/// [`MAX_NAME_CHARS`]. `None` when nothing is left.
+pub fn clean_name(raw: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut space = false;
+    for c in raw.chars().filter(|c| !invisible(*c) || c.is_whitespace()) {
+        if c.is_whitespace() {
+            space = !out.is_empty();
+            continue;
+        }
+        if space {
+            out.push(' ');
+            space = false;
+        }
+        out.push(c);
+    }
+    let cut: String = out.chars().take(MAX_NAME_CHARS).collect();
+    let cut = cut.trim_end().to_owned();
+    (!cut.is_empty()).then_some(cut)
+}
+/// Decodes the HELLO name field (base64url, padding optional, UTF-8). `None` when malformed or
+/// longer than [`MAX_NAME_FIELD`]; `Some(None)` for a name that cleans to nothing.
+pub fn decode_name(field: &str) -> Option<Option<String>> {
+    if field.is_empty() || field.len() > MAX_NAME_FIELD {
+        return None;
+    }
+    let engine = base64::engine::GeneralPurpose::new(
+        &base64::alphabet::URL_SAFE,
+        base64::engine::GeneralPurposeConfig::new()
+            .with_decode_padding_mode(base64::engine::DecodePaddingMode::Indifferent),
+    );
+    let bytes = engine.decode(field).ok()?;
+    Some(clean_name(&String::from_utf8(bytes).ok()?))
+}
+/// Hello from a raw device id and an optional name (the web microphone's JSON).
+pub fn hello(device_id: &str, name: Option<&str>) -> Option<Hello> {
+    valid_device_id(device_id).then(|| Hello {
+        device: device_key(device_id),
+        name: name.and_then(clean_name),
+    })
+}
+/// `KL1 HELLO <session> <deviceId> <base64url(name)>` split on spaces: the session id and the
+/// hello, or `None` for anything malformed (the whole message is then ignored).
+pub fn parse_hello(parts: &[&str]) -> Option<(u32, Hello)> {
+    if parts.len() != 5 || parts[0] != "KL1" || parts[1] != "HELLO" {
+        return None;
+    }
+    let session: u32 = parts[2].parse().ok().filter(|id| *id != 0)?;
+    if !valid_device_id(parts[3]) {
+        return None;
+    }
+    let name = decode_name(parts[4])?;
+    Some((
+        session,
+        Hello {
+            device: device_key(parts[3]),
+            name,
+        },
+    ))
+}
+
+/// What the main device remembers for one sender.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceSettings {
+    /// Custom name given on the main device (`None`: show the name the sender sends).
+    #[serde(default)]
+    pub name: Option<String>,
+    pub gain: f32,
+    pub bass: f32,
+    pub treble: f32,
+    pub reverb: f32,
+    pub vocal_removal: bool,
+}
+impl Default for DeviceSettings {
+    fn default() -> Self {
+        Self {
+            name: None,
+            gain: 1.0,
+            bass: 0.0,
+            treble: 0.0,
+            reverb: 0.0,
+            vocal_removal: false,
+        }
+    }
+}
+impl DeviceSettings {
+    /// Clamped copy, or `None` when a value is not finite (a damaged file).
+    fn sanitized(self) -> Option<Self> {
+        let finite = [self.gain, self.bass, self.treble, self.reverb]
+            .iter()
+            .all(|v| v.is_finite());
+        finite.then(|| Self {
+            name: self.name.as_deref().and_then(clean_name),
+            gain: self.gain.clamp(0.0, 2.0),
+            bass: self.bass.clamp(-MAX_EQ_DB, MAX_EQ_DB),
+            treble: self.treble.clamp(-MAX_EQ_DB, MAX_EQ_DB),
+            reverb: self.reverb.clamp(0.0, 1.0),
+            vocal_removal: self.vocal_removal,
+        })
+    }
+    pub fn dsp(&self) -> ChannelDsp {
+        ChannelDsp {
+            bass: self.bass,
+            treble: self.treble,
+            reverb: self.reverb,
+            vocal_removal: self.vocal_removal,
+        }
+    }
+}
+/// One entry of `remembered_devices` and of `devices.json`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RememberedDevice {
+    pub device_id: String,
+    #[serde(flatten)]
+    pub settings: DeviceSettings,
+}
+#[derive(Serialize, Deserialize)]
+struct StoredFile<T> {
+    version: u32,
+    devices: Vec<T>,
+}
+/// Remembered devices, most recently used first. Changes are kept in memory and written by
+/// [`DeviceMemory::flush`] (the host worker calls it about once a second and when it stops).
+#[derive(Default)]
+pub struct DeviceMemory {
+    path: Option<PathBuf>,
+    entries: Vec<RememberedDevice>,
+    dirty: bool,
+}
+impl DeviceMemory {
+    /// Loads `path` (a missing or damaged file starts empty; invalid entries are dropped).
+    pub fn load(path: PathBuf) -> Self {
+        let entries = std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<StoredFile<serde_json::Value>>(&bytes).ok())
+            .filter(|file| file.version == 1)
+            .map(|file| file.devices)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|value| serde_json::from_value::<RememberedDevice>(value).ok());
+        let mut memory = Self {
+            path: Some(path),
+            ..Self::default()
+        };
+        for entry in entries {
+            let valid_key = entry.device_id.len() == KEY_CHARS
+                && entry.device_id.bytes().all(|b| b.is_ascii_hexdigit());
+            if let Some(settings) = entry.settings.sanitized().filter(|_| valid_key) {
+                if memory.get(&entry.device_id).is_none() && memory.entries.len() < MAX_DEVICES {
+                    memory.entries.push(RememberedDevice {
+                        device_id: entry.device_id,
+                        settings,
+                    });
+                }
+            }
+        }
+        memory
+    }
+    pub fn get(&self, device: &str) -> Option<&DeviceSettings> {
+        self.entries
+            .iter()
+            .find(|e| e.device_id == device)
+            .map(|e| &e.settings)
+    }
+    /// Marks a device as just used (it moves to the front of the LRU order).
+    pub fn touch(&mut self, device: &str) {
+        if let Some(index) = self.entries.iter().position(|e| e.device_id == device) {
+            if index != 0 {
+                let entry = self.entries.remove(index);
+                self.entries.insert(0, entry);
+                self.dirty = true;
+            }
+        }
+    }
+    pub fn remember(&mut self, device: &str, settings: DeviceSettings) {
+        let Some(settings) = settings.sanitized() else {
+            return;
+        };
+        if self
+            .entries
+            .first()
+            .is_some_and(|e| e.device_id == device && e.settings == settings)
+        {
+            return;
+        }
+        self.entries.retain(|e| e.device_id != device);
+        self.entries.insert(
+            0,
+            RememberedDevice {
+                device_id: device.to_owned(),
+                settings,
+            },
+        );
+        self.entries.truncate(MAX_DEVICES);
+        self.dirty = true;
+    }
+    pub fn forget(&mut self, device: &str) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(|e| e.device_id != device);
+        self.dirty |= self.entries.len() != before;
+        self.entries.len() != before
+    }
+    pub fn list(&self) -> Vec<RememberedDevice> {
+        self.entries.clone()
+    }
+    /// Writes pending changes (to a temporary file, then renamed over the old one).
+    pub fn flush(&mut self) -> Result<(), String> {
+        let Some(path) = self.path.as_ref().filter(|_| self.dirty) else {
+            return Ok(());
+        };
+        let file = StoredFile::<RememberedDevice> {
+            version: 1,
+            devices: self.entries.clone(),
+        };
+        let bytes = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let temporary = path.with_extension("json.tmp");
+        std::fs::write(&temporary, bytes).map_err(|e| e.to_string())?;
+        std::fs::rename(&temporary, path).map_err(|e| e.to_string())?;
+        self.dirty = false;
+        Ok(())
+    }
+}
+
+/// Name and identity of the session in one mixer slot (host worker and dashboard commands).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChannelMeta {
+    pub session: u32,
+    pub device: Option<String>,
+    pub sent_name: Option<String>,
+    pub custom_name: Option<String>,
+}
+impl ChannelMeta {
+    /// Custom name, else the sender's name, else empty (the dashboard shows its own label).
+    pub fn name(&self) -> String {
+        self.custom_name
+            .clone()
+            .or_else(|| self.sent_name.clone())
+            .unwrap_or_default()
+    }
+}
+#[derive(Default)]
+pub struct ChannelTable {
+    pub slots: [ChannelMeta; MAX_MICS],
+}
+impl ChannelTable {
+    /// Host worker, every loop: a new session in a slot starts unnamed and unidentified (the
+    /// mixer resets its controls at the same time).
+    pub fn sync(&mut self, slot: usize, session: u32) {
+        if let Some(meta) = self.slots.get_mut(slot) {
+            if meta.session != session {
+                *meta = ChannelMeta {
+                    session,
+                    ..ChannelMeta::default()
+                };
+            }
+        }
+    }
+    /// A hello for the session in `slot`. The first one identifies the channel and re-applies
+    /// the device's remembered settings; repeats only refresh the sent name. Returns true when
+    /// remembered settings were applied.
+    pub fn identify(
+        &mut self,
+        slot: usize,
+        session: u32,
+        hello: Hello,
+        memory: &mut DeviceMemory,
+        mixer: &Mixer,
+    ) -> bool {
+        let Some(meta) = self
+            .slots
+            .get_mut(slot)
+            .filter(|m| m.session == session && session != 0)
+        else {
+            return false;
+        };
+        match meta.device.as_deref() {
+            Some(device) if device != hello.device => return false,
+            Some(_) => {
+                meta.sent_name = hello.name;
+                return false;
+            }
+            None => {}
+        }
+        meta.sent_name = hello.name;
+        meta.device = Some(hello.device.clone());
+        let Some(settings) = memory.get(&hello.device).cloned() else {
+            return false;
+        };
+        memory.touch(&hello.device);
+        meta.custom_name = settings.name.clone();
+        mixer.set_channel_gain(slot, settings.gain);
+        mixer.set_channel_dsp(slot, settings.dsp());
+        true
+    }
+    /// Current settings of a slot as they would be remembered.
+    pub fn settings(&self, slot: usize, mixer: &Mixer) -> DeviceSettings {
+        let dsp = mixer.channel_dsp(slot);
+        DeviceSettings {
+            name: self.slots.get(slot).and_then(|m| m.custom_name.clone()),
+            gain: mixer.channel_gain(slot),
+            bass: dsp.bass,
+            treble: dsp.treble,
+            reverb: dsp.reverb,
+            vocal_removal: dsp.vocal_removal,
+        }
+    }
+    /// After a dashboard change: remembers the slot's settings for its device (if identified).
+    pub fn remember(&self, slot: usize, mixer: &Mixer, memory: &mut DeviceMemory) {
+        if let Some(device) = self.slots.get(slot).and_then(|m| m.device.as_deref()) {
+            memory.remember(device, self.settings(slot, mixer));
+        }
+    }
+    /// Custom name (`None` or blank: back to the sender's name).
+    pub fn set_custom_name(&mut self, slot: usize, name: Option<&str>) {
+        if let Some(meta) = self.slots.get_mut(slot) {
+            meta.custom_name = name.and_then(clean_name);
+        }
+    }
+    /// Back to defaults (fader 1, flat, dry, vocals kept, sender's name; the mute is left as
+    /// it is) and forgets the device.
+    pub fn reset(&mut self, slot: usize, mixer: &Mixer, memory: &mut DeviceMemory) {
+        let Some(meta) = self.slots.get_mut(slot) else {
+            return;
+        };
+        meta.custom_name = None;
+        mixer.set_channel_gain(slot, 1.0);
+        mixer.set_channel_dsp(slot, ChannelDsp::default());
+        if let Some(device) = meta.device.as_deref() {
+            memory.forget(device);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const ID: &str = "0123456789abcdef0123456789abcdef";
+    fn b64(text: &str) -> String {
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(text.as_bytes())
+    }
+    fn temp_path(name: &str) -> PathBuf {
+        let mut bytes = [0u8; 8];
+        getrandom::getrandom(&mut bytes).unwrap();
+        std::env::temp_dir()
+            .join(format!("karaokelink-test-{}", u64::from_ne_bytes(bytes)))
+            .join(name)
+    }
+    #[test]
+    fn hello_is_parsed_and_limited() {
+        let key = device_key(ID);
+        assert_eq!(key.len(), KEY_CHARS);
+        // Same vector as the Android HelloTest: both platforms derive the same key.
+        assert_eq!(key, "3eb1bd439947");
+        assert!(!key.contains(&ID[..8]));
+        assert_eq!(key, device_key(ID));
+        assert_ne!(key, device_key("0123456789abcdef0123456789abcdee"));
+        let message = format!("KL1 HELLO 77 {ID} {}", b64("น้อง Mic 🎤"));
+        let parts: Vec<_> = message.split(' ').collect();
+        assert_eq!(
+            parse_hello(&parts),
+            Some((
+                77,
+                Hello {
+                    device: key.clone(),
+                    name: Some("น้อง Mic 🎤".into())
+                }
+            ))
+        );
+        // Padding is optional; control/bidi characters are removed, whitespace collapsed.
+        let padded = base64::engine::general_purpose::URL_SAFE.encode("a\u{202e}b\n\t c\u{0}");
+        assert_eq!(
+            parse_hello(&["KL1", "HELLO", "5", ID, &padded])
+                .unwrap()
+                .1
+                .name,
+            Some("ab c".into())
+        );
+        // Names are cut to 32 characters (Thai/emoji count as characters, not bytes).
+        let long = "ก".repeat(40);
+        let parsed = parse_hello(&["KL1", "HELLO", "5", ID, &b64(&long)])
+            .unwrap()
+            .1;
+        assert_eq!(parsed.name.unwrap().chars().count(), MAX_NAME_CHARS);
+        // Only whitespace/control: no name, but still identified.
+        assert_eq!(
+            parse_hello(&["KL1", "HELLO", "5", ID, &b64(" \u{7}\u{200b} ")])
+                .unwrap()
+                .1
+                .name,
+            None
+        );
+        let too_long = b64(&"x".repeat(130));
+        assert!(too_long.len() > MAX_NAME_FIELD);
+        for bad in [
+            vec!["KL1", "HELLO", "5", ID],
+            vec!["KL1", "HELLO", "5", ID, "bmFtZQ", "extra"],
+            vec!["KL1", "HELLO", "0", ID, "bmFtZQ"],
+            vec!["KL1", "HELLO", "x", ID, "bmFtZQ"],
+            vec!["KL1", "HELLO", "5", "short", "bmFtZQ"],
+            vec!["KL1", "HELLO", "5", "0123456789abcdef!", "bmFtZQ"],
+            vec!["KL1", "HELLO", "5", &"a".repeat(65), "bmFtZQ"],
+            vec!["KL1", "HELLO", "5", ID, "not base64!"],
+            vec!["KL1", "HELLO", "5", ID, "bmFtZQ+/"],
+            vec!["KL1", "HELLO", "5", ID, ""],
+            vec!["KL1", "HELLO", "5", ID, &too_long],
+            vec!["KL1", "HELLO", "5", ID, "_w"], // 0xff: not UTF-8
+            vec!["KL2", "HELLO", "5", ID, "bmFtZQ"],
+        ] {
+            assert_eq!(parse_hello(&bad), None, "{bad:?}");
+        }
+        assert_eq!(clean_name("  Karaoke   PC  "), Some("Karaoke PC".into()));
+        assert_eq!(hello("short", Some("x")), None);
+        assert_eq!(hello(ID, Some("  ")).unwrap().name, None);
+    }
+    #[test]
+    fn memory_persists_bounded_and_in_lru_order() {
+        let path = temp_path("devices.json");
+        let mut memory = DeviceMemory::load(path.clone());
+        assert!(memory.list().is_empty());
+        let settings = |gain: f32| DeviceSettings {
+            name: Some("Nok".into()),
+            gain,
+            bass: 3.0,
+            treble: -2.0,
+            reverb: 0.25,
+            vocal_removal: true,
+        };
+        for n in 0..70 {
+            memory.remember(
+                &device_key(&format!("device-{n:04}")),
+                settings(n as f32 / 100.0),
+            );
+        }
+        assert_eq!(memory.list().len(), MAX_DEVICES);
+        // Least recently used (the first six) dropped.
+        assert!(memory.get(&device_key("device-0005")).is_none());
+        assert!(memory.get(&device_key("device-0006")).is_some());
+        memory.touch(&device_key("device-0006"));
+        memory.flush().unwrap();
+        let loaded = DeviceMemory::load(path.clone());
+        assert_eq!(loaded.list(), memory.list());
+        assert_eq!(loaded.list()[0].device_id, device_key("device-0006"));
+        assert_eq!(
+            loaded.get(&device_key("device-0069")),
+            Some(&settings(0.69))
+        );
+        // Forget and clamp/drop damaged entries on load.
+        memory.forget(&device_key("device-0069"));
+        memory.flush().unwrap();
+        assert!(DeviceMemory::load(path.clone())
+            .get(&device_key("device-0069"))
+            .is_none());
+        let json = serde_json::json!({"version": 1, "devices": [
+            {"deviceId": "abcdefabcdef", "name": "A\u{0}B", "gain": 9.0, "bass": -40.0, "treble": 0.0, "reverb": 2.0, "vocalRemoval": false},
+            {"deviceId": "not-a-key", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false},
+            {"deviceId": "abcdefabcde0", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0},
+        ]});
+        std::fs::write(&path, json.to_string()).unwrap();
+        let loaded = DeviceMemory::load(path.clone());
+        assert_eq!(loaded.list().len(), 1);
+        assert_eq!(
+            loaded.get("abcdefabcdef"),
+            Some(&DeviceSettings {
+                name: Some("AB".into()),
+                gain: 2.0,
+                bass: -12.0,
+                treble: 0.0,
+                reverb: 1.0,
+                vocal_removal: false
+            })
+        );
+        std::fs::write(&path, b"{ broken").unwrap();
+        assert!(DeviceMemory::load(path.clone()).list().is_empty());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+    #[test]
+    fn remembered_settings_return_when_the_device_reconnects() {
+        let mixer = Mixer::new().unwrap();
+        let mut memory = DeviceMemory::default();
+        let mut table = ChannelTable::default();
+        let phone = hello(ID, Some("Phone")).unwrap();
+        mixer.session(2, 41, true);
+        table.sync(2, 41);
+        assert!(!table.identify(2, 41, phone.clone(), &mut memory, &mixer));
+        assert_eq!(table.slots[2].name(), "Phone");
+        // Dashboard changes are remembered for this device (mute is not).
+        mixer.set_channel_gain(2, 1.5);
+        mixer.set_channel_muted(2, true);
+        mixer.set_channel_dsp(
+            2,
+            ChannelDsp {
+                bass: 4.0,
+                treble: -3.0,
+                reverb: 0.5,
+                vocal_removal: true,
+            },
+        );
+        table.set_custom_name(2, Some("  Lead\nvocal "));
+        table.remember(2, &mixer, &mut memory);
+        assert_eq!(table.slots[2].name(), "Lead vocal");
+        // A repeated hello only refreshes the sent name; another device id is ignored.
+        assert!(!table.identify(
+            2,
+            41,
+            hello(ID, Some("Renamed")).unwrap(),
+            &mut memory,
+            &mixer
+        ));
+        assert_eq!(table.slots[2].sent_name.as_deref(), Some("Renamed"));
+        let other = hello("ffffffffffffffff", Some("Other")).unwrap();
+        assert!(!table.identify(2, 41, other.clone(), &mut memory, &mixer));
+        assert_eq!(table.slots[2].device, Some(phone.device.clone()));
+        // Reconnect in another slot: defaults first, then the hello restores everything.
+        mixer.session(2, 0, false);
+        table.sync(2, 0);
+        mixer.session(5, 77, true);
+        table.sync(5, 77);
+        assert_eq!(mixer.channel_dsp(5), ChannelDsp::default());
+        assert!(!table.identify(5, 76, phone.clone(), &mut memory, &mixer)); // stale session
+        assert!(table.identify(5, 77, phone.clone(), &mut memory, &mixer));
+        assert_eq!(mixer.channel_gain(5), 1.5);
+        assert!(!mixer.channel_muted(5));
+        assert_eq!(
+            mixer.channel_dsp(5),
+            ChannelDsp {
+                bass: 4.0,
+                treble: -3.0,
+                reverb: 0.5,
+                vocal_removal: true
+            }
+        );
+        assert_eq!(table.slots[5].name(), "Lead vocal");
+        // A device without memory keeps the defaults.
+        mixer.session(6, 78, false);
+        table.sync(6, 78);
+        assert!(!table.identify(6, 78, other, &mut memory, &mixer));
+        assert_eq!(mixer.channel_gain(6), 1.0);
+        // Reset: defaults again and the device is forgotten.
+        table.reset(5, &mixer, &mut memory);
+        assert_eq!(mixer.channel_gain(5), 1.0);
+        assert_eq!(mixer.channel_dsp(5), ChannelDsp::default());
+        assert_eq!(table.slots[5].name(), "Phone");
+        assert!(memory.get(&phone.device).is_none());
+        // Clearing a custom name falls back to the sent one; unknown slots are ignored.
+        table.set_custom_name(5, Some("X"));
+        table.set_custom_name(5, Some("   "));
+        assert_eq!(table.slots[5].name(), "Phone");
+        table.set_custom_name(MAX_MICS, Some("X"));
+        table.sync(MAX_MICS, 1);
+    }
+}

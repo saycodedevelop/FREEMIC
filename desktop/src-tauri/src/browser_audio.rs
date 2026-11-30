@@ -1,3 +1,4 @@
+use crate::devices::{self, Hello};
 use std::sync::{
     atomic::{AtomicU32, Ordering},
     mpsc::SyncSender,
@@ -25,6 +26,11 @@ pub enum Event {
         bytes: Box<[u8; 504]>,
     },
     Bye(u32),
+    /// `{"type":"hello","deviceId":..,"name":..}` from the page (0.6+), validated.
+    Hello {
+        session: u32,
+        hello: Hello,
+    },
 }
 pub struct Peer {
     pub connection: Arc<RTCPeerConnection>,
@@ -165,6 +171,15 @@ pub async fn accept(
                                         );
                                     }
                                 }
+                                Some("hello") => {
+                                    if let Some(hello) = value["deviceId"]
+                                        .as_str()
+                                        .and_then(|id| devices::hello(id, value["name"].as_str()))
+                                    {
+                                        let _ =
+                                            events.try_send(Event::Hello { session: id, hello });
+                                    }
+                                }
                                 Some("bye") => {
                                     session.store(0, Ordering::Release);
                                     let _ = events.try_send(Event::Bye(id));
@@ -226,7 +241,9 @@ mod tests {
         let (done, received) = oneshot::channel();
         let stopped = Arc::new(AtomicBool::new(false));
         let worker_stopped = stopped.clone();
+        let (hello_sender, hello_received) = oneshot::channel();
         let worker = std::thread::spawn(move || {
+            let mut hello_sender = Some(hello_sender);
             let mut done = Some(done);
             let mut packets = 0;
             while !worker_stopped.load(Ordering::Acquire) {
@@ -246,6 +263,12 @@ mod tests {
                         }
                     }
                     Ok(Event::Bye(_)) => producer.peer(0, 0),
+                    Ok(Event::Hello { session, hello }) => {
+                        assert_eq!(session, 42);
+                        if let Some(sender) = hello_sender.take() {
+                            let _ = sender.send(hello);
+                        }
+                    }
                     Ok(Event::Ping(_)) | Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                     Err(_) => break,
                 }
@@ -352,6 +375,27 @@ mod tests {
             }
         }
         assert_eq!(echoed, Some(Some(1234.5)));
+        // The page's hello reaches the host worker validated; a bad device id never does.
+        channel
+            .send_text("{\"type\":\"hello\",\"deviceId\":\"bad id\",\"name\":\"x\"}".to_owned())
+            .await
+            .unwrap();
+        channel
+            .send_text(
+                "{\"type\":\"hello\",\"deviceId\":\"0123456789abcdef0123456789abcdef\",\"name\":\" Web\\u0000 mic \"}"
+                    .to_owned(),
+            )
+            .await
+            .unwrap();
+        let hello = tokio::time::timeout(Duration::from_secs(5), hello_received)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(hello.name.as_deref(), Some("Web mic"));
+        assert_eq!(
+            hello.device,
+            devices::device_key("0123456789abcdef0123456789abcdef")
+        );
         server.close(&events).await;
         phone.close().await.unwrap();
         stopped.store(true, Ordering::Release);

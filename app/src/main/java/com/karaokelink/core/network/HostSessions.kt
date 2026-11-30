@@ -25,14 +25,16 @@ internal class HostSessions(
         }
     }
     private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind,
-                            val stereo: Boolean, var seen: Long)
-    /** A live channel as the mixer UI needs it. [stereo]: music that negotiated stereo. */
-    data class Session(val id: Int, val kind: ChannelKind, val address: String, val stereo: Boolean = false)
+                            val stereo: Boolean, var seen: Long, var device: String? = null, var name: String? = null)
+    /** A live channel as the mixer UI needs it. [stereo]: music that negotiated stereo.
+     *  [device] ([Hello.deviceKey]) and [name] once the sender sent HELLO (0.6+). */
+    data class Session(val id: Int, val kind: ChannelKind, val address: String, val stereo: Boolean = false,
+                       val device: String? = null, val name: String? = null)
     private val peers = mutableListOf<Peer>()
     private val random = SecureRandom()
     val size get() = peers.size
     /** Live channels in connection order. */
-    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo) }
+    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo, it.device, it.name) }
 
     fun receive(parts: List<String>, ip: InetAddress, port: Int) {
         if (parts.size < 3 || parts[0] != "KL1") return
@@ -60,8 +62,17 @@ internal class HostSessions(
             }
             peer.seen = now()
             send("KL1 ACCEPT ${peer.nonce} ${peer.id}" + if (peer.stereo) " STEREO" else "", ip, port)
+        } else if (parts[1] == "HELLO") {
+            // `KL1 HELLO <id> <deviceId> <base64url(name)>` after ACCEPT. No reply. A session keeps
+            // the first device it announced; repeats only refresh the name. (0.5 hosts drop it in
+            // the branch below: neither PING nor BYE.)
+            val hello = Hello.parse(parts) ?: return
+            val peer = peers.find { it.id == hello.session && it.ip == ip && it.port == port } ?: return
+            if (peer.device != null && peer.device != hello.device) return
+            peer.device = hello.device; peer.name = hello.name
         } else {
             val id = parts[2].toIntOrNull() ?: return
+
             val peer = peers.find { it.id == id && it.ip == ip && it.port == port } ?: return
             if (parts[1] == "PING" && parts.size == 4 && parts[3].length < 24) {
                 peer.seen = now(); send("KL1 PONG $id ${parts[3]}", ip, port)

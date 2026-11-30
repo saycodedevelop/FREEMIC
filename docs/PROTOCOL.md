@@ -28,13 +28,33 @@ Host → Mic     KL1 FULL <same-nonce>       # หากครบ 8 ช่อง
 Mic → Host     KL1 PING <session-id> <monotonic-ms>
 Host → Mic     KL1 PONG <session-id> <same-monotonic-ms>
 Mic → Host     KL1 BYE <session-id>        # best effort; timeout เป็น fallback
+Sender → Host  KL1 HELLO <session-id> <deviceId> <base64url(name)>  # 0.6+ หลัง ACCEPT, ไม่มีคำตอบ
 ```
 
 CONNECT retry ทุกประมาณ 500 ms สูงสุด 4 s ใช้ nonce เดิม Host ตอบ session เดิมสำหรับ source IP/port/nonce/ชนิดช่อง เดิม จึงทน ACCEPT สูญหายได้
 
 ชนิดช่อง (channel kind): CONNECT 3 ส่วนคือไมค์ ส่วน CONNECT 4 ส่วนที่ลงท้าย `MUSIC` (หรือ 5 ส่วน `MUSIC STEREO` ดูด้านล่าง) คือช่องเพลง/เครื่องดนตรี Host 0.5 เก็บชนิดไว้ต่อ session (แสดงในมิกเซอร์) คำที่ 4 อื่น ๆ ถูกเพิกเฉย ไมค์ยังส่งข้อความ 3 ส่วนเดิมเสมอ จึงต่อกับ Host 0.4.x ได้ ส่วน Host 0.4.x เพิกเฉย CONNECT 4 ส่วน ผู้ส่งเพลงจึงหมดเวลาและแจ้งให้อัปเดตเครื่องหลัก ช่องทั้งสองชนิดใช้ pool 8 ช่องร่วมกัน (รวมไมค์จากเบราว์เซอร์บน PC ซึ่งเป็นชนิดไมค์เสมอ) และใช้ ACCEPT/FULL/PING/PONG/BYE และแพ็กเก็ตเสียง KLA1 แบบเดียวกัน เสียงเป็น 48 kHz mono ยกเว้นช่องเพลงที่ตกลง stereo แต่ละช่องมี gain (0–2) และ mute ของตัวเองบนเครื่องหลัก ซึ่งรีเซ็ตเป็นค่าเริ่มต้น (1, ไม่ mute) เมื่อ slot ถูก session ใหม่ใช้ ดู docs/MIXER.md PING/PONG ทุก 500 ms, timeout 4 s ใช้ monotonic time ไม่ใช้ wall clock, ไม่วัด one-way latency ด้วยนาฬิกาสองเครื่องที่ไม่ได้ sync
 
+### HELLO: ชื่อและตัวตนของผู้ส่ง (0.6+)
+
+หลังได้ ACCEPT ผู้ส่ง Android ส่ง `KL1 HELLO <session-id> <deviceId> <name>` ไปที่ control port ทันที และส่งซ้ำอีก 2 ครั้งพร้อม PING สองรอบถัดไป (UDP อาจหาย และ HELLO ไม่มีคำตอบ) และส่งอีกครั้งเมื่อผู้ใช้เปลี่ยนชื่อระหว่างเชื่อมต่อ
+
+- `<deviceId>`: id สุ่มที่คงที่ต่อการติดตั้งแอป (Android สุ่ม 128 bit เป็น hex 32 ตัว เก็บใน SharedPreferences) ยาว 8–64 ตัวอักษร `A-Z a-z 0-9 - _` ไม่ใช่ id ของฮาร์ดแวร์ Host ไม่เก็บและไม่แสดง id นี้ตรง ๆ ใช้เฉพาะ device key = hex 12 ตัวแรกของ SHA-256(deviceId)
+- `<name>`: ชื่อที่แสดง เป็น UTF-8 แล้ว encode แบบ base64url (ไม่ต้องมี padding แต่รับแบบมี padding ได้) ยาวไม่เกิน 172 ตัวอักษร (128 bytes) ชื่อว่างส่งเป็น `IA` (ช่องว่างหนึ่งตัว) ค่าเริ่มต้นคือชื่ออุปกรณ์ที่ผู้ใช้เห็น (`Settings.Global.DEVICE_NAME` หรือ `Build.MODEL`)
+- Host ตรวจ: ต้องมี 5 ส่วนพอดี, session id ตรงกับ peer และ IP/port ต้นทางตรงกับ session นั้น (ใครก็ตั้งชื่อ session ของคนอื่นไม่ได้), deviceId ถูกรูปแบบ, base64url ถูกต้องและเป็น UTF-8 ที่ถูกต้อง มิฉะนั้นเพิกเฉยทั้งข้อความ ชื่อถูกทำความสะอาดแบบเดียวกันทุกแพลตฟอร์ม: ลบ control characters และ bidi/zero-width formatting, ยุบช่องว่างที่ติดกัน, trim, ตัดเหลือไม่เกิน 32 ตัวอักษร (code points); ถ้าไม่เหลืออะไรถือว่าไม่มีชื่อ
+- HELLO ครั้งแรกของ session กำหนด device ของ session นั้น (และ Host ใส่ค่าที่จำไว้ของ device นั้นกลับ ดู docs/MIXER.md) HELLO ซ้ำที่ deviceId เดิมอัปเดตเฉพาะชื่อที่ผู้ส่งตั้ง deviceId อื่นในภายหลังถูกเพิกเฉย
+- ความเข้ากันได้: Host 0.5.x (Android `HostSessions` และ PC `protocol.rs`) แปลงส่วนที่ 3 เป็น session id, พบ peer แต่ไม่ใช่ PING/BYE จึงไม่ทำอะไรและไม่ตอบ (มี unit test จำลอง parser เดิมทั้งสองฝั่ง) ผู้ส่ง 0.5.x ไม่ส่ง HELLO: ช่องนั้นไม่มีชื่อและไม่มีการจำค่า ข้อความยาวสุดประมาณ 260 bytes ไม่เกินขีดจำกัด control 512 bytes
+
+เว็บไมค์ (PC เท่านั้น) ส่งข้อมูลเดียวกันบน WebRTC data channel `pcm` เป็นข้อความ JSON หนึ่งครั้งหลังได้ `{"session":…}` (และอีกครั้งเมื่อผู้ใช้เปลี่ยนชื่อ):
+
+```json
+{"type":"hello","deviceId":"<32 hex จาก localStorage karaokelink.deviceId>","name":"Web mic 3EB1"}
+```
+
+ชื่อเริ่มต้นคือ "Web mic " ตามด้วย 4 ตัวแรกของ id (ตัวพิมพ์ใหญ่) ผู้ใช้เปลี่ยนได้ (เก็บใน `localStorage` `karaokelink.micName`) Host ตรวจ deviceId และทำความสะอาดชื่อด้วยกติกาเดียวกัน ข้อความทั้งหมดยังต้องไม่เกิน 504 bytes เหมือนข้อความอื่นบน data channel Host รุ่นเก่าเพิกเฉย `type` ที่ไม่รู้จัก
+
 ### Stereo สำหรับช่องเพลง (หลัง 0.5.0)
+
 
 ผู้ส่งเพลงรุ่นใหม่ส่ง `KL1 CONNECT <nonce> MUSIC STEREO` ก่อน (retry ทุก 500 ms ด้วย nonce เดิม) Host รุ่นใหม่ตอบ `KL1 ACCEPT <nonce> <id> STEREO` แล้ว session นั้นต้องส่งแพ็กเก็ต stereo 984 bytes เท่านั้น ถ้าไม่ได้ ACCEPT ภายใน 1.5 s (3 ครั้ง) ผู้ส่งเปลี่ยนเป็น nonce ใหม่และ `KL1 CONNECT <nonce> MUSIC` แบบ 0.5.0 แล้วส่ง mono 504 bytes (นับ timeout 4 s ใหม่) ถ้า ACCEPT ของคำขออีกแบบมาถึงทีหลัง ผู้ส่งส่ง `KL1 BYE <id>` คืน slot นั้น ACCEPT 4 ส่วนเป็น mono เสมอ แม้ตอบคำขอ STEREO
 

@@ -4,6 +4,7 @@
 // changes (status/problem/active/muted, a handful per session) and registers a meter sink that
 // is called at most once per animation frame; the per-packet path (200/s) does no UI work.
 import { KaraokeRelay } from './relay.js';
+import { helloMessage, micName, setMicName } from './identity.js';
 
 export const ERROR_KEYS = ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'];
 
@@ -16,7 +17,7 @@ export function createMicEngine(room) {
   let endpoint = '';
   let status = validRoom ? 'ready' : 'scan';
   let problem = '';
-  let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0;
+  let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0, helloSession = 0;
   let media, context, processor, worker, peer, channel, interval, abort, wake, identity, relay;
   // Diagnostics (shown on demand): the capture path and per-second transport/capture timings.
   // encode() only updates these counters; the UI reads a snapshot once a second while open.
@@ -27,7 +28,7 @@ export function createMicEngine(room) {
   let snapshot = null;
   function emit() { snapshot = null; for (const listener of listeners) listener(); }
   function getState() {
-    return snapshot ||= { status, problem, active, muted, validRoom, path: diag.path };
+    return snapshot ||= { status, problem, active, muted, validRoom, path: diag.path, name: micName() };
   }
   // Level meter: gain is cached and the meter sink runs at most once per animation frame.
   let gain = 1, levelPeak = 0, levelFrame = 0, meter = null;
@@ -81,8 +82,15 @@ export function createMicEngine(room) {
     } catch { throw new Error('localNetwork'); } finally { probes.abort(); }
   }
   async function awake() { if (wake && !wake.released) return; if (active && navigator.wakeLock && document.visibilityState === 'visible') { try { wake = await navigator.wakeLock.request('screen'); } catch {} } }
+  // Tells the main device who this is, once per session (it names the channel and restores
+  // the settings it remembers for this browser; older hosts ignore it).
+  function sendHello(force = false) {
+    if (!session || channel?.readyState !== 'open' || (!force && helloSession === session)) return;
+    helloSession = session;
+    try { channel.send(helloMessage()); } catch {}
+  }
   async function stop(reason = '') {
-    const oldIdentity = identity; identity = null; generation++; active = false; session = 0;
+    const oldIdentity = identity; identity = null; generation++; active = false; session = 0; helloSession = 0;
     clearInterval(interval); abort?.abort();
     try { if (channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'bye' })); } catch {}
     channel?.close(); peer?.close(); media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
@@ -221,7 +229,7 @@ export function createMicEngine(room) {
         if (value.type === 'pong') { const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); } return; }
         if (value.error) { stop(value.error === 'full' ? 'full' : 'connection'); return; }
         if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
-          session = value.session; status = 'live'; emit(); awake();
+          session = value.session; status = 'live'; emit(); awake(); sendHello();
         }
       };
       channel.onopen = () => { interval = setInterval(() => { rollDiag(); if (channel.readyState === 'open') channel.send(JSON.stringify({ type: 'ping', t: performance.now() })); }, 1000); };
@@ -268,7 +276,10 @@ export function createMicEngine(room) {
     start,
     stop: () => stop(),
     toggleMute() { if (status !== 'live') return; muted = !muted; emit(); },
+    /** Display name sent to the main device; blank restores the default. Returns the name. */
+    setName(name) { const result = setMicName(name); sendHello(true); emit(); return result; },
     /** percent: 0..200 */
+
     setGain(percent) { gain = Number(percent) / 100; },
     /** fn(level 0..1) is called at most once per animation frame; null detaches. */
     setMeter(fn) { meter = fn; meter?.(0); },

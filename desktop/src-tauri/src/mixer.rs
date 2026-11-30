@@ -15,8 +15,76 @@ extern "C" {
     fn kl_desktop_mute(p: *mut c_void, muted: bool);
     fn kl_desktop_buffer_ms(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_callback_frames(p: *mut c_void) -> u32;
+    fn kl_desktop_channel_eq(p: *mut c_void, slot: u32, bass: f32, treble: f32);
+    fn kl_desktop_channel_reverb(p: *mut c_void, slot: u32, send: f32);
+    fn kl_desktop_channel_vocal(p: *mut c_void, slot: u32, enabled: bool);
+    fn kl_desktop_channel_dsp(p: *mut c_void, slot: u32, out: *mut f32);
+    fn kl_desktop_channel_layout(p: *mut c_void, slot: u32) -> u32;
+    fn kl_desktop_latency_start(p: *mut c_void, slot: u32) -> bool;
+    fn kl_desktop_latency_analyze(p: *mut c_void, now_ms: i64);
+    fn kl_desktop_latency_result(p: *mut c_void, out: *mut f32);
     fn kl_desktop_push(p: *mut c_void, slot: u32, bytes: *const u8, length: usize) -> bool;
     fn kl_desktop_render(p: *mut c_void, output: *mut f32, frames: usize, channels: usize);
+}
+/// Bass/treble shelves (dB, -12..12, half-gain points 120 Hz / 6 kHz), reverb send (0..1) and
+/// vocal removal of one channel (kl::ChannelStrip in app/src/main/cpp/MixerDsp.h).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChannelDsp {
+    pub bass: f32,
+    pub treble: f32,
+    pub reverb: f32,
+    /// Requested flag; the mixer applies it to stereo sessions only.
+    pub vocal_removal: bool,
+}
+impl Default for ChannelDsp {
+    fn default() -> Self {
+        Self {
+            bass: 0.0,
+            treble: 0.0,
+            reverb: 0.0,
+            vocal_removal: false,
+        }
+    }
+}
+pub const MAX_EQ_DB: f32 = 12.0;
+/// Why a latency measurement failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LatencyFailure {
+    /// Fewer than 3 of the 5 test signals came back (phone muted, too far, music channel).
+    NotDetected,
+    /// The channel disconnected (or the slot was empty).
+    ChannelGone,
+    /// The output stopped calling back.
+    Timeout,
+}
+impl LatencyFailure {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NotDetected => "notDetected",
+            Self::ChannelGone => "channelGone",
+            Self::Timeout => "timeout",
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LatencyPhase {
+    Idle,
+    Measuring,
+    Done,
+    Failed(LatencyFailure),
+}
+/// State of the mixer's latency probe (kl::LatencyProbe).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Latency {
+    pub phase: LatencyPhase,
+    /// 0-based slot of the last request (meaningless while idle).
+    pub slot: usize,
+    /// Round trip in ms (when done).
+    pub ms: f32,
+    /// Median normalized correlation of the agreeing detections, 0..1.
+    pub confidence: f32,
+    /// Agreeing detections (done) or detections found (failed), out of 5.
+    pub detections: u32,
 }
 pub struct Mixer(NonNull<c_void>);
 // One network producer and one CPAL consumer. Session IDs/gain are atomic.
@@ -66,6 +134,79 @@ impl Mixer {
     }
     pub fn channel_muted(&self, slot: usize) -> bool {
         slot < MAX_MICS && unsafe { kl_desktop_channel_muted_value(self.0.as_ptr(), slot as u32) }
+    }
+    /// Bass/treble (dB, clamped to -12..12; non-finite values ignored) of one channel.
+    pub fn set_channel_eq(&self, slot: usize, bass: f32, treble: f32) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_eq(self.0.as_ptr(), slot as u32, bass, treble) }
+        }
+    }
+    /// Post-fader send (0..1) of one channel into the shared master reverb.
+    pub fn set_channel_reverb(&self, slot: usize, send: f32) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_reverb(self.0.as_ptr(), slot as u32, send) }
+        }
+    }
+    /// Vocal removal (centre cancel above 150 Hz, bass kept); only stereo sessions use it.
+    pub fn set_channel_vocal_removal(&self, slot: usize, enabled: bool) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_vocal(self.0.as_ptr(), slot as u32, enabled) }
+        }
+    }
+    pub fn set_channel_dsp(&self, slot: usize, dsp: ChannelDsp) {
+        self.set_channel_eq(slot, dsp.bass, dsp.treble);
+        self.set_channel_reverb(slot, dsp.reverb);
+        self.set_channel_vocal_removal(slot, dsp.vocal_removal);
+    }
+    /// True when the slot holds a session that negotiated stereo (vocal removal applies).
+    pub fn channel_stereo(&self, slot: usize) -> bool {
+        slot < MAX_MICS && unsafe { kl_desktop_channel_layout(self.0.as_ptr(), slot as u32) } == 2
+    }
+    /// True when the slot holds a session.
+    pub fn channel_live(&self, slot: usize) -> bool {
+        slot < MAX_MICS && unsafe { kl_desktop_channel_layout(self.0.as_ptr(), slot as u32) } != 0
+    }
+    pub fn channel_dsp(&self, slot: usize) -> ChannelDsp {
+        if slot >= MAX_MICS {
+            return ChannelDsp::default();
+        }
+        let mut out = [0f32; 4];
+        unsafe { kl_desktop_channel_dsp(self.0.as_ptr(), slot as u32, out.as_mut_ptr()) };
+        ChannelDsp {
+            bass: out[0],
+            treble: out[1],
+            reverb: out[2],
+            vocal_removal: out[3] != 0.0,
+        }
+    }
+    /// Starts measuring the round-trip latency of a channel (0-based slot). False while a
+    /// measurement is running (or for an invalid slot). Results: [`Mixer::latency`].
+    pub fn start_latency(&self, slot: usize) -> bool {
+        slot < MAX_MICS && unsafe { kl_desktop_latency_start(self.0.as_ptr(), slot as u32) }
+    }
+    /// Only the host worker calls this, every loop: analyses finished test signals (at most two
+    /// 32768-point FFTs per call) and applies the timeouts. `now_ms` is any monotonic clock.
+    pub fn analyze_latency(&self, now_ms: i64) {
+        unsafe { kl_desktop_latency_analyze(self.0.as_ptr(), now_ms) }
+    }
+    pub fn latency(&self) -> Latency {
+        let mut out = [0f32; 5];
+        unsafe { kl_desktop_latency_result(self.0.as_ptr(), out.as_mut_ptr()) };
+        let phase = match out[0] as i32 {
+            1..=3 | 8 => LatencyPhase::Measuring,
+            4 => LatencyPhase::Done,
+            5 => LatencyPhase::Failed(LatencyFailure::NotDetected),
+            6 => LatencyPhase::Failed(LatencyFailure::ChannelGone),
+            7 => LatencyPhase::Failed(LatencyFailure::Timeout),
+            _ => LatencyPhase::Idle,
+        };
+        Latency {
+            phase,
+            slot: out[1].max(0.0) as usize,
+            ms: out[2],
+            confidence: out[3],
+            detections: out[4] as u32,
+        }
     }
     /// Low-latency playout (15 ms minimum reserve) or the stable profile (30 ms).
     /// The audio callback applies it, so it is safe while a stream is running.
@@ -470,6 +611,197 @@ mod tests {
             .iter()
             .all(|f| f[0] == f[1] && f[1] == f[2] && f[2] == f[3]));
         assert!((quad[959] - 0.25).abs() < 0.001);
+    }
+    #[test]
+    fn channel_dsp_is_clamped_reported_and_reset_for_a_new_session() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        assert_eq!(m.channel_dsp(0), ChannelDsp::default());
+        assert!(m.channel_live(0) && !m.channel_stereo(0));
+        assert!(!m.channel_live(1) && !m.channel_live(MAX_MICS));
+        m.session(1, 5, true);
+        assert!(m.channel_stereo(1));
+        m.set_channel_eq(0, 6.0, -20.0);
+
+        m.set_channel_reverb(0, 1.5);
+        m.set_channel_vocal_removal(0, true);
+        assert_eq!(
+            m.channel_dsp(0),
+            ChannelDsp {
+                bass: 6.0,
+                treble: -12.0,
+                reverb: 1.0,
+                vocal_removal: true
+            }
+        );
+        m.set_channel_eq(0, f32::NAN, f32::INFINITY);
+        m.set_channel_reverb(0, f32::NAN);
+        assert_eq!(m.channel_dsp(0).bass, 6.0);
+        assert_eq!(m.channel_dsp(0).reverb, 1.0);
+        // The same session keeps them; the slot's next session starts flat and dry.
+        m.peer(0, 1);
+        assert_eq!(m.channel_dsp(0).treble, -12.0);
+        m.peer(0, 2);
+        assert_eq!(m.channel_dsp(0), ChannelDsp::default());
+        // Out-of-range slots are ignored.
+        m.set_channel_dsp(
+            MAX_MICS,
+            ChannelDsp {
+                bass: 3.0,
+                ..ChannelDsp::default()
+            },
+        );
+        assert_eq!(m.channel_dsp(MAX_MICS), ChannelDsp::default());
+    }
+    /// Centred 1 kHz in a stereo music channel (both sides equal) and in a microphone.
+    fn centred_tone(m: &Mixer, from: u32, count: u32) {
+        for seq in from..from + count {
+            let mut music = stereo(2, seq, 0, 0);
+            let mut mic = packet(1, seq);
+            for i in 0..240usize {
+                let n = (seq as usize * 240 + i) as f32;
+                let v = ((n * 2.0 * std::f32::consts::PI * 1000.0 / 48000.0).sin() * 8000.0) as i16;
+                music[24 + i * 4..26 + i * 4].copy_from_slice(&v.to_be_bytes());
+                music[26 + i * 4..28 + i * 4].copy_from_slice(&v.to_be_bytes());
+                mic[24 + i * 2..26 + i * 2].copy_from_slice(&v.to_be_bytes());
+            }
+            m.push(1, &music);
+            m.push(0, &mic);
+        }
+    }
+    #[test]
+    fn vocal_removal_cancels_the_centre_of_stereo_music_only() {
+        let rms = |output: &[f32]| {
+            (output.iter().map(|x| x * x).sum::<f32>() / output.len() as f32).sqrt()
+        };
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.session(1, 2, true);
+        m.set_channel_muted(0, true);
+        let mut output = [0f32; 480];
+        let mut seq = 0;
+        for _ in 0..20 {
+            centred_tone(&m, seq, 1);
+            seq += 1;
+            m.render(&mut output, 2);
+        }
+        let music = rms(&output);
+        assert!(music > 0.1, "{music}");
+        m.set_channel_vocal_removal(1, true);
+        for _ in 0..20 {
+            centred_tone(&m, seq, 1);
+            seq += 1;
+            m.render(&mut output, 2);
+        }
+        assert!(rms(&output) < music * 0.03, "{}", rms(&output));
+        // A microphone with the flag set is untouched (mono channels ignore it).
+        m.set_channel_vocal_removal(0, true);
+        m.set_channel_muted(0, false);
+        m.set_channel_muted(1, true);
+        for _ in 0..20 {
+            centred_tone(&m, seq, 1);
+            seq += 1;
+            m.render(&mut output, 2);
+        }
+        assert!(
+            (rms(&output) - music).abs() < music * 0.02,
+            "{}",
+            rms(&output)
+        );
+    }
+    #[test]
+    fn reverb_send_leaves_a_tail_and_eq_changes_the_level() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.set_channel_reverb(0, 1.0);
+        let mut output = [0f32; 480];
+        for seq in 0..4 {
+            assert!(m.push(0, &packet(1, seq)));
+            m.render(&mut output, 2);
+        }
+        // Input ends; the playout conceals then fades, the reverb keeps ringing.
+        let mut tail = 0f32;
+        for _ in 0..40 {
+            m.render(&mut output, 2);
+        }
+        for _ in 0..10 {
+            m.render(&mut output, 2);
+            tail = tail.max(output.iter().fold(0f32, |a, x| a.max(x.abs())));
+        }
+        assert!(tail > 1e-4, "{tail}");
+        assert!(output.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+        // Bass boost on a DC-like block raises its level (low shelf).
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.set_channel_eq(0, 12.0, 0.0);
+        for seq in 0..20 {
+            m.push(0, &packet(1, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(output[479] > 0.9, "{}", output[479]);
+    }
+    /// The PC renders, the "phone" hears the speaker `delay` frames later and sends it back as
+    /// slot 0's microphone: the probe must find delay + this channel's playout reserve.
+    #[test]
+    fn latency_probe_measures_a_simulated_acoustic_loop_through_the_mixer() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 9);
+        assert_eq!(m.latency().phase, LatencyPhase::Idle);
+        assert!(!m.start_latency(MAX_MICS));
+        assert!(m.start_latency(0));
+        assert!(!m.start_latency(0));
+        assert_eq!(m.latency().phase, LatencyPhase::Measuring);
+        let delay = 2400; // 50 ms of speaker + air + phone + network
+        let mut air = std::collections::VecDeque::from(vec![0f32; delay]);
+        let mut output = [0f32; 480];
+        let mut seq = 0u32;
+        let mut now = 0i64;
+        // Prime the playout buffer with silence so the loop runs at its steady reserve.
+        for _ in 0..4 {
+            m.push(0, &tagged(9, seq, 0));
+            seq += 1;
+        }
+        let mut reserve = 0;
+        for _ in 0..1200 {
+            m.render(&mut output, 2);
+            for frame in output.as_chunks::<2>().0 {
+                air.push_back(frame[0]);
+            }
+            let mut back = packet(9, seq);
+            for i in 0..240 {
+                let v = (air.pop_front().unwrap() * 0.3 * 32767.0) as i16;
+                back[24 + i * 2..26 + i * 2].copy_from_slice(&v.to_be_bytes());
+            }
+            assert!(m.push(0, &back));
+            seq += 1;
+            reserve = m.buffer_ms(0);
+            now += 5;
+            m.analyze_latency(now);
+            if matches!(
+                m.latency().phase,
+                LatencyPhase::Done | LatencyPhase::Failed(_)
+            ) {
+                break;
+            }
+        }
+        let result = m.latency();
+        assert_eq!(result.phase, LatencyPhase::Done, "{result:?}");
+        assert_eq!(result.slot, 0);
+        assert_eq!(result.detections, 5);
+        assert!(result.confidence > 0.5, "{result:?}");
+        // delay + the 5 ms packet just rendered + this slot's playout reserve.
+        let expected = delay as f32 / 48.0 + 5.0 + reserve as f32;
+        assert!(
+            (result.ms - expected).abs() <= 5.0,
+            "{result:?} expected {expected}"
+        );
+        // Done: another measurement may start; an empty slot fails at once.
+        assert!(m.start_latency(3));
+        m.render(&mut output, 2);
+        assert_eq!(
+            m.latency().phase,
+            LatencyPhase::Failed(LatencyFailure::ChannelGone)
+        );
     }
     #[test]
     fn network_queue_is_bounded() {

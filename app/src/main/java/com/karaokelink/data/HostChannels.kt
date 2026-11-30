@@ -1,57 +1,143 @@
 package com.karaokelink.data
 
 import com.karaokelink.core.audio.PeerStats
+import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
 import com.karaokelink.domain.Channel
+import com.karaokelink.domain.RememberedDevice
+
+/** The native mixer's per-channel controls by session id (NativeAudio on a device). */
+internal interface ChannelMixer {
+    fun gain(id: Int, gain: Float)
+    fun muted(id: Int, muted: Boolean)
+    fun eq(id: Int, bass: Float, treble: Float) {}
+    fun reverb(id: Int, send: Float) {}
+    fun vocalRemoval(id: Int, enabled: Boolean) {}
+}
 
 /**
- * Main-thread channel list for the host mixer UI. Remembers each live session's fader and
- * mute (the native mixer holds the applied values) and forgets them when the session ends,
- * so a new session always starts at gain 1, unmuted, like the native slot reset.
+ * Main-thread channel list for the host mixer UI. Holds each live session's controls (the native
+ * mixer holds the applied values) and forgets them when the session ends, so a new session starts
+ * at the defaults like the native slot reset: gain 1, unmuted, flat EQ, no reverb, vocals kept,
+ * no custom name. When the session's sender identifies itself (HELLO, see [HostSessions.Session.device])
+ * the settings [memory] holds for that device are applied once; every later change (not the mute)
+ * is remembered for it.
  */
 internal class HostChannels(
-    private val applyGain: (Int, Float) -> Unit,
-    private val applyMuted: (Int, Boolean) -> Unit
+    private val mixer: ChannelMixer,
+    private val memory: DeviceMemory = DeviceMemory()
 ) {
-    private data class Controls(val gain: Float = 1f, val muted: Boolean = false)
+    /** Fader/mute only (tests, older callers). */
+    constructor(applyGain: (Int, Float) -> Unit, applyMuted: (Int, Boolean) -> Unit) : this(object : ChannelMixer {
+        override fun gain(id: Int, gain: Float) = applyGain(id, gain)
+        override fun muted(id: Int, muted: Boolean) = applyMuted(id, muted)
+    })
+    private data class Controls(
+        val gain: Float = 1f, val muted: Boolean = false, val bass: Float = 0f, val treble: Float = 0f,
+        val reverb: Float = 0f, val vocalRemoval: Boolean = false, val device: String? = null,
+        val customName: String? = null
+    )
     private val controls = mutableMapOf<Int, Controls>()
+    private var sessions = emptyMap<Int, HostSessions.Session>()
     var channels: List<Channel> = emptyList()
         private set
+    val remembered: List<RememberedDevice> get() = memory.devices
 
     /** Rebuilds the list from the live sessions. [stats] null keeps the previous level/buffer. */
     fun update(sessions: List<HostSessions.Session>, stats: List<PeerStats>?): List<Channel> {
         val live = sessions.map { it.id }.toSet()
         controls.keys.retainAll(live)
+        this.sessions = sessions.associateBy { it.id }
+        for (session in sessions) identify(session)
         val previous = channels.associateBy { it.id }
         val measured = stats?.associateBy { it.id }
         channels = sessions.map { session ->
-            val control = controls[session.id] ?: Controls()
             val old = previous[session.id]
             val stat = measured?.get(session.id)
-            Channel(
-                id = session.id, kind = session.kind, address = session.address,
+            channel(session, controls[session.id] ?: Controls()).copy(
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
-                bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0,
-                gain = control.gain, muted = control.muted, stereo = session.stereo
-            )
+                bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0)
         }
         return channels
+    }
+    private fun channel(session: HostSessions.Session, c: Controls) = Channel(
+        id = session.id, kind = session.kind, address = session.address,
+        gain = c.gain, muted = c.muted, stereo = session.stereo,
+        name = c.customName ?: session.name ?: "", customName = c.customName != null,
+        deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb,
+        vocalRemoval = session.stereo && c.vocalRemoval)
+    /** First HELLO of a session: remember its device and apply that device's settings. */
+    private fun identify(session: HostSessions.Session) {
+        val device = session.device ?: return
+        val current = controls[session.id] ?: Controls()
+        if (current.device != null) return
+        val saved = memory.get(device)
+        controls[session.id] = if (saved == null) current.copy(device = device) else {
+            memory.touch(device)
+            mixer.gain(session.id, saved.gain)
+            mixer.eq(session.id, saved.bass, saved.treble)
+            mixer.reverb(session.id, saved.reverb)
+            mixer.vocalRemoval(session.id, saved.vocalRemoval)
+            current.copy(device = device, customName = saved.name, gain = saved.gain, bass = saved.bass,
+                treble = saved.treble, reverb = saved.reverb, vocalRemoval = saved.vocalRemoval)
+        }
+    }
+    /** Applies [change] to a live session's controls, refreshes the list and remembers the
+     *  device's settings (when [remember]). False (nothing changed) for an unknown id. */
+    private fun change(id: Int, remember: Boolean = true, change: (Controls) -> Controls): Boolean {
+        val session = sessions[id] ?: return false
+        if (channels.none { it.id == id }) return false
+        val updated = change(controls[id] ?: Controls())
+        controls[id] = updated
+        channels = channels.map { if (it.id == id) channel(session, updated).copy(level = it.level, bufferMs = it.bufferMs) else it }
+        val device = updated.device
+        if (remember && device != null) memory.remember(RememberedDevice(device, updated.customName, updated.gain,
+            updated.bass, updated.treble, updated.reverb, updated.vocalRemoval))
+        return true
     }
     /** Returns false (and changes nothing) for an unknown session or a non-finite gain. */
     fun setGain(id: Int, gain: Float): Boolean {
         if (!gain.isFinite() || channels.none { it.id == id }) return false
         val value = gain.coerceIn(0f, 2f)
-        controls[id] = (controls[id] ?: Controls()).copy(gain = value)
-        applyGain(id, value)
-        channels = channels.map { if (it.id == id) it.copy(gain = value) else it }
-        return true
+        mixer.gain(id, value)
+        return change(id) { it.copy(gain = value) }
     }
     fun setMuted(id: Int, muted: Boolean): Boolean {
         if (channels.none { it.id == id }) return false
-        controls[id] = (controls[id] ?: Controls()).copy(muted = muted)
-        applyMuted(id, muted)
-        channels = channels.map { if (it.id == id) it.copy(muted = muted) else it }
-        return true
+        mixer.muted(id, muted)
+        return change(id, remember = false) { it.copy(muted = muted) }
     }
-    fun clear() { controls.clear(); channels = emptyList() }
+    fun setEq(id: Int, bass: Float, treble: Float): Boolean {
+        if (!bass.isFinite() || !treble.isFinite() || channels.none { it.id == id }) return false
+        val b = bass.coerceIn(-12f, 12f); val t = treble.coerceIn(-12f, 12f)
+        mixer.eq(id, b, t)
+        return change(id) { it.copy(bass = b, treble = t) }
+    }
+    fun setReverb(id: Int, send: Float): Boolean {
+        if (!send.isFinite() || channels.none { it.id == id }) return false
+        val value = send.coerceIn(0f, 1f)
+        mixer.reverb(id, value)
+        return change(id) { it.copy(reverb = value) }
+    }
+    /** Stereo channels only (false for mono ones, unless disabling). */
+    fun setVocalRemoval(id: Int, enabled: Boolean): Boolean {
+        val channel = channels.find { it.id == id } ?: return false
+        if (enabled && !channel.stereo) return false
+        mixer.vocalRemoval(id, enabled)
+        return change(id) { it.copy(vocalRemoval = enabled) }
+    }
+    /** Custom name (cleaned, max 32 characters); null/blank: the sender's name again. */
+    fun setName(id: Int, name: String?): Boolean = change(id) { it.copy(customName = name?.let(Hello::cleanName)) }
+    /** Defaults again (the mute is kept) and the device forgotten. */
+    fun reset(id: Int): Boolean {
+        if (channels.none { it.id == id }) return false
+        mixer.gain(id, 1f); mixer.eq(id, 0f, 0f); mixer.reverb(id, 0f); mixer.vocalRemoval(id, false)
+        val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device) }
+        controls[id]?.device?.let(memory::forget)
+        return result
+    }
+    fun forget(device: String): Boolean = memory.forget(device)
+    /** Writes remembered settings changed since the last call. */
+    fun flush() = memory.flush()
+    fun clear() { controls.clear(); sessions = emptyMap(); channels = emptyList(); memory.flush() }
 }

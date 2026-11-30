@@ -1,5 +1,8 @@
 package com.karaokelink.core.audio
 
+import com.karaokelink.domain.LatencyFailure
+import com.karaokelink.domain.LatencyMeasurement
+import com.karaokelink.domain.LatencyState
 import com.karaokelink.domain.MicEffects
 
 /** All lifecycle calls are serialized by the repository; callbacks never enter the JVM. */
@@ -30,6 +33,18 @@ class NativeAudio {
     external fun setPeerGain(id: Int, gain: Float)
     /** Host: per-channel mute by session id; the channel keeps draining, so unmute is live. */
     external fun setPeerMuted(id: Int, muted: Boolean)
+    /** Host: bass/treble shelves in dB (clamped to -12..12) by session id. */
+    external fun setPeerEq(id: Int, bass: Float, treble: Float)
+    /** Host: post-fader send 0..1 into the shared master reverb. */
+    external fun setPeerReverb(id: Int, send: Float)
+    /** Host: vocal removal (applied to stereo sessions only). */
+    external fun setPeerVocalRemoval(id: Int, enabled: Boolean)
+    /** Host: starts a latency measurement of session [id]; false if unknown or one is running. */
+    external fun measureLatency(id: Int): Boolean
+    /** Host: `[phase, sessionId, ms * 100, confidence * 1000, detections]`; use [latency]. */
+    external fun latencyResult(): IntArray
+    /** Host: the probe's state, null while idle. */
+    fun latency(): LatencyMeasurement? = parseLatency(latencyResult())
     /** Host: per mixer slot `[sessionId, levelFloatBits, bufferMs]`; use [peers]. Reading
      *  clears each slot's peak, so poll from one place only. */
     external fun peerStats(): IntArray
@@ -38,7 +53,21 @@ class NativeAudio {
     fun effects(e: MicEffects) = setEffects(e.gain, e.gate, e.echoMs, e.feedback,
         e.echoMix, e.reverb, e.low, e.mid, e.high)
 }
+/** Decodes [NativeAudio.latencyResult] (kl::LatencyProbe::Phase in MixerDsp.h). */
+fun parseLatency(raw: IntArray): LatencyMeasurement? {
+    if (raw.size < 5) return null
+    val id = raw[1]
+    return when (raw[0]) {
+        1, 2, 3, 8 -> LatencyMeasurement(id, LatencyState.MEASURING)
+        4 -> LatencyMeasurement(id, LatencyState.DONE, raw[2] / 100f, raw[3] / 1000f)
+        5 -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED)
+        6 -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE)
+        7 -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.TIMEOUT)
+        else -> null
+    }
+}
 /** One occupied native mixer slot. [level] is the pre-fader peak (0..1) since the previous poll. */
+
 data class PeerStats(val id: Int, val level: Float, val bufferMs: Int)
 /** Decodes [NativeAudio.peerStats]: stride 3, id 0 marks an empty slot. */
 fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / 3).mapNotNull { slot ->
