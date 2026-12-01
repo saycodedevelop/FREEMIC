@@ -1,11 +1,15 @@
-import { AudioWaveform, CircleAlert, CircleCheck, FolderOpen, Globe, Headphones, Loader2, Mic, MicOff, Music, SlidersHorizontal, Smartphone, Square, Timer, Volume2, VolumeX, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AudioWaveform, Ban, CircleAlert, CircleCheck, DoorOpen, FolderOpen, Globe, Headphones, Hourglass, Loader2, Mic, MicOff, Music, ShieldCheck, SlidersHorizontal, Smartphone, Square, Timer, Unplug, Volume2, VolumeX, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, openContextMenu,
+} from '@/components/ui/context-menu';
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import type { Channel } from '@/tauri';
+import { BLOCK_SECONDS, type Channel, type Cooldown } from '@/tauri';
 import { translateError } from '@/i18n';
 import { formatElapsed, type useDashboard } from '@/useDashboard';
 import { bufferLabel, canChangeKey, channelLabel, formatKey } from './ChannelSettings';
@@ -31,9 +35,81 @@ function Meter({ level, muted, className }: { level: number; muted: boolean; cla
   );
 }
 
+/** Right-click (or Shift+F10 / the context-menu key) on a connected channel: Disconnect > Now /
+ *  Block N s, Ban / Unban and Channel settings. The same actions are in Channel settings. */
+function ChannelMenu({ d, slot, channel, children }: { d: Dashboard; slot: number; channel: Channel; children: ReactNode }) {
+  const { t } = d;
+  const name = channelLabel(d, slot, channel);
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent id={`channel-menu-${slot}`} data-slot="channel-menu" aria-label={t('channelActions', { name })} className="w-60">
+        <ContextMenuLabel title={name}>{name}</ContextMenuLabel>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger data-action="disconnect"><Unplug />{t('disconnect')}</ContextMenuSubTrigger>
+          <ContextMenuSubContent data-slot="channel-menu-disconnect" className="min-w-44">
+            <ContextMenuItem data-action="disconnect-0" onSelect={() => void d.disconnectChannel(slot, 0)}>{t('disconnectNow')}</ContextMenuItem>
+            <ContextMenuSeparator />
+            {BLOCK_SECONDS.map((seconds) => (
+              <ContextMenuItem key={seconds} data-action={`disconnect-${seconds}`} onSelect={() => void d.disconnectChannel(slot, seconds)}>
+                {t('disconnectBlock', { seconds })}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+        {channel.banned ? (
+          <ContextMenuItem data-action="unban" onSelect={() => void d.setBanned(channel.deviceId, false, name)}><ShieldCheck />{t('unbanDevice')}</ContextMenuItem>
+        ) : (
+          <ContextMenuItem data-action="ban" variant="destructive" disabled={!channel.deviceId} onSelect={() => void d.setBanned(channel.deviceId, true, name)}><Ban />{t('banDevice')}</ContextMenuItem>
+        )}
+        {!channel.deviceId && <p className="max-w-56 px-2 pb-1 text-[11px] leading-snug text-muted-foreground" data-slot="channel-menu-no-device">{t('banNeedsDevice')}</p>}
+        <ContextMenuSeparator />
+        <ContextMenuItem data-action="settings" onSelect={() => d.openChannelSettings(slot)}><SlidersHorizontal />{t('channelMenuSettings')}</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** A free slot whose last sender is blocked for a while: who, how long, and Allow back now (also
+ *  on right-click). */
+function BlockedStrip({ d, slot, cooldown }: { d: Dashboard; slot: number; cooldown: Cooldown }) {
+  const { t } = d;
+  const label = d.cooldownLabel(cooldown);
+  const blocked = t('cooldownBlocked', { seconds: cooldown.seconds });
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          data-slot="channel"
+          data-state="blocked"
+          id={`channel-${slot}`}
+          onKeyDown={openContextMenu}
+          className="flex min-h-0 min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-dashed border-warn/40 bg-background/30 px-2.5 py-2 short:py-1.5"
+        >
+          <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <Hourglass className="size-3.5 shrink-0 text-warn" aria-hidden="true" />
+            <span className="truncate" title={label}>{label}</span>
+          </div>
+          <p role="timer" className="truncate text-xs font-medium text-warn tabular-nums" data-slot="channel-blocked" title={blocked}>{blocked}</p>
+          <Button type="button" size="xs" variant="outline" className="h-6 max-w-full min-w-0 self-start px-2" data-action="allow-back" title={t('allowBack')} onClick={() => void d.allowBack(cooldown.id)}>
+            <DoorOpen />
+            <span className="truncate">{t('allowBack')}</span>
+          </Button>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent id={`channel-menu-${slot}`} data-slot="channel-menu" aria-label={t('channelActions', { name: label })} className="w-56">
+        <ContextMenuLabel title={label}>{`${label} · ${blocked}`}</ContextMenuLabel>
+        <ContextMenuItem data-action="allow-back" onSelect={() => void d.allowBack(cooldown.id)}><DoorOpen />{t('allowBack')}</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
 function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channel?: Channel }) {
   const { t } = d;
   const name = channelLabel(d, slot, channel);
+  const cooldown = channel ? null : d.slotCooldown(slot);
+  if (!channel && cooldown) return <BlockedStrip d={d} slot={slot} cooldown={cooldown} />;
   if (!channel) {
     return (
       <div
@@ -67,8 +143,9 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   const keyText = canChangeKey(channel) && channel.pitch !== 0 ? t('keyCard', { value: formatKey(channel.pitch) }) : '';
   // The PC is notching a howl on this microphone (stays on for a while after it: notches release
   // slowly). Not shown while the channel is muted: nothing of it reaches the speaker then.
-  const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0 && !channel.muted;
+  const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0 && !channel.muted && !channel.banned;
   return (
+    <ChannelMenu d={d} slot={slot} channel={channel}>
     <div
       data-slot="channel"
       data-state="connected"
@@ -77,10 +154,12 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       data-muted={channel.muted || undefined}
       data-muted-by={channel.muted ? (channel.mutedBySender ? 'sender' : 'main') : undefined}
       data-feedback={howling || undefined}
+      data-banned={channel.banned || undefined}
       id={`channel-${slot}`}
+      onKeyDown={openContextMenu}
       className={cn(
         'flex min-h-0 min-w-0 flex-col justify-between gap-1 overflow-hidden rounded-lg border bg-secondary/40 px-2.5 py-2 short:py-1.5 narrow:px-2',
-        channel.muted ? 'border-warn/50' : 'border-l-2 border-l-live/80',
+        channel.banned ? 'border-danger/50' : channel.muted ? 'border-warn/50' : 'border-l-2 border-l-live/80',
       )}
     >
       <div className="flex min-w-0 items-center gap-1">
@@ -95,7 +174,13 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       <div className="flex min-w-0 items-center justify-between gap-1 text-xs narrow:gap-0.5" title={kind}>
         {/* One shared mute: when the phone muted itself the kind reads "Mic off" (it is a microphone). */}
         <span className={cn('truncate', channel.mutedBySender ? 'font-medium text-warn' : 'text-foreground/85')} data-slot="channel-kind">
-          {channel.mutedBySender ? <span data-slot="channel-mic-off">{t('channelMicOff')}</span>
+          {/* Banned: never played, whatever its mute says. In place of the kind (the name row's icon shows it). */}
+          {channel.banned ? (
+            <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm bg-danger/15 px-1 text-[11px] leading-4 font-semibold text-danger" data-slot="channel-banned" title={`${t('bannedTitle')} (${kind})`}>
+              <Ban className="size-3 shrink-0" aria-hidden="true" />
+              {t('bannedBadge')}
+            </span>
+          ) : channel.mutedBySender ? <span data-slot="channel-mic-off">{t('channelMicOff')}</span>
             : howling ? (
               // "Stopping feedback" in an amber pill in place of the kind (the name row shows the mic icon);
               // narrow windows keep the kind and show only the icon, the words stay in the tooltip.
@@ -117,7 +202,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
           </span>
         )}
         {/* Muted on this PC ("Muted"); an older phone is muted here only, explained in the tooltip. */}
-        {channel.muted && !channel.mutedBySender && (
+        {channel.muted && !channel.mutedBySender && !channel.banned && (
           <span className="shrink-0 font-medium text-warn" data-slot="channel-muted" data-local={(!channel.synced && channel.kind === 'mic') || undefined}
             title={!channel.synced && channel.kind === 'mic' ? t('channelMutedHere') : undefined}>{t('channelMuted')}</span>
         )}
@@ -212,6 +297,39 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
         </Tooltip>
       </div>
     </div>
+    </ChannelMenu>
+  );
+}
+
+/** "23s" / "23 วิ" (the full "Blocked 23 s" is the label): the heading has little room. */
+function shortSeconds(language: string, seconds: number) {
+  try { return new Intl.NumberFormat(language, { style: 'unit', unit: 'second', unitDisplay: 'narrow' }).format(seconds); }
+  catch { return `${seconds} s`; }
+}
+
+/** Cooldowns whose slot was taken by another sender meanwhile (a free slot shows its own), as
+ *  compact chips in the mixer heading: they take no room from the channel cards. */
+function CooldownList({ d, slots }: { d: Dashboard; slots: Set<number> }) {
+  const { t } = d;
+  const list = d.cooldowns().filter((entry) => !slots.has(entry.slot));
+  if (!list.length) return null;
+  return (
+    <div id="cooldowns" role="list" aria-label={t('cooldownsTitle')} title={t('cooldownsTitle')} className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs" data-slot="cooldowns">
+      {list.map((entry) => {
+        const label = d.cooldownLabel(entry);
+        const blocked = t('cooldownBlocked', { seconds: entry.seconds });
+        return (
+          <span key={entry.id} role="listitem" data-cooldown={entry.id} className="flex min-w-0 shrink items-center gap-1 rounded-md border border-warn/40 bg-warn/10 py-px pr-px pl-1.5" title={`${t('cooldownsTitle')}: ${label} · ${blocked}`}>
+            <Hourglass className="size-3 shrink-0 text-warn" aria-hidden="true" />
+            <span className="min-w-0 truncate" data-slot="cooldown-name">{label}</span>
+            <span className="shrink-0 font-medium whitespace-nowrap text-warn tabular-nums" role="timer" aria-label={blocked}>{shortSeconds(d.language, entry.seconds)}</span>
+            <Button type="button" size="icon-xs" variant="ghost" className="size-5 shrink-0" data-action="allow-back" aria-label={`${t('allowBack')} · ${label}`} title={t('allowBack')} onClick={() => void d.allowBack(entry.id)}>
+              <DoorOpen />
+            </Button>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -273,7 +391,7 @@ function RecordingNotice({ d }: { d: Dashboard }) {
     >
       <Icon className={cn('size-4 shrink-0', error ? 'text-danger' : 'text-live')} aria-hidden="true" />
       <div className="min-w-0 flex-1 text-xs leading-snug">
-        <p id="recording-notice-text" className={cn('line-clamp-2 break-words', error ? 'text-danger' : 'text-foreground')} title={text}>{text}</p>
+        <p id="recording-notice-text" className={cn('line-clamp-2 break-words select-text', error ? 'text-danger' : 'text-foreground')} title={text}>{text}</p>
         {saved && <p className="truncate text-muted-foreground" title={saved}>{saved}</p>}
       </div>
       {notice.file && (
@@ -294,6 +412,8 @@ export function MixerCard({ d }: { d: Dashboard }) {
   const list = d.channels();
   const slots = Array.from({ length: m.maxMicrophones }, (_, index) => index + 1);
   const rows = Math.max(1, Math.ceil(m.maxMicrophones / 4));
+  // Free slots show the cooldown of their last sender themselves.
+  const free = new Set(slots.filter((slot) => !list.some((channel) => channel.slot === slot)));
   return (
     <Card className="min-h-0 flex-1 gap-2.5 overflow-hidden px-3.5 py-3 short:gap-2 short:px-3 short:py-2.5" data-section="mixer">
       <div className="flex min-w-0 items-center justify-between gap-3" data-slot="section-heading">
@@ -301,7 +421,9 @@ export function MixerCard({ d }: { d: Dashboard }) {
           <h2 className="shrink-0 truncate text-base font-semibold short:text-sm">{t('mixerTitle')}</h2>
           <Badge variant="secondary" id="count" className="tabular-nums">{`${list.length} / ${m.maxMicrophones}`}</Badge>
           {m.micMuted && <Badge id="muted-badge" className="bg-warn/15 text-warn">{t('mutedBadge')}</Badge>}
-          <span className="truncate text-xs text-muted-foreground short:hidden narrow:hidden">{t('effectsHint')}</span>
+          {!d.cooldowns().some((entry) => !free.has(entry.slot))
+            ? <span className="truncate text-xs text-muted-foreground short:hidden narrow:hidden">{t('effectsHint')}</span>
+            : <CooldownList d={d} slots={free} />}
         </div>
         <LabeledSwitch
           id="master-sound"

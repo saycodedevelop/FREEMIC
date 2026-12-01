@@ -67,6 +67,14 @@ pub struct BrowserShared {
     /// Shared settings per browser session: (emission counter, the `"state"` object). A pong
     /// carries the state when the counter moved since that page's last pong with it.
     pub states: Mutex<HashMap<u32, (u64, serde_json::Value)>>,
+    /// Sessions the main device removed (docs/PROTOCOL.md "KICK and cooldowns"): when the page
+    /// may pair again, and until when its pings are answered with [`kicked`] instead of a pong.
+    pub kicks: Mutex<HashMap<u32, (Instant, Instant)>>,
+}
+/// The answer to every ping of a removed page: `{"error":"kicked","seconds":N}` (0.8 pages
+/// count down and pair again by themselves; older pages stop on any error).
+pub fn kicked(seconds: u32) -> String {
+    serde_json::json!({ "error": "kicked", "seconds": seconds }).to_string()
 }
 /// Reply to a timed ping: echoes the page's clock (round-trip time); while this session's
 /// latency is being measured, `"measure": true` so the page sends its raw microphone; and, when
@@ -197,7 +205,17 @@ pub async fn accept(
                         if let Ok(value) =
                             serde_json::from_slice::<serde_json::Value>(&message.data)
                         {
+                            let kick = shared.kicks.lock().unwrap().get(&id).copied();
                             match value["type"].as_str() {
+                                Some("ping")
+                                    if kick.is_some_and(|(_, until)| Instant::now() < until) =>
+                                {
+                                    let rejoin = kick.map_or_else(Instant::now, |(at, _)| at);
+                                    pong = Some(self::kicked(crate::protocol::seconds_left(
+                                        rejoin,
+                                        Instant::now(),
+                                    )));
+                                }
                                 Some("ping") => {
                                     let _ = events.try_send(Event::Ping {
                                         session: id,
@@ -289,6 +307,16 @@ mod tests {
             measuring,
             serde_json::json!({ "type": "pong", "t": 12.5, "measure": true })
         );
+    }
+    #[test]
+    fn a_removed_page_hears_kicked_with_the_seconds_left() {
+        let value: serde_json::Value = serde_json::from_str(&kicked(23)).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({ "error": "kicked", "seconds": 23 })
+        );
+        // Older pages stop on any "error" (mic-engine.js before 0.8: `if (value.error) stop(...)`).
+        assert!(value["error"].is_string() && value.get("type").is_none());
     }
     #[test]
     fn pong_carries_the_shared_state_only_when_given() {

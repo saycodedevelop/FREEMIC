@@ -44,6 +44,8 @@ export interface PeerInfo {
   feedbackActive?: number;
   /** Auto level (microphone channels; always "off" for music; set_channel_autolevel). */
   autoLevel?: AutoLevel | string;
+  /** The sender's device is banned (set_device_banned): connected, never played (0.8). */
+  banned?: boolean;
 }
 
 /** Per-channel playout buffer: auto (microphones follow Low-latency mode, music is stable), low, stable. */
@@ -89,7 +91,29 @@ export interface RememberedDevice { deviceId: string; name?: string | null; gain
   /** Pop & wind filter of the device's microphone (absent = on). */
   popFilter?: boolean;
   /** Feedback suppression (absent = on) and auto level (absent or unknown = light) of the device's microphone. */
-  feedback?: boolean; autoLevel?: AutoLevel | string }
+  feedback?: boolean; autoLevel?: AutoLevel | string;
+  /** Banned on this PC (0.8; absent = not banned). */
+  banned?: boolean }
+
+/** Cooldown choices of "Disconnect" in seconds (0 = may rejoin at once). */
+export const BLOCK_SECONDS: readonly number[] = [5, 10, 30, 60];
+/** `host_status().cooldowns` entry: a device refused for a while after "Disconnect ▸ Block N s". */
+export interface CooldownStatus { id: number; name?: string; deviceId?: string; address?: string; kind?: string; transport?: string; slot?: number; seconds: number }
+export interface Cooldown { id: number; name: string; deviceId: string; address: string; kind: 'mic' | 'music'; transport: 'android' | 'browser'; slot: number; seconds: number }
+/** Normalized `host_status().cooldowns`: running ones only (older PCs send none). */
+export function cooldowns(status: HostStatus): Cooldown[] {
+  const list = Array.isArray(status.cooldowns) ? status.cooldowns : [];
+  return list.filter((c) => c && Number.isInteger(c.id) && typeof c.seconds === 'number' && c.seconds > 0).map((c) => ({
+    id: c.id,
+    name: typeof c.name === 'string' ? c.name.trim() : '',
+    deviceId: typeof c.deviceId === 'string' ? c.deviceId : '',
+    address: typeof c.address === 'string' ? c.address : '',
+    kind: c.kind === 'music' ? 'music' : 'mic',
+    transport: c.transport === 'browser' ? 'browser' : 'android',
+    slot: Number.isInteger(c.slot) ? Number(c.slot) : 0,
+    seconds: Math.ceil(c.seconds),
+  }));
+}
 
 /** `host_status().recording` (start_recording, docs/MIXER.md). */
 export interface RecordingStatus {
@@ -124,6 +148,8 @@ export interface HostStatus {
   latency?: LatencyStatus | null;
   /** Recording of the whole mix (0.7). */
   recording?: RecordingStatus | null;
+  /** Devices refused for a while (0.8, "Disconnect ▸ Block N s"), soonest to end first. */
+  cooldowns?: CooldownStatus[];
 }
 
 
@@ -137,8 +163,17 @@ export type UpdateEvent = { event: 'progress'; downloaded: number; total?: numbe
 /** Tauri IPC channel: the Rust side streams messages to `onmessage`. */
 export interface IpcChannel<T> { onmessage: (message: T) => void }
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+type Listen = (event: string, handler: (event: unknown) => void) => Promise<() => void>;
 declare global {
-  interface Window { __TAURI__?: { core?: { invoke?: Invoke; Channel?: new () => IpcChannel<unknown> } } }
+  interface Window { __TAURI__?: { core?: { invoke?: Invoke; Channel?: new () => IpcChannel<unknown> }; event?: { listen?: Listen } } }
+}
+
+/** Subscribes to an event the Rust side emits (withGlobalTauri); resolves to the unsubscribe
+ *  function, a no-op when the bridge has no event API. */
+export function listen(event: string, handler: () => void): Promise<() => void> {
+  const subscribe = window.__TAURI__?.event?.listen;
+  if (!subscribe) return Promise.resolve(() => {});
+  return subscribe(event, () => handler());
 }
 
 export function channel<T>(onmessage: (message: T) => void): IpcChannel<T> {
@@ -186,6 +221,8 @@ export interface Channel {
   feedbackActive: number;
   /** Auto level; always 'off' for music channels. */
   autoLevel: AutoLevel;
+  /** The device is banned: its audio is never played (only with a deviceId). */
+  banned: boolean;
 }
 
 export const EQ_DB = 12;
@@ -223,6 +260,7 @@ export function channels(status: HostStatus): Channel[] {
       feedback: peer.kind !== 'music' && peer.feedback !== false,
       feedbackActive: peer.kind === 'music' ? 0 : Math.round(finite(peer.feedbackActive, 0, 0, FEEDBACK_NOTCHES)),
       autoLevel: peer.kind === 'music' ? 'off' : autoLevel(peer.autoLevel),
+      banned: peer.banned === true,
     };
   });
 }

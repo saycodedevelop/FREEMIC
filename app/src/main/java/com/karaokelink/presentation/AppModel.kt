@@ -101,6 +101,12 @@ internal interface AppActions {
     fun resetChannel(id: Int)
     fun forgetDevice(deviceId: String)
     fun rememberedDevices(): List<RememberedDevice>
+    /** Main device: remove channel [id] now; [seconds] > 0 refuses its device that long (0: may rejoin). */
+    fun disconnectChannel(id: Int, seconds: Int)
+    /** Main device: end a cooldown early ("Allow back now"). */
+    fun allowBack(cooldownId: Int)
+    /** Main device: ban or unban a sender device (remembered). */
+    fun setDeviceBanned(deviceId: String, banned: Boolean)
     fun measureLatency(id: Int)
     /** Stops the running latency measurement (preparation or test sounds). */
     fun cancelLatency()

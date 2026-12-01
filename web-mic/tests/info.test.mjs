@@ -68,10 +68,38 @@ test('localizes the unreleased release with English fallback and keeps Thai-only
   assert.deepEqual(localize(older, 'en'), older.sections);
 });
 
+test('release headings give the publish time (or range) and keep suffixes, in file order', () => {
+  const releases = parse(['## [Unreleased]', '- Next', '## [0.7.8] - 2026-12-02 02:02:20 +07:00', '- Feedback',
+    '## [0.5.x] - 2026-11-30 20:24:55 +07:00 – 2026-11-30 23:41:15 +07:00', '- Range',
+    '## [0.1.0] - 2026-11-21 23:14:42 +07:00 — Preview', '- First', '## [0.0.9] — Preview', '- Undated', ''].join('\n'));
+  assert.deepEqual(releases.map(r => [r.version, r.title, r.times]), [
+    ['Unreleased', '', []],
+    ['0.7.8', '', ['2026-12-02T02:02:20+07:00']],
+    ['0.5.x', '', ['2026-11-30T20:24:55+07:00', '2026-11-30T23:41:15+07:00']],
+    ['0.1.0', 'Preview', ['2026-11-21T23:14:42+07:00']],
+    ['0.0.9', 'Preview', []],
+  ]);
+  assert.equal(changelog.timestamp('2026-12-02 02:02:20 +0700'), '2026-12-02T02:02:20+07:00');
+  assert.equal(changelog.timestamp('2026-12-01T19:02:20Z'), '2026-12-01T19:02:20Z');
+  assert.equal(changelog.timestamp(''), null);
+  assert.equal(changelog.timestamp('<script>'), null);
+});
+
+test('release times show date and time in the UI language, converted to the local time zone', () => {
+  const normalize = (text) => text.replace(/[  ]/g, ' ');
+  assert.equal(normalize(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], 'en', 'Asia/Bangkok')), 'Dec 2, 2026, 2:02:20 AM');
+  assert.equal(normalize(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], 'en', 'UTC')), 'Dec 1, 2026, 7:02:20 PM');
+  assert.equal(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], 'th', 'Asia/Bangkok'), '2 ธ.ค. 2569 02:02:20');
+  assert.equal(changelog.formatTimes(['2026-11-30T20:24:55+07:00', '2026-11-30T23:41:15+07:00'], 'th', 'Asia/Bangkok'), '30 พ.ย. 2569 20:24:55 – 30 พ.ย. 2569 23:41:15');
+  assert.equal(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], 'en'), new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date('2026-12-01T19:02:20Z')));
+  for (const language of LANGUAGES) assert.match(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], language, 'Asia/Bangkok'), /02[:.]20/, language);
+});
+
 test('parses the repository CHANGELOG with every web language for the latest release', () => {
   const releases = parse(read('../../CHANGELOG.md'));
   assert.ok(releases.length > 1);
   assert.equal(releases[0].unreleased, true);
+  for (const release of releases.slice(1)) assert.ok(release.times.length > 0, release.version + ' has its release time');
   for (const language of LANGUAGES) {
     const [part] = localize(releases[0], language);
     assert.equal(part.language, CHANGELOG_LANGUAGES.includes(language) ? language : 'en', language);

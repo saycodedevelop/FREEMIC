@@ -1,6 +1,7 @@
 package com.karaokelink.presentation
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,18 +104,24 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
             }
         }
     }
+    CooldownList(ui.session.cooldowns, actions)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, actions: AppActions, onSettings: () -> Unit) {
     val music = channel.kind == ChannelKind.MUSIC
     val kindName = stringResource(sourceName(channel.kind))
     val name = channelName(channel, number)
     val settingsLabel = stringResource(R.string.channel_settings_for, name)
+    val actionsLabel = stringResource(R.string.channel_actions_for, name)
+    var menu by remember { mutableStateOf(false) }
     KlCard(Modifier.testTag("channel-${channel.id}"), padding = 12.dp) {
+        // Tap: channel settings. Long-press (TalkBack: its custom action): Disconnect / Ban menu.
+        Box {
         Row(verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable(onClickLabel = settingsLabel, role = Role.Button, onClick = onSettings).testTag("channel-header-${channel.id}")) {
+            modifier = Modifier.combinedClickable(onClickLabel = settingsLabel, role = Role.Button, onLongClickLabel = actionsLabel,
+                onLongClick = { menu = true }, onClick = onSettings).testTag("channel-header-${channel.id}")) {
             IconTile(when { music -> R.drawable.ic_music; channel.muted -> R.drawable.ic_mic_off; else -> R.drawable.ic_mic },
                 size = 36.dp, tint = if (channel.muted) Kl.warning else Kl.foreground)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -125,7 +132,11 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             }
             KlIconButton(R.drawable.ic_settings, settingsLabel, onSettings, Modifier.testTag("channel-settings-${channel.id}"))
         }
+        ChannelMenu(menu, channel, actions, onSettings) { menu = false }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+            if (channel.banned) KlBadge(stringResource(R.string.channel_banned), Modifier.testTag("channel-banned-${channel.id}"),
+                color = Kl.danger, filled = true)
             // One shared mute: "Mic off" when the phone muted itself, "Muted" when this device did.
             if (channel.muted) KlBadge(stringResource(if (channel.mutedBySender) R.string.channel_mic_off else R.string.channel_muted),
                 Modifier.testTag(if (channel.mutedBySender) "channel-mic-off-${channel.id}" else "channel-muted-${channel.id}"),
@@ -145,8 +156,9 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
         if (channel.muted && !channel.synced && !music) Text(stringResource(R.string.channel_muted_here_only),
             style = MaterialTheme.typography.bodySmall, color = Kl.muted,
             modifier = Modifier.padding(top = 4.dp).testTag("channel-muted-here-${channel.id}"))
-        LevelMeter(if (channel.muted) 0f else channel.level, Modifier.padding(top = 10.dp),
-            color = if (channel.muted) Kl.subtle else Kl.live, description = stringResource(R.string.channel_level, number))
+        val silent = channel.muted || channel.banned
+        LevelMeter(if (silent) 0f else channel.level, Modifier.padding(top = 10.dp),
+            color = if (silent) Kl.subtle else Kl.live, description = stringResource(R.string.channel_level, number))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             KlIcon(R.drawable.ic_volume, tint = Kl.muted, size = 18.dp)
             Box(Modifier.weight(1f).padding(horizontal = 8.dp).testTag("channel-gain-${channel.id}")) {

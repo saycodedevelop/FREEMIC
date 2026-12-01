@@ -34,6 +34,9 @@ object SessionPresenter {
             Mode.MIC -> {
                 val music = state.kind == ChannelKind.MUSIC
                 when {
+                    // The main device disconnected this phone for a while; it reconnects by itself.
+                    state.rejoinIn != null && state.peers == 0 -> SessionPresentation(context.getString(R.string.rejoin_title),
+                        context.getString(R.string.rejoin_countdown, state.rejoinIn), StatusTone.WAITING)
                     music && state.captureIssue != null -> message(R.string.capture_ended,
                         if (state.captureIssue == CaptureIssue.FAILED) R.string.capture_failed else R.string.capture_stopped, StatusTone.ERROR)
                     state.peers > 0 && state.micMuted -> if (music) message(R.string.music_muted, R.string.music_muted_detail, StatusTone.WAITING)

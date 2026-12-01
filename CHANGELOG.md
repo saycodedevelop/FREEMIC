@@ -2,17 +2,54 @@
 
 ## [Unreleased]
 
+### [en] English
+
+- Privacy policy and Terms of use, in 13 languages, linked from About in the Android app, PC app and web microphone (pages on the web microphone site, no external requests).
+- Disconnect and ban on the main device (PC: right-click a channel card; Android: long-press a channel): Disconnect now or block re-joining for 5, 10, 30 or 60 seconds (the phone or web mic shows a countdown and rejoins by itself; Allow back now ends it early), or Ban the device, which can still connect but is never heard until unbanned (kept in Remembered devices).
+- PC: new title bar with separate Minimize and Hide to tray buttons; × quits (asks first while senders are connected or a recording runs). The "Close / minimize to system tray" switch is gone. Text can no longer be drag-selected by accident, and the header also drags the window.
+- Version history shows the release date of each version. README, version history and release notes list English first, then Thai.
+
 ### [th] ไทย
 
-- กันเสียงหอน: ช่องไมค์บนเครื่องหลัก (Android และ PC) ตรวจจับเสียงหอนเมื่อไมค์อยู่ใกล้ลำโพง แล้วกดเฉพาะความถี่นั้นลงเองภายในราวครึ่งวินาที แยกจากเสียงร้องลากยาวและลูกคอได้ ไม่เพิ่มดีเลย์ เปิดเป็นค่าเริ่มต้น ช่องขึ้นป้าย กำลังกันหอน ขณะทำงาน
-- ปรับระดับเสียงอัตโนมัติ: ช่องไมค์เลือก ปิด / เบา (ค่าเริ่มต้น) / กลาง คนร้องเบากับคนร้องดังดังใกล้เคียงกัน ไม่ดึงเสียงรบกวนในห้องขึ้นมา ไม่เพิ่มดีเลย์
-- ภาษาไทยใช้ฟอนต์ Sarabun ทั้งแอป Android โปรแกรม PC และเว็บไมค์ (ฝังในแอป ไม่โหลดจากอินเทอร์เน็ต)
+- นโยบายความเป็นส่วนตัวและข้อตกลงการใช้งาน 13 ภาษา มีลิงก์ในหน้าเกี่ยวกับของแอป Android โปรแกรม PC และเว็บไมค์ (เป็นหน้าเว็บบนเว็บไมค์ ไม่เรียกข้อมูลจากที่อื่น)
+- ตัดการเชื่อมต่อและแบนบนเครื่องหลัก (PC: คลิกขวาที่การ์ดช่อง Android: กดค้างที่ช่อง) ตัดการเชื่อมต่อทันที หรือห้ามเข้า 5 / 10 / 30 / 60 วินาที (มือถือหรือเว็บไมค์นับถอยหลังแล้วต่อกลับเอง กด ให้กลับเข้ามาเลย เพื่อปล่อยก่อนเวลาได้) หรือแบนเครื่อง ซึ่งยังเชื่อมต่อได้แต่เสียงไม่ออกจนกว่าจะปลดแบน (จำไว้ใน เครื่องที่จำไว้)
+- PC: แถบหน้าต่างใหม่ แยกปุ่ม ย่อ กับ ซ่อนไป tray ปุ่ม × ปิดโปรแกรม (ถามก่อนถ้ามีเครื่องต่ออยู่หรือกำลังอัดเสียง) เอาสวิตช์ ปิด / ย่อหน้าต่างไป system tray ออก ลากคลุมตัวหนังสือโดยไม่ตั้งใจไม่ได้แล้ว และลากหน้าต่างจากส่วนหัวได้
+- ประวัติเวอร์ชันแสดงวันที่ออกของแต่ละรุ่น README ประวัติเวอร์ชัน และบันทึกรุ่น เรียงภาษาอังกฤษก่อน แล้วตามด้วยภาษาไทย
+
+### [zh-CN] 简体中文
+
+- 隐私政策和使用条款（13 种语言），可从 Android 应用、电脑程序和网页麦克风的“关于”中打开（页面位于网页麦克风网站，不请求外部资源）。
+- 主设备上的断开和封禁（电脑：右键点击声道卡片；Android：长按声道）：立即断开，或禁止 5 / 10 / 30 / 60 秒内重新加入（手机或网页麦克风显示倒计时并自动重新加入；“现在允许返回”可提前结束），或封禁设备——仍可连接但在解除封禁前不会发声（保存在“已记住的设备”中）。
+- 电脑：新的标题栏将“最小化”和“隐藏到托盘”分开；× 退出程序（有设备连接或正在录音时会先确认）。移除“关闭/最小化到系统托盘”开关。不再会误拖选文字，拖动页头也可移动窗口。
+- 版本历史显示每个版本的发布日期。README、版本历史和发行说明先列英语，再列泰语。
+
+### [vi] Tiếng Việt
+
+- Chính sách quyền riêng tư và Điều khoản sử dụng bằng 13 ngôn ngữ, mở từ Giới thiệu trong ứng dụng Android, ứng dụng PC và micro web (trang trên site micro web, không tải gì từ bên ngoài).
+- Ngắt kết nối và cấm trên thiết bị chính (PC: nhấp chuột phải vào thẻ kênh; Android: nhấn giữ kênh): ngắt ngay hoặc chặn kết nối lại trong 5 / 10 / 30 / 60 giây (điện thoại hoặc micro web đếm ngược rồi tự kết nối lại; Cho quay lại ngay để kết thúc sớm), hoặc cấm thiết bị — vẫn kết nối được nhưng không phát ra tiếng cho đến khi bỏ cấm (lưu trong Thiết bị đã nhớ).
+- PC: thanh tiêu đề mới tách nút Thu nhỏ và Ẩn xuống khay; × thoát ứng dụng (hỏi trước nếu đang có thiết bị kết nối hoặc đang ghi âm). Bỏ công tắc "Đóng / thu nhỏ xuống khay hệ thống". Không còn lỡ kéo bôi đen chữ, và kéo phần đầu cũng di chuyển được cửa sổ.
+- Lịch sử phiên bản hiển thị ngày phát hành của từng bản. README, lịch sử phiên bản và ghi chú phát hành đặt tiếng Anh trước, rồi tiếng Thái.
+
+### [id] Bahasa Indonesia
+
+- Kebijakan privasi dan Ketentuan penggunaan dalam 13 bahasa, dibuka dari Tentang di aplikasi Android, aplikasi PC, dan mikrofon web (halaman di situs mikrofon web, tanpa permintaan eksternal).
+- Putuskan dan blokir di perangkat utama (PC: klik kanan kartu saluran; Android: tekan lama saluran): putuskan sekarang atau larang bergabung kembali selama 5 / 10 / 30 / 60 detik (ponsel atau mikrofon web menampilkan hitung mundur lalu bergabung sendiri; Izinkan kembali sekarang untuk mengakhirinya lebih awal), atau blokir perangkat yang tetap bisa terhubung tetapi tidak terdengar sampai blokir dicabut (disimpan di Perangkat yang diingat).
+- PC: bilah judul baru memisahkan tombol Perkecil dan Sembunyikan ke tray; × keluar dari aplikasi (bertanya dulu bila ada perangkat tersambung atau sedang merekam). Sakelar "Tutup / perkecil ke system tray" dihapus. Teks tidak lagi terpilih tanpa sengaja saat diseret, dan bagian kepala juga bisa menggeser jendela.
+- Riwayat versi menampilkan tanggal rilis setiap versi. README, riwayat versi, dan catatan rilis mencantumkan bahasa Inggris dulu, lalu bahasa Thai.
+
+## [0.7.8] - 2026-12-02 02:02:20 +07:00
 
 ### [en] English
 
 - Feedback suppression: microphone channels on the main device (Android and PC) detect howling when a mic is near the speaker and notch just that frequency within about half a second, telling it apart from held notes and vibrato, with no added delay. On by default; the channel shows Stopping feedback while active.
 - Auto level: microphone channels choose Off / Light (default) / Medium so quiet and loud singers end up closer in level, without lifting room noise or adding delay.
 - Thai text uses the Sarabun font in the Android app, PC app and web microphone (bundled, never downloaded).
+
+### [th] ไทย
+
+- กันเสียงหอน: ช่องไมค์บนเครื่องหลัก (Android และ PC) ตรวจจับเสียงหอนเมื่อไมค์อยู่ใกล้ลำโพง แล้วกดเฉพาะความถี่นั้นลงเองภายในราวครึ่งวินาที แยกจากเสียงร้องลากยาวและลูกคอได้ ไม่เพิ่มดีเลย์ เปิดเป็นค่าเริ่มต้น ช่องขึ้นป้าย กำลังกันหอน ขณะทำงาน
+- ปรับระดับเสียงอัตโนมัติ: ช่องไมค์เลือก ปิด / เบา (ค่าเริ่มต้น) / กลาง คนร้องเบากับคนร้องดังดังใกล้เคียงกัน ไม่ดึงเสียงรบกวนในห้องขึ้นมา ไม่เพิ่มดีเลย์
+- ภาษาไทยใช้ฟอนต์ Sarabun ทั้งแอป Android โปรแกรม PC และเว็บไมค์ (ฝังในแอป ไม่โหลดจากอินเทอร์เน็ต)
 
 ### [zh-CN] 简体中文
 
@@ -32,15 +69,15 @@
 - Level otomatis: saluran mikrofon memilih Mati / Ringan (bawaan) / Sedang agar penyanyi pelan dan keras terdengar lebih setara, tanpa menaikkan derau ruangan atau menambah jeda.
 - Teks bahasa Thai memakai font Sarabun di aplikasi Android, aplikasi PC, dan mikrofon web (dibundel, tidak diunduh).
 
-## [0.7.7]
-
-### [th] ไทย
-
-- หน้าสนับสนุนผู้พัฒนามีครบ 13 ภาษา และชื่อหน้าเกี่ยวกับของเว็บไมค์แปลตามภาษาที่เลือก
+## [0.7.7] - 2026-12-01 23:31:18 +07:00
 
 ### [en] English
 
 - The Support the developer page is now in all 13 languages, and the web microphone's About title is translated.
+
+### [th] ไทย
+
+- หน้าสนับสนุนผู้พัฒนามีครบ 13 ภาษา และชื่อหน้าเกี่ยวกับของเว็บไมค์แปลตามภาษาที่เลือก
 
 ### [zh-CN] 简体中文
 
@@ -54,14 +91,7 @@
 
 - Halaman Dukung pengembang kini tersedia dalam 13 bahasa, dan judul Tentang mikrofon web sudah diterjemahkan.
 
-## [0.7.6]
-
-### [th] ไทย
-
-- ตัวคุมชุดเดียว: ความดัง ทุ้ม/แหลม เสียงก้อง และปิดไมค์ของช่องไมค์เป็นค่าชุดเดียวกัน ปรับได้ทั้งบนเครื่องหลักและบนมือถือ/เว็บไมค์ของคนร้อง ปรับฝั่งไหนอีกฝั่งขยับตาม เครื่องหลักเป็นตัวตัดสินและประมวลผลเสียงทั้งหมด มือถือส่งแค่คำสั่งตั้งค่า (ราว 36 ไบต์ต่อวินาทีตอนไม่ได้ปรับ) ไม่กระทบการส่งเสียง
-- ปิดไมค์บนมือถือแล้วช่องบนเครื่องหลักขึ้น ไมค์ปิด และปิดจากเครื่องหลักแล้วมือถือขึ้น ปิดโดยเครื่องหลัก กดเปิดฝั่งไหนก็เปิดทั้งสองฝั่ง ถ้าเป็นแอปรุ่นเก่าอีกฝั่งจะปิดเฉพาะฝั่งตัวเองเหมือนเดิม
-- Android: เอาเสียงก้อง เสียงสะท้อน อีควอไลเซอร์ และความดังบนเครื่องส่งเสียงออก มือถือส่งเสียงไมค์ดิบ (ยังมี noise gate) เพื่อไม่เพิ่มดีเลย์และภาระเครื่อง
-- PC: หัวข้อ QR เปลี่ยนเป็น สแกนเพื่อเชื่อมต่อ เพราะสแกนได้ทั้งจากแอป KaraokeLink และกล้องมือถือสำหรับเว็บไมค์
+## [0.7.6] - 2026-12-01 23:15:21 +07:00
 
 ### [en] English
 
@@ -69,6 +99,13 @@
 - Muting on the phone shows Mic off on the main device's channel; muting the channel on the main device mutes the phone, which shows Muted by the main device. Unmuting on either side unmutes both. With an older app on the other side, mute stays local as before.
 - Android: the sender's own echo, reverb, equalizer and volume are removed; phones send their plain microphone (the noise gate stays) so nothing adds delay or load.
 - PC: the QR panel is now called Scan to connect, since both the KaraokeLink app and a phone camera (for the web microphone) can scan it.
+
+### [th] ไทย
+
+- ตัวคุมชุดเดียว: ความดัง ทุ้ม/แหลม เสียงก้อง และปิดไมค์ของช่องไมค์เป็นค่าชุดเดียวกัน ปรับได้ทั้งบนเครื่องหลักและบนมือถือ/เว็บไมค์ของคนร้อง ปรับฝั่งไหนอีกฝั่งขยับตาม เครื่องหลักเป็นตัวตัดสินและประมวลผลเสียงทั้งหมด มือถือส่งแค่คำสั่งตั้งค่า (ราว 36 ไบต์ต่อวินาทีตอนไม่ได้ปรับ) ไม่กระทบการส่งเสียง
+- ปิดไมค์บนมือถือแล้วช่องบนเครื่องหลักขึ้น ไมค์ปิด และปิดจากเครื่องหลักแล้วมือถือขึ้น ปิดโดยเครื่องหลัก กดเปิดฝั่งไหนก็เปิดทั้งสองฝั่ง ถ้าเป็นแอปรุ่นเก่าอีกฝั่งจะปิดเฉพาะฝั่งตัวเองเหมือนเดิม
+- Android: เอาเสียงก้อง เสียงสะท้อน อีควอไลเซอร์ และความดังบนเครื่องส่งเสียงออก มือถือส่งเสียงไมค์ดิบ (ยังมี noise gate) เพื่อไม่เพิ่มดีเลย์และภาระเครื่อง
+- PC: หัวข้อ QR เปลี่ยนเป็น สแกนเพื่อเชื่อมต่อ เพราะสแกนได้ทั้งจากแอป KaraokeLink และกล้องมือถือสำหรับเว็บไมค์
 
 ### [zh-CN] 简体中文
 
@@ -91,15 +128,15 @@
 - Android: gema, reverb, ekualiser, dan volume milik pengirim dihapus; ponsel mengirim suara mikrofon asli (noise gate tetap ada) agar tidak menambah jeda atau beban.
 - PC: panel QR kini bernama Pindai untuk terhubung, karena aplikasi KaraokeLink maupun kamera ponsel (untuk mikrofon web) bisa memindainya.
 
-## [0.7.5]
-
-### [th] ไทย
-
-- วัดดีเลย์แบบใหม่ ใช้งานได้จริง: กดแล้วมีเวลา 5 วินาทีให้ถือมือถือไว้ใกล้ลำโพง (ยกเลิกได้) ใช้เสียงกวาดความถี่ที่ยาวและดังขึ้น 8 ครั้ง วัดได้ถึง 1 วินาที (รองรับลำโพง Bluetooth) เครื่องส่งเสียง Android และเว็บไมค์ปิดตัวตัดเสียงและเอฟเฟกต์ชั่วคราวระหว่างวัด ถ้าวัดไม่ได้บอกสาเหตุ (ไม่มีเสียง เบาเกินไป เสียงดังเกินไป) ตัววัดเดิมใช้เวลาแค่ราว 3 วินาที และเสียงทดสอบสั้นจนถูกตัดทิ้ง จึงแทบไม่เคยวัดได้
+## [0.7.5] - 2026-12-01 21:16:39 +07:00
 
 ### [en] English
 
 - Latency measurement rebuilt so it actually works: after tapping, you get 5 seconds to hold the phone near the speaker (Cancel works); 8 longer, louder test sweeps detect round trips up to 1 second (Bluetooth speakers included); Android and web microphone senders briefly bypass their gate and effects while measuring; failures say why (no signal, too quiet, too noisy). The old probe ran only about 3 seconds with 10 ms chirps that senders' noise gates removed, so it rarely succeeded.
+
+### [th] ไทย
+
+- วัดดีเลย์แบบใหม่ ใช้งานได้จริง: กดแล้วมีเวลา 5 วินาทีให้ถือมือถือไว้ใกล้ลำโพง (ยกเลิกได้) ใช้เสียงกวาดความถี่ที่ยาวและดังขึ้น 8 ครั้ง วัดได้ถึง 1 วินาที (รองรับลำโพง Bluetooth) เครื่องส่งเสียง Android และเว็บไมค์ปิดตัวตัดเสียงและเอฟเฟกต์ชั่วคราวระหว่างวัด ถ้าวัดไม่ได้บอกสาเหตุ (ไม่มีเสียง เบาเกินไป เสียงดังเกินไป) ตัววัดเดิมใช้เวลาแค่ราว 3 วินาที และเสียงทดสอบสั้นจนถูกตัดทิ้ง จึงแทบไม่เคยวัดได้
 
 ### [zh-CN] 简体中文
 
@@ -113,17 +150,17 @@
 
 - Pengukuran latensi dibangun ulang agar benar-benar berfungsi: setelah diketuk ada 5 detik untuk mendekatkan ponsel ke speaker (bisa dibatalkan); 8 sapuan uji yang lebih panjang dan keras mendeteksi pulang-pergi hingga 1 detik (termasuk speaker Bluetooth); pengirim Android dan mikrofon web sementara melewati gerbang derau dan efek saat mengukur; kegagalan disertai alasannya (tidak ada sinyal, terlalu pelan, terlalu bising). Cara lama hanya sekitar 3 detik dengan bunyi 10 ms yang dibuang gerbang derau pengirim, sehingga jarang berhasil.
 
-## [0.7.4]
-
-### [th] ไทย
-
-- กันลม/เสียงป๊อป: ช่องไมค์บนเครื่องหลัก (Android และ PC รวมเว็บไมค์) ลดเสียงพรึบพรับจากคำว่า พ/บ และเสียงลมหายใจ โดยตัดเสียงต่ำมากและกดเสียงต่ำที่พุ่งขึ้นทันทีชั่วครู่ เสียงร้องไม่เปลี่ยน ไม่เพิ่มดีเลย์ และมีตัวกันเสียงแตก เปิดเป็นค่าเริ่มต้น ปิดได้ในหน้า ตั้งค่าช่อง
-- PC: Wi-Fi ในตัวเลือกโหมดเอง ถ้า PC ต่อเน็ตอยู่จะใช้ Mobile hotspot ของ Windows (โน้ตบุ๊กต่อ Wi-Fi บ้านและปล่อย Wi-Fi พร้อมกันได้ มือถือที่ต่อเข้ามาใช้เน็ตได้ด้วย) ถ้าไม่มีเน็ตใช้ Wi-Fi Direct เลือกคลื่น 5 GHz (ค่าเริ่มต้น) หรือ 2.4 GHz ได้ และขึ้น เปิดอยู่ ก็ต่อเมื่อปล่อย Wi-Fi ได้จริง ถ้าการ์ดไม่รองรับจะบอกและมีปุ่มสลับโหมด
+## [0.7.4] - 2026-12-01 19:26:51 +07:00
 
 ### [en] English
 
 - Pop & wind filter: microphone channels on the main device (Android and PC, including web microphones) soften p/b pops and breath noise by removing rumble and briefly ducking sudden low-frequency bursts, without changing the voice or adding delay, plus a safety soft clip. On by default; can be turned off in Channel settings.
 - PC: Built-in Wi-Fi now picks its mode by itself: with internet it uses Windows Mobile hotspot (the laptop stays on its Wi-Fi while broadcasting its own, and phones also get internet), without internet Wi-Fi Direct. Choose 5 GHz (default) or 2.4 GHz. It shows On only once the network really broadcasts; if the adapter can't, it says so and offers the other mode.
+
+### [th] ไทย
+
+- กันลม/เสียงป๊อป: ช่องไมค์บนเครื่องหลัก (Android และ PC รวมเว็บไมค์) ลดเสียงพรึบพรับจากคำว่า พ/บ และเสียงลมหายใจ โดยตัดเสียงต่ำมากและกดเสียงต่ำที่พุ่งขึ้นทันทีชั่วครู่ เสียงร้องไม่เปลี่ยน ไม่เพิ่มดีเลย์ และมีตัวกันเสียงแตก เปิดเป็นค่าเริ่มต้น ปิดได้ในหน้า ตั้งค่าช่อง
+- PC: Wi-Fi ในตัวเลือกโหมดเอง ถ้า PC ต่อเน็ตอยู่จะใช้ Mobile hotspot ของ Windows (โน้ตบุ๊กต่อ Wi-Fi บ้านและปล่อย Wi-Fi พร้อมกันได้ มือถือที่ต่อเข้ามาใช้เน็ตได้ด้วย) ถ้าไม่มีเน็ตใช้ Wi-Fi Direct เลือกคลื่น 5 GHz (ค่าเริ่มต้น) หรือ 2.4 GHz ได้ และขึ้น เปิดอยู่ ก็ต่อเมื่อปล่อย Wi-Fi ได้จริง ถ้าการ์ดไม่รองรับจะบอกและมีปุ่มสลับโหมด
 
 ### [zh-CN] 简体中文
 
@@ -140,17 +177,17 @@
 - Filter angin/letupan: saluran mikrofon di perangkat utama (Android dan PC, termasuk mikrofon web) meredam letupan p/b dan suara napas dengan membuang dengung rendah dan menekan sesaat lonjakan nada rendah tiba-tiba, tanpa mengubah suara atau menambah jeda, plus pengaman agar tidak pecah. Aktif bawaan; bisa dimatikan di Pengaturan saluran.
 - PC: Wi-Fi bawaan kini memilih mode sendiri: dengan internet memakai Hotspot seluler Windows (laptop tetap tersambung ke Wi-Fi-nya sambil memancarkan Wi-Fi sendiri, dan ponsel juga dapat internet), tanpa internet memakai Wi-Fi Direct. Pilih 5 GHz (bawaan) atau 2.4 GHz. Status Aktif hanya muncul saat jaringan benar-benar memancar; jika adaptor tidak mampu, aplikasi memberi tahu dan menawarkan mode lain.
 
-## [0.7.3]
-
-### [th] ไทย
-
-- PC: ตัวติดตั้งเพิ่มกฎไฟร์วอลล์ให้ KaraokeLink รับเสียงจากมือถือใน Wi-Fi ในตัวของ PC (192.168.137.x) แม้ Windows นับวงนั้นเป็นเครือข่ายสาธารณะ Wi-Fi สาธารณะอื่นยังถูกบล็อกเหมือนเดิม Windows ขอสิทธิ์หนึ่งครั้งตอนติดตั้ง ถ้าไม่อนุญาต แอปยังมีปุ่มพาไปตั้งค่าไฟร์วอลล์
-- Android: แก้ภาพกล้องตอนสแกน QR ที่แสดงตะแคง
+## [0.7.3] - 2026-12-01 18:01:15 +07:00
 
 ### [en] English
 
 - PC: the installer adds a firewall rule so KaraokeLink receives phones on the PC's built-in Wi-Fi (192.168.137.x) even though Windows treats that network as Public; other public Wi-Fi stays blocked. Windows asks for permission once during installation; if declined, the app still offers to open the firewall settings.
 - Android: fixed the QR scanner's camera preview showing sideways.
+
+### [th] ไทย
+
+- PC: ตัวติดตั้งเพิ่มกฎไฟร์วอลล์ให้ KaraokeLink รับเสียงจากมือถือใน Wi-Fi ในตัวของ PC (192.168.137.x) แม้ Windows นับวงนั้นเป็นเครือข่ายสาธารณะ Wi-Fi สาธารณะอื่นยังถูกบล็อกเหมือนเดิม Windows ขอสิทธิ์หนึ่งครั้งตอนติดตั้ง ถ้าไม่อนุญาต แอปยังมีปุ่มพาไปตั้งค่าไฟร์วอลล์
+- Android: แก้ภาพกล้องตอนสแกน QR ที่แสดงตะแคง
 
 ### [zh-CN] 简体中文
 
@@ -167,19 +204,19 @@
 - PC: penginstal menambahkan aturan firewall agar KaraokeLink menerima ponsel di Wi-Fi bawaan PC (192.168.137.x) walaupun Windows menganggapnya jaringan Publik; Wi-Fi publik lain tetap diblokir. Windows meminta izin sekali saat instalasi; jika ditolak, aplikasi tetap bisa membuka pengaturan firewall.
 - Android: memperbaiki pratinjau kamera pemindai QR yang tampil miring.
 
-## [0.7.2]
-
-### [th] ไทย
-
-- Wi-Fi ในตัว: เครื่องหลักสร้าง Wi-Fi ของตัวเองให้เครื่องส่งเสียงต่อตรงได้ ไม่ต้องพึ่งเราเตอร์ที่อยู่ไกล มีสวิตช์ แชร์อินเทอร์เน็ต (ปิดเป็นค่าเริ่มต้น) PC: ตั้งชื่อและรหัสเองได้ พร้อม QR Wi-Fi ถ้าไม่แชร์เน็ตใช้ Wi-Fi Direct ได้แม้ไม่มีเน็ต ถ้าแชร์เน็ตใช้ Mobile hotspot ของ Windows Android: ถ้าไม่แชร์เน็ตแอปสร้าง Wi-Fi ให้เองเหมือนเดิม ถ้าแชร์เน็ตแอปพาไปเปิดฮอตสปอตของมือถือแล้วตรวจเจอเอง
-- Android: เครื่องส่งเสียงที่ต่อ Wi-Fi ไม่มีเน็ต ส่งเสียงผ่าน Wi-Fi ในวงเสมอ ส่วนแอปเพลงยังใช้เน็ตมือถือได้ และ IP กับ QR บนเครื่องหลักอัปเดตเองเมื่อเปลี่ยน Wi-Fi
-- เอกสารสำหรับนักพัฒนา (สถาปัตยกรรม โปรโตคอล การทดสอบ และดีเลย์) เขียนใหม่เป็นภาษาอังกฤษให้ตรงกับระบบปัจจุบัน แอปไม่มีการเปลี่ยนแปลง
+## [0.7.2] - 2026-12-01 17:34:03 +07:00
 
 ### [en] English
 
 - Built-in Wi-Fi: the main device can create its own Wi-Fi so senders connect directly instead of through a distant router, with a Share internet switch (off by default). PC: custom name and password with a Wi-Fi QR; without internet sharing it uses Wi-Fi Direct and works with no internet at all, with sharing it uses Windows Mobile hotspot. Android: without sharing the app creates its own Wi-Fi as before; with sharing it opens the phone's hotspot settings and detects the hotspot by itself.
 - Android: senders on a Wi-Fi without internet always send audio over that Wi-Fi while music apps keep using mobile data, and the main device's IP and QR now update when Wi-Fi changes.
 - Developer docs (architecture, protocol, testing, latency) rewritten in English to match the current system. No app changes.
+
+### [th] ไทย
+
+- Wi-Fi ในตัว: เครื่องหลักสร้าง Wi-Fi ของตัวเองให้เครื่องส่งเสียงต่อตรงได้ ไม่ต้องพึ่งเราเตอร์ที่อยู่ไกล มีสวิตช์ แชร์อินเทอร์เน็ต (ปิดเป็นค่าเริ่มต้น) PC: ตั้งชื่อและรหัสเองได้ พร้อม QR Wi-Fi ถ้าไม่แชร์เน็ตใช้ Wi-Fi Direct ได้แม้ไม่มีเน็ต ถ้าแชร์เน็ตใช้ Mobile hotspot ของ Windows Android: ถ้าไม่แชร์เน็ตแอปสร้าง Wi-Fi ให้เองเหมือนเดิม ถ้าแชร์เน็ตแอปพาไปเปิดฮอตสปอตของมือถือแล้วตรวจเจอเอง
+- Android: เครื่องส่งเสียงที่ต่อ Wi-Fi ไม่มีเน็ต ส่งเสียงผ่าน Wi-Fi ในวงเสมอ ส่วนแอปเพลงยังใช้เน็ตมือถือได้ และ IP กับ QR บนเครื่องหลักอัปเดตเองเมื่อเปลี่ยน Wi-Fi
+- เอกสารสำหรับนักพัฒนา (สถาปัตยกรรม โปรโตคอล การทดสอบ และดีเลย์) เขียนใหม่เป็นภาษาอังกฤษให้ตรงกับระบบปัจจุบัน แอปไม่มีการเปลี่ยนแปลง
 
 ### [zh-CN] 简体中文
 
@@ -199,15 +236,15 @@
 - Android: pengirim di Wi-Fi tanpa internet selalu mengirim suara lewat Wi-Fi itu sementara aplikasi musik tetap memakai data seluler, dan IP serta QR perangkat utama kini diperbarui saat Wi-Fi berubah.
 - Dokumen pengembang (arsitektur, protokol, pengujian, latensi) ditulis ulang dalam bahasa Inggris agar sesuai dengan sistem saat ini. Tidak ada perubahan aplikasi.
 
-## [0.7.1]
-
-### [th] ไทย
-
-- โหมดบัฟเฟอร์รายช่อง: ในหน้า ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC) เลือก บัฟเฟอร์ ได้ อัตโนมัติ / หน่วงต่ำ / เสถียร แบบอัตโนมัติให้ช่องเพลงใช้ เสถียร (บัฟเฟอร์ขั้นต่ำ 80 ms) เพลงจึงไม่ขาดตอนเมื่อ Wi-Fi กระตุก ส่วนช่องไมค์ยังทำตามสวิตช์โหมดหน่วงต่ำเหมือนเดิม เครื่องหลักจำโหมดของแต่ละเครื่องแยกตอนเป็นไมค์และตอนเป็นเพลง
+## [0.7.1] - 2026-12-01 16:30:16 +07:00
 
 ### [en] English
 
 - Per-channel buffer mode: Channel settings on the main device (Android and PC) offer Buffer: Auto / Low latency / Stable. Auto gives music channels Stable (80 ms minimum), so music no longer drops out when Wi-Fi hiccups, while microphone channels keep following the Low latency switch. The mode is remembered per device, separately for microphone and music.
+
+### [th] ไทย
+
+- โหมดบัฟเฟอร์รายช่อง: ในหน้า ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC) เลือก บัฟเฟอร์ ได้ อัตโนมัติ / หน่วงต่ำ / เสถียร แบบอัตโนมัติให้ช่องเพลงใช้ เสถียร (บัฟเฟอร์ขั้นต่ำ 80 ms) เพลงจึงไม่ขาดตอนเมื่อ Wi-Fi กระตุก ส่วนช่องไมค์ยังทำตามสวิตช์โหมดหน่วงต่ำเหมือนเดิม เครื่องหลักจำโหมดของแต่ละเครื่องแยกตอนเป็นไมค์และตอนเป็นเพลง
 
 ### [zh-CN] 简体中文
 
@@ -221,19 +258,19 @@
 
 - Mode buffer per saluran: Pengaturan saluran di perangkat utama (Android dan PC) menyediakan Buffer: Otomatis / Latensi rendah / Stabil. Otomatis memberi saluran musik mode Stabil (minimum 80 ms) sehingga musik tidak lagi terputus saat Wi-Fi tersendat, sementara saluran mikrofon tetap mengikuti sakelar Latensi rendah. Mode diingat per perangkat, terpisah untuk mikrofon dan musik.
 
-## [0.7.0]
-
-### [th] ไทย
-
-- เปลี่ยนคีย์เพลง: ช่องเพลงบนเครื่องหลัก (Android และ PC) ปรับคีย์ขึ้น/ลงได้ ±6 ครึ่งเสียงในหน้า ตั้งค่าช่อง โดยความเร็วเพลงไม่เปลี่ยน ช่องที่เปลี่ยนคีย์ช้าลงราว 20–35 ms ส่วนช่องไมค์ไม่ได้รับผลกระทบ เครื่องหลักจำคีย์ของแต่ละเครื่องไว้
-- อัดเสียง: ปุ่ม อัดเสียง ข้างความดังรวมบนเครื่องหลัก บันทึกเสียงที่ออกลำโพงทั้งหมดเป็นไฟล์ M4A แสดงเวลาที่อัด PC เก็บใน Music\KaraokeLink (มีปุ่มเปิดโฟลเดอร์) Android 10 ขึ้นไปเก็บใน Music/KaraokeLink ส่วน Android 9 เก็บในโฟลเดอร์ของแอป ถ้าพื้นที่ใกล้เต็มจะหยุดและบันทึกไฟล์ให้เอง
-- Android: สแกน QR เพื่อเชื่อมต่อ เครื่องส่งเสียงกด สแกน QR แล้วสแกน QR ในแท็บ เชื่อมต่อ ของเครื่องหลัก Android หรือ QR เว็บไมค์บน PC ก็เชื่อมต่อได้ทันที ขอสิทธิ์กล้องเฉพาะตอนสแกน อ่าน QR ในเครื่อง ไม่ส่งภาพออกไปไหน
+## [0.7.0] - 2026-12-01 15:23:43 +07:00
 
 ### [en] English
 
 - Key change: music channels on the main device (Android and PC) can be moved up or down ±6 semitones in Channel settings without changing the tempo. A shifted channel gets about 20–35 ms of extra delay; microphone channels are not affected. The key is remembered per device.
 - Recording: a Record button next to master volume on the main device saves everything that goes to the speaker as an M4A file and shows the elapsed time. The PC saves to Music\KaraokeLink (with Open folder), Android 10+ to Music/KaraokeLink and Android 9 to the app's own folder. It stops and saves by itself when storage is nearly full.
 - Android: scan a QR code to connect. A sender taps Scan QR code and scans the QR on the Android main device's Connect tab or the PC's web microphone QR, and connects at once. The camera permission is asked only when scanning; codes are read on the phone and images never leave it.
+
+### [th] ไทย
+
+- เปลี่ยนคีย์เพลง: ช่องเพลงบนเครื่องหลัก (Android และ PC) ปรับคีย์ขึ้น/ลงได้ ±6 ครึ่งเสียงในหน้า ตั้งค่าช่อง โดยความเร็วเพลงไม่เปลี่ยน ช่องที่เปลี่ยนคีย์ช้าลงราว 20–35 ms ส่วนช่องไมค์ไม่ได้รับผลกระทบ เครื่องหลักจำคีย์ของแต่ละเครื่องไว้
+- อัดเสียง: ปุ่ม อัดเสียง ข้างความดังรวมบนเครื่องหลัก บันทึกเสียงที่ออกลำโพงทั้งหมดเป็นไฟล์ M4A แสดงเวลาที่อัด PC เก็บใน Music\KaraokeLink (มีปุ่มเปิดโฟลเดอร์) Android 10 ขึ้นไปเก็บใน Music/KaraokeLink ส่วน Android 9 เก็บในโฟลเดอร์ของแอป ถ้าพื้นที่ใกล้เต็มจะหยุดและบันทึกไฟล์ให้เอง
+- Android: สแกน QR เพื่อเชื่อมต่อ เครื่องส่งเสียงกด สแกน QR แล้วสแกน QR ในแท็บ เชื่อมต่อ ของเครื่องหลัก Android หรือ QR เว็บไมค์บน PC ก็เชื่อมต่อได้ทันที ขอสิทธิ์กล้องเฉพาะตอนสแกน อ่าน QR ในเครื่อง ไม่ส่งภาพออกไปไหน
 
 ### [zh-CN] 简体中文
 
@@ -253,15 +290,15 @@
 - Rekam: tombol Rekam di samping volume utama pada perangkat utama menyimpan semua suara ke speaker sebagai file M4A dan menampilkan durasinya. PC menyimpan ke Music\KaraokeLink (dengan Buka folder), Android 10+ ke Music/KaraokeLink, dan Android 9 ke folder aplikasi sendiri. Berhenti dan menyimpan sendiri saat penyimpanan hampir penuh.
 - Android: pindai kode QR untuk terhubung. Pengirim mengetuk Pindai kode QR lalu memindai QR di tab Hubungkan perangkat utama Android atau QR mikrofon web di PC, dan langsung terhubung. Izin kamera hanya diminta saat memindai; kode dibaca di ponsel dan gambar tidak pernah keluar dari ponsel.
 
-## [0.6.3]
-
-### [th] ไทย
-
-- ปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับ เปิดหน้า สนับสนุน KaraokeLink ที่มีช่องทางบริจาค USDT (BEP20, TRC20) แทน Ko-fi KaraokeLink ยังใช้ฟรีเหมือนเดิม
+## [0.6.3] - 2026-12-01 13:16:12 +07:00
 
 ### [en] English
 
 - Support the developer in About now opens the Support KaraokeLink page with USDT (BEP20, TRC20) instead of Ko-fi. KaraokeLink stays free.
+
+### [th] ไทย
+
+- ปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับ เปิดหน้า สนับสนุน KaraokeLink ที่มีช่องทางบริจาค USDT (BEP20, TRC20) แทน Ko-fi KaraokeLink ยังใช้ฟรีเหมือนเดิม
 
 ### [zh-CN] 简体中文
 
@@ -275,15 +312,15 @@
 
 - Dukung pengembang di Tentang kini membuka halaman Dukung KaraokeLink dengan USDT (BEP20, TRC20), bukan Ko-fi. KaraokeLink tetap gratis.
 
-## [0.6.2]
-
-### [th] ไทย
-
-- เพิ่มปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับของแอป Android โปรแกรม PC และเว็บไมค์ เปิดหน้า Ko-fi ของผู้พัฒนา (README มีช่องทาง USDT ด้วย) KaraokeLink ยังใช้ฟรีเหมือนเดิม
+## [0.6.2] - 2026-12-01 00:57:31 +07:00
 
 ### [en] English
 
 - Support the developer button in About in the Android app, PC app and web microphone; it opens the developer's Ko-fi page (the README also lists USDT). KaraokeLink stays free.
+
+### [th] ไทย
+
+- เพิ่มปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับของแอป Android โปรแกรม PC และเว็บไมค์ เปิดหน้า Ko-fi ของผู้พัฒนา (README มีช่องทาง USDT ด้วย) KaraokeLink ยังใช้ฟรีเหมือนเดิม
 
 ### [zh-CN] 简体中文
 
@@ -297,15 +334,15 @@
 
 - Tombol Dukung pengembang di Tentang pada aplikasi Android, aplikasi PC, dan mikrofon web; membuka halaman Ko-fi pengembang (README juga mencantumkan USDT). KaraokeLink tetap gratis.
 
-## [0.6.1]
-
-### [th] ไทย
-
-- ประวัติเวอร์ชันในแอปและบันทึกรุ่นแยกตามเวอร์ชันแล้ว (0.6.0, 0.5.x, 0.4.x) บันทึกรุ่นแต่ละครั้งแสดงเฉพาะสิ่งที่ใหม่ในรุ่นนั้น
+## [0.6.1] - 2026-12-01 00:35:00 +07:00
 
 ### [en] English
 
 - Version history in the apps is now split by version (0.6.0, 0.5.x, 0.4.x), and each release's notes list only what is new in it.
+
+### [th] ไทย
+
+- ประวัติเวอร์ชันในแอปและบันทึกรุ่นแยกตามเวอร์ชันแล้ว (0.6.0, 0.5.x, 0.4.x) บันทึกรุ่นแต่ละครั้งแสดงเฉพาะสิ่งที่ใหม่ในรุ่นนั้น
 
 ### [zh-CN] 简体中文
 
@@ -319,15 +356,7 @@
 
 - Riwayat versi di aplikasi kini dipisah per versi (0.6.0, 0.5.x, 0.4.x), dan catatan setiap rilis hanya mencantumkan yang baru di rilis itu.
 
-## [0.6.0]
-
-### [th] ไทย
-
-- ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC): ตั้งชื่อช่องเอง ปรับเสียงทุ้มและเสียงแหลม ±12 dB และเสียงก้อง (เสียงก้องหนึ่งชุดใช้ร่วมกัน แต่ละช่องเลือกปริมาณที่ส่งเข้าได้) ใช้ได้ทั้งช่องไมค์ ช่องเพลง และเว็บไมค์ มีปุ่ม รีเซ็ตช่อง
-- ตัดเสียงร้อง สำหรับช่องเพลงสเตอริโอ: ลดเสียงร้องที่อยู่ตรงกลางเพลงลงมาก แต่เก็บเสียงเบสไว้ เปิด/ปิดแยกทีละช่องได้
-- วัดดีเลย์ ที่ช่องไมค์: เครื่องหลักเปิดเสียงทดสอบออกลำโพงราว 3 วินาที ไมค์ของช่องนั้นรับเสียงกลับมา แล้วแสดงดีเลย์จริงทั้งรอบเป็น ms ระหว่างวัด ช่องนั้นจะถูกปิดเสียงชั่วคราว
-- ชื่อเครื่องส่งเสียง: เครื่องส่งเสียงส่งชื่อมาแสดงบนช่องให้อัตโนมัติ เปลี่ยนชื่อตัวเองได้ทั้งในแอป Android และเว็บไมค์ เครื่องหลักจำชื่อ ความดัง ทุ้ม/แหลม เสียงก้อง และตัดเสียงร้อง ของแต่ละเครื่องได้สูงสุด 64 เครื่อง ต่อเข้ามาครั้งหน้าได้ค่าเดิมทันที และกด ลืมเครื่องนี้ ได้
-- เพิ่ม 8 ภาษาในแอป Android โปรแกรม PC และเว็บไมค์ (รวม 13 ภาษา): รัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน และฮินดี ประวัติเวอร์ชันและบันทึกรุ่นในภาษาใหม่แสดงเป็นภาษาอังกฤษ
+## [0.6.0] - 2026-12-01 00:14:51 +07:00
 
 ### [en] English
 
@@ -336,6 +365,14 @@
 - Measure latency on microphone channels: the main device plays a test sound from the speaker for about 3 s, the channel's microphone picks it up, and the real round-trip delay is shown in ms. The channel is muted while measuring.
 - Sender names: senders send their name, which appears on their channel, and can change it in the Android app or the web microphone. The main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 devices and restores them on the next connection; Forget this device clears them.
 - 8 more languages in the Android app, PC app and web microphone (13 in total): Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi. Version history and release notes show English in the new languages.
+
+### [th] ไทย
+
+- ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC): ตั้งชื่อช่องเอง ปรับเสียงทุ้มและเสียงแหลม ±12 dB และเสียงก้อง (เสียงก้องหนึ่งชุดใช้ร่วมกัน แต่ละช่องเลือกปริมาณที่ส่งเข้าได้) ใช้ได้ทั้งช่องไมค์ ช่องเพลง และเว็บไมค์ มีปุ่ม รีเซ็ตช่อง
+- ตัดเสียงร้อง สำหรับช่องเพลงสเตอริโอ: ลดเสียงร้องที่อยู่ตรงกลางเพลงลงมาก แต่เก็บเสียงเบสไว้ เปิด/ปิดแยกทีละช่องได้
+- วัดดีเลย์ ที่ช่องไมค์: เครื่องหลักเปิดเสียงทดสอบออกลำโพงราว 3 วินาที ไมค์ของช่องนั้นรับเสียงกลับมา แล้วแสดงดีเลย์จริงทั้งรอบเป็น ms ระหว่างวัด ช่องนั้นจะถูกปิดเสียงชั่วคราว
+- ชื่อเครื่องส่งเสียง: เครื่องส่งเสียงส่งชื่อมาแสดงบนช่องให้อัตโนมัติ เปลี่ยนชื่อตัวเองได้ทั้งในแอป Android และเว็บไมค์ เครื่องหลักจำชื่อ ความดัง ทุ้ม/แหลม เสียงก้อง และตัดเสียงร้อง ของแต่ละเครื่องได้สูงสุด 64 เครื่อง ต่อเข้ามาครั้งหน้าได้ค่าเดิมทันที และกด ลืมเครื่องนี้ ได้
+- เพิ่ม 8 ภาษาในแอป Android โปรแกรม PC และเว็บไมค์ (รวม 13 ภาษา): รัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน และฮินดี ประวัติเวอร์ชันและบันทึกรุ่นในภาษาใหม่แสดงเป็นภาษาอังกฤษ
 
 ### [zh-CN] 简体中文
 
@@ -361,21 +398,7 @@
 - Nama pengirim: pengirim mengirim namanya yang tampil di salurannya dan bisa mengubahnya di aplikasi Android atau mikrofon web. Perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 perangkat dan langsung memulihkannya saat terhubung lagi; Lupakan perangkat ini menghapusnya.
 - 8 bahasa baru di aplikasi Android, aplikasi PC, dan mikrofon web (total 13): Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, dan Hindi. Riwayat versi dan catatan rilis ditampilkan dalam bahasa Inggris pada bahasa baru.
 
-## [0.5.x]
-
-### [th] ไทย
-
-- Android: อัปเดตในแอป ตรวจหารุ่นใหม่จาก GitHub วันละไม่เกิน 2 ครั้ง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับ KaraokeLink) แสดงแถบ อัปเดต ในหน้าแรก ดาวน์โหลด APK ตรวจ SHA-256 และใบรับรองการเซ็นว่าตรงกับแอปที่ติดตั้ง แล้วส่งให้ตัวติดตั้งของ Android ไม่แสดงระหว่างเป็นเครื่องหลักหรือกำลังส่งเสียง
-- PC: อัปเดตในโปรแกรม เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เองหลังเปิดโปรแกรมและทุก 24 ชั่วโมง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับและวิธีใช้) แล้วแสดงปุ่ม อัปเดต ที่ดาวน์โหลดพร้อมแสดงความคืบหน้า ตรวจลายเซ็น ติดตั้ง และเปิดโปรแกรมใหม่ให้ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง EXE ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
-- เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
-- บทบาทใหม่: เครื่องหลัก คือมือถือ Android หรือ PC Windows ที่ต่อลำโพงและผสมเสียงได้สูงสุด 8 ช่อง ส่วน เครื่องส่งเสียง ส่งเสียงหนึ่งช่องเป็น ไมค์ หรือ เพลง/เครื่องดนตรี ไมค์ เพลง และเว็บไมค์ใช้ 8 ช่องร่วมกัน
-- Android: ออกแบบแอปใหม่ทั้งหมด (Jetpack Compose ธีมมืด) หน้าแรกเลือก ใช้เป็นเครื่องหลัก หรือ ใช้เป็นเครื่องส่งเสียง เครื่องหลักเป็นมิกเซอร์ แต่ละช่องมีมาตรวัดเสียง ปรับความดัง 0–200% และปิดเสียงแยกได้ พร้อมความดังรวม โหมดหน่วงต่ำ แท็บ เชื่อมต่อ (IP, Wi-Fi ของเครื่องหลัก และ QR Wi-Fi) และแท็บ ตั้งค่า
-- Android: เครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี ส่งเสียงจากแอปอื่นในมือถือ เช่น แอปเพลงหรือแอปเปียโน (Android 10 ขึ้นไป ต้องอนุญาตแชร์หน้าจอทุกครั้งที่เชื่อมต่อ ใช้เฉพาะเสียง บางแอปไม่อนุญาตให้จับเสียง) เครื่องหลักต้องเป็น 0.5 ขึ้นไป ถ้าเป็น 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลัก
-- Android: เอาเครื่องเล่นเพลงบนเว็บ การค้นหา YouTube เต็มจอ และล็อกการสัมผัสออก ให้เปิดเพลงจากเครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี หรือจากแอปบน PC แทน ปุ่มปิดเสียงไมค์/เพลงพักเสียงโดยยังเชื่อมต่ออยู่ และ ตัดการเชื่อมต่อ แยกต่างหาก
-- PC: ออกแบบหน้าจอใหม่ (React และ shadcn) เป็นมิกเซอร์ 8 ช่อง การ์ดแต่ละช่องแสดงชนิด (ไมค์ หรือ เพลง/เครื่องดนตรี) และที่มา (Android หรือ เบราว์เซอร์) ปรับระดับเสียง 0–200% และปิดเสียงแยกได้ มีระดับเสียงรวม สวิตช์ เสียงทั้งหมด ที่ปิดเสียงทุกช่องโดยไม่ตัดการเชื่อมต่อ และสวิตช์ เปิดรับเสียง เอาช่องเปิดเพลงในแอปออก เปิดเพลงจากแอปใดก็ได้บน PC แทน
-- PC: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น แต่ละช่องแสดงบัฟเฟอร์โดยประมาณ แสดง QR เว็บไมค์ครบทั้งรูป และเปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมาแทนการเปิดซ้อน
-- เว็บไมค์: ออกแบบหน้าใหม่ บน Chrome Android รับเสียงตรงจากไมโครโฟน เสียงถึง PC เร็วขึ้น และมีหัวข้อ ข้อมูลวินิจฉัย ท้ายหน้า ยังเป็นเครื่องส่งเสียงแบบไมค์สำหรับเครื่องหลัก PC (iPhone จับคู่ผ่านรีเลย์ที่เข้ารหัสเหมือนเดิม)
-- ทุกแพลตฟอร์มใช้ธีมมืดแบบเดียวกันและโลโก้ขาวดำใหม่ อัปเดตเครื่องหลักและเครื่องส่งเสียงทุกเครื่องให้เป็นเวอร์ชันเดียวกัน
+## [0.5.x] - 2026-11-30 20:24:55 +07:00 – 2026-11-30 23:41:15 +07:00
 
 ### [en] English
 
@@ -390,6 +413,20 @@
 - PC: Low-latency mode is on by default, each channel shows its approximate buffer, the web microphone QR code is shown in full, and opening the app again brings the running window to the front.
 - Web microphone: redesigned page; on Android Chrome the voice is read straight from the microphone so it reaches the PC sooner, and a Diagnostics section sits at the bottom. It is still a microphone sender for a PC main device (iPhone pairs through the encrypted relay as before).
 - Every platform shares the same dark theme and the new monochrome logo. Update the main device and every sender to the same version.
+
+### [th] ไทย
+
+- Android: อัปเดตในแอป ตรวจหารุ่นใหม่จาก GitHub วันละไม่เกิน 2 ครั้ง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับ KaraokeLink) แสดงแถบ อัปเดต ในหน้าแรก ดาวน์โหลด APK ตรวจ SHA-256 และใบรับรองการเซ็นว่าตรงกับแอปที่ติดตั้ง แล้วส่งให้ตัวติดตั้งของ Android ไม่แสดงระหว่างเป็นเครื่องหลักหรือกำลังส่งเสียง
+- PC: อัปเดตในโปรแกรม เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เองหลังเปิดโปรแกรมและทุก 24 ชั่วโมง (หรือกด ตรวจหาอัปเดต ใน เกี่ยวกับและวิธีใช้) แล้วแสดงปุ่ม อัปเดต ที่ดาวน์โหลดพร้อมแสดงความคืบหน้า ตรวจลายเซ็น ติดตั้ง และเปิดโปรแกรมใหม่ให้ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง EXE ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
+- เพลง/เครื่องดนตรี ส่งแบบสเตอริโอไปยังเครื่องหลักรุ่นนี้ (ใช้ Wi-Fi ราว 2 เท่าของไมค์ เครื่องหลัก 0.5.0 ยังรับแบบโมโน) และมีสวิตช์ ปิดเสียงลำโพงเครื่องนี้ขณะส่ง (เปิดเป็นค่าเริ่มต้น) ที่ตั้งเสียงเครื่องส่งเป็น 0 หลังตรวจว่าเพลงยังส่งถึงเครื่องหลัก ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วยจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง ระดับเสียงเดิมกลับมาเสมอเมื่อหยุดส่ง
+- บทบาทใหม่: เครื่องหลัก คือมือถือ Android หรือ PC Windows ที่ต่อลำโพงและผสมเสียงได้สูงสุด 8 ช่อง ส่วน เครื่องส่งเสียง ส่งเสียงหนึ่งช่องเป็น ไมค์ หรือ เพลง/เครื่องดนตรี ไมค์ เพลง และเว็บไมค์ใช้ 8 ช่องร่วมกัน
+- Android: ออกแบบแอปใหม่ทั้งหมด (Jetpack Compose ธีมมืด) หน้าแรกเลือก ใช้เป็นเครื่องหลัก หรือ ใช้เป็นเครื่องส่งเสียง เครื่องหลักเป็นมิกเซอร์ แต่ละช่องมีมาตรวัดเสียง ปรับความดัง 0–200% และปิดเสียงแยกได้ พร้อมความดังรวม โหมดหน่วงต่ำ แท็บ เชื่อมต่อ (IP, Wi-Fi ของเครื่องหลัก และ QR Wi-Fi) และแท็บ ตั้งค่า
+- Android: เครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี ส่งเสียงจากแอปอื่นในมือถือ เช่น แอปเพลงหรือแอปเปียโน (Android 10 ขึ้นไป ต้องอนุญาตแชร์หน้าจอทุกครั้งที่เชื่อมต่อ ใช้เฉพาะเสียง บางแอปไม่อนุญาตให้จับเสียง) เครื่องหลักต้องเป็น 0.5 ขึ้นไป ถ้าเป็น 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลัก
+- Android: เอาเครื่องเล่นเพลงบนเว็บ การค้นหา YouTube เต็มจอ และล็อกการสัมผัสออก ให้เปิดเพลงจากเครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี หรือจากแอปบน PC แทน ปุ่มปิดเสียงไมค์/เพลงพักเสียงโดยยังเชื่อมต่ออยู่ และ ตัดการเชื่อมต่อ แยกต่างหาก
+- PC: ออกแบบหน้าจอใหม่ (React และ shadcn) เป็นมิกเซอร์ 8 ช่อง การ์ดแต่ละช่องแสดงชนิด (ไมค์ หรือ เพลง/เครื่องดนตรี) และที่มา (Android หรือ เบราว์เซอร์) ปรับระดับเสียง 0–200% และปิดเสียงแยกได้ มีระดับเสียงรวม สวิตช์ เสียงทั้งหมด ที่ปิดเสียงทุกช่องโดยไม่ตัดการเชื่อมต่อ และสวิตช์ เปิดรับเสียง เอาช่องเปิดเพลงในแอปออก เปิดเพลงจากแอปใดก็ได้บน PC แทน
+- PC: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น แต่ละช่องแสดงบัฟเฟอร์โดยประมาณ แสดง QR เว็บไมค์ครบทั้งรูป และเปิดโปรแกรมซ้ำจะเรียกหน้าต่างเดิมขึ้นมาแทนการเปิดซ้อน
+- เว็บไมค์: ออกแบบหน้าใหม่ บน Chrome Android รับเสียงตรงจากไมโครโฟน เสียงถึง PC เร็วขึ้น และมีหัวข้อ ข้อมูลวินิจฉัย ท้ายหน้า ยังเป็นเครื่องส่งเสียงแบบไมค์สำหรับเครื่องหลัก PC (iPhone จับคู่ผ่านรีเลย์ที่เข้ารหัสเหมือนเดิม)
+- ทุกแพลตฟอร์มใช้ธีมมืดแบบเดียวกันและโลโก้ขาวดำใหม่ อัปเดตเครื่องหลักและเครื่องส่งเสียงทุกเครื่องให้เป็นเวอร์ชันเดียวกัน
 
 ### [zh-CN] 简体中文
 
@@ -433,22 +470,7 @@
 - Mikrofon web: halaman didesain ulang; di Chrome Android suara dibaca langsung dari mikrofon sehingga lebih cepat sampai ke PC, dan ada bagian Diagnostik di bawah halaman. Ini tetap pengirim mikrofon untuk perangkat utama PC (iPhone tetap dipasangkan lewat relay terenkripsi).
 - Semua platform memakai tema gelap yang sama dan logo monokrom baru. Perbarui perangkat utama dan semua pengirim ke versi yang sama.
 
-## [0.4.x]
-
-### [th] ไทย
-
-- Android: เครื่องเล่น 1 เครื่องรับไมค์พร้อมกันได้สูงสุด 8 เครื่อง แต่ละเครื่องเชื่อมต่อและหยุดได้แยกกัน
-- Android: ค้นหาเครื่องเล่นและ PC ใน Wi-Fi เดียวกันให้อัตโนมัติ แสดงยี่ห้อ รุ่น และ IP ถ้าหาไม่เจอใช้ เชื่อมต่อด้วย IP ได้
-- Android: เครื่องเล่นสร้าง Wi-Fi hotspot ของตัวเองได้ พร้อม QR ให้เครื่องไมค์สแกนเข้า Wi-Fi
-- Android: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น ถ้าเสียงแตกหรือขาดหายให้ปิดใน ตั้งค่าเสียง
-- Android: เครื่องเล่นคงการเชื่อมต่อไมค์และ hotspot ไว้เมื่อปิดจอหรือสลับแอป หยุดได้จากการแจ้งเตือน
-- Android: ขยายหน้าเพลงเต็มจอได้โดยไม่โหลดใหม่ และมี ล็อกการสัมผัส กันแตะพลาด
-- Android: หน้าแรกมี คู่มือการใช้งาน ประวัติเวอร์ชัน และเกี่ยวกับ KaraokeLink
-- PC: เพิ่มโปรแกรม Windows (ตัวติดตั้ง หรือ EXE เปิดใช้ได้ทันที) รับเสียงไมค์ Android และเว็บไมค์ออกลำโพงที่เลือก พร้อมปรับระดับเสียงไมค์รวม
-- PC: เปิด Host ให้อัตโนมัติ จำภาษาและลำโพงที่เลือก และทำงานต่อใน system tray ได้
-- เว็บไมค์: ไม่ต้องลงแอป สแกน QR บน PC แล้วกด เริ่มไมโครโฟน Chrome บน Android จับคู่ตรงในวง LAN ส่วน iPhone/Safari จับคู่ผ่านรีเลย์ที่เข้ารหัสต้นทางถึงปลายทาง ต้องใช้อินเทอร์เน็ตไม่กี่วินาที เสียงอยู่ในวง LAN เสมอ และใช้โควตา 8 ไมค์ร่วมกับ Android
-- แอป Android, โปรแกรม PC และเว็บไมค์ ใช้ได้ 5 ภาษา: ไทย อังกฤษ จีนตัวย่อ เวียดนาม อินโดนีเซีย
-- แต่ละรุ่นมี APK, ตัวติดตั้ง Windows, EXE เปิดใช้ทันที และ SHA256SUMS.txt ใช้เลขเวอร์ชันเดียวกัน
+## [0.4.x] - 2026-11-22 01:41:17 +07:00 – 2026-11-30 19:13:37 +07:00
 
 ### [en] English
 
@@ -464,6 +486,21 @@
 - Web microphone: nothing to install; scan the QR code on the PC and tap Start microphone. Android Chrome pairs directly on the LAN; iPhone/Safari pairs through an end-to-end encrypted relay and needs internet for a few seconds. Audio always stays on your local network, and web and Android microphones share the 8 places.
 - The Android app, PC app and web microphone are available in Thai, English, Simplified Chinese, Vietnamese and Indonesian.
 - Every release has the APK, the Windows installer, the portable EXE and SHA256SUMS.txt under one shared version number.
+
+### [th] ไทย
+
+- Android: เครื่องเล่น 1 เครื่องรับไมค์พร้อมกันได้สูงสุด 8 เครื่อง แต่ละเครื่องเชื่อมต่อและหยุดได้แยกกัน
+- Android: ค้นหาเครื่องเล่นและ PC ใน Wi-Fi เดียวกันให้อัตโนมัติ แสดงยี่ห้อ รุ่น และ IP ถ้าหาไม่เจอใช้ เชื่อมต่อด้วย IP ได้
+- Android: เครื่องเล่นสร้าง Wi-Fi hotspot ของตัวเองได้ พร้อม QR ให้เครื่องไมค์สแกนเข้า Wi-Fi
+- Android: โหมดหน่วงต่ำเปิดเป็นค่าเริ่มต้น ถ้าเสียงแตกหรือขาดหายให้ปิดใน ตั้งค่าเสียง
+- Android: เครื่องเล่นคงการเชื่อมต่อไมค์และ hotspot ไว้เมื่อปิดจอหรือสลับแอป หยุดได้จากการแจ้งเตือน
+- Android: ขยายหน้าเพลงเต็มจอได้โดยไม่โหลดใหม่ และมี ล็อกการสัมผัส กันแตะพลาด
+- Android: หน้าแรกมี คู่มือการใช้งาน ประวัติเวอร์ชัน และเกี่ยวกับ KaraokeLink
+- PC: เพิ่มโปรแกรม Windows (ตัวติดตั้ง หรือ EXE เปิดใช้ได้ทันที) รับเสียงไมค์ Android และเว็บไมค์ออกลำโพงที่เลือก พร้อมปรับระดับเสียงไมค์รวม
+- PC: เปิด Host ให้อัตโนมัติ จำภาษาและลำโพงที่เลือก และทำงานต่อใน system tray ได้
+- เว็บไมค์: ไม่ต้องลงแอป สแกน QR บน PC แล้วกด เริ่มไมโครโฟน Chrome บน Android จับคู่ตรงในวง LAN ส่วน iPhone/Safari จับคู่ผ่านรีเลย์ที่เข้ารหัสต้นทางถึงปลายทาง ต้องใช้อินเทอร์เน็ตไม่กี่วินาที เสียงอยู่ในวง LAN เสมอ และใช้โควตา 8 ไมค์ร่วมกับ Android
+- แอป Android, โปรแกรม PC และเว็บไมค์ ใช้ได้ 5 ภาษา: ไทย อังกฤษ จีนตัวย่อ เวียดนาม อินโดนีเซีย
+- แต่ละรุ่นมี APK, ตัวติดตั้ง Windows, EXE เปิดใช้ทันที และ SHA256SUMS.txt ใช้เลขเวอร์ชันเดียวกัน
 
 ### [zh-CN] 简体中文
 
@@ -510,7 +547,7 @@
 - Aplikasi Android, aplikasi PC, dan mikrofon web tersedia dalam bahasa Thai, Inggris, Mandarin Sederhana, Vietnam, dan Indonesia.
 - Setiap rilis berisi APK, pemasang Windows, EXE portabel, dan SHA256SUMS.txt dengan satu nomor versi yang sama.
 
-## [0.3.1]
+## [0.3.1] - 2026-11-22 01:20:32 +07:00
 
 ### เก็บรายละเอียดหน้าตาและการใช้งาน
 
@@ -522,7 +559,7 @@
 - เพิ่มการทดสอบเปิด/ปิดและหมุนจอขณะตั้งค่าโดยไม่รีเซ็ตเพลงหรือไมค์
 - ปิดแผงตั้งค่าของโหมดเดิมอัตโนมัติเมื่อเปลี่ยนหน้าที่เครื่อง
 
-## [0.3.0]
+## [0.3.0] - 2026-11-22 00:47:36 +07:00
 
 ### ออกแบบ UI/UX ใหม่
 
@@ -539,7 +576,7 @@
 - เพิ่มปุ่มค้นหาเครื่องเล่นซ้ำ คำแนะนำเมื่อหาไม่เจอ และวิธีเชื่อมต่อด้วย IP
 - ปรับคู่มือให้รองรับการหมุนจอ โดยไม่หยุดเพลงหรือไมค์ที่กำลังทำงาน
 
-## [0.2.0]
+## [0.2.0] - 2026-11-22 00:23:42 +07:00
 
 ### ปรับปรุงเสียงร้อง
 
@@ -561,7 +598,7 @@
 - แจก APK แบบ release ที่เซ็นด้วยกุญแจถาวร พร้อม SHA-256 checksum
 - ออกรุ่นอัตโนมัติเมื่อ push main และการตรวจสอบทั้งหมดผ่าน
 
-## [0.1.0] — Preview
+## [0.1.0] - 2026-11-21 23:14:42 +07:00 — Preview
 
 - เปิดเพลงในแอป ค้นหาเพลง และใช้โทรศัพท์อีกเครื่องเป็นไมค์ผ่าน LAN
 - แก้หน้าเครื่องเล่นกลับหน้าแรกเมื่อเริ่มเพลงหรือกลับจากเบราว์เซอร์

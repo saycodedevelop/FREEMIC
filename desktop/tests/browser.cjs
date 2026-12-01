@@ -14,7 +14,7 @@ const NONCE = 'browser-test-nonce';
 const conf = require('../src-tauri/tauri.conf.json');
 // Tauri stamps a nonce on <style> elements and adds it to style-src; emulate exactly that.
 const csp = conf.app.security.csp.replace("style-src 'self'", `style-src 'self' 'nonce-${NONCE}'`);
-const languages = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
+const languages = ['en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
 
 function mockTauri(changelogText) {
   const peers = [
@@ -24,7 +24,8 @@ function mockTauri(changelogText) {
     { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 80, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferMode: 'auto' },
     { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
     { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1, feedbackActive: 1 },
-    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6, bufferMode: 'stable' },
+    // Slot 6: a banned device (connected, never played: "Banned" on the card).
+    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6, bufferMode: 'stable', banned: true },
     // Feedback: slots 1 and 5 have notches in use (the card shows "Stopping feedback"); slot 2 has it off.
     // Shared mute: slot 7 muted itself on the phone ("Mic off"); slot 4 is an older phone muted on this PC only.
     { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 15, gain: 0, muted: true, mutedBySender: true, synced: true, bufferMode: 'low' },
@@ -34,6 +35,7 @@ function mockTauri(changelogText) {
     { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferModeMusic: 'low' },
     { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, popFilter: false, feedback: false, autoLevel: 'medium' },
     { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false, bufferModeMic: 'stable', bufferModeMusic: 'low' },
+    { deviceId: 'e5f6a1b2c3d4', name: 'Pixel 8 Pro', gain: 2, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, bufferModeMusic: 'stable', banned: true },
   ];
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
     eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 4000,
@@ -41,7 +43,12 @@ function mockTauri(changelogText) {
     // Built-in Wi-Fi: the PC's status, starts/stops and the next start's error. The PC's own internet comes over Wi-Fi,
     // so the Mobile hotspot is used, and 5 GHz is not available (the longest layout: band note, Wi-Fi tip, firewall note).
     hotspot: { state: 'off', mode: null, autoMode: 'internet', ssid: 'KaraokeLink-7F3A', password: 'mt7k2xqp9d', band: '5ghz', activeBand: null, clients: null, maxClients: null, address: null, internet: 'wifi', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '' },
-    hotspotStarts: [], hotspotStops: 0, hotspotError: null, firewall: 0 };
+    hotspotStarts: [], hotspotStops: 0, hotspotError: null, firewall: 0, windowCalls: [], maximized: false,
+    // Disconnect / ban (docs/MIXER.md "Disconnect and ban"). One device is blocked while its old slot 2 is taken
+    // again, so the "Blocked for now" row under the mixer is part of every layout case.
+    disconnects: [], allowed: [], bans: [], removed: [], nextCooldown: 9,
+    cooldowns: [{ id: 9, name: 'Somchai old phone with a long name', deviceId: 'abcabcabcabc', address: '192.168.1.40', kind: 'mic', transport: 'android', slot: 2, seconds: 23 }],
+    restore: () => { for (const p of window.qa.removed.splice(0)) peers.push(p); peers.sort((a, b) => a.slot - b.slot); } };
   const peer = (slot) => peers.find((p) => p.slot === slot);
   const MB = 1048576;
   // Every case runs with a newer release announced, so layouts are checked with the update banner.
@@ -110,6 +117,22 @@ function mockTauri(changelogText) {
         peer(args.slot).kind === 'mic' ? { popFilter: true, feedback: true, autoLevel: 'light' } : {}); return null;
       case 'forget_device': qa.forgotten.push(args.deviceId); remembered.splice(remembered.findIndex((d) => d.deviceId === args.deviceId) >>> 0, 1); return true;
       case 'remembered_devices': return JSON.parse(JSON.stringify(remembered));
+      case 'disconnect_channel': {
+        const p = peer(args.slot);
+        if (!p) throw 'CHANNEL_EMPTY|';
+        qa.disconnects.push([args.slot, args.seconds]);
+        qa.removed.push(p); peers.splice(peers.indexOf(p), 1);
+        if (args.seconds > 0) qa.cooldowns.push({ id: ++qa.nextCooldown, name: p.name || '', deviceId: p.deviceId || '', address: p.address, kind: p.kind, transport: p.transport, slot: p.slot, seconds: args.seconds });
+        return null;
+      }
+      case 'allow_back': qa.allowed.push(args.id); qa.cooldowns = qa.cooldowns.filter((c) => c.id !== args.id); return true;
+      case 'set_device_banned': {
+        qa.bans.push([args.deviceId, args.banned]);
+        for (const p of peers) if (p.deviceId === args.deviceId) p.banned = args.banned;
+        const known = remembered.find((d) => d.deviceId === args.deviceId);
+        if (known) known.banned = args.banned;
+        return null;
+      }
       case 'measure_latency':
         if (qa.latency && (qa.latency.state === 'preparing' || qa.latency.state === 'measuring')) throw 'LATENCY_BUSY|';
         qa.measures.push(args.slot);
@@ -139,6 +162,10 @@ function mockTauri(changelogText) {
       case 'hotspot_stop': qa.hotspotStops++; Object.assign(qa.hotspot, { state: 'off', mode: null, activeBand: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' }); return null;
       case 'hotspot_open_firewall': qa.firewall++; return null;
       case 'open_music': throw new Error('open_music was removed');
+      // Window title bar (the app draws its own; src-tauri/src/main.rs).
+      case 'minimize_window': case 'hide_to_tray': case 'quit_app': qa.windowCalls.push(command); return null;
+      case 'toggle_maximize': qa.windowCalls.push(command); qa.maximized = !qa.maximized; return qa.maximized;
+      case 'window_maximized': return qa.maximized;
       case 'check_update': qa.updateChecks++; return update;
       case 'install_update':
         qa.installs++;
@@ -147,7 +174,7 @@ function mockTauri(changelogText) {
       case 'host_status': return {
         running: qa.running, outputBufferMs: 10, addresses: ['192.168.1.20', '10.0.0.4'], output: 'USB Audio Device with a long name', outputId: '',
         peers: qa.running ? JSON.parse(JSON.stringify(peers)) : [], packets: 2400, dropped: 3, uptimeMs: 62000,
-        webState: 'ready', webRelay: 'offline', webUrl: 'https://example.test/#room=1', latency: qa.latency, recording: qa.recording,
+        webState: 'ready', webRelay: 'offline', webUrl: 'https://example.test/#room=1', latency: qa.latency, recording: qa.recording, cooldowns: JSON.parse(JSON.stringify(qa.cooldowns)),
         webQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><rect x="20" y="20" width="60" height="60"/><rect x="120" y="20" width="60" height="60"/><rect x="20" y="120" width="60" height="60"/></svg>',
       };
       default: return null;
@@ -166,9 +193,25 @@ function layoutFailures() {
     if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
   }
   // Texts that must never be cut off in any language.
-  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
+  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, #window-title, label[for=low-latency], label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
   full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], [data-slot=channel-feedback], #record, #record-stop, #record-elapsed, #hotspot-open'));
+  // Disconnect and ban: the "Banned" badge, and the blocked device's countdown and Allow back now under the mixer.
+  full.push(...document.querySelectorAll('[data-slot=channel-banned], #cooldowns [role=timer], [data-state=blocked] [role=timer]'));
+  if (!document.querySelector('#channel-6 [data-slot=channel-banned]')) failures.push('no banned badge');
+  const cooldowns = document.getElementById('cooldowns');
+  if (!cooldowns) failures.push('no cooldown row');
+  else {
+    // In the mixer heading, left of the "All sound" switch: the countdown, a readable name and Allow back now.
+    const row = cooldowns.getBoundingClientRect();
+    const heading = document.querySelector('[data-section=mixer] [data-slot=section-heading]').getBoundingClientRect();
+    const sound = document.getElementById('master-sound').getBoundingClientRect();
+    if (row.top < heading.top - 0.5 || row.bottom > heading.bottom + 0.5 || row.right > sound.left) failures.push('cooldown row ' + [row.top, row.bottom, row.right, sound.left].map(Math.round).join(','));
+    const button = cooldowns.querySelector('[data-action=allow-back]').getBoundingClientRect();
+    if (button.width < 16 || button.right > row.right + 0.5) failures.push('allow back button');
+    // The name may shrink (it is in the chip's tooltip); the countdown and the button never do.
+    if (!cooldowns.querySelector('[role=timer]').getAttribute('aria-label')) failures.push('cooldown timer label');
+  }
   // Record controls stay inside the master row; the master slider keeps a usable width.
   const master = document.querySelector('[data-slot=master]').getBoundingClientRect();
   const rec = document.querySelector('[data-slot=recording]');
@@ -201,7 +244,24 @@ function layoutFailures() {
     else if (el.scrollWidth > el.clientWidth) failures.push('cut ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth);
   }
   for (const el of document.querySelectorAll('[data-slot=channel-address]')) if (el.getBoundingClientRect().height < 10) failures.push('hidden address');
-  for (const id of ['host-switch', 'master-sound', 'output-device', 'refresh-outputs', 'master-gain', 'copy-web', 'web-qr', 'minimize-tray', 'low-latency', 'help-open', 'language', 'hotspot-open']) {
+  // The title bar: on top, full width, 32 px; four caption buttons in a row at the right edge,
+  // inside the bar, not overlapping each other or the title.
+  const bar = document.querySelector('[data-slot=title-bar]');
+  const b = bar ? bar.getBoundingClientRect() : null;
+  if (!b || b.top !== 0 || b.left !== 0 || Math.abs(b.width - innerWidth) > 0.5 || Math.abs(b.height - 32) > 0.5) failures.push('title bar ' + (b && [b.left, b.top, b.width, b.height].join(',')));
+  else {
+    const title = document.getElementById('window-title').getBoundingClientRect();
+    let left = title.right;
+    for (const id of ['window-minimize', 'window-tray', 'window-maximize', 'window-close']) {
+      const r = document.getElementById(id).getBoundingClientRect();
+      if (r.width < 40 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5 || r.left < left - 0.5) failures.push('caption button ' + id + ' ' + [r.left, r.width, left].map(Math.round).join(','));
+      left = r.right;
+    }
+    if (Math.abs(left - innerWidth) > 0.5) failures.push('caption buttons not at the right edge');
+    const shell = document.querySelector('[data-slot=app-shell]').getBoundingClientRect();
+    if (shell.top < b.bottom - 0.5) failures.push('dashboard under the title bar');
+  }
+  for (const id of ['host-switch', 'master-sound', 'output-device', 'refresh-outputs', 'master-gain', 'copy-web', 'web-qr', 'low-latency', 'help-open', 'language', 'hotspot-open', 'window-minimize', 'window-tray', 'window-maximize', 'window-close']) {
     const el = document.getElementById(id);
     const r = el ? el.getBoundingClientRect() : null;
     if (!r || r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight || r.height < 1) failures.push(id + ':outside');
@@ -236,7 +296,7 @@ function channelSettingsFailures() {
   const dialog = document.getElementById('channel-settings');
   if (!dialog) return ['no dialog'];
   const box = dialog.getBoundingClientRect();
-  if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
+  if (box.x < 0 || box.y < 32 /* below the title bar */ || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
   const body = dialog.querySelector('[data-slot=dialog-body]');
   if (body.scrollHeight > body.clientHeight + 1) failures.push('body scrolls ' + body.scrollHeight + '/' + body.clientHeight);
   if (dialog.scrollWidth > dialog.clientWidth + 1) failures.push('dialog overflow x');
@@ -244,9 +304,26 @@ function channelSettingsFailures() {
   const controls = dialog.querySelectorAll('button, label, h3, output, input, [role=slider], [data-slot=channel-control] > span, #channel-latency-status, #channel-settings-message, p');
   for (const el of controls) {
     const r = el.getBoundingClientRect();
-    if (r.height < 1) continue;
+    if (r.height < 1 || el.classList.contains('sr-only')) continue;
     if (r.x < box.x - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) failures.push('outside ' + label(el));
     if (el.matches('button, label, h3, output, [data-slot=channel-control] > span') && el.scrollWidth > el.clientWidth + 1) failures.push('cut ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth);
+  }
+  return failures;
+}
+
+// The channel context menu and its Disconnect submenu: inside the window, nothing cut.
+function channelMenuFailures() {
+  const failures = [];
+  const menus = [...document.querySelectorAll('[role=menu]')];
+  if (menus.length !== 2) failures.push('menus ' + menus.length);
+  for (const menu of menus) {
+    const box = menu.getBoundingClientRect();
+    if (box.x < 0 || box.y < 0 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) failures.push('menu outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
+    for (const el of menu.querySelectorAll('[role=menuitem], [data-slot=context-menu-label]')) {
+      const r = el.getBoundingClientRect();
+      if (r.right > box.right + 0.5 || r.height < 8) failures.push('item outside ' + el.textContent);
+      if (el.matches('[role=menuitem]') && (el.scrollWidth > el.clientWidth + 1 || r.height > 44)) failures.push('item cut ' + el.textContent + ' ' + el.scrollWidth + '/' + el.clientWidth + ',' + Math.round(r.height));
+    }
   }
   return failures;
 }
@@ -275,7 +352,7 @@ function hotspotFailures() {
   const dialog = document.getElementById('hotspot-dialog');
   if (!dialog) return ['no dialog'];
   const box = dialog.getBoundingClientRect();
-  if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
+  if (box.x < 0 || box.y < 32 /* below the title bar */ || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
   const body = dialog.querySelector('[data-slot=dialog-body]');
   if (body.scrollHeight > body.clientHeight + 1) failures.push('body scrolls ' + body.scrollHeight + '/' + body.clientHeight);
   if (dialog.scrollWidth > dialog.clientWidth + 1) failures.push('dialog overflow x');
@@ -297,6 +374,74 @@ async function openChannelSettings(page, slot) {
   await page.waitForSelector('#channel-settings');
   await page.waitForTimeout(250);
 }
+// Which points drag the window: the rule of Tauri 2's drag script (tauri/src/window/scripts/drag.js,
+// isDragRegion), applied to the element under each point. Tauri injects that script only in the app.
+function dragRegionFailures() {
+  const failures = [];
+  const clickable = (el) => ['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL', 'SUMMARY'].includes(el.tagName)
+    || (el.hasAttribute('contenteditable') && el.getAttribute('contenteditable') !== 'false')
+    || (el.hasAttribute('tabindex') && el.getAttribute('tabindex') !== '-1')
+    || ['button', 'link', 'menuitem', 'tab', 'checkbox', 'radio', 'switch', 'option'].includes(el.getAttribute('role'));
+  const drags = (x, y) => {
+    const path = [];
+    for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) path.push(el);
+    for (const el of path) {
+      if (!(el instanceof HTMLElement)) continue;
+      const attr = el.getAttribute('data-tauri-drag-region');
+      if (clickable(el) && attr === null) return false;
+      if (attr === null) continue;
+      if (attr === 'false') return false;
+      if (attr === 'deep') return true;
+      if (attr === '' || attr === 'true') return el === path[0];
+    }
+    return false;
+  };
+  const center = (selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const bar = document.querySelector('[data-slot=title-bar]').getBoundingClientRect();
+  const header = document.querySelector('[data-slot=app-header]').getBoundingClientRect();
+  const help = document.getElementById('help-open').getBoundingClientRect();
+  const expected = {
+    'title text': [center('#window-title'), true],
+    'title bar empty space': [[document.getElementById('window-minimize').getBoundingClientRect().left - 20, bar.top + bar.height / 2], true],
+    'header title': [center('[data-slot=app-header] h1'), true],
+    'header logo': [center('[data-slot=app-header] svg'), true],
+    'header empty space': [[help.left - 220, header.top + 3], true],
+    'language select': [center('#language'), false],
+    'help button': [center('#help-open'), false],
+    'minimize': [center('#window-minimize'), false],
+    'hide to tray': [center('#window-tray'), false],
+    'maximize': [center('#window-maximize'), false],
+    'close': [center('#window-close'), false],
+    'host switch': [center('#host-switch'), false],
+    'host card': [center('[data-section=host] h2'), false],
+    'mixer': [center('[data-section=mixer]'), false],
+  };
+  for (const [name, [[x, y], drag]] of Object.entries(expected)) if (drags(x, y) !== drag) failures.push(`${name} ${drag ? 'does not drag' : 'drags'} (${document.elementFromPoint(x, y)?.tagName})`);
+  return failures;
+}
+
+// "Quit KaraokeLink?": below the title bar, inside the window, buttons and text not clipped.
+function quitDialogFailures() {
+  const failures = [];
+  const dialog = document.getElementById('quit-dialog');
+  if (!dialog) return ['no quit dialog'];
+  const box = dialog.getBoundingClientRect();
+  if (box.x < 0 || box.y < 32 || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside');
+  for (const el of dialog.querySelectorAll('button, h2, p')) {
+    const r = el.getBoundingClientRect();
+    if (r.height < 1 || r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) failures.push('outside ' + el.textContent.slice(0, 30));
+    if (el.scrollWidth > el.clientWidth + 1) failures.push('cut ' + el.textContent.slice(0, 30));
+  }
+  // The title bar stays usable above the dialog's overlay.
+  const minimize = document.getElementById('window-minimize').getBoundingClientRect();
+  if (document.elementFromPoint(minimize.left + 5, minimize.top + 5)?.closest('#window-minimize') === null) failures.push('title bar covered');
+  // ...while the dashboard below it is covered by the dimmed overlay.
+  const host = document.querySelector('[data-section=host] h2').getBoundingClientRect();
+  const overlay = document.elementFromPoint(host.left + 5, host.top + 5)?.closest('[data-slot=dialog-overlay]');
+  if (!overlay || getComputedStyle(overlay).backgroundColor === 'rgba(0, 0, 0, 0)') failures.push('dashboard not covered');
+  return failures;
+}
+
 async function closeDialog(page) {
   await page.keyboard.press('Escape');
   await page.waitForSelector('[role=dialog]', { state: 'detached' });
@@ -329,7 +474,8 @@ async function closeDialog(page) {
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await page.addInitScript(mockTauri, changelogText);
-    for (const size of [{ width: 1100, height: 720 }, { width: 900, height: 600 }]) {
+    // The dashboard area of 1100x720 and 900x600 plus the 32 px title bar (tauri.conf.json).
+    for (const size of [{ width: 1100, height: 752 }, { width: 900, height: 632 }]) {
       await page.setViewportSize(size);
       await page.goto(origin);
       await page.waitForFunction(() => document.querySelectorAll('[data-slot=channel][data-state=connected]').length === 8);
@@ -342,6 +488,8 @@ async function closeDialog(page) {
       assert.equal(await page.$('#muted-badge'), null);
       // Measure channel 1 so every layout case also shows a measured latency on its card.
       await page.selectOption('#language', 'en');
+      // Language picker order: System, English, Thai, then the other eleven.
+      assert.deepEqual(await page.$$eval('#language option', (options) => options.map((option) => option.value)), ['system', ...languages]);
       await openChannelSettings(page, 1);
       await page.click('#channel-latency-measure');
       await page.waitForSelector('#channel-latency-status[data-state=preparing]');
@@ -384,6 +532,25 @@ async function closeDialog(page) {
             assert.equal(await page.$('#muted-badge'), null);
           }
         }
+        // Title bar: drag regions, and × with 8 senders connected asks first (Cancel closes it).
+        {
+          const name = `${size.width}x${size.height}/${language}`;
+          assert.deepEqual(await page.evaluate(dragRegionFailures), [], name + '/drag regions');
+          if (size.width === 900 && ['th', 'en', 'de'].includes(language)) {
+            await page.hover('#window-close'); await page.waitForTimeout(150);
+            await page.screenshot({ path: path.join(shots, `desktop-titlebar-900-${language}.png`), clip: { x: 0, y: 0, width: size.width, height: 120 } });
+          }
+          await page.click('#window-close');
+          await page.waitForSelector('#quit-dialog');
+          await page.mouse.move(0, 0); await page.waitForTimeout(250);
+          const failures = await page.evaluate(quitDialogFailures);
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
+          assert.deepEqual(failures, [], name + '/quit dialog');
+          if (size.width === 900 && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-quit-900-${language}.png`) });
+          await page.click('#quit-cancel');
+          await page.waitForSelector('#quit-dialog', { state: 'detached' });
+          assert.deepEqual(await page.evaluate(() => window.qa.windowCalls.filter((call) => call === 'quit_app')), [], name + ': Cancel does not quit');
+        }
         // Recording: red dot + the longest elapsed time + Stop, then the saved notice with Open folder.
         await page.click('#record');
         await page.waitForSelector('#record-elapsed');
@@ -415,7 +582,7 @@ async function closeDialog(page) {
           const failures = await page.evaluate((tab) => {
             const result = [];
             const box = document.querySelector('[role=dialog]').getBoundingClientRect();
-            if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
+            if (box.x < 0 || box.y < 32 /* below the title bar */ || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
             for (const el of document.querySelectorAll('[role=dialog] [data-slot=dialog-header], [role=tablist], [role=tab], [data-pane=about] [data-slot=links] button')) {
               if (el.scrollWidth > el.clientWidth + 2) result.push('overflow ' + el.textContent.slice(0, 30));
             }
@@ -430,6 +597,12 @@ async function closeDialog(page) {
         }
         const latest = await page.textContent('#changelog-list section h3');
         assert.ok(latest.startsWith('v9.8.7'), latest);
+        // Every release shows its time (the running version: the build's commit time) in the UI language.
+        const times = await page.$$eval('#changelog-list section', (sections) => sections.map((section) => section.querySelector('time')?.textContent || ''));
+        assert.ok(times.length > 2 && times.every(Boolean), `${language}: release times ${JSON.stringify(times.slice(0, 3))}`);
+        assert.equal(times[1], await page.evaluate(([value, language]) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)),
+          [await page.$eval('#changelog-list section:nth-child(2) time', (node) => node.getAttribute('datetime')), language]));
+        if (size.width === 900 && ['th', 'en'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-changelog-900-${language}.png`) });
         assert.ok(await page.evaluate(() => !document.querySelector('#changelog-list a, #changelog-list b, #changelog-list code')));
         if (language === 'th' && size.width === 1100) {
           await page.click('[data-tab=manual]'); await page.waitForTimeout(200);
@@ -447,7 +620,7 @@ async function closeDialog(page) {
         const updateFailures = await page.evaluate(() => {
           const result = [];
           const box = document.querySelector('[role=dialog]').getBoundingClientRect();
-          if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
+          if (box.x < 0 || box.y < 32 /* below the title bar */ || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
           for (const id of ['update-versions', 'update-notes', 'update-warning', 'update-close', 'update-install']) {
             const r = document.getElementById(id).getBoundingClientRect();
             if (r.x < box.x || r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.height < 8) result.push('outside ' + id);
@@ -501,13 +674,28 @@ async function closeDialog(page) {
           await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}.png`) });
           await closeDialog(page);
         }
+        // Channel context menu (right-click on the card) with the Disconnect submenu.
+        await page.click('#channel-1 [data-slot=channel-name]', { button: 'right' });
+        await page.waitForSelector('[data-slot=channel-menu]');
+        await page.hover('[data-slot=channel-menu] [data-action=disconnect]');
+        await page.waitForSelector('[data-slot=channel-menu-disconnect]');
+        await page.waitForTimeout(200);
+        {
+          const failures = await page.evaluate(channelMenuFailures);
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
+          assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/channel-menu`);
+          if (size.width === 900 && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-channel-menu-900-${language}.png`) });
+        }
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[role=menu]', { state: 'detached' });
         // Remembered devices dialog (Desktop settings).
         await page.click('#remembered-open');
         await page.waitForSelector('#remembered-list [data-device]');
         const devicesFailures = await page.evaluate(() => {
           const result = [];
           const box = document.getElementById('remembered-dialog').getBoundingClientRect();
-          if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
+          if (box.x < 0 || box.y < 32 /* below the title bar */ || box.right > innerWidth || box.bottom > innerHeight) result.push('dialog outside');
           for (const el of document.querySelectorAll('#remembered-dialog button')) {
             const r = el.getBoundingClientRect();
             if (r.right > box.right + 0.5 || el.scrollWidth > el.clientWidth + 1) result.push('button ' + el.textContent);
@@ -515,6 +703,8 @@ async function closeDialog(page) {
           return result;
         });
         assert.deepEqual(devicesFailures, [], `${size.width}x${size.height}/${language}/remembered`);
+        assert.ok(await page.$('#remembered-list [data-device=e5f6a1b2c3d4] [data-slot=device-banned]'), 'banned device marked');
+        assert.ok(await page.$('#remembered-list [data-device=e5f6a1b2c3d4] [data-action=unban]'), 'banned device can be unbanned');
         if (language === 'th' && size.width === 900) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-remembered.png') }); }
         await closeDialog(page);
         // Built-in Wi-Fi: turned on once (Mobile hotspot, the PC on Wi-Fi, 5 GHz not available), then checked on in every
@@ -584,6 +774,46 @@ async function closeDialog(page) {
       await page.screenshot({ path: path.join(shots, `desktop-dashboard-${size.width}-en.png`) });
     }
     assert.deepEqual(await page.evaluate(() => window.qa.mute), Array.from({ length: 2 * languages.length }, (_, index) => index % 2 === 0));
+    // Title bar buttons (mouse and keyboard); maximize turns into restore; × → Hide to tray instead.
+    await page.evaluate(() => { window.qa.windowCalls = []; });
+    await page.click('#window-minimize');
+    await page.click('#window-tray');
+    await page.click('#window-maximize');
+    await page.waitForFunction(() => document.getElementById('window-maximize').getAttribute('aria-label') === 'Restore');
+    await page.focus('#window-maximize'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.getElementById('window-maximize').getAttribute('aria-label') === 'Maximize');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).boxShadow !== 'none'), true, 'focus ring on caption buttons');
+    await page.click('#window-close');
+    await page.click('#quit-hide');
+    await page.waitForSelector('#quit-dialog', { state: 'detached' });
+    await page.click('#window-close');
+    await page.click('#quit-confirm');
+    assert.deepEqual(await page.evaluate(() => window.qa.windowCalls), ['minimize_window', 'hide_to_tray', 'toggle_maximize', 'toggle_maximize', 'hide_to_tray', 'quit_app']);
+    // While a dialog is open the title bar still works and does not close it.
+    await page.click('#help-open'); await page.waitForSelector('[role=dialog]');
+    await page.click('#window-minimize');
+    assert.ok(await page.$('[role=dialog]'), 'title bar click keeps the dialog');
+    await closeDialog(page);
+    // A desktop app: no text selection by dragging or image drag, except values people copy;
+    // the browser context menu only on editable fields (and selected text).
+    assert.deepEqual(await page.evaluate(() => ['body', '#window-title', '[data-slot=app-header] h1', '#addresses', '#app-version', '#message'].map((selector) => getComputedStyle(document.querySelector(selector)).userSelect)),
+      ['none', 'none', 'none', 'text', 'text', 'text']);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('web-qr')).webkitUserDrag), 'none');
+    assert.equal(await page.getAttribute('#web-qr', 'draggable'), 'false');
+    {
+      // Dragging across the dashboard (from a channel name over the cards, the header and the title) selects nothing.
+      const point = (selector) => page.$eval(selector, (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      await page.mouse.move(...await point('#channel-1 [data-slot=channel-name]')); await page.mouse.down();
+      await page.mouse.move(...await point('#channel-8 [data-slot=channel-name]'), { steps: 5 });
+      await page.mouse.move(...await point('[data-section=host] h2'), { steps: 5 });
+      await page.mouse.up();
+      assert.equal(await page.evaluate(() => getSelection().toString()), '', 'dragging selects nothing');
+    }
+    assert.deepEqual(await page.evaluate(() => ['[data-section=mixer]', '#output-device'].map((selector) => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      document.querySelector(selector).dispatchEvent(event);
+      return event.defaultPrevented;
+    })), [true, true]);
     // Channel strip controls: mute button and keyboard on the gain slider.
     await page.click('#channel-1 [data-slot=channel-mute]');
     await page.waitForSelector('#channel-1[data-muted=true]');
@@ -689,7 +919,9 @@ async function closeDialog(page) {
     await page.waitForFunction(() => document.getElementById('host-switch').getAttribute('aria-checked') === 'false');
     await page.waitForTimeout(1600);
     assert.equal(await page.getAttribute('#host-switch', 'aria-checked'), 'false');
-    assert.equal(await page.$$eval('[data-slot=channel][data-state=empty]', (list) => list.length), 8);
+    // Slot 2's last sender is still blocked (cooldowns outlive a host stop).
+    assert.equal(await page.$$eval('[data-slot=channel][data-state=empty]', (list) => list.length), 7);
+    assert.equal(await page.$$eval('[data-slot=channel][data-state=blocked]', (list) => list.length), 1);
     assert.equal(await page.isDisabled('#record'), true, 'Record is disabled while receiving is off');
     await page.screenshot({ path: path.join(shots, 'desktop-dashboard-stopped.png') });
     await page.focus('#host-switch'); await page.keyboard.press('Enter');
@@ -752,6 +984,41 @@ async function closeDialog(page) {
       .map((name) => (new URL(name).origin === location.origin ? '' : 'REMOTE ') + new URL(name).pathname.replace(/^.*\/assets\/(sarabun-thai-[a-z]+)-[\w-]+\.woff2$/, '$1')))].sort()),
       ['sarabun-thai-medium', 'sarabun-thai-regular', 'sarabun-thai-semibold'], 'Sarabun served from the bundle');
     await page.selectOption('#language', 'en');
+    {
+      // Disconnect ▸ Block 30 s from the card's menu: the slot is free at once and shows the countdown
+      // with Allow back now; then the sender comes back.
+      await page.click('#channel-8 [data-slot=channel-name]', { button: 'right' });
+      await page.hover('[data-slot=channel-menu] [data-action=disconnect]');
+      await page.click('[data-slot=channel-menu-disconnect] [data-action=disconnect-30]');
+      await page.waitForSelector('#channel-8[data-state=blocked]');
+      assert.deepEqual(await page.evaluate(() => window.qa.disconnects), [[8, 30]]);
+      assert.equal(await page.textContent('#channel-8 [role=timer]'), 'Blocked 30 s');
+      assert.equal(await page.textContent('#count'), '7 / 8');
+      await page.mouse.move(0, 0); await page.waitForTimeout(250);
+      await page.screenshot({ path: path.join(shots, 'desktop-channel-blocked.png') });
+      await page.click('#channel-8 [data-action=allow-back]');
+      await page.waitForSelector('#channel-8[data-state=empty]');
+      assert.deepEqual(await page.evaluate(() => window.qa.allowed), [10]);
+      await page.evaluate(() => window.qa.restore());
+      await page.waitForSelector('#channel-8[data-state=connected]');
+      // Keyboard: Shift+F10 on a control inside a card opens the same menu; arrows and Enter use it.
+      await page.focus('#channel-1 [data-slot=channel-mute]');
+      await page.keyboard.press('Shift+F10');
+      await page.waitForSelector('[data-slot=channel-menu]');
+      assert.match(await page.getAttribute('[data-slot=channel-menu]', 'aria-label'), /Galaxy A54/);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[role=menu]', { state: 'detached' });
+      // Ban from Channel settings, then unban from the card's menu.
+      await openChannelSettings(page, 1);
+      await page.click('#channel-ban');
+      await page.waitForSelector('#channel-unban');
+      assert.ok(await page.$('#channel-1[data-banned=true]'));
+      await closeDialog(page);
+      await page.click('#channel-1 [data-slot=channel-name]', { button: 'right' });
+      await page.click('[data-slot=channel-menu] [data-action=unban]');
+      await page.waitForFunction(() => !document.querySelector('#channel-1[data-banned]'));
+      assert.deepEqual(await page.evaluate(() => window.qa.bans), [['a1b2c3d4e5f6', true], ['a1b2c3d4e5f6', false]]);
+    }
     assert.deepEqual(await page.evaluate(() => window.qa.violations), [], 'no CSP violations');
     assert.deepEqual(errors, []);
     await page.close();
@@ -763,7 +1030,7 @@ async function closeDialog(page) {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal, muted, recording and the built-in Wi-Fi dialog) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed; pop filter, feedback suppression with its status, auto level) and remembered devices dialogs in every case, "Stopping feedback" card badges, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x752 and 900x632 windows with the title bar, normal, muted, recording and the built-in Wi-Fi dialog; title bar drag regions and the quit confirmation in every case) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed; pop filter, feedback suppression with its status, auto level; disconnect and ban), the channel context menu with its Disconnect submenu, the Banned badge, the blocked-device row and remembered devices dialogs in every case, disconnect with a block / Allow back now / ban and unban (mouse and Shift+F10), "Stopping feedback" card badges, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard), the title bar buttons (minimize, hide to tray, maximize/restore, quit with Hide to tray/Quit), no text selection or context menu outside copyable values, and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

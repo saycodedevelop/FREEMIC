@@ -20,3 +20,15 @@ export const CSP = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
+
+// Privacy Policy and Terms of Use pages (privacy.html, terms.html): static text, one script that
+// picks the language and one stylesheet; no network access at all.
+export const LEGAL_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "img-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');

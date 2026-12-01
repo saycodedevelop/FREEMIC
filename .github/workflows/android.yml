@@ -70,7 +70,8 @@ jobs:
           export KARAOKELINK_KEYSTORE_PATH="$RUNNER_TEMP/karaokelink-release.p12"
           trap 'rm -f "$KARAOKELINK_KEYSTORE_PATH"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KARAOKELINK_KEYSTORE_PATH"
-          ./gradlew :app:assembleRelease :app:lintRelease -PreleaseVersionName="$VERSION" -PreleaseVersionCode="$VERSION_CODE" --no-daemon
+          # Version history shows the commit time as this build's time.
+          ./gradlew :app:assembleRelease :app:lintRelease -PreleaseVersionName="$VERSION" -PreleaseVersionCode="$VERSION_CODE" -PbuildTime="$(git log -1 --format=%cI)" --no-daemon
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
           mkdir -p release
           cp app/build/outputs/apk/release/app-release.apk "release/KaraokeLink-$VERSION.apk"

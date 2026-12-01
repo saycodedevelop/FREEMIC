@@ -95,7 +95,7 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
       <DialogContent
         id="hotspot-dialog"
         showCloseButton={false}
-        className="flex max-h-[calc(100vh-2rem)] w-[min(660px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+        className="flex max-h-(--dialog-max-h) w-[min(660px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
         <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -225,6 +225,7 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
                   alt="Wi-Fi QR"
                   data-qr={h.wifiQr}
                   src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(h.wifiQrSvg)}`}
+                  draggable={false}
                   className="size-[176px] rounded-md bg-white object-contain p-1.5"
                 />
               ) : (

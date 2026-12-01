@@ -36,6 +36,8 @@ Sender -> Host  KL1 HELLO <session-id> <deviceId> <base64url(name)>   # 0.6+, af
 Host -> Sender  KL1 MEASURE <session-id> ON|OFF      # 0.7.5+, latency measurement, no reply
 Sender -> Host  KL1 SET <session-id> <id> [key=value ...]   # 0.7.5+, shared channel settings (microphones)
 Host -> Sender  KL1 STATE <session-id> <version> <ack> muted=0|1 gain=G bass=B treble=T reverb=R   # 0.7.5+
+Host -> Sender  KL1 KICK <session-id> <seconds>      # 0.8+, the main device removed this sender (0 = may rejoin at once)
+Host -> Sender  KL1 FULL <nonce> BLOCKED <seconds>   # 0.8+, refused: this device is in a cooldown (old senders read it as FULL)
 ```
 
 - CONNECT is retried about every 500 ms with the same nonce, for up to 4 s. A retry from the same source IP/port with the same nonce, kind and stereo flag gets the same session, so a lost ACCEPT does no harm.
@@ -98,6 +100,27 @@ Host -> Sender  KL1 STATE 1234 12 7 muted=1 gain=1.50 bass=0.0 treble=-3.0 rever
 - **Traffic** (UDP payload; add 28 bytes of IP/UDP headers): STATE is about 80 bytes, SET 20–70 bytes. Idle, a channel costs one STATE every 3 s (≈ 36 B/s with headers); a slider drag at most 10 messages per second each way (≈ 1 kB/s), only while dragging. Audio is 100,800 B/s per microphone, so this is < 0.05 % idle.
 - Web mic: the page adds `"set": {"id": 7, "muted": true, "gain": 1.5}` (same rules, JSON booleans and numbers) to its pings (once a second, and an extra ping right after a change, at most every 100 ms). The PC adds `"state": {"v": 12, "ack": 7, "muted": true, "gain": 1.5, "bass": 0, "treble": -3, "reverb": 0.2}` to a pong when it has something new for that page (a change, a confirmation or the 3 s snapshot), so most pongs stay as small as before. A PC change reaches the page with its next pong (within a second).
 - Compatibility: 0.7.4 and older hosts parse the session id of SET, find the peer, see neither PING nor BYE and do nothing; older senders ignore STATE (unknown word). Old host + new sender: no STATE, so the sender hides its sliders and its mute stays local (as before). New host + old sender: no SET, so nothing is sent and the main device's controls stay local; its card says "Muted on this … only". Older web pages ignore `"state"`; older PCs ignore `"set"`.
+
+### KICK and cooldowns: the main device disconnects a sender (0.8)
+
+The main device can disconnect a channel ("Disconnect ▸ Now / Block 5 s / 10 s / 30 s / 60 s", docs/MIXER.md "Disconnect and ban"). The slot is freed at once; with a cooldown the main device refuses that device until it ends.
+
+```text
+Host -> Sender  KL1 KICK 1234 30                 # session 1234 removed; rejoin in 30 s (0: at once)
+Sender -> Host  KL1 CONNECT 9f3a                 # during the cooldown
+Host -> Sender  KL1 FULL 9f3a BLOCKED 23         # refused for 23 more seconds
+```
+
+- **Main device**: removes the session like a BYE (slot free, its audio dropped from then on) and sends `KL1 KICK <session> <seconds>` twice to the sender's control address and port (where PONG goes). For the cooldown, and at least 10 s, it answers every PING, SET or HELLO of that old session from that address with `KL1 KICK <session> <remaining>` instead of PONG, so a lost KICK is repeated within 500 ms. `<seconds>` is a decimal 0–3600, whole seconds rounded up; 0 means "may rejoin at once" (the "Now" choice, e.g. to reset a stuck connection; no cooldown is kept).
+- **Cooldown** (in memory only: an app restart clears it; a host restart keeps it): identified by the device key from HELLO and by the sender's IPv4 (the only identity before HELLO, and for senders that never send HELLO). A CONNECT from a blocked IPv4 gets `KL1 FULL <nonce> BLOCKED <remaining>` (any kind, also stereo music). A HELLO whose device key is blocked (the phone came back on another address) removes that session at once with `KL1 KICK <session> <remaining>`, and the cooldown also takes the new address. "Allow back now" on the main device ends a cooldown early. Browser channels (web mic) are blocked by device key only (their address is not known; see below).
+- **Sender (Android 0.8+)**: takes KICK only from the chosen main device's control port, with exactly 4 parts, its own session and a valid `<seconds>`; takes `FULL <nonce> BLOCKED <seconds>` (exactly 5 parts) only for one of its pending nonces. It stops sending at once (its foreground service and transport stay up), shows "You can rejoin in N s" with a live countdown and reconnects by itself with a fresh CONNECT when it reaches 0; `0` reconnects at once. While counting down it also sends one CONNECT (new nonce) every 2 s: each `FULL … BLOCKED` refreshes the countdown, an ACCEPT ("Allow back now" on the main device) connects at once, a plain 3-part FULL means the cooldown is over but all 8 slots are taken (shown as before). The user can stop waiting (Disconnect).
+- **Older senders** ignore KICK (unknown word): their PINGs get no PONG, so after 4 s they show "main device not responding"; a CONNECT during the cooldown gets `KL1 FULL <nonce> BLOCKED <s>`, which every sender since 0.2 parses as FULL (they check only the word and the nonce), so they show "main device is full" — after the cooldown they are accepted again. 0.7.x and older main devices never send KICK or the extended FULL.
+- Why not a new word for the refusal: a single datagram that old senders already treat as a refusal, with nothing that could be reordered (a separate `BLOCKED` before a `FULL` could arrive after it). A 0.8 sender tells the two apart by the part count.
+- **Web mic (PC only)**: the PC answers each page ping of a removed session (for the cooldown, at least 10 s) with `{"error":"kicked","seconds":23}` instead of a pong, and does the same right after a hello whose device key is blocked (the browser's address is not known, so a blocked page is recognised by its hello, about a second after it joins; its packets until then are dropped like any audio of a session that is not in the table once it is removed). A 0.8 page keeps its microphone open, closes the WebRTC link, shows the countdown and pairs again by itself when it ends (`0`: at once); "Allow back now" does not shorten a page's countdown. Older pages stop on any `"error"` and show "connection lost" (`connection`).
+
+### Banned devices (0.8)
+
+"Ban this device" on the main device (docs/MIXER.md "Disconnect and ban") needs no new message: a banned device still connects and takes a slot, but from its HELLO on the main device never plays its audio (PC: its packets are dropped before the mixer; Android: the channel is held muted in the native mixer), confirms its SETs without applying them (the `<ack>` moves, the values do not), and its STATE says `muted=1`, so 0.7.5+ senders and web mics show "Muted by the main device" (they mute locally when they follow it). Unbanning sends the channel's real state again. Senders without HELLO (0.5) cannot be banned (only disconnected); senders without SET (0.7.4 and older) just stay silent on the main device.
 
 ### Stereo for music channels (after 0.5.0)
 

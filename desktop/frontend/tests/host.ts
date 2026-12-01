@@ -86,6 +86,8 @@ export function installHost(options: HostOptions = {}) {
     /** Network category Windows gives the new Wi-Fi (true: Public). */
     hotspotPublic: false,
     firewallOpened: 0,
+    /** Last cooldown id handed out by disconnect_channel. */
+    nextCooldown: 0,
   };
   const state: HostStatus = {
     running: options.running ?? true,
@@ -224,6 +226,35 @@ export function installHost(options: HostOptions = {}) {
         return control.remembered.length < before;
       }
       case 'remembered_devices': return structuredClone(control.remembered);
+      case 'disconnect_channel': {
+        // Like the PC: the sender is removed at once; a block lists a cooldown with its old slot.
+        if (!state.running) throw 'HOST_STOPPED|';
+        const seconds = args!.seconds as number;
+        if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3600) throw 'Block must be between 0 and 3600 seconds';
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (!peer) throw 'CHANNEL_EMPTY|';
+        state.peers = state.peers!.filter((value) => value !== peer);
+        if (seconds > 0) {
+          control.nextCooldown++;
+          state.cooldowns = [...(state.cooldowns ?? []), { id: control.nextCooldown, name: peer.name ?? '', deviceId: peer.deviceId ?? '', address: peer.address ?? '', kind: peer.kind, transport: peer.transport, slot: peer.slot, seconds }];
+        }
+        return null;
+      }
+      case 'allow_back': {
+        const before = state.cooldowns?.length ?? 0;
+        state.cooldowns = (state.cooldowns ?? []).filter((entry) => entry.id !== args!.id);
+        return state.cooldowns.length < before;
+      }
+      case 'set_device_banned': {
+        const deviceId = args!.deviceId as string;
+        if (!/^[0-9a-f]{12}$/i.test(deviceId)) throw 'NO_DEVICE|';
+        const banned = args!.banned as boolean;
+        for (const peer of state.peers ?? []) if (peer.deviceId === deviceId) peer.banned = banned;
+        const known = control.remembered.find((device) => device.deviceId === deviceId);
+        if (known) known.banned = banned;
+        else if (banned) control.remembered.unshift({ deviceId, name: null, gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, banned: true });
+        return null;
+      }
       case 'check_update':
         if (control.checkError) throw control.checkError;
         return control.update

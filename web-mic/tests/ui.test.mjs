@@ -11,8 +11,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const sources = (dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).filter(name => /\.(tsx?|jsx?)$/.test(name)).map(name => path.join(dir, name));
 const ui = sources('src').map(file => [file, read(file)]);
-const CODES = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
-const NATIVE = ['ไทย', 'English', '简体中文', 'Tiếng Việt', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', 'Español', 'Português (Brasil)', 'Français', 'Deutsch', 'हिन्दी'];
+const CODES = ['en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
+const NATIVE = ['English', 'ไทย', '简体中文', 'Tiếng Việt', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', 'Español', 'Português (Brasil)', 'Français', 'Deutsch', 'हिन्दी'];
 
 // Keys the components pass to t() at runtime instead of as literals.
 const DYNAMIC = {
@@ -45,7 +45,7 @@ test('the browser language list picks the first supported language', () => {
 test('every key the components use is translated in all 13 languages', () => {
   const literal = new Set();
   for (const [, code] of ui) for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9]+)'\s*\)/g)) literal.add(match[1]);
-  for (const key of ['title', 'subtitle', 'start', 'stop', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualMute', 'manualSound', 'mutedByHost']) assert.ok(literal.has(key), 'component uses ' + key);
+  for (const key of ['title', 'subtitle', 'start', 'stop', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualMute', 'manualSound', 'mutedByHost', 'rejoin', 'rejoinHint', 'manualRejoin']) assert.ok(literal.has(key), 'component uses ' + key);
   const used = [...literal, ...Object.values(DYNAMIC).flat()];
   for (const language of CODES) for (const key of used) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
 });
@@ -104,9 +104,11 @@ test('the production build has the CSP, external scripts only and every runtime 
   assert.match(scripts[0][1], /type="module"/); assert.match(scripts[0][1], /src="\.\/assets\/[\w-]+\.js"/); assert.equal(scripts[0][2].trim(), '');
   assert.match(html, /<link rel="stylesheet"[^>]* href="\.\/assets\/[\w-]+\.css">/);
   assert.doesNotMatch(html, /\sstyle=|<style|="\/(?!\/)/, 'no inline styles and no absolute paths');
-  for (const file of ['capture-worker.js', 'pcm-blocks.js', 'pcm-worklet.js', 'favicon.svg', 'version.json', 'changelog.md', '.nojekyll']) assert.ok(fs.existsSync(path.join(dist, file)), file);
+  for (const file of ['capture-worker.js', 'pcm-blocks.js', 'pcm-worklet.js', 'favicon.svg', 'version.json', 'changelog.md', '.nojekyll', 'privacy.html', 'terms.html']) assert.ok(fs.existsSync(path.join(dist, file)), file);
   const info = JSON.parse(fs.readFileSync(path.join(dist, 'version.json'), 'utf8'));
   assert.match(info.version, /^[\w.+-]{1,40}$/); assert.match(info.commit, /^([0-9a-f]{7})?$/);
+  // Commit time of the build, shown with the running version in the version history.
+  assert.match(info.time, /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2}))?$/);
   const bundle = fs.readdirSync(path.join(dist, 'assets')).filter(name => name.endsWith('.js')).map(name => fs.readFileSync(path.join(dist, 'assets', name), 'utf8')).join('\n');
   assert.ok(bundle.includes('"https://ntfy.sh"') || bundle.includes("'https://ntfy.sh'") || bundle.includes('`https://ntfy.sh`'));
   assert.doesNotMatch(bundle, /data-radix-select-viewport/, 'no Radix Select (it injects a <style>)');

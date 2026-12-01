@@ -1,13 +1,14 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, EQ_DB, hotspot, invoke, PITCH_MAX, recording, validPassword, validSsid, type AutoLevel, type BufferMode, type Channel, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
-import { keys, load, save } from './storage';
+import { channel, channels, cooldowns, EQ_DB, hotspot, invoke, listen, PITCH_MAX, recording, validPassword, validSsid, type AutoLevel, type BufferMode, type Channel, type Cooldown, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { keys, load, remove, retiredKeys, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
 export const helpTabs: HelpTab[] = ['about', 'manual', 'changelog'];
 export const linkKeys = ['project', 'releases', 'webMic'] as const;
-/** Allowlisted pages of src-tauri/src/about.rs; `latestRelease` is used by the portable update notice. */
-export type LinkKey = (typeof linkKeys)[number] | 'latestRelease' | 'support';
+/** Allowlisted pages of src-tauri/src/about.rs; `latestRelease` is used by the portable update notice.
+ *  `privacy:<language>` / `terms:<language>` open the Privacy Policy / Terms of Use in that language. */
+export type LinkKey = (typeof linkKeys)[number] | 'latestRelease' | 'support' | `${'privacy' | 'terms'}:${Language}`;
 type Notification = { key: MessageKey; params?: Params } | { error: string } | null;
 
 /** How long a local fader/mute change wins over polled status while the PC applies it. */
@@ -69,7 +70,10 @@ interface Model {
   devices: OutputDevice[];
   selectedOutput: string;
   notification: Notification;
-  trayEnabled: boolean;
+  /** The window is maximized (title bar shows Restore). */
+  maximized: boolean;
+  /** "Quit KaraokeLink?" confirmation (× or Alt+F4 while senders are connected or recording). */
+  quitOpen: boolean;
   lowLatency: boolean;
   micMuted: boolean;
   masterGain: number;
@@ -122,7 +126,8 @@ function initialModel(): Model {
     devices: [],
     selectedOutput: load(keys.output, ''),
     notification: null,
-    trayEnabled: load(keys.tray, '1') !== '0',
+    maximized: false,
+    quitOpen: false,
     // Low-latency PC playout is the default; stable mode is the fallback if audio crackles.
     lowLatency: load(keys.lowLatency, '1') !== '0',
     // Master mute is deliberately not saved: senders are audible after every app launch.
@@ -233,7 +238,19 @@ function createController(update: () => void) {
   }
 
   async function syncTray() {
-    try { await invoke('configure_tray', { enabled: m.trayEnabled, language: language() }); } catch (error) { showError(error); }
+    try { await invoke('configure_tray', { language: language() }); } catch (error) { showError(error); }
+  }
+  /** Follows maximize/restore from the title bar, a double-click on it, Windows snapping or Win+Up. */
+  async function syncMaximized() {
+    try { m.maximized = (await invoke<boolean>('window_maximized')) === true; render(); } catch { /* Not in the app window. */ }
+  }
+  /** Senders that quitting disconnects and whether a take is being recorded. */
+  function activity() {
+    return { senders: m.running ? channels(m.status).length : 0, recording: recording(m.status).state === 'recording' };
+  }
+  async function quit() {
+    m.quitOpen = false; render();
+    try { await invoke('quit_app'); } catch (error) { showError(error); }
   }
   async function syncLatency() {
     try { await invoke('set_low_latency', { enabled: m.lowLatency }); } catch (error) { showError(error); }
@@ -267,6 +284,7 @@ function createController(update: () => void) {
   }
 
   async function initialize() {
+    for (const key of retiredKeys) remove(key);
     await syncTray();
     await syncLatency();
     try {
@@ -441,7 +459,14 @@ function createController(update: () => void) {
         pollTimer = setTimeout(poll, POLL_MS);
       }
       scheduleUpdates();
+      // Alt+F4 / taskbar "Close window" while senders are connected or recording: the PC asks here.
+      const unlisten = listen('close-requested', () => { void refresh().then(() => { m.quitOpen = true; render(); }); });
+      const onResize = () => void syncMaximized();
+      window.addEventListener('resize', onResize);
+      void syncMaximized();
       return () => {
+        void unlisten.then((stop) => stop());
+        window.removeEventListener('resize', onResize);
         disposed = true; clearTimeout(pollTimer); pollTimer = undefined;
         for (const timer of debounceTimers.values()) clearTimeout(timer);
         debounceTimers.clear();
@@ -467,9 +492,25 @@ function createController(update: () => void) {
       finally { m.busy = false; render(); await refresh(); }
     },
     refreshOutputs: loadOutputs,
-    async setTray(enabled: boolean) {
-      m.trayEnabled = enabled; save(keys.tray, enabled ? '1' : '0'); render(); await syncTray();
+    activity,
+    async minimizeWindow() {
+      try { await invoke('minimize_window'); } catch (error) { showError(error); }
     },
+    async toggleMaximize() {
+      try { m.maximized = (await invoke<boolean>('toggle_maximize')) === true; render(); } catch (error) { showError(error); }
+    },
+    async hideToTray() {
+      m.quitOpen = false; render();
+      try { await invoke('hide_to_tray'); } catch (error) { showError(error); }
+    },
+    /** ×: quits at once when nothing would be interrupted, else asks first. */
+    requestClose() {
+      const { senders, recording: active } = activity();
+      if (senders > 0 || active) { m.quitOpen = true; render(); return Promise.resolve(); }
+      return quit();
+    },
+    quit,
+    setQuitOpen(open: boolean) { m.quitOpen = open; render(); },
     async setLowLatency(enabled: boolean) {
       m.lowLatency = enabled; save(keys.lowLatency, enabled ? '1' : '0'); render(); await syncLatency();
     },
@@ -606,6 +647,48 @@ function createController(update: () => void) {
         if (m.remembered) m.remembered = m.remembered.filter((device) => device.deviceId !== deviceId);
         render();
       } catch (error) { channelFailure(error); if (m.devicesOpen) { m.devicesError = String(error); render(); } }
+    },
+    /** Devices refused for a while ("Disconnect ▸ Block N s"), soonest to end first. */
+    cooldowns(): Cooldown[] { return cooldowns(m.status); },
+    /** Name shown for a cooldown: the channel's name, else "Channel N" for the slot it had. */
+    cooldownLabel(entry: Cooldown) { return entry.name || (entry.slot > 0 ? t('channel', { number: entry.slot }) : t('unnamedDevice')); },
+    /** The cooldown of the sender that last had this (now free) slot, if it still runs. */
+    slotCooldown(slot: number): Cooldown | null {
+      return cooldowns(m.status).find((entry) => entry.slot === slot) ?? null;
+    },
+    /** Removes the sender on `slot` at once (its slot is free); `seconds` > 0 also refuses its
+     *  device that long (newer senders count down and come back by themselves). */
+    async disconnectChannel(slot: number, seconds: number) {
+      const current = findChannel(slot);
+      if (!current) return;
+      const name = current.name || t('channel', { number: slot });
+      cancelDebounce(slot);
+      try {
+        await invoke('disconnect_channel', { slot, seconds });
+        delete m.overrides[slot];
+        if (m.channelDialog === slot) m.channelDialog = null;
+        message(seconds > 0 ? 'disconnectBlockedDone' : 'disconnectDone', { name, seconds });
+      } catch (error) { channelFailure(error); }
+      await refresh();
+    },
+    /** "Allow back now": ends a cooldown early. */
+    async allowBack(id: number) {
+      const entry = cooldowns(m.status).find((value) => value.id === id);
+      try {
+        await invoke<boolean>('allow_back', { id });
+        message('allowBackDone', { name: entry ? actions.cooldownLabel(entry) : t('unnamedDevice') });
+      } catch (error) { showError(error); }
+      await refresh();
+    },
+    /** Bans (or unbans) a sender device: it may connect, but this PC never plays it. */
+    async setBanned(deviceId: string, banned: boolean, name = '') {
+      if (!deviceId) return;
+      try {
+        await invoke('set_device_banned', { deviceId, banned });
+        channelDone(banned ? 'banDone' : 'unbanDone', { name: name || deviceId });
+      } catch (error) { channelFailure(error); if (m.devicesOpen) { m.devicesError = String(error); render(); } }
+      if (m.devicesOpen) await loadRemembered();
+      await refresh();
     },
     async measureLatency(slot: number) {
       const current = findChannel(slot);

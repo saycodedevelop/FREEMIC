@@ -10,6 +10,8 @@ internal class HostSessions(
     /** Reserves a native mixer slot: session id, sender IPv4, stereo music layout. */
     private val allow: (Int, String, Boolean) -> Boolean,
     private val remove: (Int) -> Unit,
+    /** Devices refused for a while after a disconnect with a block (owned by the repository). */
+    private val cooldowns: Cooldowns = Cooldowns(now),
     private val send: (String, InetAddress, Int) -> Unit
 ) {
     companion object {
@@ -23,6 +25,14 @@ internal class HostSessions(
             stereo -> "KL1 CONNECT $nonce MUSIC STEREO"
             else -> "KL1 CONNECT $nonce MUSIC"
         }
+        /** Longest block in seconds (docs/PROTOCOL.md "KICK and cooldowns"). */
+        const val MAX_BLOCK_SECONDS = 3600
+        /** A kicked session's PING/SET/HELLO is answered with KICK for at least this long. */
+        const val KICK_ANSWER_MS = 10_000L
+        /** 0.8+: the main device removed session [id]; it may rejoin in [seconds] (0: at once). */
+        fun kickMessage(id: Int, seconds: Int) = "KL1 KICK $id $seconds"
+        /** 0.8+: CONNECT refused during a cooldown. Every older sender reads it as FULL. */
+        fun blockedMessage(nonce: String, seconds: Int) = "KL1 FULL $nonce BLOCKED $seconds"
     }
     private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind,
                             val stereo: Boolean, var seen: Long, var device: String? = null, var name: String? = null)
@@ -31,6 +41,9 @@ internal class HostSessions(
     data class Session(val id: Int, val kind: ChannelKind, val address: String, val stereo: Boolean = false,
                        val device: String? = null, val name: String? = null)
     private val peers = mutableListOf<Peer>()
+    /** Sessions removed with KICK: their PING/SET/HELLO is answered with KICK until [answerUntil]. */
+    private data class Kicked(val id: Int, val ip: InetAddress, val port: Int, val device: String?, val answerUntil: Long)
+    private val kicked = mutableListOf<Kicked>()
     private val random = SecureRandom()
     /** `KL1 SET` from microphone senders ([SyncMessage]), oldest first. */
     private val setRequests = mutableListOf<SyncMessage.Set>()
@@ -56,6 +69,8 @@ internal class HostSessions(
             // A retry (same address, port, nonce, kind and layout) gets the same session back.
             var peer = peers.find { it.ip == ip && it.port == port && it.nonce == parts[2] && it.kind == kind && it.stereo == stereo }
             if (peer == null) {
+                // A device in a cooldown is refused, with the time left (old senders see FULL).
+                cooldowns.remaining(ip)?.let { send(blockedMessage(parts[2], it), ip, port); return }
                 if (peers.size >= MAX_MICROPHONES) { send("KL1 FULL ${parts[2]}", ip, port); return }
                 var id: Int
                 do { id = random.nextInt(Int.MAX_VALUE - 1) + 1 } while (peers.any { it.id == id })
@@ -69,13 +84,20 @@ internal class HostSessions(
             // the first device it announced; repeats only refresh the name. (0.5 hosts drop it in
             // the branch below: neither PING nor BYE.)
             val hello = Hello.parse(parts) ?: return
-            val peer = peers.find { it.id == hello.session && it.ip == ip && it.port == port } ?: return
+            val peer = peers.find { it.id == hello.session && it.ip == ip && it.port == port }
+                ?: return answerKicked(hello.session, ip, port)
             if (peer.device != null && peer.device != hello.device) return
             peer.device = hello.device; peer.name = hello.name
+            // A blocked device came back (maybe on another address): drop it at once.
+            cooldowns.remainingForDevice(hello.device)?.let { seconds ->
+                cooldowns.addAddress(hello.device, ip)
+                drop(peer, seconds)
+            }
         } else {
             val id = parts[2].toIntOrNull() ?: return
 
-            val peer = peers.find { it.id == id && it.ip == ip && it.port == port } ?: return
+            val peer = peers.find { it.id == id && it.ip == ip && it.port == port }
+                ?: run { if (parts[1] != "BYE") answerKicked(id, ip, port); return }
             if (parts[1] == "PING" && parts.size == 4 && parts[3].length < 24) {
                 peer.seen = now(); send("KL1 PONG $id ${parts[3]}", ip, port)
             } else if (parts[1] == "BYE" && parts.size == 3) { remove(id); peers.remove(peer) }
@@ -84,6 +106,30 @@ internal class HostSessions(
                 SyncMessage.parseSet(parts)?.let { setRequests += it }
             }
         }
+    }
+    /**
+     * The main device disconnects session [id] ("Disconnect"): removed at once (slot free), told with
+     * `KL1 KICK <id> <seconds>` (twice; its later messages are answered with KICK), and with
+     * [seconds] > 0 its device ([name] as shown) is refused for that long. False for an unknown id.
+     */
+    fun kick(id: Int, seconds: Int, name: String = ""): Boolean {
+        val peer = peers.find { it.id == id } ?: return false
+        val block = seconds.coerceIn(0, MAX_BLOCK_SECONDS)
+        cooldowns.block(peer.device, peer.ip, name.ifBlank { peer.name ?: "" }, peer.kind, block)
+        drop(peer, block)
+        return true
+    }
+    private fun drop(peer: Peer, seconds: Int) {
+        remove(peer.id); peers.remove(peer)
+        kicked.removeAll { it.id == peer.id }
+        kicked += Kicked(peer.id, peer.ip, peer.port, peer.device, now() + maxOf(KICK_ANSWER_MS, seconds * 1000L))
+        val message = kickMessage(peer.id, seconds)
+        send(message, peer.ip, peer.port); send(message, peer.ip, peer.port)
+    }
+    /** A message of a session this device kicked: KICK again with the time left (a lost KICK). */
+    private fun answerKicked(id: Int, ip: InetAddress, port: Int) {
+        val entry = kicked.find { it.id == id && it.ip == ip && it.port == port && it.answerUntil > now() } ?: return
+        send(kickMessage(id, cooldowns.remaining(entry.device, ip) ?: 0), ip, port)
     }
     /** SET requests received since the previous call, oldest first. */
     fun takeSetRequests(): List<SyncMessage.Set> = setRequests.toList().also { setRequests.clear() }
@@ -95,6 +141,7 @@ internal class HostSessions(
     fun expire() {
         val time = now()
         peers.filter { time - it.seen > TIMEOUT_MS }.toList().forEach { remove(it.id); peers.remove(it) }
+        kicked.removeAll { it.answerUntil <= time }
     }
-    fun clear() { peers.clear(); setRequests.clear() }
+    fun clear() { peers.clear(); setRequests.clear(); kicked.clear() }
 }

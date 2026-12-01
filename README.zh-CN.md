@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [ไทย](README.md) · [English](README.en.md) · **[简体中文](README.zh-CN.md)** · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · **[简体中文](README.zh-CN.md)** · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -12,7 +12,7 @@
 
 开发者：**saycode development** · 💵 [支持开发者](docs/SUPPORT.md)
 
-许可证 [MIT](LICENSE) · [代码签名政策](CODE_SIGNING_POLICY.md) · 如果 Windows 显示 "Windows protected your PC"，请点 **More info → Run anyway**（文件尚未使用证书签名，正在办理中）
+许可证 [MIT](LICENSE) · [代码签名政策](CODE_SIGNING_POLICY.md) · [隐私政策](docs/PRIVACY.md#zh-CN) · [使用条款](docs/TERMS.md#zh-CN) · 如果 Windows 显示 "Windows protected your PC"，请点 **More info → Run anyway**（文件尚未使用证书签名，正在办理中）
 
 **[下载最新版本](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [版本历史](CHANGELOG.md)
 
@@ -133,7 +133,7 @@ _点击下面的主题展开详情。_
 - **8 声道混音器：** 每个声道卡片显示类型（麦克风 或 音乐/乐器）、来源（Android 或 浏览器）、IP、电平表、缓冲、0–200% 音量滑块和静音按钮。
 - **总音量** 调整整体混音。关闭 **全部声音** 开关可立即让电脑上的所有声道静音而不断开任何人；重启程序后声音总会恢复开启。
 - **音乐：** 电脑没有内置播放器。用电脑上的任意应用或浏览器播放（Windows 会混音），或用手机以 音乐/乐器 方式发送。
-- **系统托盘：** 开启 **关闭或最小化到系统托盘**（默认）时，关闭或最小化会隐藏窗口，接收继续运行。点击托盘图标可重新打开，用退出菜单真正关闭程序。
+- **窗口按钮：** **–** 最小化到任务栏，**隐藏到托盘** 隐藏窗口且接收继续运行（点击托盘图标重新打开），**□** 最大化，**×** 退出程序；如有发送设备已连接或正在录音，会先询问。
 - **单实例：** 再次打开 KaraokeLink 会把已有窗口调到前面（包括隐藏在托盘中的），不会启动第二个。
 - **应用内更新：** 用安装程序安装的版本会自动检查新版本（也可在 关于和帮助 中点 **检查更新**），点 **更新** 即可下载、安装并重新启动。接收音频会短暂停止，发送设备会自动重新连接。免安装的 `…-windows-x64.exe` 则显示下载页面链接。第一个支持应用内更新的版本需要手动安装一次。
 - 电脑不会创建 Wi-Fi 热点，请使用路由器或 Windows 移动热点。电脑只接收音频，因此不需要麦克风权限。

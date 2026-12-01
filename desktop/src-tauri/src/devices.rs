@@ -148,6 +148,10 @@ pub struct DeviceSettings {
     /// music channels never use it).
     #[serde(default, deserialize_with = "lenient_auto_level")]
     pub auto_level: AutoLevel,
+    /// Banned on this main device (0.8, docs/MIXER.md "Disconnect and ban"): it may connect, but
+    /// its audio is never played and its requests are ignored. Absent or damaged = not banned.
+    #[serde(default, deserialize_with = "lenient_flag_off")]
+    pub banned: bool,
 }
 fn on() -> bool {
     true
@@ -155,6 +159,12 @@ fn on() -> bool {
 /// A missing or non-boolean flag that defaults to on reads as on.
 fn lenient_flag_on<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(serde_json::Value::deserialize(d)?.as_bool().unwrap_or(true))
+}
+/// A missing or non-boolean flag that defaults to off reads as off.
+fn lenient_flag_off<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?
+        .as_bool()
+        .unwrap_or(false))
 }
 /// An unknown or damaged auto level reads as light (the default for microphones).
 fn lenient_auto_level<'de, D: serde::Deserializer<'de>>(d: D) -> Result<AutoLevel, D::Error> {
@@ -187,6 +197,7 @@ impl Default for DeviceSettings {
             pop_filter: true,
             feedback: true,
             auto_level: AutoLevel::Light,
+            banned: false,
         }
     }
 }
@@ -209,6 +220,7 @@ impl DeviceSettings {
             pop_filter: self.pop_filter,
             feedback: self.feedback,
             auto_level: self.auto_level,
+            banned: self.banned,
         })
     }
     /// The remembered buffer mode for the device as a music sender or as a microphone.
@@ -314,8 +326,51 @@ impl DeviceMemory {
                 settings,
             },
         );
-        self.entries.truncate(MAX_DEVICES);
+        self.drop_overflow();
         self.dirty = true;
+    }
+    /// Keeps at most [`MAX_DEVICES`]: the least recently used device that is not banned goes
+    /// first (a ban must not be lost to the limit).
+    fn drop_overflow(&mut self) {
+        while self.entries.len() > MAX_DEVICES {
+            let index = self
+                .entries
+                .iter()
+                .rposition(|e| !e.settings.banned)
+                .unwrap_or(self.entries.len() - 1);
+            self.entries.remove(index);
+        }
+    }
+    pub fn is_banned(&self, device: &str) -> bool {
+        self.get(device).is_some_and(|s| s.banned)
+    }
+    /// Bans or unbans a device (12-hex key). Banning a device that is not remembered yet adds it
+    /// with default settings. Returns true when something changed.
+    pub fn set_banned(&mut self, device: &str, banned: bool) -> bool {
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.device_id == device) {
+            if entry.settings.banned == banned {
+                return false;
+            }
+            entry.settings.banned = banned;
+            self.dirty = true;
+            return true;
+        }
+        if !banned {
+            return false;
+        }
+        self.entries.insert(
+            0,
+            RememberedDevice {
+                device_id: device.to_owned(),
+                settings: DeviceSettings {
+                    banned: true,
+                    ..DeviceSettings::default()
+                },
+            },
+        );
+        self.drop_overflow();
+        self.dirty = true;
+        true
     }
     pub fn forget(&mut self, device: &str) -> bool {
         let before = self.entries.len();
@@ -536,6 +591,7 @@ impl ChannelTable {
             } else {
                 mixer.channel_auto_level(slot)
             },
+            banned: remembered.banned,
         }
     }
     /// After a dashboard change: remembers the slot's settings for its device (if identified).
@@ -563,7 +619,12 @@ impl ChannelTable {
         mixer.set_channel_gain(slot, 1.0);
         mixer.set_channel_dsp(slot, ChannelDsp::default());
         if let Some(device) = meta.device.as_deref() {
+            // Settings are forgotten, a ban is not.
+            let banned = memory.is_banned(device);
             memory.forget(device);
+            if banned {
+                memory.set_banned(device, true);
+            }
         }
         self.start_session(slot, mixer);
     }
@@ -668,6 +729,7 @@ mod tests {
             pop_filter: false,
             feedback: false,
             auto_level: AutoLevel::Medium,
+            banned: false,
         };
         for n in 0..70 {
             memory.remember(
@@ -717,6 +779,7 @@ mod tests {
                 pop_filter: true,
                 feedback: true,
                 auto_level: AutoLevel::Light,
+                banned: false,
             })
         );
         // A 0.6 file (no pitch) loads with the original key.
@@ -1025,5 +1088,75 @@ mod tests {
         table.reset(1, &mixer, &mut memory);
         assert!(!mixer.channel_feedback(1));
         assert_eq!(mixer.channel_auto_level(1), AutoLevel::Off);
+    }
+    #[test]
+    fn bans_persist_survive_the_limit_reset_and_old_files_load_unbanned() {
+        let path = temp_path("devices.json");
+        // A file written before 0.8 (no "banned"), and one with a damaged value: not banned.
+        let json = serde_json::json!({"version": 1, "devices": [
+            {"deviceId": "abcdefabcdef", "gain": 1.5, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false},
+            {"deviceId": "abcdefabcde1", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "banned": "yes"},
+        ]});
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, json.to_string()).unwrap();
+        let mut memory = DeviceMemory::load(path.clone());
+        assert_eq!(memory.list().len(), 2);
+        assert!(!memory.is_banned("abcdefabcdef") && !memory.is_banned("abcdefabcde1"));
+        // Ban a remembered device (its settings stay) and an unknown one (added with defaults).
+        assert!(memory.set_banned("abcdefabcdef", true));
+        assert!(!memory.set_banned("abcdefabcdef", true), "no change");
+        assert!(memory.set_banned("0123456789ab", true));
+        assert!(
+            !memory.set_banned("fedcbafedcba", false),
+            "unknown and not banned"
+        );
+        assert_eq!(memory.get("abcdefabcdef").unwrap().gain, 1.5);
+        assert_eq!(memory.list()[0].device_id, "0123456789ab");
+        memory.flush().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"banned\": true"), "{text}");
+        let mut loaded = DeviceMemory::load(path.clone());
+        assert!(loaded.is_banned("abcdefabcdef") && loaded.is_banned("0123456789ab"));
+        assert!(!loaded.is_banned("abcdefabcde1"));
+        // 70 newer devices: the banned ones are never dropped for space.
+        for n in 0..70 {
+            loaded.remember(
+                &device_key(&format!("device-{n:04}")),
+                DeviceSettings::default(),
+            );
+        }
+        assert_eq!(loaded.list().len(), MAX_DEVICES);
+        assert!(loaded.is_banned("abcdefabcdef") && loaded.is_banned("0123456789ab"));
+        assert!(loaded.get("abcdefabcde1").is_none());
+        // Unban keeps the entry; forget lifts a ban with it.
+        assert!(loaded.set_banned("abcdefabcdef", false));
+        assert!(loaded.get("abcdefabcdef").is_some() && !loaded.is_banned("abcdefabcdef"));
+        assert!(loaded.forget("0123456789ab"));
+        assert!(!loaded.is_banned("0123456789ab"));
+        // A dashboard change to a banned channel is remembered without losing the ban, and
+        // "Reset channel" forgets the settings but keeps the ban.
+        let mixer = Mixer::new().unwrap();
+        let mut memory = DeviceMemory::default();
+        let mut table = ChannelTable::default();
+        let phone = hello(ID, Some("Phone")).unwrap();
+        mixer.session(0, 7, false);
+        table.sync(0, 7, false);
+        table.identify(0, 7, phone.clone(), &mut memory, &mixer);
+        memory.set_banned(&phone.device, true);
+        mixer.set_channel_gain(0, 0.5);
+        table.remember(0, &mixer, &mut memory);
+        assert_eq!(
+            memory.get(&phone.device).map(|s| (s.gain, s.banned)),
+            Some((0.5, true))
+        );
+        table.reset(0, &mixer, &mut memory);
+        assert_eq!(
+            memory.get(&phone.device).map(|s| (s.gain, s.banned)),
+            Some((1.0, true))
+        );
+        // Serialized for the dashboard as a flat field.
+        let listed = serde_json::to_value(memory.list()).unwrap();
+        assert_eq!(listed[0]["banned"], true);
+        assert_eq!(listed[0]["deviceId"], phone.device.as_str());
     }
 }

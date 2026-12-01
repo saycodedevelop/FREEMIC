@@ -1,7 +1,37 @@
 // Parses the repository CHANGELOG.md into plain-text structures. Output is only ever rendered
-// as React text children (never as HTML).
+// as React text children (never as HTML). Release headings carry their publish time:
+// `## [0.7.8] - 2026-12-02 02:02:20 +07:00`, a range `## [0.5.x] - <start> – <end>` for aggregated
+// sections, optionally followed by a suffix (`— Preview`).
 export const WebMicChangelog = (() => {
   const LANGUAGE = /^\[([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)\]\s*/;
+  const TIMESTAMP = String.raw`(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)\s*(Z|[+-]\d{2}:?\d{2})`;
+  const DATED = new RegExp(String.raw`^\s*[-–—:]?\s*${TIMESTAMP}(?:\s*[–—-]\s*${TIMESTAMP})?(.*)$`);
+  const SINGLE = new RegExp(String.raw`^\s*${TIMESTAMP}\s*$`);
+  function iso(date, time, zone) {
+    const value = date + 'T' + time + (/^[+-]\d{4}$/.test(zone) ? zone.slice(0, 3) + ':' + zone.slice(3) : zone);
+    return Number.isNaN(Date.parse(value)) ? null : value;
+  }
+  /** `2026-12-02 02:02:20 +07:00` (or ISO with T/Z) as ISO 8601, or null. */
+  function timestamp(text) {
+    const match = SINGLE.exec(String(text ?? ''));
+    return match ? iso(match[1], match[2], match[3]) : null;
+  }
+  // "- <time> [– <end>] [suffix]" after the version; anything else stays the title as written.
+  function dated(rest) {
+    const match = DATED.exec(rest);
+    if (match) {
+      const start = iso(match[1], match[2], match[3]), end = match[4] ? iso(match[4], match[5], match[6]) : null;
+      if (start && (!match[4] || end)) return { times: end ? [start, end] : [start], rest: match[7] };
+    }
+    return { times: [], rest };
+  }
+  /** Date and time in the UI language and the viewer's time zone (or timeZone); a range reads "start – end". */
+  function formatTimes(times, language, timeZone) {
+    let format;
+    try { format = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
+    catch { format = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
+    return times.map(time => format.format(new Date(time))).join(' – ');
+  }
   function clean(text) {
     return String(text)
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -18,8 +48,8 @@ export const WebMicChangelog = (() => {
       let match;
       if ((match = /^##\s+(?!#)(.*)$/.exec(line))) {
         const head = match[1].trim(), bracket = /^\[([^\]]+)\]\s*(.*)$/.exec(head);
-        const version = clean(bracket ? bracket[1] : head);
-        release = { version, unreleased: /^unreleased$/i.test(version), title: clean((bracket ? bracket[2] : '').replace(/^[-—–:\s]+/, '')), sections: [] };
+        const version = clean(bracket ? bracket[1] : head), { times, rest } = dated(bracket ? bracket[2] : '');
+        release = { version, unreleased: /^unreleased$/i.test(version), title: clean(rest.replace(/^[-—–:\s]+/, '')), times, sections: [] };
         releases.push(release); section = null;
       } else if (!release) {
         continue;
@@ -46,5 +76,5 @@ export const WebMicChangelog = (() => {
     const pick = tagged.find(section => section.language === language) || tagged.find(section => section.language === 'en') || tagged[0];
     return [{ heading: '', language: pick.language, items: pick.items }];
   }
-  return { clean, parse, localize };
+  return { clean, parse, localize, timestamp, formatTimes };
 })();

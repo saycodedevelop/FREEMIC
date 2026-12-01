@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { entries } from '@/changelog';
+import { BUILD_TIME, entries, formatTimes } from '@/changelog';
 import { styleNonce } from '@/csp';
 import type { MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -18,20 +18,26 @@ const links: Record<(typeof linkKeys)[number], { label: MessageKey; url: string 
   releases: { label: 'linkReleases', url: 'github.com/saycodedevelop/FREEMIC/releases' },
   webMic: { label: 'linkWebMic', url: 'saycodedevelop.github.io/FREEMIC' },
 };
-const manualSteps: MessageKey[] = ['manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5', 'manualStep6', 'manualStep7', 'manualStep8', 'manualStep9', 'manualStep10', 'manualStep11', 'manualStep12', 'manualStep14', 'manualStep15', 'manualStep16', 'manualStep13'];
+const manualSteps: MessageKey[] = ['manualStep1', 'manualStep2', 'manualStep3', 'manualStep4', 'manualStep5', 'manualStep6', 'manualStep7', 'manualStep8', 'manualStep9', 'manualStep10', 'manualStep11', 'manualStep12', 'manualStep14', 'manualStep15', 'manualStep16', 'manualStep17', 'manualStep13', 'manualWindow'];
 
 function Changelog({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
-  const releases = m.changelogText ? entries(m.changelogText, d.language) : [];
+  const releases = m.changelogText ? entries(m.changelogText, d.language, BUILD_TIME) : [];
   if (!releases.length) return <p className="text-sm text-muted-foreground">{m.changelogText === null ? t('working') : t('changelogEmpty')}</p>;
   // Text nodes only: the changelog is never rendered as HTML.
   return (
     <div id="changelog-list" className="flex flex-col gap-4">
       {releases.map((release, index) => (
         <section key={index} className="release" data-latest={release.latest || undefined}>
-          <h3 className={cn('mb-1.5 text-sm font-semibold', release.latest && 'text-live')}>
+          <h3 className={cn('text-sm font-semibold', release.latest && 'text-live', !release.times.length && 'mb-1.5')}>
             {release.latest ? t('changelogLatest', { version: m.appVersion || '?' }) : `v${release.version}${release.suffix ? ` ${release.suffix}` : ''}`}
           </h3>
+          {/* Release time (the running version: build time) in the UI language and local time zone. */}
+          {release.times.length > 0 && (
+            <p className="mb-1.5 text-xs text-muted-foreground" data-slot="release-time">
+              <time dateTime={release.times[0]}>{formatTimes(release.times, d.language)}</time>
+            </p>
+          )}
           {release.groups.map((group, groupIndex) => (
             <div key={groupIndex}>
               {group.heading && <h4 className="mt-2 mb-1 text-xs font-semibold text-muted-foreground">{group.heading}</h4>}
@@ -53,7 +59,7 @@ export function HelpDialog({ d }: { d: Dashboard }) {
       <DialogContent
 
         showCloseButton={false}
-        className="flex h-[min(600px,calc(100vh-2rem))] w-[min(700px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+        className="flex h-[min(600px,var(--dialog-max-h))] w-[min(700px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
         <Tabs value={m.helpTab} onValueChange={(tab) => void d.showHelpTab(tab)} className="flex min-h-0 flex-1 flex-col gap-0">
           <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
@@ -73,7 +79,7 @@ export function HelpDialog({ d }: { d: Dashboard }) {
                   <Logo className="size-12" />
                   <div>
                     <h3 className="text-lg font-semibold">KaraokeLink PC</h3>
-                    <p id="about-version" className="text-xs text-muted-foreground">{t('aboutVersion', { version: m.appVersion || '?' })}</p>
+                    <p id="about-version" className="text-xs text-muted-foreground select-text">{t('aboutVersion', { version: m.appVersion || '?' })}</p>
                     <p className="text-xs text-muted-foreground" id="about-developer">{t('aboutDeveloper')}</p>
                   </div>
                 </div>
@@ -98,6 +104,11 @@ export function HelpDialog({ d }: { d: Dashboard }) {
                       <small className="text-[11px] font-normal break-all text-muted-foreground">{links[key].url}</small>
                     </Button>
                   ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground" data-slot="legal">
+                  <Button id="link-privacy" variant="link" size="sm" className="h-auto px-1 py-0.5 text-xs" onClick={() => void d.openLink(`privacy:${d.language}`)}>{t('linkPrivacy')}</Button>
+                  <span aria-hidden="true">·</span>
+                  <Button id="link-terms" variant="link" size="sm" className="h-auto px-1 py-0.5 text-xs" onClick={() => void d.openLink(`terms:${d.language}`)}>{t('linkTerms')}</Button>
                 </div>
                 <UpdateAbout d={d} />
                 {m.helpMessage && <p id="help-message" role="status" className="text-xs text-danger">{m.helpMessage}</p>}

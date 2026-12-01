@@ -8,6 +8,8 @@ on:
       - 'CHANGELOG.md'
       - 'scripts/release_version.py'
       - 'docs/MIXER.md'
+      - 'docs/PRIVACY.md'
+      - 'docs/TERMS.md'
       - 'docs/brand/logo.svg'
   workflow_dispatch:
 permissions:

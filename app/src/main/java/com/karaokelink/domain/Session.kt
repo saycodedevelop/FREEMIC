@@ -116,7 +116,27 @@ data class Channel(
     val feedbackActive: Int = 0,
     /** Vocal auto level. Microphones only, default [AutoLevel.LIGHT]; always [AutoLevel.OFF] for
      *  music channels. */
-    val autoLevel: AutoLevel = AutoLevel.LIGHT
+    val autoLevel: AutoLevel = AutoLevel.LIGHT,
+    /** The sending device is banned on this main device (docs/MIXER.md "Disconnect and ban"): its
+     *  audio never plays, its requests are ignored and its phone shows it muted by the main device. */
+    val banned: Boolean = false
+)
+/**
+ * A device the main device disconnected with a block ([SessionRepository.disconnectChannel]): it is
+ * refused until the time runs out (or [SessionRepository.allowBack]). In memory only.
+ */
+data class Cooldown(
+    /** Key for [SessionRepository.allowBack]. */
+    val id: Int,
+    /** The channel's name when it was disconnected ("" when it had none). */
+    val name: String,
+    /** [Channel.deviceId] of the device, "" when it never sent HELLO. */
+    val deviceId: String,
+    /** Sender IPv4 it used. */
+    val address: String,
+    val kind: ChannelKind,
+    /** Whole seconds left (rounded up, at least 1). */
+    val secondsLeft: Int
 )
 /** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
 enum class LatencyState {
@@ -176,7 +196,9 @@ data class RememberedDevice(
     /** Feedback suppression for when this device connects as a microphone (default on). */
     val feedback: Boolean = true,
     /** Auto level for when this device connects as a microphone (default [AutoLevel.LIGHT]). */
-    val autoLevel: AutoLevel = AutoLevel.LIGHT
+    val autoLevel: AutoLevel = AutoLevel.LIGHT,
+    /** Banned (docs/MIXER.md "Disconnect and ban"): connects, but never heard; kept until unbanned. */
+    val banned: Boolean = false
 ) {
     /** The remembered buffer mode for this device as [kind]. */
     fun bufferMode(kind: ChannelKind) = if (kind == ChannelKind.MUSIC) bufferModeMusic else bufferModeMic
@@ -239,7 +261,12 @@ data class SessionState(
     /** Sender role (microphone): this phone's channel on the main device, as the main device
      *  reports it (with this phone's unconfirmed requests on top); null while the main device
      *  does not share it (older main devices): the controls are then hidden. */
-    val ownChannel: ChannelMix? = null
+    val ownChannel: ChannelMix? = null,
+    /** Host role: devices refused for a while after a disconnect with a block (soonest first). */
+    val cooldowns: List<Cooldown> = emptyList(),
+    /** Sender role: the main device disconnected this phone (KL1 KICK or a refused CONNECT); whole
+     *  seconds until it reconnects by itself (0: reconnecting now). Null otherwise. */
+    val rejoinIn: Int? = null
 )
 /** A sender's channel settings on the main device (processed there, not on the phone). */
 data class ChannelMix(
@@ -308,6 +335,14 @@ interface SessionRepository {
     fun forgetDevice(deviceId: String) {}
     /** Host role: remembered devices, most recently used first (max 64). */
     fun rememberedDevices(): List<RememberedDevice> = emptyList()
+    /** Host role: remove channel [id] at once (its slot is freed). [seconds] > 0 also refuses its
+     *  device for that long ([SessionState.cooldowns]); 0 lets it rejoin at once. */
+    fun disconnectChannel(id: Int, seconds: Int) {}
+    /** Host role: end the cooldown [cooldownId] early ("Allow back now"). */
+    fun allowBack(cooldownId: Int) {}
+    /** Host role: ban or unban a device ([Channel.deviceId] / [RememberedDevice.deviceId]); kept
+     *  with the remembered devices. */
+    fun setDeviceBanned(deviceId: String, banned: Boolean) {}
     /** Host role: measure the round-trip latency of microphone channel [id]: 5 s preparation,
      *  then ~9.5 s of test sounds; see [SessionState.latency]. Ignored while one runs. */
     fun measureLatency(id: Int) {}

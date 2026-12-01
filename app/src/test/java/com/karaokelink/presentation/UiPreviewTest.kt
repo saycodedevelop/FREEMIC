@@ -79,6 +79,10 @@ class UiPreviewTest {
         rule.waitForIdle()
         rule.onNodeWithTag("muted-by-main").performScrollTo()
         save("$lang-mic-muted-by-main")
+        // 0.8: the main device disconnected this phone for a while; it reconnects by itself.
+        activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 0, senderName = "Pixel 8", rejoinIn = 23)
+        rule.waitForIdle()
+        save("$lang-mic-rejoin")
         activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.62f, senderName = "Pixel 8")
         rule.onNodeWithTag("mic-controls").performScrollTo()
         save("$lang-mic-older-main")
@@ -100,11 +104,25 @@ class UiPreviewTest {
             102 -> channel.copy(name = "Galaxy Tab S9", stereo = true, vocalRemoval = true, pitch = 2, deviceId = "a1b2c3d4e5f6")
             103 -> channel.copy(name = "Pixel 8", muted = true, mutedBySender = true, synced = true, autoLevel = AutoLevel.MEDIUM)
             104 -> channel.copy(stereo = true, pitch = -3, bufferMode = BufferMode.LOW)
+            107 -> channel.copy(name = "Galaxy A15", deviceId = "0f1e2d3c4b5a", banned = true)
             else -> channel
         } }
         activity.fake.state.value = SessionState(mode = Mode.HOST, peers = 8, channels = named,
-            latency = LatencyMeasurement(101, LatencyState.DONE, ms = 84.2f, confidence = 0.91f))
+            latency = LatencyMeasurement(101, LatencyState.DONE, ms = 84.2f, confidence = 0.91f),
+            cooldowns = listOf(Cooldown(1, "Redmi Note 13", "c0ffee123456", "192.168.1.40", ChannelKind.MIC, 23)))
         rule.waitForIdle()
+        // 0.8: long-press menu (Disconnect ▸ / Ban), its Disconnect choices, the Banned badge and
+        // the blocked device below the channels.
+        rule.onNodeWithTag("channel-header-101").performTouchInput { longClick() }
+        save("$lang-mixer-channel-menu")
+        rule.clickTag("menu-disconnect")
+        save("$lang-mixer-channel-menu-disconnect")
+        rule.clickTag("menu-back")
+        rule.clickTag("menu-settings")
+        rule.clickText(activity.getString(R.string.done))
+        rule.onNodeWithTag("cooldowns").performScrollTo()
+        save("$lang-mixer-banned-cooldown")
+        rule.onNodeWithTag("channel-101").performScrollTo()
         // 0.8: "Stopping feedback" on a microphone strip, whole in every language.
         rule.assertTextFits("channel-feedback-101", "channel-101")
         save("$lang-mixer-8-channels")
@@ -129,6 +147,8 @@ class UiPreviewTest {
         activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.QUIET))
         rule.onNodeWithTag("channel-latency").performScrollTo()
         save("$lang-channel-settings-latency-failed")
+        rule.onNodeWithTag("channel-ban").performScrollTo()
+        save("$lang-channel-settings-disconnect-ban")
         rule.clickText(activity.getString(R.string.done))
         rule.clickTag("channel-settings-102")
         save("$lang-channel-settings-stereo")
@@ -174,6 +194,18 @@ class UiPreviewTest {
         rule.clickTag("about")
         rule.onNodeWithTag("about-support").assertIsDisplayed()
         save("$lang-about")
+        controller.pause().stop().destroy()
+        // Version history: release dates and times in the app language; the language picker order.
+        controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        rule.waitForIdle()
+        rule.clickTag("changelog")
+        rule.onAllNodesWithTag("changelog-date")[0].assertIsDisplayed()
+        save("$lang-changelog")
+        controller.pause().stop().destroy()
+        controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        rule.waitForIdle()
+        rule.clickTag("language-picker")
+        save("$lang-language")
         controller.pause().stop().destroy()
     }
 

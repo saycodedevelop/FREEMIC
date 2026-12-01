@@ -1,4 +1,4 @@
-﻿"""Publishing regressions: translations must be complete and stay in the right language."""
+"""Publishing regressions: translations must be complete and stay in the right language."""
 import re
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from release_notes import LANGUAGES, ROOT, read_changes, render_release
 
-README_FILES = ["README.md", "README.en.md", "README.zh-CN.md", "README.vi.md", "README.id.md"]
+README_FILES = ["README.md", "README.th.md", "README.zh-CN.md", "README.vi.md", "README.id.md"]
 
 
 class ReleaseNotesTest(unittest.TestCase):

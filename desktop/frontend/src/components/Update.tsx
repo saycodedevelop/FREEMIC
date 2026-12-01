@@ -95,7 +95,7 @@ export function UpdateDialog({ d }: { d: Dashboard }) {
   const failed = u.phase === 'error' && u.failed === 'install';
   return (
     <Dialog open={u.dialogOpen} onOpenChange={(open) => d.setUpdateDialogOpen(open)}>
-      <DialogContent showCloseButton={false} className="flex max-h-[calc(100vh-2rem)] w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-3 sm:max-w-none" data-slot="update-dialog">
+      <DialogContent showCloseButton={false} className="flex max-h-(--dialog-max-h) w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-3 sm:max-w-none" data-slot="update-dialog">
         <DialogHeader className="gap-1">
           <DialogTitle>{t('updateDialogTitle')}</DialogTitle>
           <DialogDescription id="update-versions">

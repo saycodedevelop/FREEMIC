@@ -4,8 +4,9 @@
 /* Dark only: shadcn "dark:" variants always apply, whatever the Windows theme. */
 @custom-variant dark (&:where(*));
 
-/* Fixed-size dashboard: "short" is the 900x600 window, "narrow" anything below ~980 px. */
-@custom-variant short (@media (max-height: 660px));
+/* "short" is the smallest window (900x600 below the 32 px title bar), "narrow" anything below ~980 px.
+   Heights include the title bar (--title-bar): 692 = 660 + 32. */
+@custom-variant short (@media (max-height: 692px));
 @custom-variant narrow (@media (max-width: 980px));
 
 /* Sarabun (SIL OFL 1.1, fonts/sarabun/README.md), bundled: Thai glyphs only (unicode-range), so it
@@ -62,6 +63,9 @@
   --live: #22c55e;
   --warn: #f59e0b;
   --danger: #ef4444;
+  /* The window's own title bar (src-tauri desktop_window.rs TITLE_BAR); dialogs fit below it. */
+  --title-bar: 32px;
+  --dialog-max-h: calc(100vh - var(--title-bar) - 2rem);
 }
 
 @theme inline {
@@ -107,6 +111,22 @@
     @apply bg-background text-foreground font-sans antialiased;
     font-synthesis: none;
     overscroll-behavior: none;
+    /* A desktop app, not a page: dragging does not select text or drag images. Text people
+       copy (addresses, version, messages and errors, the recording file) uses select-text. */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable="true"],
+  [role="status"],
+  [role="alert"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  img,
+  svg {
+    -webkit-user-drag: none;
   }
   /* Japanese and Korean use their own Windows UI fonts so kanji/hanja do not take Chinese glyph forms
      (Sarabun first only covers Thai, e.g. Thai channel names). */

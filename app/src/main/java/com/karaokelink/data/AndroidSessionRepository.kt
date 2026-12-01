@@ -18,6 +18,8 @@ import com.karaokelink.core.network.SharedChanges
 import com.karaokelink.core.network.SharedState
 import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.core.network.SenderHandshake
+import com.karaokelink.core.network.Cooldowns
+import com.karaokelink.core.network.SenderRejoin
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
 import com.karaokelink.data.recording.AndroidRecordingTarget
@@ -67,7 +69,12 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var lastReply = 0L
     private var lastConnect = 0L
     private var pendingPing = ""
-    private val peers = HostSessions(::now, native::allowPeer, native::removePeer) { message, ip, port -> lan.command(message, ip, port) }
+    /** Main device: devices refused for a while after "Disconnect ▸ Block" (in memory only; kept
+     *  across host restarts such as an output change, cleared when the app process ends). */
+    private val cooldowns = Cooldowns(::now)
+    private val peers = HostSessions(::now, native::allowPeer, native::removePeer, cooldowns) { message, ip, port -> lan.command(message, ip, port) }
+    /** Sender: the main device disconnected this phone (KL1 KICK / FULL … BLOCKED): count down, then rejoin. */
+    private val rejoin = SenderRejoin()
     /** Main device: KL1 MEASURE ON/OFF to the sender of the channel being measured. */
     private val measureSignal = MeasureSignal { id, on -> peers.sendTo(id, MeasureMessage.of(id, on)) }
     /** Sender: the main device asked for the raw microphone (KL1 MEASURE). */
@@ -171,7 +178,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         disconnectMic(false)
         this.kind = kind
         target = InetAddress.getByAddress(parts.map { it.toInt().toByte() }.toByteArray()) as Inet4Address
-        handshake = SenderHandshake(kind, now()) { java.lang.Long.toUnsignedString(random.nextLong(), 16) }
+        newHandshake(now())
         lastConnect = now(); lastReply = now()
         mutable.update { it.copy(status = "กำลังเชื่อมต่อ ${target!!.hostAddress}", rttMs = null, stereo = false) }
         sendConnect(now())
@@ -217,6 +224,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         else native.startMic(ip.hostAddress!!, id, input)
                     if (started) {
                         session = id; lastReply = now()
+                        if (rejoin.waiting || state.value.rejoinIn != null) { rejoin.reset(); mutable.update { it.copy(rejoinIn = null) } }
                         // Who this sender is (0.6+ main devices name the channel and restore its
                         // settings; older ones ignore it). Repeated on the next ticks.
                         lan.command(hello.accepted(id), ip)
@@ -235,7 +243,13 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         mutable.update { it.copy(status = "เปิดไมค์ไม่ได้ ตรวจสิทธิ์หรืออุปกรณ์เสียง") }
                     }
                 }
-                "FULL" -> if (session == 0 && handshake?.owns(p[2]) == true) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
+                "FULL" -> if (session == 0 && handshake?.owns(p[2]) == true) {
+                    // 0.8: refused during a cooldown (5 parts); a plain FULL: all slots are taken.
+                    val blocked = SenderRejoin.parseBlocked(p) { handshake?.owns(it) == true }
+                    if (blocked != null) waitToRejoin(blocked)
+                    else { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
+                }
+                "KICK" -> SenderRejoin.parseKick(p, session)?.let(::waitToRejoin)
                 "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
                 "STATE" -> if (kind == ChannelKind.MIC) SyncMessage.parseState(p, session)?.let(::applyHostState)
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
@@ -248,7 +262,15 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private fun tick() {
         val time = now()
         peers.expire()
-        if (target != null) {
+        if (target != null && rejoin.waiting) {
+            when (rejoin.tick(time)) {
+                // "Allow back now" on the main device: a probe's ACCEPT connects at once.
+                SenderRejoin.Step.PROBE -> { newHandshake(time); sendConnect(time) }
+                SenderRejoin.Step.REJOIN -> rejoinNow(time)
+                SenderRejoin.Step.WAIT -> {}
+            }
+            if (rejoin.waiting && state.value.rejoinIn != rejoin.secondsLeft(time)) mutable.update { it.copy(rejoinIn = rejoin.secondsLeft(time)) }
+        } else if (target != null) {
             if (time - lastReply > 4000) {
                 disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) }
             } else if (session != 0) {
@@ -271,14 +293,46 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             mutable.update { it.copy(peers = 0, engineError = true, status = "อุปกรณ์ไมค์หยุดทำงาน กรุณาเปิดแอปแล้วเชื่อมต่อใหม่") }
             return
         }
-        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 },
+        val blocked = if (host) cooldowns.list() else emptyList()
+        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked,
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
             engineError = m[3] != 0f, channels = hostChannels, latency = latency, recording = recording) }
     }
+    /** Sender: a fresh CONNECT/ACCEPT state (new nonce) for the same main device. */
+    private fun newHandshake(time: Long) {
+        handshake = SenderHandshake(kind, time) { java.lang.Long.toUnsignedString(random.nextLong(), 16) }
+    }
+    /**
+     * Sender: the main device removed this phone (KL1 KICK) or refused it for a while (FULL …
+     * BLOCKED). Stops sending at once but keeps the service, transport and target, counts down and
+     * reconnects by itself ([tick]); 0 reconnects now.
+     */
+    private fun waitToRejoin(seconds: Int) {
+        if (target == null) return
+        // The main device already dropped the session: no BYE.
+        if (session != 0) native.stop()
+        senderMeasure.reset(); senderSync.reset(); hello.reset()
+        session = 0; handshake = null
+        val time = now()
+        if (seconds <= 0) { rejoin.reset(); rejoinNow(time); return }
+        rejoin.start(time, seconds)
+        mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null,
+            rejoinIn = rejoin.secondsLeft(time), status = "เครื่องหลักตัดการเชื่อมต่อ รอเชื่อมต่อใหม่") }
+    }
+    /** Sender: the countdown ended (or was 0): connect again like a new connect to the same main device. */
+    private fun rejoinNow(time: Long) {
+        val address = target ?: return
+        newHandshake(time)
+        lastConnect = time; lastReply = time
+        mutable.update { it.copy(peers = 0, rttMs = null, stereo = false, rejoinIn = null, measuring = false,
+            micMutedByHost = false, ownChannel = null, status = "กำลังเชื่อมต่อ ${address.hostAddress}") }
+        sendConnect(time)
+    }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        senderMeasure.reset(); senderSync.reset()
+        senderMeasure.reset(); senderSync.reset(); rejoin.reset()
+        if (state.value.rejoinIn != null) mutable.update { it.copy(rejoinIn = null) }
         // The mute itself carries over to the next main device; "by the main device" does not.
         if (state.value.micMutedByHost || state.value.ownChannel != null) mutable.update { it.copy(micMutedByHost = false, ownChannel = null) }
         native.stop(); target = null; session = 0; handshake = null; hello.reset()
@@ -302,7 +356,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         recorder.stop()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        senderMeasure.reset(); senderSync.reset(); measureSignal.clear(); syncLater?.cancel()
+        senderMeasure.reset(); senderSync.reset(); measureSignal.clear(); syncLater?.cancel(); rejoin.reset()
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
         hello.reset()
         kind = ChannelKind.MIC
@@ -384,8 +438,27 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun setChannelAutoLevel(id: Int, mode: AutoLevel) = channelChange { setAutoLevel(id, mode) }
     override fun setChannelName(id: Int, name: String?) = channelChange { setName(id, name) }
     override fun resetChannel(id: Int) = channelChange { reset(id) }
-    override fun forgetDevice(deviceId: String) { channels.forget(deviceId); channels.flush() }
+    override fun forgetDevice(deviceId: String) {
+        channels.forget(deviceId); channels.flush()
+        // Forgetting a banned device lifts the ban on a live channel too.
+        if (state.value.mode == Mode.HOST) { mutable.update { it.copy(channels = channels.channels) }; pushSync() }
+    }
     override fun rememberedDevices() = channels.remembered
+    override fun disconnectChannel(id: Int, seconds: Int) {
+        if (state.value.mode != Mode.HOST) return
+        val channel = channels.channels.find { it.id == id } ?: return
+        if (!peers.kick(id, seconds, channel.name)) return
+        channels.update(peers.sessions, null)
+        mutable.update { it.copy(peers = peers.size, channels = channels.channels, cooldowns = cooldowns.list()) }
+    }
+    override fun allowBack(cooldownId: Int) {
+        if (cooldowns.allow(cooldownId)) mutable.update { it.copy(cooldowns = cooldowns.list()) }
+    }
+    override fun setDeviceBanned(deviceId: String, banned: Boolean) {
+        if (!channels.setBanned(deviceId, banned)) return
+        channels.flush()
+        if (state.value.mode == Mode.HOST) { mutable.update { it.copy(channels = channels.channels) }; pushSync() }
+    }
     override fun measureLatency(id: Int) {
         if (state.value.mode != Mode.HOST) return
         val channel = state.value.channels.find { it.id == id }

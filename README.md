@@ -1,324 +1,324 @@
 # KaraokeLink
 
-🌐 **[ไทย](README.md)** · [English](README.en.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+🌐 **[English](README.md)** · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
 
-มิกเซอร์คาราโอเกะไร้สายจากมือถือ สำหรับร้องเล่นที่บ้านหรือปาร์ตี้
-มือถือ Android หรือ PC Windows หนึ่งเครื่องเป็น **เครื่องหลัก** ที่ต่อลำโพงและผสมเสียงได้สูงสุด **8 ช่อง**
-มือถือเครื่องอื่นเป็น **เครื่องส่งเสียง** ส่ง **ไมค์** หรือ **เพลง/เครื่องดนตรี** จากแอปในเครื่องผ่าน Wi-Fi เดียวกัน
-ไม่ต้องสมัครบัญชี ไม่มีเซิร์ฟเวอร์ของเราเอง เสียงอยู่ในวง LAN ของคุณ
+A wireless karaoke mixer made of phones, for a party at home.
+One Android phone or Windows PC is the **main device**: it is connected to the speaker and mixes up to **8 channels**.
+Other phones are **senders**: each sends its **Microphone** or **Music & instruments** from apps on the phone over the same Wi-Fi.
+No account and no server of our own: the audio stays on your local network.
 
-พัฒนาโดย **saycode development** · 💵 [สนับสนุนผู้พัฒนา](docs/SUPPORT.md)
+Developed by **saycode development** · 💵 [Support the developer](docs/SUPPORT.md)
 
-ไลเซนส์ [MIT](LICENSE) · [นโยบายการเซ็นโค้ด](CODE_SIGNING_POLICY.md) · ถ้า Windows ขึ้น "Windows protected your PC" ให้กด **More info → Run anyway** (ไฟล์ยังไม่ได้เซ็นด้วยใบรับรอง กำลังดำเนินการ)
+License [MIT](LICENSE) · [Code signing policy](CODE_SIGNING_POLICY.md) · [Privacy policy](docs/PRIVACY.md#en) · [Terms of use](docs/TERMS.md#en) · If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the files are not certificate-signed yet; this is in progress)
 
-**[ดาวน์โหลดรุ่นล่าสุด](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [ประวัติเวอร์ชัน](CHANGELOG.md)
+**[Download the latest release](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Version history](CHANGELOG.md)
 
-| ใช้กับ | ดาวน์โหลด / เปิดใช้ |
+| Use on | Download / open |
 |---|---|
-| 📱 มือถือ Android 9 ขึ้นไป (เครื่องหลักและเครื่องส่งเสียง ส่งเพลงต้อง Android 10 ขึ้นไป) | `KaraokeLink-<version>.apk` จาก [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) |
-| 💻 PC Windows x64 (เครื่องหลัก) | ตัวติดตั้ง `…-windows-x64-setup.exe` หรือ `…-windows-x64.exe` เปิดใช้ได้ทันที จาก [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) |
-| 🎤 เว็บไมค์ สำหรับ iPhone หรือ Android (ไม่ต้องลงแอป ใช้คู่กับเครื่องหลัก PC) | [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) · เปิดโดยสแกน QR ในโปรแกรม PC |
+| 📱 Android 9+ phone (main device and senders; sending music needs Android 10+) | `KaraokeLink-<version>.apk` from [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) |
+| 💻 Windows x64 PC (main device) | Installer `…-windows-x64-setup.exe` or portable `…-windows-x64.exe` from [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest) |
+| 🎤 Web microphone for iPhone or Android (no install, works with a PC main device) | [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) · open it by scanning the QR code in the PC app |
 
-## หน้าจอ
+## Screenshots
 
 <table><tr>
-<td><img src="docs/screenshots/android-start-th.png" width="185" alt="หน้าแรก เลือกเครื่องหลักหรือเครื่องส่งเสียง"></td>
-<td><img src="docs/screenshots/android-mixer-th.png" width="185" alt="มิกเซอร์ของเครื่องหลัก Android"></td>
-<td><img src="docs/screenshots/android-mic-th.png" width="185" alt="เครื่องส่งเสียงแบบไมค์ขณะเชื่อมต่อ"></td>
-<td><img src="docs/screenshots/android-music-th.png" width="185" alt="เครื่องส่งเสียงแบบเพลง/เครื่องดนตรี"></td>
+<td><img src="docs/screenshots/android-start-en.png" width="185" alt="Start screen: choose Main device or Sender"></td>
+<td><img src="docs/screenshots/android-mixer-en.png" width="185" alt="Android main device mixer"></td>
+<td><img src="docs/screenshots/android-mic-en.png" width="185" alt="Microphone sender while connected"></td>
+<td><img src="docs/screenshots/android-music-en.png" width="185" alt="Music & instruments sender"></td>
 </tr></table>
 
 <table><tr>
-<td><img src="docs/screenshots/pc-mixer-th.png" width="560" alt="มิกเซอร์ของเครื่องหลัก PC"></td>
-<td><img src="docs/screenshots/web-mic-th.png" width="185" alt="เว็บไมค์"></td>
+<td><img src="docs/screenshots/pc-mixer-en.png" width="560" alt="PC main device mixer"></td>
+<td><img src="docs/screenshots/web-mic-en.png" width="185" alt="Web microphone"></td>
 </tr></table>
 
-ภาพเรนเดอร์จากแอป Android, โปรแกรม PC และเว็บไมค์ ด้วยข้อมูลตัวอย่าง · [คู่มือผู้ใช้](docs/USER_GUIDE.md)
+Android app, PC app and web microphone rendered with sample data · [User guide (Thai)](docs/USER_GUIDE.md)
 
-## เริ่มใช้งาน
+## Get started
 
-**1. มือถือ Android เป็นเครื่องหลัก + มือถือ Android เป็นเครื่องส่งเสียง**
+**1. Android phone as the main device + Android phones as senders**
 
-1. ติดตั้ง APK เดียวกันทุกเครื่อง และต่อ Wi-Fi เดียวกัน (ไม่มี Wi-Fi ให้เครื่องหลักสร้างเองได้ในแท็บ **เชื่อมต่อ**)
-2. เครื่องที่ต่อลำโพง: แตะ **ใช้เป็นเครื่องหลัก** แล้วเปิดแอปค้างไว้ ทุกเครื่องที่เชื่อมต่อจะมีช่องของตัวเองในแท็บ **มิกเซอร์**
-3. เครื่องของคนร้อง: แตะ **ใช้เป็นเครื่องส่งเสียง** → **ส่งเสียงไมค์** อนุญาตไมโครโฟนและการแจ้งเตือน เลือกเครื่องหลัก แล้วรอคำว่า **ไมค์พร้อมร้อง**
-4. เครื่องที่จะส่งเพลง (Android 10 ขึ้นไป): แตะ **ใช้เป็นเครื่องส่งเสียง** → **ส่งเพลง/เครื่องดนตรี** เลือกเครื่องหลัก กด **เริ่มเลย** เมื่อ Android ขอแชร์หน้าจอ แล้วเปิดเพลงจากแอปไหนก็ได้
+1. Install the same APK on every phone and connect them all to the same Wi-Fi (no Wi-Fi? the main device can create one in its **Connect** tab).
+2. On the phone connected to the speaker, tap **Use as main device** and keep the app open. Every sender that connects gets its own strip in the **Mixer** tab.
+3. On each singer's phone, tap **Use as sender** → **Send microphone**, allow microphone and notifications, choose the main device and wait for **Microphone ready**.
+4. On a phone that plays music (Android 10+), tap **Use as sender** → **Send music & instruments**, choose the main device, tap **Start now** when Android asks to share the screen, then play music in any app.
 
-**2. PC Windows เป็นเครื่องหลัก + มือถือ Android และเว็บไมค์**
+**2. Windows PC as the main device + Android senders and web microphones**
 
-1. ติดตั้งและเปิด KaraokeLink บน PC เครื่องหลักจะเริ่มรับเสียงเอง เมื่อ Windows Firewall ถาม ให้อนุญาตบนเครือข่ายส่วนตัว (Private) แล้วเลือก **ลำโพงขาออก**
-2. มือถือ Android ที่ลงแอป: แตะ **ใช้เป็นเครื่องส่งเสียง** เลือก **ไมค์** หรือ **เพลง/เครื่องดนตรี** แล้วเลือก **KaraokeLink PC**
-3. มือถือที่ไม่ได้ลงแอป (iPhone หรือ Android): สแกน QR ในช่อง **ไมค์ผ่านเว็บ** บนหน้าจอ PC เพื่อเปิดเว็บไมค์
-4. เปิดเพลงบน PC จากแอปหรือเบราว์เซอร์ใดก็ได้ (เช่น YouTube, Spotify) Windows จะรวมกับเสียงจากมิกเซอร์ให้ หรือส่งเพลงจากมือถือแบบ **เพลง/เครื่องดนตรี**
+1. Install and open KaraokeLink on the PC. It starts receiving by itself. When Windows Firewall asks, allow it on Private networks, then choose the **Output speaker**.
+2. Android phones with the app: tap **Use as sender**, pick **Microphone** or **Music & instruments**, and choose **KaraokeLink PC**.
+3. Phones without the app (iPhone or Android): scan the QR code in the **Browser microphone** panel on the PC to open the web microphone.
+4. Play music on the PC from any app or browser (YouTube, Spotify and so on) and Windows mixes it with the mixer output, or send it from a phone as **Music & instruments**.
 
-**3. เว็บไมค์บน iPhone หรือ Android (ต้องใช้คู่กับเครื่องหลัก PC)**
+**3. Web microphone on iPhone or Android (needs a PC main device)**
 
-1. ต่อมือถือเข้า Wi-Fi เดียวกับ PC แล้วสแกน QR บน PC (iPhone ใช้กล้อง, Android ใช้ Chrome)
-2. แตะ **เริ่มไมโครโฟน** แล้วอนุญาตไมโครโฟน (Chrome บน Android ต้องอนุญาตการเข้าถึงเครือข่ายภายใน/Local Network ด้วย)
-3. เปิดหน้านี้ค้างไว้ด้านหน้าตลอดเวลาที่ร้อง
+1. Connect the phone to the same Wi-Fi as the PC and scan the PC's QR code (Camera on iPhone, Chrome on Android).
+2. Tap **Start microphone** and allow the microphone (on Android Chrome, also allow Local Network access).
+3. Keep the page open and in front while you sing.
 
-บน Android ครั้งแรกแอปจะแนะนำ 3 ขั้นตอน ข้ามได้ และเปิดดูใหม่ได้จากปุ่ม **?** ด้านบน
+On Android, a 3-step guide appears the first time. Skip it, or reopen it any time with the **?** button at the top.
 
 ---
 
-_แตะหัวข้อด้านล่างเพื่อเปิดอ่านรายละเอียด_
+_Tap a topic below to expand it._
 
 <details>
-<summary><b>เครื่องหลัก เครื่องส่งเสียง และช่องเสียง</b></summary>
+<summary><b>Main device, senders and channels</b></summary>
 
-- **เครื่องหลัก** คือเครื่องที่ต่อลำโพง (มือถือ Android หรือ PC Windows) รับเสียงจากเครื่องส่งเสียงทุกเครื่องแล้วผสมออกลำโพง ไม่มีเครื่องเล่นเพลงในตัว
-- **เครื่องส่งเสียง** ส่งเสียงหนึ่งช่องไปยังเครื่องหลัก เลือกได้ว่าจะส่ง **ไมค์** (APK หรือเว็บไมค์) หรือ **เพลง/เครื่องดนตรี** (APK บน Android 10 ขึ้นไป)
-- แต่ละช่องในมิกเซอร์แสดงชนิด (ไมค์หรือเพลง) IP มาตรวัดระดับเสียง และบัฟเฟอร์โดยประมาณ (≈ ms) ปรับความดังได้ 0–200% และกด **ปิดเสียง** เพื่อพักช่องนั้นโดยไม่ตัดการเชื่อมต่อ เครื่องใหม่ที่เข้าช่องจะเริ่มที่ 100% และไม่ปิดเสียง
-- เหนือช่องทั้งหมดมี **ความดังรวม** (Android) หรือ **ระดับเสียงรวม** (PC) สำหรับปรับทั้งมิกซ์
-- เสียงทั้งหมดประมวลผลที่เครื่องหลัก ความดัง ทุ้ม/แหลม เสียงก้อง และปิดไมค์ของแต่ละช่องเป็นค่าชุดเดียวกัน ปรับได้ทั้งบนเครื่องหลักและบนมือถือที่เป็นไมค์ (ปรับฝั่งไหนอีกฝั่งขยับตาม เครื่องหลักเป็นตัวตัดสิน) มือถือส่งเสียงไมค์ดิบเสมอ
+- The **main device** is connected to the speaker (an Android phone or a Windows PC). It receives every sender and mixes them through the speaker. It has no built-in music player.
+- A **sender** sends one channel to the main device: **Microphone** (the APK or the web microphone) or **Music & instruments** (the APK on Android 10+).
+- Each mixer channel shows its kind (microphone or music), IP address, a level meter and the approximate buffer (≈ ms). Set its volume from 0 to 200% and tap **Mute** to silence it without disconnecting. A new sender in a slot starts at 100% and unmuted.
+- **Master volume** above the channels sets the whole mix.
+- All sound is processed on the main device. Each channel's volume, bass/treble, reverb and mute are one shared setting, adjustable on the main device and on the microphone phone itself (either side moves the other; the main device decides). Phones always send their plain microphone.
 
 </details>
 
 <details>
-<summary><b>ค้นหาเครื่องหลัก และเชื่อมต่อด้วย IP</b></summary>
+<summary><b>Finding the main device and connecting by IP</b></summary>
 
-เครื่องส่งเสียงค้นหาเครื่องหลัก Android และ PC ใน Wi-Fi เดียวกันให้อัตโนมัติ (mDNS, UDP broadcast และถ้ายังไม่มีใครตอบ จะไล่ถามแบบ unicast ในวง Wi-Fi เดียวกันสั้น ๆ) รายการจะแสดงยี่ห้อ รุ่น และ IP ของแต่ละเครื่อง การค้นหา PC แบบนี้อาจใช้เวลาไม่กี่วินาที
+Senders find Android and PC main devices on the same Wi-Fi automatically (mDNS, UDP broadcast and, if nobody answers yet, a short unicast sweep of the local Wi-Fi subnet). The list shows each device's maker, model and IP address. Finding a PC this way can take a few seconds.
 
-ถ้าไม่เจอเครื่องหลัก:
+If the main device does not appear:
 
-1. ตรวจว่าเปิดเครื่องหลักไว้ และทุกเครื่องใช้ Wi-Fi เดียวกัน แล้วแตะ **ค้นหาอีกครั้ง**
-2. ดู IP ของเครื่องหลัก Android ที่แท็บ **เชื่อมต่อ** (หรือใต้สถานะด้านบน) ส่วนบน PC ดูที่ **เชื่อมต่อด้วย IP**
-3. บนเครื่องส่งเสียง เลือก **เชื่อมต่อด้วย IP** แล้วกรอก IP นั้น
+1. Check that the main device is running and every device is on the same Wi-Fi, then tap **Search again**.
+2. On an Android main device, read the IP in the **Connect** tab (or under the status at the top). On the PC, look under **Connect by IP**.
+3. On the sender, open **Connect by IP** and enter that address.
 
-Wi-Fi สำหรับแขก, AP/client isolation, hotspot มือถือบางรุ่น และ VPN อาจกันไม่ให้อุปกรณ์คุยกันได้
+Guest Wi-Fi, AP/client isolation, some phone hotspots and VPNs can stop devices from reaching each other.
 
-- **สแกน QR (Android):** ที่เครื่องส่งเสียงกด **สแกน QR** แล้วสแกน QR ในแท็บ **เชื่อมต่อ** ของเครื่องหลัก Android หรือ QR เว็บไมค์บนโปรแกรม PC ก็เชื่อมต่อได้ทันที ใช้ได้แม้เครือข่ายบล็อกการค้นหาอัตโนมัติ
-
-</details>
-
-<details>
-<summary><b>ส่งเพลง/เครื่องดนตรี (Android 10 ขึ้นไป)</b></summary>
-
-เครื่องส่งเสียงแบบ **เพลง/เครื่องดนตรี** ส่งเสียงที่แอปอื่นในมือถือเล่นอยู่ (แอปเพลง แอปเปียโน แอปกลอง ฯลฯ) ไปยังเครื่องหลักในช่องของตัวเอง
-
-- Android จะขออนุญาตแชร์หรือบันทึกหน้าจอ **ทุกครั้งที่เชื่อมต่อ** ให้กด **เริ่มเลย** แอปใช้เฉพาะเสียง ไม่บันทึกหน้าจอ
-- บางแอป (มักเป็นแอปสตรีมมิงหรือมี DRM) ไม่อนุญาตให้จับเสียง ช่องจะเงียบ และแอปจะเตือนเมื่อไม่มีเสียงเข้ามาสักพัก ให้ลองแอปอื่น
-- เสียงโทรศัพท์ไม่ถูกส่ง สวิตช์ **ปิดเสียงลำโพงเครื่องนี้ขณะส่ง** (เปิดเป็นค่าเริ่มต้น) ตั้งเสียงเครื่องส่งเป็น 0 ระหว่างส่ง ถ้าเครื่องนั้นปิดเสียงที่จับได้ไปด้วย แอปจะคืนระดับเสียงและแนะนำให้ใช้หูฟัง
-- เพลงส่งแบบ **สเตอริโอ** (ใช้ Wi-Fi ราว 2 เท่าของไมค์) ถ้าเครื่องหลักเป็น 0.5.0 จะส่งแบบโมโน
-- เครื่องหลักต้องเป็น KaraokeLink 0.5 ขึ้นไป ถ้าเครื่องหลักเป็น 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลักหลังเชื่อมต่อไม่สำเร็จ
-- Android 9 ส่งเพลงไม่ได้ (ปุ่มจะถูกปิดพร้อมคำอธิบาย) แต่ยังเป็นเครื่องหลักหรือส่งไมค์ได้
-- ถ้าหยุดการแชร์จากแถบแจ้งเตือนของระบบ การส่งเพลงจะหยุด เลือกเครื่องหลักอีกครั้งเพื่อส่งต่อ
+- **Scan QR code (Android):** on the sender tap **Scan QR code** and scan the QR on the Android main device's **Connect** tab or the web microphone QR in the PC app to connect at once, even when the network blocks automatic discovery.
 
 </details>
 
 <details>
-<summary><b>เว็บไมค์ (iPhone และ Android)</b></summary>
+<summary><b>Music & instruments (Android 10+)</b></summary>
 
-เว็บไมค์คือหน้าเว็บ [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) เป็นเครื่องส่งเสียงแบบ **ไมค์** ที่ใช้ได้กับ **เครื่องหลัก PC Windows เท่านั้น** (ใช้กับเครื่องหลัก Android ไม่ได้) เปิดโดยสแกน QR ในโปรแกรม PC ซึ่งมี IP ของ PC ในวง LAN และกุญแจใช้ครั้งเดียว หน้าเว็บมีปุ่มเริ่ม ปิดเสียง หยุด แถบปรับความดัง ทุ้ม แหลม และเสียงก้องของช่องตัวเอง (ซิงก์กับ PC) มิเตอร์เสียง หัวข้อ **ข้อมูลวินิจฉัย** และ 13 ภาษา
+A **Music & instruments** sender sends what other apps on the phone are playing (a music app, a piano or drum app and so on) to the main device on its own channel.
 
-- **Android (Chrome):** หน้าเว็บเชื่อมต่อตรงไปที่ PC ในวง LAN และรับเสียงตรงจากไมโครโฟนเพื่อลดดีเลย์ ครั้งแรก Chrome จะขอสิทธิ์ **Local Network** ให้อนุญาตพร้อมกับไมโครโฟน
-- **iPhone (Safari):** Safari ไม่ยอมให้หน้าเว็บติดต่อ PC ในวง LAN ตรง ๆ จึงจับคู่ผ่านรีเลย์สาธารณะ [ntfy.sh](https://ntfy.sh) แทน ข้อความจับคู่เข้ารหัสต้นทางถึงปลายทาง (AES-256-GCM) ด้วยกุญแจใน QR รีเลย์จึงเห็นแค่ข้อมูลที่อ่านไม่ออก ทั้งมือถือและ PC ต้องมีอินเทอร์เน็ตในช่วงไม่กี่วินาทีนั้น
-- **ทั้งสองแบบ** ใช้อินเทอร์เน็ตแค่ตอนเปิดหน้าเว็บและตอนจับคู่ ส่วนเสียงส่งตรงจากมือถือไป PC ในวง LAN (WebRTC เข้ารหัส) โดยไม่ผ่านเซิร์ฟเวอร์ STUN/TURN
-- ntfy.sh จำกัดการใช้งานแบบไม่ล็อกอินต่อ IP สาธารณะ (ตอนนี้ประมาณ 250 ข้อความต่อวัน) การจับคู่ iPhone หนึ่งครั้งใช้ 3 ข้อความ บ้านที่ใช้เน็ตเส้นเดียวจึงจับคู่ iPhone ได้ราว 80 ครั้งต่อวัน การจับคู่ตรงบน Android ไม่ใช้โควตานี้
-- เปิดหน้าเว็บไว้ด้านหน้าตลอดเวลาที่ร้อง การล็อกจอหรือสลับแอปอาจทำให้เบราว์เซอร์หยุดไมค์ ขณะใช้งานหน้าเว็บจะขอให้เบราว์เซอร์เปิดจอค้างไว้
-- ทุกครั้งที่เปิดรับเสียงใหม่จะได้ QR ใหม่ ถ้า PC เพิ่งเปิดใหม่ให้สแกนอีกครั้ง
-
-</details>
-
-<details>
-<summary><b>เครื่องหลัก PC Windows</b></summary>
-
-- **ความต้องการ:** Windows x64 ตัวติดตั้ง (`…-windows-x64-setup.exe`) จัดการ Microsoft Edge WebView2 ให้ ส่วน `…-windows-x64.exe` ที่เปิดใช้ทันทีต้องมี WebView2 ในเครื่องอยู่แล้ว
-- **Firewall:** เมื่อ Windows ถาม ให้อนุญาต KaraokeLink บนเครือข่าย **ส่วนตัว (Private)** และตั้ง Wi-Fi ของ PC เป็นเครือข่ายส่วนตัว โปรแกรมใช้ UDP 40100 (ควบคุม), 40101 (ค้นหา), 40102 (เสียงจาก Android), TCP 40103 (จับคู่เว็บไมค์) และ UDP 5353 (mDNS) เสียงเว็บไมค์ใช้ WebRTC ผ่าน UDP พอร์ตที่สุ่มขึ้น
-- **สวิตช์ เปิดรับเสียง** เปิดเองเมื่อเปิดโปรแกรม ปิดเพื่อคืนลำโพงและเครือข่าย (จะหยุดอยู่จนกว่าจะเปิดสวิตช์อีกครั้ง)
-- **ลำโพงขาออก:** ทุกช่องในมิกเซอร์ออกที่ลำโพงนี้ (โปรแกรมจำไว้) กด **ค้นหาอุปกรณ์ใหม่** หลังเสียบลำโพง USB ลำโพงต้องรองรับเสียง 48 kHz เปลี่ยนได้ขณะรับเสียง อาจเงียบไปครู่หนึ่ง
-- **มิกเซอร์ 8 ช่อง:** การ์ดของแต่ละช่องแสดงชนิด (ไมค์ หรือ เพลง/เครื่องดนตรี) ที่มา (Android หรือ เบราว์เซอร์) IP มาตรวัด บัฟเฟอร์ ระดับเสียง 0–200% และปุ่มปิดเสียง
-- **ระดับเสียงรวม** ปรับทั้งมิกซ์ **สวิตช์ เสียงทั้งหมด** ปิดเสียงทุกช่องบน PC ทันทีโดยไม่ตัดการเชื่อมต่อ เปิดโปรแกรมใหม่เสียงจะกลับมาเปิดเสมอ
-- **เพลง:** PC ไม่มีเครื่องเล่นเพลงในตัว เปิดเพลงจากแอปหรือเบราว์เซอร์ใดก็ได้บน PC (Windows จะรวมเสียงให้) หรือส่งจากมือถือแบบ เพลง/เครื่องดนตรี
-- **System tray:** เมื่อเปิดตัวเลือก **ปิด / ย่อหน้าต่างไป system tray** (ค่าเริ่มต้น) การปิดหรือย่อหน้าต่างจะซ่อนไว้และยังรับเสียงต่อ คลิกไอคอนใน tray เพื่อเปิดกลับ และใช้เมนูออกเพื่อปิดจริง
-- **เปิดได้ทีละตัว:** ถ้าเปิด KaraokeLink ซ้ำ จะเรียกหน้าต่างเดิมขึ้นมา (รวมถึงตอนซ่อนอยู่ใน tray) แทนการเปิดโปรแกรมที่สอง
-- **อัปเดตในโปรแกรม:** เวอร์ชันที่ติดตั้งด้วยตัวติดตั้งจะตรวจหารุ่นใหม่เอง (และกด **ตรวจหาอัปเดต** ใน เกี่ยวกับและวิธีใช้ ได้) แล้วกด **อัปเดต** เพื่อดาวน์โหลด ติดตั้ง และเปิดโปรแกรมใหม่ การรับเสียงหยุดชั่วครู่และเครื่องส่งเสียงจะเชื่อมต่อกลับเอง `…-windows-x64.exe` ที่เปิดใช้ทันทีจะแสดงลิงก์ไปหน้าดาวน์โหลดแทน รุ่นแรกที่มีการอัปเดตในโปรแกรมต้องติดตั้งเองหนึ่งครั้ง
-- PC ไม่สร้าง Wi-Fi hotspot ให้ใช้เราเตอร์หรือ Mobile Hotspot ของ Windows และ PC ไม่ต้องใช้สิทธิ์ไมโครโฟนเพราะรับเสียงอย่างเดียว
-
-รายละเอียดเพิ่มเติม (ภาษาอังกฤษ): [desktop/README.md](desktop/README.md)
+- Android asks to share or record the screen **on every connection**. Tap **Start now**. Only the audio is used; the screen is never recorded.
+- Some apps (often streaming and DRM apps) block audio capture and stay silent. The app warns you when no sound arrives for a while; try another app.
+- Phone calls are never captured. **Silence this phone while sending** (on by default) sets the sender's media volume to 0 while it sends; on phones that also mute the captured audio, the app restores the volume and suggests earphones.
+- Music is sent in **stereo** (about twice a microphone's Wi-Fi use); a 0.5.0 main device receives mono.
+- The main device must run KaraokeLink 0.5 or newer. With a 0.4 main device the app asks you to update the main device after the connection attempt times out.
+- Android 9 cannot send music (the button is disabled with an explanation), but it can still be a main device or a microphone sender.
+- Stopping the share from the system notification stops the music. Choose the main device again to continue.
 
 </details>
 
 <details>
-<summary><b>สูงสุด 8 ช่อง และเหตุผลที่จำกัด</b></summary>
+<summary><b>Web microphone (iPhone and Android)</b></summary>
 
-เครื่องหลัก 1 เครื่อง (มือถือ Android หรือ PC) รับเครื่องส่งเสียงพร้อมกันได้สูงสุด **8 ช่อง** ไมค์ เพลง/เครื่องดนตรี และเว็บไมค์ใช้ 8 ช่องนี้ร่วมกัน เครื่องหลักจะแสดงจำนวนที่เชื่อมต่อ (เช่น **3/8**) เครื่องที่ 9 จะได้รับแจ้งว่าเครื่องหลักเต็ม แต่ละเครื่องเชื่อมต่อและหยุดได้แยกกัน
+The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, volume, bass, treble and reverb sliders for its channel (synced with the PC), a level meter, a **Diagnostics** section and 13 languages.
 
-ทำไมเป็น 8: แต่ละช่องส่งแพ็กเก็ตขนาด 504 ไบต์ วินาทีละ 200 แพ็กเก็ต (แพ็กเก็ตละ 5 ms ของเสียงโมโน 48 kHz) คิดเป็นเสียงราว 0.8 Mbps หรือราว 1 Mbps บน Wi-Fi เมื่อรวมส่วนหัว และส่งต่อเนื่องตลอด 8 ช่องจึงเป็นทราฟฟิกที่ไวต่อดีเลย์ราว 8 Mbps ตลอดเวลา ถ้ามากกว่านี้ Wi-Fi บ้านทั่วไปมีโอกาสเสียงแตกและดีเลย์มากขึ้น ถ้าส่งเสียงพร้อมกันหลายเครื่อง ให้อยู่ใกล้เราเตอร์ ใช้ 5 GHz ถ้ามี และเลี่ยง Wi-Fi แขกที่คนใช้เยอะ
-
-</details>
-
-<details>
-<summary><b>ตั้งค่าช่อง วัดดีเลย์ และชื่อเครื่อง</b></summary>
-
-กดปุ่มตั้งค่าบนช่องในมิกเซอร์ของเครื่องหลัก (Android หรือ PC) เพื่อเปิดหน้า **ตั้งค่าช่อง**
-- **ชื่อ:** เครื่องส่งเสียงส่งชื่อมาให้อัตโนมัติ (แก้ชื่อตัวเองได้ในแอป Android และเว็บไมค์) เครื่องหลักตั้งชื่อช่องเองได้ไม่เกิน 32 ตัวอักษร
-- **เสียงทุ้ม / เสียงแหลม:** ปรับได้ ±12 dB ทุกช่อง
-- **เสียงก้อง:** ใช้เสียงก้องร่วมกันหนึ่งชุด แต่ละช่องเลือกปริมาณที่ส่งเข้าได้ 0–100%
-- **ตัดเสียงร้อง:** เฉพาะช่องเพลงสเตอริโอ ลดเสียงร้องที่อยู่ตรงกลางเพลง แต่เก็บเสียงเบสไว้ ได้ผลกับเพลงที่เสียงร้องอยู่ตรงกลาง
-- **กันลม/เสียงป๊อป · กันเสียงหอน · ปรับระดับเสียงอัตโนมัติ:** เฉพาะช่องไมค์ ลดเสียงพรึบพรับจาก พ/บ, ตรวจจับเสียงหอนเมื่อไมค์อยู่ใกล้ลำโพงแล้วกดเฉพาะความถี่นั้นลงเอง (ไม่เพิ่มดีเลย์) และทำให้คนร้องเบากับคนร้องดังดังใกล้เคียงกัน (ปิด / เบา / กลาง) เปิดไว้เป็นค่าเริ่มต้น
-- **คีย์เพลง:** เฉพาะช่องเพลง ปรับขึ้น/ลงได้ ±6 ครึ่งเสียง ความเร็วเพลงไม่เปลี่ยน ช่องนั้นช้าลงราว 20–35 ms (ช่องไมค์ไม่ได้รับผลกระทบ)
-- **วัดดีเลย์:** เฉพาะช่องไมค์ กด **วัดดีเลย์** แล้วมีเวลา 5 วินาทีให้ถือมือถือไว้ใกล้ลำโพง (กดยกเลิกได้) จากนั้นเครื่องหลักเปิดเสียงทดสอบ 8 ครั้งราว 10 วินาที (ช่องนั้นถูกปิดเสียงระหว่างวัด และเครื่องส่งเสียงปิดตัวตัดเสียงชั่วคราว) แล้วแสดงดีเลย์จริงทั้งรอบเป็น ms ตั้งแต่ลำโพง ผ่านอากาศ ไมค์ และ Wi-Fi ถ้าวัดไม่ได้จะบอกสาเหตุ เช่น เสียงเบาเกินไป หรือห้องเสียงดังเกินไป
-- **จำค่าแต่ละเครื่อง:** เครื่องหลักจำชื่อ ความดัง ทุ้ม/แหลม เสียงก้อง และตัดเสียงร้อง ของเครื่องส่งเสียงได้สูงสุด 64 เครื่อง ต่อเข้ามาครั้งหน้าได้ค่าเดิมทันที (ไม่จำสถานะปิดเสียง) ใช้ **รีเซ็ตช่อง** เพื่อกลับค่าเริ่มต้น หรือ **ลืมเครื่องนี้** เพื่อลบค่าที่จำไว้
+- **Android (Chrome):** the page connects straight to the PC on the LAN and reads the voice directly from the microphone for less delay. The first time, Chrome asks for **Local Network** access; allow it together with the microphone.
+- **iPhone (Safari):** Safari does not let web pages reach a PC on the LAN directly, so pairing goes through the public [ntfy.sh](https://ntfy.sh) relay instead. Pairing messages are end-to-end encrypted (AES-256-GCM) with the key in the QR code, so the relay only sees unreadable data. Both the phone and the PC need internet for those few seconds.
+- **Both** use the internet only to load the page and to pair. The audio goes straight from the phone to the PC on the LAN (encrypted WebRTC), without STUN/TURN servers.
+- ntfy.sh limits anonymous use per public IP address (currently about 250 messages a day). One iPhone pairing uses 3 messages, so a home on one internet connection can pair iPhones about 80 times a day. Direct pairing on Android does not use this quota.
+- Keep the page open and in front while you sing. Locking the screen or switching apps can make the browser stop the microphone. While active, the page asks the browser to keep the screen on.
+- Every time receiving restarts on the PC, the QR code changes. If the PC was just restarted, scan again.
 
 </details>
 
 <details>
-<summary><b>อัดเสียง</b></summary>
+<summary><b>Windows PC main device</b></summary>
 
-กด **อัดเสียง** ข้างความดังรวมบนเครื่องหลัก เพื่อบันทึกเสียงที่ออกลำโพงทั้งหมด (ไมค์ เพลง และเอฟเฟกต์) เป็นไฟล์ M4A ระหว่างอัดจะแสดงจุดแดงพร้อมเวลา กด **หยุด** เพื่อบันทึกไฟล์
+- **Requirements:** Windows x64. The installer (`…-windows-x64-setup.exe`) takes care of Microsoft Edge WebView2; the portable `…-windows-x64.exe` needs WebView2 to be installed already.
+- **Firewall:** when Windows asks, allow KaraokeLink on **Private** networks and set the PC's Wi-Fi to Private. The app uses UDP 40100 (control), 40101 (discovery), 40102 (Android audio), TCP 40103 (web microphone pairing) and UDP 5353 (mDNS). Web microphone audio uses WebRTC over random UDP ports.
+- **Receive audio** switch: on by default when the app opens. Turn it off to release the speaker and network (it stays off until you turn it on again).
+- **Output speaker:** every mixer channel plays through this speaker (remembered). Press **Refresh devices** after plugging in a USB speaker. It must support 48 kHz audio. You can change it while receiving; sound may pause briefly.
+- **8-channel mixer:** each channel card shows its kind (Microphone or Music & instruments), source (Android or Browser), IP address, level meter, buffer, a 0–200% volume slider and a mute button.
+- **Master volume** sets the whole mix. Switch **All sound** off to silence every channel on the PC at once without disconnecting anyone; sound is always on again after the app restarts.
+- **Music:** the PC has no built-in player. Play music in any app or browser on the PC (Windows mixes it in), or send it from a phone as Music & instruments.
+- **Window buttons:** **–** minimizes to the taskbar, **Hide to tray** hides the window while receiving keeps running (click the tray icon to reopen it), **□** maximizes, **×** quits, asking first while senders are connected or a recording is running.
+- **Single instance:** opening KaraokeLink again brings the existing window to the front (even from the tray) instead of starting a second copy.
+- **In-app updates:** the installed version checks for new releases by itself (or press **Check for updates** in About & help); press **Update** to download, install and restart. Receiving audio stops for a moment and senders reconnect by themselves. The portable `…-windows-x64.exe` shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
+- The PC does not create a Wi-Fi hotspot; use a router or Windows Mobile Hotspot. The PC does not need microphone permission because it only receives audio.
 
-- **PC:** `Music\KaraokeLink` มีปุ่มเปิดโฟลเดอร์
-- **Android 10 ขึ้นไป:** โฟลเดอร์ Music/KaraokeLink
-- **Android 9:** โฟลเดอร์ของแอป (ไฟล์จะหายเมื่อถอนแอป)
-- ถ้าพื้นที่ใกล้เต็ม จะหยุดอัดและบันทึกไฟล์ให้เอง ไฟล์ยังเปิดฟังได้
-
-</details>
-
-<details>
-<summary><b>ปิดหน้าจอและทำงานเบื้องหลัง (Android)</b></summary>
-
-- **เครื่องส่งเสียง:** เมื่อเชื่อมต่อแล้ว ปิดหน้าจอหรือสลับไปแอปอื่นได้ จะมีการแจ้งเตือนว่ากำลังส่งเสียง **ปิดเสียงไมค์** / **ปิดเสียงเพลง** พักเสียงโดยยังเชื่อมต่ออยู่ (กดอีกครั้งเพื่อส่งต่อ) ถ้าจะเลิกส่งให้กด **ตัดการเชื่อมต่อ** ในแอป หรือ **หยุดไมค์** / **หยุดส่งเพลง** ในการแจ้งเตือน
-- **เครื่องหลัก:** บริการเบื้องหลังรักษามิกเซอร์ การเชื่อมต่อ และ hotspot ของแอปไว้เมื่อปิดจอหรือสลับแอป หยุดได้จาก **หยุดเครื่องหลัก** ในแอป (มีการยืนยัน) หรือในการแจ้งเตือน
-- ทั้งเครื่องหลักและเครื่องส่งเสียงจะไม่เริ่มทำงานเองหลังรีบูต หรือหลัง Android ปิดแอป
+More details: [desktop/README.md](desktop/README.md)
 
 </details>
 
 <details>
-<summary><b>Hotspot จากเครื่องหลักและ QR Wi-Fi (Android)</b></summary>
+<summary><b>Up to 8 channels, and why the limit</b></summary>
 
-ไม่มี Wi-Fi ให้ใช้ร่วมกัน? ให้เครื่องหลักสร้างเอง: แท็บ **เชื่อมต่อ** → **สร้าง Wi-Fi ของเครื่องหลัก** แล้วอนุญาตสิทธิ์ที่ขอ (อุปกรณ์ใกล้เคียงบน Android 13 ขึ้นไป หรือตำแหน่งบน Android รุ่นเก่า) หน้าจอจะแสดงชื่อ Wi-Fi รหัสผ่าน และ QR สำหรับเชื่อมต่อ Wi-Fi
+One main device (Android phone or PC) takes up to **8 channels** at once. Microphones, Music & instruments senders and web microphones share these 8 places. The main device shows how many are connected (for example **3/8**). The ninth sender is told the main device is full. Each sender connects and stops on its own.
 
-บนเครื่องส่งเสียง เปิดการตั้งค่า Wi-Fi แตะปุ่มสแกน QR สแกนโค้ดแล้วยืนยัน ถ้าระบบถาม ให้คงการเชื่อมต่อไว้แม้ไม่มีอินเทอร์เน็ต จากนั้นกลับเข้า KaraokeLink แล้วเลือกเครื่องหลัก โค้ดสร้างในเครื่อง แอปไม่ต้องใช้สิทธิ์กล้อง
-
-- hotspot นี้ไม่แชร์อินเทอร์เน็ต และบางรุ่นจะตัด Wi-Fi เดิม
-- ถ้าต้องการแชร์เน็ตหรือใช้ 5 GHz ให้ใช้ **เปิดการตั้งค่า hotspot ของระบบ** แทน
-- hotspot มือถือบางรุ่นอาจรับอุปกรณ์ได้น้อยกว่า 8 เครื่อง
-- hotspot หยุดเมื่อหยุดเครื่องหลัก
+Why 8: each channel sends 200 packets of 504 bytes per second (5 ms of 48 kHz mono audio each). That is about 0.8 Mbps of audio, or about 1 Mbps on Wi-Fi with headers, sent continuously. Eight channels are therefore about 8 Mbps of steady, delay-sensitive traffic. Beyond that, a typical home Wi-Fi is more likely to crackle and lag. With many senders, stay close to the router, use 5 GHz if you can, and avoid busy guest networks.
 
 </details>
 
 <details>
-<summary><b>โหมดหน่วงต่ำ (Android และ PC)</b></summary>
+<summary><b>Channel settings, latency and names</b></summary>
 
-**โหมดหน่วงต่ำ** ของเครื่องหลัก Android เปิดเป็นค่าเริ่มต้น (อยู่ในแท็บ **มิกเซอร์**) ลดบัฟเฟอร์รับเริ่มต้นของแต่ละช่องจาก 30 เหลือ 15 ms บัฟเฟอร์ยังขยายเองเมื่อเครือข่ายไม่นิ่ง ตัวเลขนี้คือขนาดบัฟเฟอร์ ไม่ใช่ดีเลย์รวมจากปากถึงลำโพง
-
-เครื่องหลัก PC มี **โหมดหน่วงต่ำ** ใน **ตั้งค่าโปรแกรม** (เปิดเป็นค่าเริ่มต้น) ใช้บัฟเฟอร์ PC สั้นที่สุด ปิดได้ (โหมดเสถียร) ถ้าเสียงแตก
-
-ถ้าเสียงแตกหรือขาดหาย ให้ปิดโหมดนี้ ถ้าจะเทียบดีเลย์ ให้ตั้ง **เพิ่มดีเลย์ไมค์** บนเครื่องหลัก Android เป็น 0 หรือใช้ **วัดดีเลย์** ในหน้าตั้งค่าช่อง ดู [วิธีทดสอบและลดดีเลย์ (อังกฤษ)](docs/LATENCY.md)
-
-</details>
-
-<details>
-<summary><b>เรื่องเสียง เครือข่าย และข้อจำกัด</b></summary>
-
-- บนเครื่องส่งเสียงแบบไมค์: แถบ **ความดัง ทุ้ม แหลม เสียงก้อง** ของช่องตัวเองบนเครื่องหลัก และปุ่มปิดไมค์ (ใช้ร่วมกับเครื่องหลัก) ส่วน noise gate อยู่ใน **ตั้งค่าไมค์และอุปกรณ์** (ปิดเป็นค่าเริ่มต้น) เลือกไมค์ในเครื่อง ไมค์สาย หรือ USB ได้ก่อนเชื่อมต่อ
-- บนเครื่องหลัก Android: แท็บ **ตั้งค่า** ใช้เลือกลำโพงสาย/USB หรือ Bluetooth และมีการตั้งค่าเพิ่มเติม/ข้อมูลเครือข่าย ตั้งเสียงออกสื่อของ Android ให้ตรงกันด้วย
-- ร้องสดควรใช้ลำโพงสายหรือ USB **Bluetooth มีดีเลย์** ตามอุปกรณ์และแก้ไม่ได้ ส่วน **เพิ่มดีเลย์ไมค์** มีไว้เพิ่มดีเลย์เท่านั้น
-- เครื่องหลักช่วยลดอาการเครือข่ายสะดุด (เรียงแพ็กเก็ต บัฟเฟอร์ปรับตัว ผ่อนเสียงเมื่อข้อมูลหายช่วงสั้น ชดเชย clock drift) แต่ถ้า Wi-Fi แน่นก็ยังเสียงขาดได้
-- ค่า RTT และคิวในการตั้งค่าเพิ่มเติมเป็นข้อมูลเครือข่าย ไม่ใช่ดีเลย์จากปากถึงลำโพง
-- ไมค์เป็นเสียงโมโน 48 kHz ส่วนเพลง/เครื่องดนตรีเป็นสเตอริโอ 48 kHz (โมโนเมื่อเครื่องหลักเป็น 0.5.0)
-- **เสียงจากเครื่องส่งเสียง Android ไม่เข้ารหัส** ในวง LAN (UDP ธรรมดา) ควรใช้ในเครือข่ายที่ไว้ใจได้ ส่วนเสียงเว็บไมค์เข้ารหัสด้วย WebRTC (DTLS)
-- Wi-Fi สำหรับแขก, AP/client isolation และ VPN อาจทำให้ค้นหาไม่เจอหรือไม่มีเสียง
+Tap the settings button on a channel in the main device's mixer (Android or PC) to open **Channel settings**.
+- **Name:** senders send their name automatically (change your own in the Android app or web microphone). The main device can rename a channel, up to 32 characters.
+- **Bass / Treble:** ±12 dB on every channel.
+- **Reverb:** one shared reverb; each channel chooses how much it sends, 0–100%.
+- **Remove vocals:** stereo music channels only. Reduces vocals in the centre of the song while keeping the bass; works with songs whose vocals are centred.
+- **Pop & wind filter · Feedback suppression · Auto level:** microphone channels only. Softens p/b pops, catches howling when a mic is near the speaker and notches just that frequency (no added delay), and brings quiet and loud singers closer in level (Off / Light / Medium). On by default.
+- **Key:** music channels only. Move the key up or down ±6 semitones without changing the tempo; that channel gets about 20–35 ms of extra delay (microphone channels are not affected).
+- **Measure latency:** microphone channels only. Tap **Measure latency**, then you have 5 seconds to hold the phone near the speaker (Cancel works). The main device plays 8 test sweeps over about 10 seconds (the channel is muted meanwhile and the sender briefly bypasses its own gate and effects) and shows the real round-trip delay in ms: speaker, air, microphone and Wi-Fi. If it can't measure, it says why, e.g. too quiet or too noisy.
+- **Remembered devices:** the main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 senders and restores them on the next connection (mute is not remembered). Use **Reset channel** for defaults or **Forget this device** to delete what was remembered.
 
 </details>
 
 <details>
-<summary><b>ความเป็นส่วนตัว</b></summary>
+<summary><b>Recording</b></summary>
 
-- ไม่ต้องมีบัญชี ไม่ต้องล็อกอิน และไม่มีฐานข้อมูลของเราเอง
-- เสียงส่งอยู่ในวง LAN ของคุณเท่านั้น จากเครื่องส่งเสียงไปยังเครื่องหลัก
-- การส่งเพลง/เครื่องดนตรีใช้เฉพาะเสียง ไม่บันทึกหรือส่งภาพหน้าจอ
-- อินเทอร์เน็ตใช้โหลดหน้าเว็บไมค์ (โฮสต์บน GitHub Pages) และสำหรับ iPhone/Safari ใช้จับคู่แบบเข้ารหัสผ่าน ntfy.sh ไม่กี่วินาที
-- โปรแกรม PC รับเสียงอย่างเดียว ไม่ขอสิทธิ์ไมโครโฟน
-- กล้องใช้เฉพาะตอนสแกน QR เพื่อเชื่อมต่อ แอปขอสิทธิ์กล้องตอนกดสแกนครั้งแรก อ่าน QR ในเครื่อง ไม่เก็บหรือส่งภาพออกไปไหน
+Tap **Record** next to master volume on the main device to save everything that goes to the speaker (microphones, music and effects) as an M4A file. A red dot and the elapsed time show while recording; tap **Stop** to save.
 
-</details>
-
-<details>
-<summary><b>ภาษา</b></summary>
-
-แอป Android, โปรแกรม PC และเว็บไมค์ รองรับ 13 ภาษา: ไทย อังกฤษ จีนตัวย่อ เวียดนาม อินโดนีเซีย รัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน และฮินดี ประวัติเวอร์ชันและบันทึกรุ่นมีเฉพาะ 5 ภาษาแรก ภาษาอื่นแสดงเป็นภาษาอังกฤษ
-
-- **Android:** ใช้ภาษาตามมือถือ (ใช้ภาษาอังกฤษถ้าไม่รองรับ) เลือก **ภาษา** ที่หน้าแรก หรือใช้การตั้งค่าภาษาแอปของ Android 13 ขึ้นไป
-- **PC:** เลือกภาษาด้านบนของหน้าต่าง (ตามภาษาระบบ หรือเลือกหนึ่งใน 13 ภาษา) โปรแกรมจำไว้
-- **เว็บไมค์:** ใช้ภาษาตามเบราว์เซอร์ เปลี่ยนได้จากตัวเลือกด้านบนของหน้า
+- **PC:** `Music\KaraokeLink`, with an Open folder button
+- **Android 10+:** the Music/KaraokeLink folder
+- **Android 9:** the app's own folder (removed when the app is uninstalled)
+- When storage is nearly full, recording stops and the file is saved and still playable.
 
 </details>
 
 <details>
-<summary><b>เกี่ยวกับ คู่มือ และประวัติเวอร์ชันในแอป</b></summary>
+<summary><b>Screen off and background (Android)</b></summary>
 
-- **Android:** ที่หน้าแรก: **คู่มือการใช้งาน**, **ประวัติเวอร์ชัน** และ **เกี่ยวกับ KaraokeLink** (เลขเวอร์ชันและลิงก์)
-- **PC:** ปุ่ม **เกี่ยวกับและวิธีใช้** ด้านบนของหน้าต่าง มีแท็บเกี่ยวกับ คู่มือผู้ใช้ และประวัติเวอร์ชัน
-- **เว็บไมค์:** ลิงก์เกี่ยวกับ คู่มือผู้ใช้ และประวัติเวอร์ชันท้ายหน้า
-
-ประวัติเวอร์ชันในทั้งสามแห่งอ่านจาก [CHANGELOG.md](CHANGELOG.md) และแสดงตามภาษาของแอป
+- **Senders:** once connected, you can turn the screen off or switch apps. A notification shows that audio is being sent. **Mute mic** / **Mute music** pauses the sound while staying connected (tap again to resume). To stop sending, tap **Disconnect** in the app or **Stop mic** / **Stop music** in the notification.
+- **Main device:** a background service keeps the mixer, the connections and the app hotspot alive with the screen off or another app open. Stop it with **Stop main device** in the app (with confirmation) or in the notification.
+- Neither the main device nor senders start by themselves after a reboot or after Android closes the app.
 
 </details>
 
 <details>
-<summary><b>ติดตั้งและอัปเดต</b></summary>
+<summary><b>Main device hotspot and Wi-Fi QR code (Android)</b></summary>
 
-- ดาวน์โหลดจาก [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest): `KaraokeLink-<version>.apk`, `KaraokeLink-<version>-windows-x64-setup.exe`, `KaraokeLink-<version>-windows-x64.exe` และ `SHA256SUMS.txt` สำหรับตรวจไฟล์
-- APK เป็น release build ที่เซ็นด้วยกุญแจถาวร รุ่น preview เก่าใช้กุญแจต่างกัน จึงต้องถอนแอปหนึ่งครั้ง หลังจากนั้นอัปเดตรุ่นใหม่ทับได้ตามปกติ
-- อัปเดตเครื่องหลักและเครื่องส่งเสียงทุกเครื่องให้เป็นเวอร์ชันเดียวกัน เครื่องส่งเสียง 0.5 ต้องใช้กับเครื่องหลัก 0.5 ถ้าส่งเพลงไปยังเครื่องหลัก 0.4 แอปจะแจ้งให้อัปเดตเครื่องหลัก
-- ตั้งแต่ 0.5.0 แอป Android ไม่มีเครื่องเล่นเพลง ค้นหา YouTube เต็มจอ และล็อกการสัมผัสแล้ว ให้เปิดเพลงจากเครื่องส่งเสียงแบบ เพลง/เครื่องดนตรี หรือจากแอปบน PC
+No shared Wi-Fi? Let the main device create one: **Connect** tab → **Create main device Wi-Fi**, then allow the requested permission (Nearby devices on Android 13+, or Location on older Android). The screen shows the Wi-Fi name, password and a QR code to join it.
+
+On each sender, open Wi-Fi settings, tap the QR scan button, scan the code and confirm. If asked, stay connected without internet. Then return to KaraokeLink and choose the main device. The code is generated on the phone; the app does not need camera permission.
+
+- This hotspot does not share internet, and some phones drop their current Wi-Fi.
+- For internet sharing or 5 GHz, use **Open system hotspot settings** instead.
+- Some phone hotspots accept fewer than 8 devices.
+- The hotspot stops when the main device stops.
 
 </details>
 
 <details>
-<summary><b>สนับสนุนผู้พัฒนา</b></summary>
+<summary><b>Low latency mode (Android and PC)</b></summary>
 
-KaraokeLink ใช้ฟรีและเปิดซอร์ส ถ้าช่วยงานของคุณได้ สนับสนุนการพัฒนาได้ที่นี่
+**Low latency mode** on an Android main device is on by default (in the **Mixer** tab). It lowers each channel's starting receive buffer from 30 to 15 ms. The buffer still grows by itself when the network is unstable. These numbers are buffer sizes, not total mouth-to-speaker delay.
+
+The PC main device has **Low-latency mode** under **Desktop settings** (on by default) for the shortest PC buffer. Turn it off (stable mode) if sound crackles.
+
+If voices crackle or drop out, turn the mode off. To compare delay, set **Added mic delay** on the Android main device to 0, or use **Measure latency** in Channel settings. See [Latency testing](docs/LATENCY.md).
+
+</details>
+
+<details>
+<summary><b>Sound and network notes, limitations</b></summary>
+
+- On a microphone sender: **Volume, Bass, Treble and Reverb** sliders for its own channel on the main device, and the mic mute (shared with the main device). The noise gate (off by default) is in **Mic and device settings**, where you also choose the built-in, wired or USB mic before connecting.
+- On an Android main device: the **Settings** tab selects a wired/USB or Bluetooth output and holds advanced settings and connection info. Also select the matching speaker in Android's media output.
+- For live singing, use a wired or USB speaker. **Bluetooth adds delay** that depends on the device and cannot be removed; **Added mic delay** can only add delay.
+- The main device smooths over network hiccups (packet reordering, adaptive buffer, short concealment, clock drift correction), but a crowded Wi-Fi can still cause dropouts.
+- RTT and queue values in the advanced settings are network information, not mouth-to-speaker delay.
+- Microphones are 48 kHz mono; Music & instruments is 48 kHz stereo (mono to a 0.5.0 main device).
+- **Audio from Android senders is not encrypted** on the LAN (plain UDP); use a network you trust. Web microphone audio is encrypted by WebRTC (DTLS).
+- Guest Wi-Fi, AP/client isolation and VPNs can prevent discovery or audio.
+
+</details>
+
+<details>
+<summary><b>Privacy</b></summary>
+
+- No account, no login and no database of our own.
+- Audio travels only on your local network, from the senders to the main device.
+- Music & instruments uses only the audio; the screen is never recorded or sent.
+- The internet is used to load the web microphone page (hosted on GitHub Pages) and, for iPhone/Safari, for a few seconds of encrypted pairing through ntfy.sh.
+- The PC app only receives audio and does not ask for microphone permission.
+- The camera is used only to scan a connection QR code. The app asks for camera permission the first time you tap Scan; codes are read on the phone and images are never stored or sent.
+
+</details>
+
+<details>
+<summary><b>Languages</b></summary>
+
+The Android app, PC app and web microphone are available in 13 languages: Thai, English, Simplified Chinese, Vietnamese, Indonesian, Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi. Version history and release notes are in the first 5; other languages show English.
+
+- **Android:** follows the phone language (English if unsupported). Choose **Language** on the start screen, or use Android 13+ per-app language settings.
+- **PC:** choose the language at the top of the window (System language or one of the 13 languages); it is remembered.
+- **Web microphone:** follows the browser language; change it from the picker at the top of the page.
+
+</details>
+
+<details>
+<summary><b>About, User manual and Version history in the apps</b></summary>
+
+- **Android:** on the start screen: **User manual**, **Version history** and **About KaraokeLink** (version number and links).
+- **PC:** the **About & help** button at the top of the window, with About, User manual and Version history tabs.
+- **Web microphone:** About, User manual and Version history links at the bottom of the page.
+
+All three read the version history from [CHANGELOG.md](CHANGELOG.md) and show it in the app language.
+
+</details>
+
+<details>
+<summary><b>Install and upgrade</b></summary>
+
+- Download from [Releases](https://github.com/saycodedevelop/FREEMIC/releases/latest): `KaraokeLink-<version>.apk`, `KaraokeLink-<version>-windows-x64-setup.exe`, `KaraokeLink-<version>-windows-x64.exe` and `SHA256SUMS.txt` to verify the files.
+- The APK is a release build signed with a permanent key. Old preview builds used different keys, so uninstall once; after that, new releases update in place.
+- Update the main device and every sender to the same version. 0.5 senders need a 0.5 main device; sending music to a 0.4 main device shows a message to update the main device.
+- Since 0.5.0 the Android app no longer has the music player, YouTube search, full screen or touch lock. Send music from a Music & instruments sender or play it in an app on the PC.
+
+</details>
+
+<details>
+<summary><b>Support the developer</b></summary>
+
+KaraokeLink is free and open source. If it helps you, you can support development here.
 
 - 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
 - 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
 
-> ⚠️ ส่งเฉพาะ USDT บนเครือข่ายที่ระบุเท่านั้น ถ้าส่งผิดเครือข่ายหรือส่งเหรียญอื่น เงินจะสูญหายและเรียกคืนไม่ได้
+> ⚠️ Send only USDT on the network shown. Tokens sent on another network or other coins are lost and cannot be recovered.
 
 </details>
 
 <details>
-<summary><b>สำหรับนักพัฒนา</b></summary>
+<summary><b>For developers</b></summary>
 
-**Android** (`app/`, Kotlin + Jetpack Compose + Oboe): JDK 17 หรือ 21 (Gradle 8.11 รันบน JDK 25 ไม่ได้), Android SDK 35, NDK 27.0.12077973 และ CMake 3.22.1 ตั้ง `JAVA_HOME` และ `ANDROID_HOME` แล้วรัน:
+**Android** (`app/`, Kotlin + Jetpack Compose + Oboe): JDK 17 or 21 (Gradle 8.11 cannot run on JDK 25), Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. Set `JAVA_HOME` and `ANDROID_HOME`, then run:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
 ```
 
-Debug APK อยู่ที่ `app/build/outputs/apk/debug/app-debug.apk`
+The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
-**PC Windows** (`desktop/`, Tauri 2 + React/shadcn): Rust stable (MSVC), Visual Studio C++ Build Tools พร้อม Windows SDK, WebView2 และ Node.js LTS
+**Windows PC** (`desktop/`, Tauri 2 + React/shadcn): Rust stable (MSVC), Visual Studio C++ Build Tools with the Windows SDK, WebView2 and Node.js LTS.
 
 ```powershell
 cd desktop
 npm ci
-npm run dev           # build สำหรับพัฒนา
-npm test              # ทดสอบโปรโตคอลและเสียง native (Rust)
-npm run test:ui       # ตรวจ TypeScript และทดสอบหน้าจอ (Vitest)
-npm run test:browser  # build หน้าจอแล้วทดสอบในเบราว์เซอร์
-npm run build         # build หน้าจอ React แล้วสร้าง EXE + ตัวติดตั้ง NSIS
+npm run dev           # development build
+npm test              # protocol and native audio tests (Rust)
+npm run test:ui       # TypeScript check and UI tests (Vitest)
+npm run test:browser  # build the UI and test it in a browser
+npm run build         # build the React UI, then the EXE + NSIS installer
 ```
 
-build จากโฟลเดอร์หลัก: `powershell -File scripts/build.ps1` (Android debug APK และโปรแกรม PC ใส่ `-Target Android` หรือ `-Target Desktop` เพื่อเลือกอย่างเดียว)
+Build from the repository root: `powershell -File scripts/build.ps1` (Android debug APK and the PC app; pass `-Target Android` or `-Target Desktop` for one of them).
 
-**เว็บไมค์** (`web-mic/`, React/shadcn + Vite): Node 24 ขึ้นไป
+**Web microphone** (`web-mic/`, React/shadcn + Vite): Node 24 or later.
 
 ```powershell
 cd web-mic
 npm ci
-npm test              # ทดสอบหน่วย
-npm run test:browser  # ทดสอบในเบราว์เซอร์
-npm run build         # สร้างหน้าเว็บใน dist/
+npm test              # unit tests
+npm run test:browser  # browser tests
+npm run build         # build the page into dist/
 ```
 
-**การออกรุ่น:** ทุกครั้งที่ push ไป `main` ระบบเลือกเลขเวอร์ชันร่วมหนึ่งค่า build และทดสอบ Android กับ Windows พร้อมกัน เมื่อผ่านทั้งหมดจึงสร้าง GitHub Release เดียวที่มี APK ที่เซ็นแล้ว, EXE ทั้งสองไฟล์, `SHA256SUMS.txt` และบันทึกรุ่น 5 ภาษาจากส่วน `[Unreleased]` ใน [CHANGELOG.md](CHANGELOG.md) ส่วน pull request แค่ build และทดสอบ เว็บไมค์ deploy ขึ้น GitHub Pages ด้วย workflow ของตัวเอง
+**Releases:** every push to `main` picks one shared version number, builds and tests Android and Windows in parallel, and when everything passes creates a single GitHub Release with the signed APK, both EXE files, `SHA256SUMS.txt` and 5-language release notes from the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md). Pull requests only build and test. The web microphone deploys to GitHub Pages with its own workflow.
 
-เอกสาร: [สัญญามิกเซอร์ (อังกฤษ)](docs/MIXER.md) · [สถาปัตยกรรม (อังกฤษ)](docs/ARCHITECTURE.md) · [โปรโตคอล LAN (อังกฤษ)](docs/PROTOCOL.md) · [การทดสอบบนเครื่องจริง (อังกฤษ)](docs/TESTING.md) · [กระบวนการออกรุ่น (อังกฤษ)](docs/RELEASING.md) · [ทดสอบดีเลย์ (อังกฤษ)](docs/LATENCY.md) · [คู่มือผู้ใช้](docs/USER_GUIDE.md) · [โปรแกรม PC (อังกฤษ)](desktop/README.md) · [เว็บไมค์ (อังกฤษ)](web-mic/README.md)
+Docs: [Mixer contract](docs/MIXER.md) · [Architecture](docs/ARCHITECTURE.md) · [LAN protocol](docs/PROTOCOL.md) · [Device testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) · [Latency testing](docs/LATENCY.md) · [User guide (Thai)](docs/USER_GUIDE.md) · [PC app](desktop/README.md) · [Web microphone](web-mic/README.md)
 
 </details>

@@ -9,8 +9,8 @@ import java.util.Base64
 /**
  * Settings the main device remembers per sender device ([Hello.deviceKey]): custom name, fader,
  * bass/treble, reverb send, vocal removal, key change, buffer mode, pop & wind filter, feedback
- * suppression and auto level (never the mute). At most [MAX_DEVICES], most
- * recently used first. Changes are kept in memory and written by [flush] (the repository calls
+ * suppression and auto level (never the mute), and (0.8) whether the device is banned. At most
+ * [MAX_DEVICES], most recently used first; banned devices are never dropped for space. Changes are kept in memory and written by [flush] (the repository calls
  * it on its 500 ms tick and when the host stops), so dragging a slider does not write a file per
  * step. Serialized as a small versioned text format (one tab-separated line per device); the
  * Android store is SharedPreferences. Main thread only; pure, so it is unit-tested.
@@ -37,6 +37,8 @@ internal class DeviceMemory(
                 val name = d.name?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray(Charsets.UTF_8)) } ?: ""
                 append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name, d.pitch, d.bufferModeMic.key, d.bufferModeMusic.key, if (d.popFilter) 1 else 0,
                     if (d.feedback) 1 else 0, d.autoLevel.key).joinToString("\t"))
+                // Only banned devices get field 14, so other lines stay readable by older apps.
+                if (d.banned) append("\t1")
             }
         }
         /** Damaged lines are skipped; an unknown header reads as empty. 0.6 lines have no 8th
@@ -45,14 +47,15 @@ internal class DeviceMemory(
          *  line (one mode for both kinds, a 0.7 pre-release) applies its mode to both. Field 11 is the
          *  pop & wind filter as a microphone ("0" = off); older lines without it read as on. Fields
          *  12/13 (0.8) are feedback suppression ("0" = off, anything else or missing = on) and auto
-         *  level ("off" / "light" / "medium"; missing or unknown = light), both as a microphone. */
+         *  level ("off" / "light" / "medium"; missing or unknown = light), both as a microphone. Field 14
+         *  (0.8, only written for banned devices) is "1" for a banned device; missing = not banned. */
         fun decode(text: String?): List<RememberedDevice> {
             val lines = text?.split('\n') ?: return emptyList()
             if (lines.firstOrNull() != HEADER) return emptyList()
             val out = mutableListOf<RememberedDevice>()
             for (line in lines.drop(1)) {
                 val f = line.split('\t')
-                if (f.size !in 7..13) continue
+                if (f.size !in 7..14) continue
                 val name = if (f[6].isEmpty()) null else runCatching { String(Base64.getUrlDecoder().decode(f[6]), Charsets.UTF_8) }.getOrNull() ?: continue
                 val pitch = if (f.size >= 8) f[7].toIntOrNull() ?: continue else 0
                 val bufferMic = BufferMode.parse(f.getOrNull(8))
@@ -60,7 +63,7 @@ internal class DeviceMemory(
                 val device = RememberedDevice(f[0], name, f[1].toFloatOrNull() ?: continue, f[2].toFloatOrNull() ?: continue,
                     f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1", pitch, bufferMic, bufferMusic,
                     popFilter = f.getOrNull(10) != "0", feedback = f.getOrNull(11) != "0",
-                    autoLevel = AutoLevel.parse(f.getOrNull(12)))
+                    autoLevel = AutoLevel.parse(f.getOrNull(12)), banned = f.getOrNull(13) == "1")
                 val clean = sanitize(device) ?: continue
                 if (out.none { it.deviceId == clean.deviceId } && out.size < MAX_DEVICES) out += clean
             }
@@ -81,8 +84,25 @@ internal class DeviceMemory(
         if (entries.firstOrNull() == clean) return
         entries.removeAll { it.deviceId == clean.deviceId }
         entries.add(0, clean)
-        while (entries.size > MAX_DEVICES) entries.removeAt(entries.lastIndex)
+        trim()
         dirty = true
+    }
+    /** Over [MAX_DEVICES]: the least recently used device that is not banned goes first. */
+    private fun trim() {
+        while (entries.size > MAX_DEVICES) {
+            val index = entries.indexOfLast { !it.banned }.takeIf { it >= 0 } ?: entries.lastIndex
+            entries.removeAt(index)
+        }
+    }
+    fun isBanned(device: String) = get(device)?.banned == true
+    /** Bans (a device without settings gets the defaults) or unbans [device]. True when it changed. */
+    fun setBanned(device: String, banned: Boolean): Boolean {
+        if (!validKey(device) || isBanned(device) == banned) return false
+        val index = entries.indexOfFirst { it.deviceId == device }
+        if (index >= 0) entries[index] = entries[index].copy(banned = banned)
+        else { entries.add(0, RememberedDevice(device, null, banned = true)); trim() }
+        dirty = true
+        return true
     }
     fun forget(device: String): Boolean = entries.removeAll { it.deviceId == device }.also { if (it) dirty = true }
     fun flush() { if (dirty) { dirty = false; save(encode(entries)) } }

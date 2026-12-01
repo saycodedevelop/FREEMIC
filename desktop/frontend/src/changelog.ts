@@ -1,9 +1,50 @@
 // Parses the embedded CHANGELOG.md into plain-text entries. Rendering uses React text nodes
 // only (never innerHTML), so markup in the changelog is displayed as text.
 
+// Release headings carry their publish time: `## [0.7.8] - 2026-12-02 02:02:20 +07:00`, a range
+// `## [0.5.x] - <start> – <end>` for aggregated sections, optionally followed by a suffix (`— Preview`).
+
 export interface ChangelogGroup { language?: string; heading: string; items: string[] }
-export interface Release { version: string; suffix: string; groups: ChangelogGroup[] }
-export interface Entry { latest: boolean; version: string; suffix: string; groups: { heading: string; items: string[] }[] }
+/** times: ISO 8601 timestamps with offset, one per release or start and end of a range. */
+export interface Release { version: string; suffix: string; times: string[]; groups: ChangelogGroup[] }
+export interface Entry { latest: boolean; version: string; suffix: string; times: string[]; groups: { heading: string; items: string[] }[] }
+
+const TIMESTAMP = String.raw`(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)\s*(Z|[+-]\d{2}:?\d{2})`;
+const DATED = new RegExp(String.raw`^\s*[-–—:]?\s*${TIMESTAMP}(?:\s*[–—-]\s*${TIMESTAMP})?(.*)$`);
+
+// Declared by vite.config.mts: the commit time of the build (ISO 8601), '' when unknown.
+declare const __BUILD_TIME__: string | undefined;
+export const BUILD_TIME = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
+
+function iso(date: string, time: string, zone: string): string | null {
+  const value = `${date}T${time}${/^[+-]\d{4}$/.test(zone) ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`;
+  return Number.isNaN(Date.parse(value)) ? null : value;
+}
+
+/** `2026-12-02 02:02:20 +07:00` (or ISO with `T`/`Z`) as ISO 8601, or null. */
+export function timestamp(text: unknown): string | null {
+  const match = new RegExp(String.raw`^\s*${TIMESTAMP}\s*$`).exec(String(text ?? ''));
+  return match ? iso(match[1], match[2], match[3]) : null;
+}
+
+// "- <time> [– <end>] [suffix]" after the version; anything else stays the suffix as written.
+function dated(rest: string): { times: string[]; suffix: string } {
+  const match = DATED.exec(rest);
+  if (match) {
+    const start = iso(match[1], match[2], match[3]);
+    const end = match[4] ? iso(match[4], match[5], match[6]) : null;
+    if (start && (!match[4] || end)) return { times: end ? [start, end] : [start], suffix: match[7].trim() };
+  }
+  return { times: [], suffix: rest.trim() };
+}
+
+/** Date and time in the UI language and the viewer's time zone (or timeZone); a range reads "start – end". */
+export function formatTimes(times: string[], language: string, timeZone?: string): string {
+  let format: Intl.DateTimeFormat;
+  try { format = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
+  catch { format = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
+  return times.map((time) => format.format(new Date(time))).join(' – ');
+}
 
 export function clean(text: string): string {
   return text
@@ -23,7 +64,8 @@ export function parse(markdown: unknown): Release[] {
     const version = /^##\s+(.*)$/.exec(line);
     if (version && !line.startsWith('###')) {
       const match = /^\[([^\]]+)\]\s*(.*)$/.exec(version[1].trim());
-      release = { version: clean(match ? match[1] : version[1]), suffix: clean(match ? match[2] : ''), groups: [] };
+      const { times, suffix } = dated(match ? match[2] : '');
+      release = { version: clean(match ? match[1] : version[1]), suffix: clean(suffix), times, groups: [] };
       releases.push(release); group = null; item = false;
       continue;
     }
@@ -47,8 +89,9 @@ export function parse(markdown: unknown): Release[] {
   return releases;
 }
 
-// Unreleased notes describe the running build and keep only the UI language (English fallback).
-export function entries(markdown: unknown, language: string): Entry[] {
+// Unreleased notes describe the running build (shown with buildTime) and keep only the UI language
+// (English fallback). Entries keep the file order: newest first.
+export function entries(markdown: unknown, language: string, buildTime = ''): Entry[] {
   const result: Entry[] = [];
   for (const release of parse(markdown)) {
     let groups: { heading: string; items: string[]; language?: string }[] = release.groups;
@@ -67,6 +110,7 @@ export function entries(markdown: unknown, language: string): Entry[] {
       latest,
       version: latest ? '' : release.version,
       suffix: latest ? '' : release.suffix,
+      times: latest ? [timestamp(buildTime)].filter((time): time is string => !!time) : release.times,
       groups: groups.map(({ heading, items }) => ({ heading, items })),
     });
   }

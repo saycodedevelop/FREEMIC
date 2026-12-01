@@ -17,6 +17,14 @@ abstract class BundleChangelog : DefaultTask() {
 val distributionVersion = providers.gradleProperty("releaseVersionName").orElse(providers.gradleProperty("appVersion")).get()
 val versionParts = distributionVersion.split('.').map { it.toInt() }
 val distributionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1000 + versionParts[2]
+/**
+ * Build time shown for the running version in the version history: `-PbuildTime=<ISO-8601>` (the
+ * release workflow passes the commit time), else the commit time of HEAD (`git log -1 --format=%cI`),
+ * so repeated builds of one commit get the same value; empty (no time shown) without git.
+ */
+val buildTime: String = (providers.gradleProperty("buildTime").orNull ?: runCatching {
+    providers.exec { commandLine("git", "log", "-1", "--format=%cI"); isIgnoreExitValue = true }.standardOutput.asText.get()
+}.getOrNull()).orEmpty().trim().takeIf { Regex("""\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?\s*(Z|[+-]\d{2}:?\d{2})""").matches(it) }.orEmpty()
 android {
     namespace = "com.karaokelink"
     compileSdk = 35
@@ -37,10 +45,11 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("releaseVersionCode").orNull?.toInt() ?: distributionCode
         versionName = distributionVersion
+        buildConfigField("String", "BUILD_TIME", "\"$buildTime\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared"; cppFlags += listOf("-std=c++17", "-Wall", "-Wextra") } }
     }
-    buildFeatures { prefab = true; compose = true }
+    buildFeatures { prefab = true; compose = true; buildConfig = true }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {

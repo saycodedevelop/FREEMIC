@@ -152,6 +152,11 @@ internal class ChannelSync {
         changes.muted?.let { mutedBySender = it }
         return changes
     }
+    /** A SET confirmed but not applied (a banned device): the next STATE acknowledges [id]. */
+    fun acknowledge(id: Int) {
+        synced = true; due = true
+        if (id > ack) ack = id
+    }
     /** The main device's own mute button. */
     fun hostMuted() { mutedBySender = false }
     /** The STATE to send now for [state] (the mixer's values), or null. */

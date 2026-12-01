@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.karaokelink.BuildConfig
 import com.karaokelink.R
 import com.karaokelink.domain.Mode
 import java.io.File
@@ -74,6 +75,35 @@ class InfoTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals("https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md", intent.dataString)
         controller.pause().stop().destroy()
+    }
+
+    @Test fun aboutOpensPrivacyPolicyAndTermsInTheAppLanguage() {
+        val controller = launch()
+        val activity = controller.get()
+        rule.clickTag("about")
+        for ((tag, url) in listOf("about-privacy-policy" to "https://saycodedevelop.github.io/FREEMIC/privacy.html?lang=th",
+                "about-terms" to "https://saycodedevelop.github.io/FREEMIC/terms.html?lang=th")) {
+            rule.onNodeWithTag(tag).assertHasClickAction()
+            rule.clickTag(tag)
+            val intent = shadowOf(activity).nextStartedActivity
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals(url, intent.dataString)
+        }
+        rule.onNodeWithTag("about-privacy-policy").assertTextContains("นโยบายความเป็นส่วนตัว")
+        rule.onNodeWithTag("about-terms").assertTextContains("ข้อกำหนดการใช้งาน")
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun legalPagesFollowTheAppLanguage() {
+        fun url(tag: String) = AppInfo.legalUrl(AppInfo.PRIVACY_URL, java.util.Locale.forLanguageTag(tag))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=th", url("th-TH"))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=id", url("in-ID"))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=id", url("id"))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=zh-CN", url("zh-TW"))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=pt-BR", url("pt-PT"))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=hi", url("hi"))
+        assertEquals(AppInfo.PRIVACY_URL, url("ar"))
+        assertEquals("${AppInfo.TERMS_URL}?lang=en", AppInfo.legalUrl(AppInfo.TERMS_URL, java.util.Locale.US))
     }
 
     @Test fun supportLinkWithoutBrowserIsCopiedInsteadOfCrashing() {
@@ -147,7 +177,16 @@ class InfoTest {
             .map { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") }
         assertEquals("v$version (ล่าสุด)", releases.first())
         assertTrue(releases.contains("v0.3.1"))
-        val expected = Changelog.parse(bundled!!, "th", "latest")
+        // Release times (the running version: build time) in the app language and local time zone.
+        val locale = activity.resources.configuration.locales[0]
+        val dates = rule.onAllNodesWithTag("changelog-date").fetchSemanticsNodes()
+            .map { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") }
+        val timed = Changelog.parse(bundled!!, "th", "latest", AppInfo.buildTime()).filter { it.times.isNotEmpty() }
+        assertTrue("dated releases", timed.size > 1)
+        assertEquals(timed.map { Changelog.formatTimes(it.times, locale) }, dates)
+        if (BuildConfig.BUILD_TIME.isNotEmpty()) assertEquals(Changelog.formatTimes(listOf(AppInfo.buildTime()!!), locale), dates.first())
+        assertTrue("Thai shows the Buddhist year", dates.all { Regex("""25[6-9]\d""").containsMatchIn(it) })
+        val expected = Changelog.parse(bundled, "th", "latest")
         val firstBullet = expected.first().lines.first { it.kind == Changelog.Kind.BULLET }.text
         rule.onNodeWithText(firstBullet).assertExists()
         val english = Changelog.parse(bundled, "en", "latest").first().lines.first().text

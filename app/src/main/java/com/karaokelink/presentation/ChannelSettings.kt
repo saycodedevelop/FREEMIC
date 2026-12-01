@@ -198,6 +198,9 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
                 { actions.measureLatency(id) }, Modifier.fillMaxWidth().testTag("channel-latency"), ButtonVariant.OUTLINE, enabled = !busy)
         }
 
+        // Disconnect (with an optional block) and Ban, like the strip's long-press menu.
+        ChannelAccessControls(channel, actions, onDismiss)
+
         SectionTitle(stringResource(R.string.channel_reset), Modifier.padding(top = 20.dp), stringResource(R.string.channel_reset_hint))
         KlButton(stringResource(R.string.channel_reset), { actions.resetChannel(id) }, Modifier.fillMaxWidth().testTag("channel-reset"), ButtonVariant.OUTLINE)
         if (channel.deviceId.isNotEmpty()) {
@@ -316,7 +319,7 @@ internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> 
 internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
     var refresh by remember { mutableIntStateOf(0) }
     val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode, it.popFilter,
-        it.feedback, it.autoLevel) }
+        it.feedback, it.autoLevel, it.banned) }
     val devices = remember(key, refresh) { actions.rememberedDevices() }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     KlCard(Modifier.testTag("remembered-devices")) {
@@ -325,7 +328,11 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
         devices.forEach { device ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).testTag("remembered-${device.deviceId}")) {
                 Column(Modifier.weight(1f)) {
-                    Text(deviceName(device), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(deviceName(device), style = MaterialTheme.typography.titleSmall, color = Kl.foreground, modifier = Modifier.weight(1f, fill = false))
+                        if (device.banned) KlBadge(stringResource(R.string.channel_banned), Modifier.padding(start = 6.dp).testTag("remembered-banned-${device.deviceId}"),
+                            color = Kl.danger, filled = true)
+                    }
                     Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
                         (if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "") +
                         (if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "") +
@@ -333,6 +340,8 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
                         (if (!device.popFilter) " · " + stringResource(R.string.pop_filter_off) else ""),
                         Modifier.testTag("remembered-summary-${device.deviceId}"))
                 }
+                if (device.banned) KlButton(stringResource(R.string.unban_device), { actions.setDeviceBanned(device.deviceId, false); refresh++ },
+                    Modifier.testTag("unban-${device.deviceId}"), ButtonVariant.GHOST)
                 KlButton(stringResource(R.string.forget), { forgetting = device.deviceId }, Modifier.testTag("forget-${device.deviceId}"),
                     ButtonVariant.GHOST, contentColor = Kl.danger)
             }

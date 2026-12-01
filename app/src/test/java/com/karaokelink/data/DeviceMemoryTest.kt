@@ -231,7 +231,10 @@ class DeviceMemoryTest {
         assertEquals(BufferMode.STABLE to BufferMode.LOW, modes("\t3\tstable\tlow"))
         assertEquals(BufferMode.AUTO to BufferMode.STABLE, modes("\t3\tturbo\tstable"))
         assertEquals(auto, modes("\t3\tturbo"))
-        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\textra").isEmpty())
+        // 0.8: field 14 is the ban ("1"); anything else reads as not banned, a 15th field is damage.
+        assertFalse(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\textra").single().banned)
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1").single().banned)
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\textra").isEmpty())
         assertEquals(BufferMode.STABLE, BufferMode.parse("stable")); assertEquals(BufferMode.AUTO, BufferMode.parse(null))
     }
     @Test fun popFilterIsOnForMicrophonesRememberedAndReset() {

@@ -79,7 +79,9 @@ class AppLanguageTest {
     }
 
     @Test fun pickerListsSystemDefaultPlusThirteenLanguagesWithNativeNames() {
-        assertEquals(listOf("", "th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi"), AppLanguage.tags)
+        assertEquals(listOf("", "en", "th", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi"), AppLanguage.tags)
+        // System default, then English, then Thai, then the rest.
+        assertEquals(listOf("English", "ไทย", "简体中文", "Tiếng Việt", "Bahasa Indonesia"), AppLanguage.names.take(5))
         assertEquals(AppLanguage.tags.size - 1, AppLanguage.names.size)
         assertEquals(listOf("Русский", "日本語", "한국어", "Español", "Português (Brasil)", "Français", "Deutsch", "हिन्दी"), AppLanguage.names.drop(5))
         // Every picker tag must resolve to its own resource folder, not the English fallback.

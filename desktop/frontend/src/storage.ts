@@ -5,9 +5,14 @@ export function load(key: string, fallback: string): string {
 export function save(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* Storage may be unavailable. */ }
 }
+export function remove(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
+}
 export const keys = {
   language: 'karaokelink.language',
   output: 'karaokelink.output',
-  tray: 'karaokelink.tray',
   lowLatency: 'karaokelink.lowLatency',
 } as const;
+/** Settings of older versions that no longer exist: "Close / minimize to system tray" (0.4–0.7.6;
+ *  the title bar now has separate Minimize, Hide to tray and Close buttons). Removed at startup. */
+export const retiredKeys = ['karaokelink.tray'] as const;

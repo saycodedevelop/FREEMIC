@@ -24,11 +24,13 @@ All members use multi-factor authentication for GitHub and SignPath.
 KaraokeLink sends no data to the developers. The apps make network connections only for these purposes:
 
 - **Local network**: discovery and audio between your own devices on the same Wi-Fi/LAN.
-- **Update checks**: the Windows app and the Android app ask GitHub Releases (`github.com`, `api.github.com`, `objects.githubusercontent.com`) whether a newer version exists and download it when you choose to update.
+- **Update checks**: the Windows app and the Android app ask GitHub Releases (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`) whether a newer version exists and download it when you choose to update.
 - **Web microphone pairing on iPhone/Safari**: a short, end-to-end encrypted pairing message passes through the public relay `ntfy.sh`. The relay cannot read it. Audio never leaves the local network.
 - **Web microphone page**: served by GitHub Pages (`saycodedevelop.github.io`).
 
 No accounts, analytics, advertising or tracking are used.
+
+The full [Privacy Policy](docs/PRIVACY.md) (web page: [saycodedevelop.github.io/FREEMIC/privacy.html](https://saycodedevelop.github.io/FREEMIC/privacy.html), in 13 languages) also explains what is stored on your devices, the Windows Mobile hotspot and why each Android permission is needed. See also the [Terms of Use](docs/TERMS.md).
 
 ## License
 

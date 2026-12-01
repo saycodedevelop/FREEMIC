@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB_MIC = "https://saycodedevelop.github.io/FREEMIC/"
 EARLIER = {"th": "การเปลี่ยนแปลงก่อนหน้า", "en": "Earlier changes", "zh-CN": "更早的更改",
            "vi": "Thay đổi trước đó", "id": "Perubahan sebelumnya"}
-LANGUAGES = {"th": "ไทย", "en": "English", "zh-CN": "简体中文", "vi": "Tiếng Việt", "id": "Bahasa Indonesia"}
+LANGUAGES = {"en": "English", "th": "ไทย", "zh-CN": "简体中文", "vi": "Tiếng Việt", "id": "Bahasa Indonesia"}
 
 
 def read_changes(changelog):

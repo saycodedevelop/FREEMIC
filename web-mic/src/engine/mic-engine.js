@@ -7,6 +7,7 @@ import { KaraokeRelay } from './relay.js';
 import { helloMessage, micName, setMicName } from './identity.js';
 import { createMeasure } from './measure.js';
 import { createChannelSync } from './channel-sync.js';
+import { createCountdown, parseKick } from './rejoin.js';
 
 export const ERROR_KEYS = ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'];
 
@@ -21,6 +22,11 @@ export function createMicEngine(room) {
   let status = validRoom ? 'ready' : room.app ? 'appQr' : 'scan';
   let problem = '';
   let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0, helloSession = 0;
+  // link: counts WebRTC links within one microphone run (generation), so a link dropped after a
+  // kick never touches the next one; the capture keeps running across links.
+  let link = 0, rejoinTimer = 0;
+  // The PC disconnected this microphone: seconds until it lets this browser in again.
+  const countdown = createCountdown();
   let media, context, processor, worker, peer, channel, interval, abort, wake, identity, relay;
   // Diagnostics (shown on demand): the capture path and per-second transport/capture timings.
   // encode() only updates these counters; the UI reads a snapshot once a second while open.
@@ -31,7 +37,7 @@ export function createMicEngine(room) {
   let snapshot = null;
   function emit() { snapshot = null; for (const listener of listeners) listener(); }
   function getState() {
-    return snapshot ||= { status, problem, active, muted, mutedByHost: muted && mutedByHost, channel: channelMix(), validRoom, path: diag.path, name: micName(), measuring };
+    return snapshot ||= { status, problem, active, muted, mutedByHost: muted && mutedByHost, channel: channelMix(), validRoom, path: diag.path, name: micName(), measuring, rejoinIn: status === 'rejoin' ? countdown.remaining() : null };
   }
   // This channel's settings on the PC (see channel-sync.js): the PC applies them; the page only
   // asks (in its pings) and shows what the PC reports. null while the PC does not share them.
@@ -117,20 +123,52 @@ export function createMicEngine(room) {
     helloSession = session;
     try { channel.send(helloMessage()); } catch {}
   }
-  async function stop(reason = '') {
-    const oldIdentity = identity; identity = null; generation++; active = false; session = 0; helloSession = 0;
-    clearInterval(interval); abort?.abort();
-    try { if (channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'bye' })); } catch {}
-    channel?.close(); peer?.close(); media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
-    worker?.terminate(); worker = null;
+  // Ends the current WebRTC link and its pairing (the PC frees the peer), keeping the capture.
+  function dropLink(bye) {
+    link++;
+    const oldIdentity = identity; identity = null; session = 0; helloSession = 0;
+    clearInterval(interval); interval = 0; abort?.abort();
+    try { if (bye && channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'bye' })); } catch {}
+    channel?.close(); peer?.close(); channel = null; peer = null;
     // Tell the host before any await so it also goes out from pagehide.
     relay?.close(); relay = null;
     if (oldIdentity?.created && oldIdentity.endpoint) { localRequest(oldIdentity.endpoint, '/peers/' + oldIdentity.id, 'DELETE', null, null, oldIdentity.secret).catch(() => {}); }
     else if (oldIdentity?.created && oldIdentity.viaRelay) { KaraokeRelay.send(key, { type: 'bye', id: oldIdentity.id, secret: oldIdentity.secret }).catch(() => {}); }
+    measure.reset(); measuring = false; sync.reset(); clearTimeout(pingTimer); pingTimer = 0;
+  }
+  function stopCountdown() { countdown.stop(); clearInterval(rejoinTimer); rejoinTimer = 0; }
+  async function stop(reason = '') {
+    generation++; active = false; stopCountdown();
+    dropLink(true);
+    media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
+    worker?.terminate(); worker = null;
     const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
     if (wake) { try { await wake.release(); } catch {} wake = null; }
-    measure.reset(); measuring = false; sync.reset(); mutedByHost = false; clearTimeout(pingTimer); pingTimer = 0;
+    mutedByHost = false;
     status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; clearLevel(); emit();
+  }
+  // The PC disconnected this microphone ({"error":"kicked","seconds":N}): drop the link, keep the
+  // microphone open, count down and pair again by itself (0: at once). Kicked again after
+  // pairing (still blocked): the countdown simply starts over.
+  function kicked(seconds) {
+    const epoch = generation;
+    dropLink(false);
+    // A mute of the user's own carries over to the next session; one set by the PC does not.
+    muted = muted && !mutedByHost; mutedByHost = false;
+    status = 'rejoin'; problem = ''; countdown.start(seconds); clearInterval(rejoinTimer);
+    let shown = countdown.remaining();
+    const tick = () => {
+      if (epoch !== generation || status !== 'rejoin') { stopCountdown(); return; }
+      if (countdown.due()) { stopCountdown(); relink(epoch); return; }
+      if (countdown.remaining() !== shown) { shown = countdown.remaining(); emit(); }
+    };
+    rejoinTimer = setInterval(tick, 250);
+    emit(); tick();
+  }
+  async function relink(epoch) {
+    status = 'connecting'; emit();
+    try { await pair(epoch); if (epoch !== generation) return; await connectLink(epoch); }
+    catch (error) { if (epoch === generation) await stop(reasonOf(error)); }
   }
   // Per-second snapshot of the counters encode() keeps, taken by the ping timer.
   function rollDiag() {
@@ -148,7 +186,7 @@ export function createMicEngine(room) {
     // The microphone as it is: volume, tone and reverb are applied on the PC.
     const gain = 1;
     for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
-    showLevel(muted ? 0 : peak);
+    showLevel(muted || status === 'rejoin' ? 0 : peak);
     const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
     if (!session || channel?.readyState !== 'open') return;
     // Drop instead of queueing once 8 packets (40 ms) wait in the browser's send buffer, so a
@@ -213,32 +251,38 @@ export function createMicEngine(room) {
     const deadline = Date.now() + 8000;
     while (connection.iceGatheringState !== 'complete') { if (!active || Date.now() > deadline) throw new Error('timeout'); await sleep(30); }
   }
+  const reasonOf = (error) => ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ERROR_KEYS.includes(error.message) ? error.message : 'connection';
+  // Finds the PC for a new pairing: direct LAN first (Chrome on Android). If the browser cannot
+  // reach the host (Safari blocks https->http LAN requests as mixed content), pair through the
+  // encrypted relay; audio still goes directly over the LAN with WebRTC either way. Returns false
+  // when the run was stopped meanwhile.
+  async function pair(epoch) {
+    abort = new AbortController(); identity = { id: crypto.randomUUID(), secret: token(), created: false };
+    try { endpoint = await findHost(); identity.endpoint = endpoint; }
+    catch {
+      if (epoch !== generation) return false;
+      endpoint = ''; identity.endpoint = '';
+      let pairing; try { pairing = await KaraokeRelay.session(key, identity.id); } catch { throw new Error('relay'); }
+      if (epoch !== generation) { pairing.close(); return false; }
+      relay = pairing; identity.viaRelay = true;
+    }
+    return epoch === generation;
+  }
   async function start() {
     if (active || !validRoom) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { problem = 'https'; emit(); return; }
     active = true; muted = false; sync.reset(); mutedByHost = false; problem = ''; status = 'connecting'; emit();
     const epoch = ++generation;
-    abort = new AbortController(); identity = { id: crypto.randomUUID(), secret: token(), created: false };
     resetDiag();
     const direct = typeof window.MediaStreamTrackProcessor === 'function' && typeof Worker === 'function';
     try {
       // The worklet path (Safari/iPhone) needs its AudioContext created and resumed inside this
-      // tap; the direct path never creates one.
+      // tap; the direct path never creates one. Capture stays open across later re-pairings
+      // (after the PC disconnected this microphone), which need no tap.
       let resumed;
       if (!direct) { createContext(); resumed = context.resume(); }
-      // Direct LAN first (Chrome on Android). If the browser cannot reach the host (Safari
-      // blocks https->http LAN requests as mixed content), pair through the encrypted relay;
-      // audio still goes directly over the LAN with WebRTC either way. The relay
-      // subscription is opened before capture so an unreachable relay never starts the mic.
-      try { endpoint = await findHost(); identity.endpoint = endpoint; }
-      catch {
-        if (epoch !== generation) return;
-        endpoint = ''; identity.endpoint = '';
-        let pairing; try { pairing = await KaraokeRelay.session(key, identity.id); } catch { throw new Error('relay'); }
-        if (epoch !== generation) { pairing.close(); return; }
-        relay = pairing; identity.viaRelay = true;
-      }
-      if (epoch !== generation) return;
+      // The relay subscription is opened before capture so an unreachable relay never starts the mic.
+      if (!await pair(epoch)) return;
       // latency/sampleRate are only preferences: ignored where unsupported, never a failure.
       const capture = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: { ideal: 0 }, sampleRate: { ideal: 48000 } }, video: false });
       if (epoch !== generation) { capture.getTracks().forEach((track) => track.stop()); return; }
@@ -254,47 +298,60 @@ export function createMicEngine(room) {
         await startWorklet(epoch); if (epoch !== generation) return; diag.path = 'AudioWorklet';
       }
       emit();
-      peer = new RTCPeerConnection({ iceServers: [] });
-      channel = peer.createDataChannel('pcm', { ordered: false, maxRetransmits: 0 }); channel.binaryType = 'arraybuffer';
-      channel.onmessage = (event) => {
-        if (epoch !== generation || typeof event.data !== 'string') return;
-        let value; try { value = JSON.parse(event.data); } catch { return; }
-        // Newer hosts echo the ping time back; older ones never answer, which shows as "—".
-        if (value.type === 'pong') {
-          const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); }
-          // "measure": true while the PC measures this channel's latency (older hosts never send it).
-          if (measure.pong(value)) { measuring = measure.active(); emit(); }
-          // "muted"/"muteSeq": the PC muted or unmuted this channel; confirm at once.
-          // "state": what the PC applies to this channel (a mute set there is followed here).
-          if (sync.pong(value.state)) {
-            const shown = sync.state();
-            if (shown.muted !== muted) { muted = shown.muted; mutedByHost = shown.muted; }
-            emit();
-          }
-          return;
-        }
-        if (value.error) { stop(value.error === 'full' ? 'full' : 'connection'); return; }
-        if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
-          session = value.session; status = 'live'; emit(); awake(); sendHello(); ping();
-        }
-      };
-      channel.onopen = () => { interval = setInterval(() => { rollDiag(); ping(); }, 1000); };
-      channel.onclose = () => { if (epoch === generation) stop('connection'); };
-      peer.onconnectionstatechange = () => { if (epoch === generation && peer.connectionState === 'failed') stop('connection'); };
-      await peer.setLocalDescription(await peer.createOffer()); await gather(peer);
-      if (epoch !== generation) return;
-      identity.created = true;
-      const answer = endpoint ? await localRequest(endpoint, '/connect', 'POST', { id: identity.id, secret: identity.secret, offer: peer.localDescription.sdp }) : await relayConnect(peer.localDescription.sdp);
-      if (epoch !== generation) return;
-      await peer.setRemoteDescription({ type: 'answer', sdp: answer.answer });
-      const deadline = Date.now() + 15000;
-      while (epoch === generation && status !== 'live' && Date.now() < deadline) await sleep(100);
-      if (epoch === generation && status !== 'live') throw new Error('timeout');
+      await connectLink(epoch);
     } catch (error) {
       if (epoch !== generation) return;
-      const reason = ['NotAllowedError', 'SecurityError'].includes(error.name) ? 'permission' : error.name === 'NotFoundError' ? 'device' : ERROR_KEYS.includes(error.message) ? error.message : 'connection';
-      await stop(reason);
+      await stop(reasonOf(error));
     }
+  }
+  // One WebRTC link to the PC for the pairing found by pair(): offer, answer, the data channel and
+  // its session. Returns quietly when the run stopped or the link was dropped (kicked) meanwhile.
+  async function connectLink(epoch) {
+    const current = ++link;
+    const mine = () => epoch === generation && current === link;
+    const connection = peer = new RTCPeerConnection({ iceServers: [] });
+    const data = channel = connection.createDataChannel('pcm', { ordered: false, maxRetransmits: 0 }); data.binaryType = 'arraybuffer';
+    data.onmessage = (event) => {
+      if (!mine() || typeof event.data !== 'string') return;
+      let value; try { value = JSON.parse(event.data); } catch { return; }
+      // Newer hosts echo the ping time back; older ones never answer, which shows as "—".
+      if (value.type === 'pong') {
+        const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); }
+        // "measure": true while the PC measures this channel's latency (older hosts never send it).
+        if (measure.pong(value)) { measuring = measure.active(); emit(); }
+        // "state": what the PC applies to this channel (a mute set there is followed here).
+        if (sync.pong(value.state)) {
+          const shown = sync.state();
+          if (shown.muted !== muted) { muted = shown.muted; mutedByHost = shown.muted; }
+          emit();
+        }
+        return;
+      }
+      if (value.error) {
+        // {"error":"kicked","seconds":N}: the PC disconnected this microphone (docs/PROTOCOL.md).
+        const seconds = parseKick(value);
+        if (seconds !== null) kicked(seconds); else stop(value.error === 'full' ? 'full' : 'connection');
+        return;
+      }
+      if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
+        session = value.session; status = 'live';
+        // A mute of the user's own carried over from before a re-pairing: ask the PC again.
+        if (muted) sync.request({ muted: true });
+        emit(); awake(); sendHello(); ping();
+      }
+    };
+    data.onopen = () => { if (mine()) interval = setInterval(() => { rollDiag(); ping(); }, 1000); };
+    data.onclose = () => { if (mine()) stop('connection'); };
+    connection.onconnectionstatechange = () => { if (mine() && connection.connectionState === 'failed') stop('connection'); };
+    await connection.setLocalDescription(await connection.createOffer()); await gather(connection);
+    if (!mine()) return;
+    identity.created = true;
+    const answer = endpoint ? await localRequest(endpoint, '/connect', 'POST', { id: identity.id, secret: identity.secret, offer: connection.localDescription.sdp }) : await relayConnect(connection.localDescription.sdp);
+    if (!mine()) return;
+    await connection.setRemoteDescription({ type: 'answer', sdp: answer.answer });
+    const deadline = Date.now() + 15000;
+    while (mine() && status !== 'live' && Date.now() < deadline) await sleep(100);
+    if (mine() && status !== 'live') throw new Error('timeout');
   }
   async function relayConnect(offer) {
     const pairing = relay, request = { type: 'connect', id: identity.id, secret: identity.secret, z: KaraokeRelay.canCompress() ? 1 : 0 };

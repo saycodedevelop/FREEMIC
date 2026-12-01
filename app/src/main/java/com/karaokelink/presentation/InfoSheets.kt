@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -151,6 +152,14 @@ internal fun AboutSheet(actions: AppActions, update: com.karaokelink.update.Upda
             KlButton(stringResource(label), { actions.openLink(url) }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag(url), ButtonVariant.OUTLINE)
             Text(url, style = MaterialTheme.typography.bodySmall, color = Kl.subtle, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
         }
+        // Privacy Policy and Terms of Use (web pages) in the app language.
+        val locale = LocalConfiguration.current.locales[0]
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KlButton(stringResource(R.string.about_privacy_policy), { actions.openLink(AppInfo.legalUrl(AppInfo.PRIVACY_URL, locale)) },
+                Modifier.weight(1f).testTag("about-privacy-policy"), ButtonVariant.GHOST)
+            KlButton(stringResource(R.string.about_terms), { actions.openLink(AppInfo.legalUrl(AppInfo.TERMS_URL, locale)) },
+                Modifier.weight(1f).testTag("about-terms"), ButtonVariant.GHOST)
+        }
     }
 }
 
@@ -181,13 +190,17 @@ internal fun ManualSheet(onDismiss: () -> Unit, onGuide: () -> Unit) {
 @Composable
 internal fun ChangelogSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val releases = remember { AppInfo.releases(context) }
+    val locale = LocalConfiguration.current.locales[0]
+    val releases = remember(locale) { AppInfo.releases(context, locale) }
     KlSheet(stringResource(R.string.info_changelog), stringResource(R.string.changelog_subtitle), onDismiss, Modifier.testTag("changelog-sheet")) {
         if (releases.isEmpty()) Paragraph(stringResource(R.string.changelog_unavailable), muted = true)
         releases.forEachIndexed { index, release ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = if (index == 0) 0.dp else 20.dp, bottom = 4.dp)) {
+            Column(Modifier.padding(top = if (index == 0) 0.dp else 20.dp, bottom = 4.dp)) {
                 Text(release.title, style = MaterialTheme.typography.titleMedium, color = Kl.foreground,
                     modifier = Modifier.testTag("changelog-release").semantics { heading() })
+                // Release (or, for the running version, build) date and time in the app language and local time zone.
+                if (release.times.isNotEmpty()) Text(Changelog.formatTimes(release.times, locale), style = MaterialTheme.typography.labelMedium,
+                    color = Kl.muted, modifier = Modifier.padding(top = 2.dp).testTag("changelog-date"))
             }
             for (line in release.lines) when (line.kind) {
                 Changelog.Kind.HEADING -> Text(line.text, style = MaterialTheme.typography.titleSmall, color = Kl.foreground,

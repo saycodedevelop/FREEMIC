@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { errorKeys, languageNames, languages, messages, resolveLanguage, translate, translateError, type MessageKey } from '@/i18n';
+import { errorKeys, languageChoices, languageNames, languages, messages, resolveLanguage, translate, translateError, type MessageKey } from '@/i18n';
 
 const placeholders = (value: string) => [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 function sources(dir: string): string[] {
@@ -16,6 +16,8 @@ describe('i18n', () => {
   test('all thirteen locales have every key, non-empty, with the same placeholders', () => {
     const english = messages.en;
     expect(languages).toHaveLength(13);
+    // Picker order: System, English, Thai, then the other eleven.
+    expect(languageChoices).toEqual(['system', 'en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi']);
     expect(Object.keys(messages).sort()).toEqual([...languages].sort());
     for (const language of languages) expect(languageNames[language].trim(), language).not.toBe('');
     for (const language of languages) {

@@ -5,13 +5,17 @@ async function bundled(path) { const response = await fetch(path, { cache: 'no-s
 
 export const prefixed = (version) => (/^\d/.test(version) ? 'v' : '') + version;
 
-/** Validated { version, commit } from version.json, or the dev defaults. */
+/** Validated { version, commit, time } from version.json (time: commit time, ISO 8601, or ''), or the dev defaults. */
 export async function loadBuild() {
   const value = JSON.parse(await bundled('version.json'));
   if (typeof value.version === 'string' && /^[\w.+-]{1,40}$/.test(value.version)) {
-    return { version: value.version, commit: typeof value.commit === 'string' && /^[0-9a-f]{7,12}$/.test(value.commit) ? value.commit : '' };
+    return {
+      version: value.version,
+      commit: typeof value.commit === 'string' && /^[0-9a-f]{7,12}$/.test(value.commit) ? value.commit : '',
+      time: WebMicChangelog.timestamp(value.time) || '',
+    };
   }
-  return { version: 'dev', commit: '' };
+  return { version: 'dev', commit: '', time: '' };
 }
 
 /** Parsed CHANGELOG.md, or [] when it is missing. */

@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [ไทย](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · **[Tiếng Việt](README.vi.md)** · [Bahasa Indonesia](README.id.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · **[Tiếng Việt](README.vi.md)** · [Bahasa Indonesia](README.id.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -12,7 +12,7 @@ Không cần tài khoản, không có máy chủ riêng của chúng tôi: âm t
 
 Phát triển bởi **saycode development** · 💵 [Ủng hộ nhà phát triển](docs/SUPPORT.md)
 
-Giấy phép [MIT](LICENSE) · [Chính sách ký mã](CODE_SIGNING_POLICY.md) · Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway** (tệp chưa được ký bằng chứng chỉ, đang được xử lý)
+Giấy phép [MIT](LICENSE) · [Chính sách ký mã](CODE_SIGNING_POLICY.md) · [Chính sách quyền riêng tư](docs/PRIVACY.md#vi) · [Điều khoản sử dụng](docs/TERMS.md#vi) · Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway** (tệp chưa được ký bằng chứng chỉ, đang được xử lý)
 
 **[Tải bản mới nhất](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Lịch sử phiên bản](CHANGELOG.md)
 
@@ -133,7 +133,7 @@ Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.gi
 - **Bộ trộn 8 kênh:** thẻ của mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ), nguồn (Android hoặc Trình duyệt), IP, đồng hồ mức, bộ đệm, thanh âm lượng 0–200% và nút tắt tiếng.
 - **Âm lượng tổng** chỉnh toàn bộ bản trộn. Tắt công tắc **Toàn bộ âm thanh** để tắt tiếng mọi kênh trên PC ngay lập tức mà không ngắt kết nối ai; âm thanh luôn bật lại sau khi khởi động lại ứng dụng.
 - **Nhạc:** PC không có trình phát tích hợp. Phát nhạc bằng bất kỳ ứng dụng hay trình duyệt nào trên PC (Windows sẽ trộn), hoặc gửi từ điện thoại dưới dạng Nhạc/nhạc cụ.
-- **Khay hệ thống:** khi bật **Đóng / thu nhỏ vào khay hệ thống** (mặc định), đóng hoặc thu nhỏ sẽ ẩn cửa sổ và việc nhận âm thanh vẫn chạy. Nhấp biểu tượng ở khay để mở lại; dùng menu Thoát để đóng hẳn.
+- **Các nút cửa sổ:** **–** thu nhỏ xuống thanh tác vụ, **Ẩn vào khay** ẩn cửa sổ nhưng vẫn nhận âm thanh (nhấp biểu tượng ở khay để mở lại), **□** phóng to, **×** thoát ứng dụng, hỏi trước nếu có máy gửi âm thanh đang kết nối hoặc đang ghi âm.
 - **Chỉ một phiên bản:** mở KaraokeLink lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở bản thứ hai.
 - **Cập nhật trong ứng dụng:** bản đã cài tự kiểm tra phiên bản mới (hoặc bấm **Kiểm tra cập nhật** trong Giới thiệu & trợ giúp); bấm **Cập nhật** để tải về, cài đặt và mở lại. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay `…-windows-x64.exe` hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
 - PC không tạo điểm phát Wi-Fi; hãy dùng router hoặc Mobile Hotspot của Windows. PC không cần quyền micro vì chỉ nhận âm thanh.

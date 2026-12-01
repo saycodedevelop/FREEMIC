@@ -16,11 +16,13 @@
         "label": "main",
         "title": "KaraokeLink · PC Host",
         "width": 1100,
-        "height": 720,
+        "height": 752,
         "minWidth": 900,
-        "minHeight": 600,
-        "resizable": false,
-        "maximizable": false,
+        "minHeight": 632,
+        "resizable": true,
+        "maximizable": true,
+        "decorations": false,
+        "shadow": true,
         "center": true
       }
     ],
@@ -33,7 +35,8 @@
             "main"
           ],
           "permissions": [
-            "core:default"
+            "core:default",
+            "core:window:allow-start-dragging"
           ]
         }
       ]

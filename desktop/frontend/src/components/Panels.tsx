@@ -37,7 +37,9 @@ function StatusBadge({ live, error, id, children }: { live?: boolean; error?: bo
 export function Header({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   return (
-    <header className="flex min-w-0 items-center gap-3" data-slot="app-header">
+    // The logo, titles and empty space drag the window like the title bar (double-click maximizes);
+    // the language select and the help button stay clickable (Tauri skips interactive elements).
+    <header className="flex min-w-0 items-center gap-3" data-slot="app-header" data-tauri-drag-region="deep">
       <Logo className="size-11 short:size-9" />
       <div className="min-w-0 flex-1">
         <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground">KARAOKELINK</p>
@@ -130,11 +132,11 @@ export function HostCard({ d }: { d: Dashboard }) {
         aria-live="polite"
         title={notice.text}
         data-state={notice.error ? 'error' : 'info'}
-        className={cn('min-h-4 line-clamp-1 text-xs leading-4 break-words', notice.error ? 'text-danger' : 'text-live')}
+        className={cn('min-h-4 line-clamp-1 text-xs leading-4 break-words select-text', notice.error ? 'text-danger' : 'text-live')}
       >
         {notice.text}
       </p>
-      {status.warning && <p id="warning" role="status" className="line-clamp-1 text-xs text-warn" title={translateError(d.language, status.warning)}>{translateError(d.language, status.warning)}</p>}
+      {status.warning && <p id="warning" role="status" className="line-clamp-1 text-xs text-warn select-text" title={translateError(d.language, status.warning)}>{translateError(d.language, status.warning)}</p>}
     </Card>
   );
 }
@@ -160,6 +162,7 @@ export function WebMicCard({ d }: { d: Dashboard }) {
             id="web-qr"
             alt="QR"
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(status.webQrSvg!)}`}
+            draggable={false}
             className="size-[min(100cqw,100cqh)] rounded-md bg-white object-contain p-1.5"
           />
         ) : (
@@ -174,7 +177,7 @@ export function WebMicCard({ d }: { d: Dashboard }) {
         {t('webCopy')}
       </Button>
       <p className="line-clamp-1 text-[11px] leading-snug text-muted-foreground" title={t('webInternet')}>{t('webInternet')}</p>
-      {note && <p id="web-error" role="status" className="line-clamp-2 text-xs leading-snug text-warn" title={note}>{note}</p>}
+      {note && <p id="web-error" role="status" className="line-clamp-2 text-xs leading-snug text-warn select-text" title={note}>{note}</p>}
     </Card>
   );
 }
@@ -197,12 +200,11 @@ export function SettingsCard({ d }: { d: Dashboard }) {
   return (
     <Card className="shrink-0 gap-2 px-3.5 py-3 short:gap-1.5 short:px-3 short:py-2.5" data-section="settings">
       <h2 className="truncate text-sm font-semibold">{t('settingsTitle')}</h2>
-      <SettingRow id="minimize-tray" label={t('minimizeTray')} help={t('trayHelp')} checked={m.trayEnabled} onChange={(value) => void d.setTray(value)} />
       <SettingRow id="low-latency" label={t('lowLatency')} help={t('lowLatencyHelp')} checked={m.lowLatency} onChange={(value) => void d.setLowLatency(value)} />
       <Separator />
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{t('addresses')}</p>
-        <p id="addresses" className="line-clamp-2 font-mono text-xs break-all" title={addresses}>{addresses || t('addressesEmpty')}</p>
+        <p id="addresses" className="line-clamp-2 font-mono text-xs break-all select-text" title={addresses}>{addresses || t('addressesEmpty')}</p>
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-1.5">
         <Button id="remembered-open" variant="outline" size="xs" className="w-full min-w-0 justify-start gap-1.5 text-[11px]" aria-haspopup="dialog" title={t('rememberedButton')} onClick={() => d.setDevicesOpen(true)}>
@@ -225,7 +227,7 @@ export function Footer({ d }: { d: Dashboard }) {
       <span id="output-buffer" className="truncate">{m.running && bufferMs > 0 ? t('outputBuffer', { ms: format.format(Math.round(bufferMs * 10) / 10) }) : ''}</span>
       {/* A found update takes the place of the format line: the dashboard keeps its size. */}
       {d.updateBannerVisible() ? <UpdateBanner d={d} /> : <span className="truncate narrow:hidden">48 kHz · PCM / WebRTC · LAN</span>}
-      <span id="app-version" className="shrink-0">{m.appVersion ? `v${m.appVersion}` : ''}</span>
+      <span id="app-version" className="shrink-0 select-text">{m.appVersion ? `v${m.appVersion}` : ''}</span>
     </footer>
   );
 }

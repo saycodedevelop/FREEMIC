@@ -124,6 +124,21 @@ class FakeRepository : SessionRepository {
     }
     override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
     override fun rememberedDevices() = remembered
+    val disconnects = mutableListOf<Pair<Int, Int>>()
+    override fun disconnectChannel(id: Int, seconds: Int) {
+        disconnects += id to seconds
+        val channel = state.value.channels.find { it.id == id } ?: return
+        state.value = state.value.copy(channels = state.value.channels - channel, cooldowns = if (seconds == 0) state.value.cooldowns
+            else state.value.cooldowns + Cooldown(disconnects.size, channel.name, channel.deviceId, channel.address, channel.kind, seconds))
+    }
+    val allowed = mutableListOf<Int>()
+    override fun allowBack(cooldownId: Int) { allowed += cooldownId; state.value = state.value.copy(cooldowns = state.value.cooldowns.filterNot { it.id == cooldownId }) }
+    val bans = mutableListOf<Pair<String, Boolean>>()
+    override fun setDeviceBanned(deviceId: String, banned: Boolean) {
+        bans += deviceId to banned
+        remembered = remembered.map { if (it.deviceId == deviceId) it.copy(banned = banned) else it }
+        state.value = state.value.copy(channels = state.value.channels.map { if (it.deviceId == deviceId) it.copy(banned = banned) else it })
+    }
     override fun measureLatency(id: Int) { latencyRequests += id; state.value = state.value.copy(latency = LatencyMeasurement(id, LatencyState.PREPARING, countdown = 5)) }
     var latencyCancels = 0
     override fun cancelLatency() { latencyCancels++; state.value = state.value.copy(latency = null) }

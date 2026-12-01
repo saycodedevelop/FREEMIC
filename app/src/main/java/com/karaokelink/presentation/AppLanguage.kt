@@ -10,7 +10,7 @@ import java.util.Locale
 
 /** Native app locales on Android 13+, persisted context override on Android 9–12. */
 object AppLanguage {
-    val tags = listOf("", "th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi")
+    val tags = listOf("", "en", "th", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi")
     private const val PREFERENCES = "karaokelink-language"
     fun selected(context: Context): String = if (Build.VERSION.SDK_INT >= 33)
         context.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
@@ -37,6 +37,6 @@ object AppLanguage {
     }
 
     /** Native names shown in the picker, index-aligned with [tags]; [tags][0] is the system default. */
-    val names = listOf("ไทย", "English", "简体中文", "Tiếng Việt", "Bahasa Indonesia",
+    val names = listOf("English", "ไทย", "简体中文", "Tiếng Việt", "Bahasa Indonesia",
         "Русский", "日本語", "한국어", "Español", "Português (Brasil)", "Français", "Deutsch", "हिन्दी")
 }

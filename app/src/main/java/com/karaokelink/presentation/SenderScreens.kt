@@ -112,6 +112,9 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
             color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("muted-by-main").semantics { liveRegion = LiveRegionMode.Polite })
         if (live && !music && session.measuring) Text(stringResource(R.string.latency_sender_hint), style = MaterialTheme.typography.bodySmall,
             color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("latency-sender-hint").semantics { liveRegion = LiveRegionMode.Polite })
+        // The main device disconnected this phone for a while (KL1 KICK): it reconnects by itself.
+        if (!live && session.rejoinIn != null) Text(stringResource(R.string.rejoin_hint), style = MaterialTheme.typography.bodySmall,
+            color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("rejoin-hint"))
         if (silentTooLong) Text(stringResource(R.string.music_silent), style = MaterialTheme.typography.bodySmall, color = Kl.warning,
             modifier = Modifier.padding(top = 10.dp).testTag("music-silent"))
         if (music && live) SpeakerControl(ui, actions)

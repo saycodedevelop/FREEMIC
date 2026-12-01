@@ -1,5 +1,7 @@
 use crate::devices::{self, Hello};
-use std::net::SocketAddr;
+use serde::Serialize;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 /// Total microphones (Android + browser) sharing one host. Kept small on purpose:
 /// every microphone adds a 48 kHz stream to the Wi-Fi, which raises congestion and delay.
@@ -25,6 +27,162 @@ impl Kind {
         }
     }
 }
+/// Longest cooldown `disconnect_channel` accepts and `KL1 KICK` carries (one hour).
+pub const MAX_BLOCK_SECONDS: u32 = 3600;
+/// How long a removed session's PING/SET/HELLO are still answered with `KL1 KICK`, at least
+/// (longer while its cooldown runs), so a lost KICK is repeated with the next PING.
+pub const KICK_WINDOW: Duration = Duration::from_secs(10);
+/// Whole seconds from `now` until `until`, rounded up (0 once it passed).
+pub fn seconds_left(until: Instant, now: Instant) -> u32 {
+    let left = until.saturating_duration_since(now);
+    left.as_millis().div_ceil(1000).min(u128::from(u32::MAX)) as u32
+}
+/// Host -> sender (docs/PROTOCOL.md "KICK and cooldowns"): the session was removed by the main
+/// device; the sender may connect again after `seconds` (0: at once). Older senders ignore it.
+pub fn kick_message(id: u32, seconds: u32) -> String {
+    format!("KL1 KICK {id} {seconds}")
+}
+/// One device the main device refuses for a while ("Disconnect > Block N s").
+#[derive(Clone, Debug)]
+pub struct Cooldown {
+    /// Handle for `allow_back`.
+    pub id: u32,
+    /// Device key from HELLO (`None` for senders that never sent one).
+    pub device: Option<String>,
+    /// Sender addresses refused at CONNECT (Android senders; browser pages have none).
+    pub ips: Vec<IpAddr>,
+    /// Channel name when it was disconnected ("" without one).
+    pub name: String,
+    pub kind: &'static str,
+    pub transport: &'static str,
+    /// 1-based slot it had (for a label like "Mic 3" without a name).
+    pub slot: usize,
+    pub until: Instant,
+}
+/// `host_status().cooldowns` entry (contract: docs/MIXER.md).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CooldownInfo {
+    pub id: u32,
+    pub name: String,
+    pub device_id: String,
+    pub address: String,
+    pub kind: &'static str,
+    pub transport: &'static str,
+    pub slot: usize,
+    /// Whole seconds left (at least 1 while listed).
+    pub seconds: u32,
+}
+/// What a cooldown is about (see [`Cooldowns::block`]).
+pub struct Blocked {
+    pub device: Option<String>,
+    pub ip: Option<IpAddr>,
+    pub name: String,
+    pub kind: &'static str,
+    pub transport: &'static str,
+    pub slot: usize,
+}
+/// Devices refused for a while, in memory only (an app restart clears them; they outlive a host
+/// restart because the app keeps one list for every host run).
+#[derive(Debug, Default)]
+pub struct Cooldowns {
+    next: u32,
+    entries: Vec<Cooldown>,
+}
+impl Cooldowns {
+    /// At most this many cooldowns (the oldest goes first).
+    pub const MAX: usize = 64;
+    /// Starts a cooldown of `seconds` and returns its id (`None` for 0 seconds or a sender
+    /// without device key and address). An older cooldown of the same device or address is
+    /// replaced.
+    pub fn block(&mut self, what: Blocked, seconds: u32, now: Instant) -> Option<u32> {
+        if seconds == 0 || (what.device.is_none() && what.ip.is_none()) {
+            return None;
+        }
+        self.entries.retain(|entry| {
+            let same_device = what.device.is_some() && entry.device == what.device;
+            let same_ip = what.ip.is_some_and(|ip| entry.ips.contains(&ip));
+            !same_device && !same_ip
+        });
+        if self.entries.len() >= Self::MAX {
+            self.entries.remove(0);
+        }
+        self.next = self.next.wrapping_add(1).max(1);
+        self.entries.push(Cooldown {
+            id: self.next,
+            device: what.device,
+            ips: what.ip.into_iter().collect(),
+            name: what.name,
+            kind: what.kind,
+            transport: what.transport,
+            slot: what.slot,
+            until: now + Duration::from_secs(u64::from(seconds.min(MAX_BLOCK_SECONDS))),
+        });
+        Some(self.next)
+    }
+    /// "Allow back now": ends a cooldown early. False when it is not (or no longer) there.
+    pub fn cancel(&mut self, id: u32) -> bool {
+        let before = self.entries.len();
+        self.entries.retain(|entry| entry.id != id);
+        self.entries.len() != before
+    }
+    /// Seconds a CONNECT from `ip` is still refused.
+    pub fn for_ip(&mut self, ip: IpAddr, now: Instant) -> Option<u32> {
+        self.entries.retain(|entry| entry.until > now);
+        self.entries
+            .iter()
+            .find(|entry| entry.ips.contains(&ip))
+            .map(|entry| seconds_left(entry.until, now))
+    }
+    /// Seconds a device (key from HELLO) is still refused; a new `ip` is added to its cooldown
+    /// (the phone came back on another address).
+    pub fn for_device(&mut self, device: &str, ip: Option<IpAddr>, now: Instant) -> Option<u32> {
+        self.entries.retain(|entry| entry.until > now);
+        let entry = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.device.as_deref() == Some(device))?;
+        if let Some(ip) = ip.filter(|ip| !entry.ips.contains(ip)) {
+            if entry.ips.len() < 8 {
+                entry.ips.push(ip);
+            }
+        }
+        Some(seconds_left(entry.until, now))
+    }
+    /// Running cooldowns, soonest to end first.
+    pub fn list(&self, now: Instant) -> Vec<CooldownInfo> {
+        let mut list: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|entry| entry.until > now)
+            .map(|entry| CooldownInfo {
+                id: entry.id,
+                name: entry.name.clone(),
+                device_id: entry.device.clone().unwrap_or_default(),
+                address: entry
+                    .ips
+                    .first()
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
+                kind: entry.kind,
+                transport: entry.transport,
+                slot: entry.slot,
+                seconds: seconds_left(entry.until, now),
+            })
+            .collect();
+        list.sort_by_key(|info| info.seconds);
+        list
+    }
+}
+/// A session the main device removed: its PING/SET/HELLO are answered with `KL1 KICK`.
+struct Kicked {
+    id: u32,
+    address: SocketAddr,
+    /// When the sender may connect again.
+    rejoin: Instant,
+    /// When its messages stop being answered.
+    until: Instant,
+}
 pub struct Peer {
     pub id: u32,
     pub address: SocketAddr,
@@ -42,9 +200,46 @@ pub struct Sessions {
     /// `KL1 SET` from microphone senders since the last [`Sessions::take_set_requests`]:
     /// slot, session, request id, changes (docs/PROTOCOL.md "STATE / SET").
     set_requests: Vec<(usize, u32, u32, crate::sync::Changes)>,
+    /// Devices refused for a while (shared with the dashboard commands and later host runs).
+    pub cooldowns: Arc<Mutex<Cooldowns>>,
+    kicked: Vec<Kicked>,
 }
 impl Sessions {
+    /// An empty table that refuses the devices in `cooldowns` (the app's list).
+    pub fn with_cooldowns(cooldowns: Arc<Mutex<Cooldowns>>) -> Self {
+        Self {
+            cooldowns,
+            ..Self::default()
+        }
+    }
+    /// Removes the session in `slot` for the main device ("Disconnect"): like a BYE, plus its
+    /// PING/SET/HELLO are answered with `KL1 KICK <id> <seconds left>` for the cooldown (at
+    /// least [`KICK_WINDOW`]). Returns the removed session and its control address; the caller
+    /// sends the first KICKs and, for `seconds > 0`, starts the cooldown.
+    pub fn kick(&mut self, slot: usize, seconds: u32, now: Instant) -> Option<(u32, SocketAddr)> {
+        let peer = self.peers.get_mut(slot)?.take()?;
+        let rejoin = now + Duration::from_secs(u64::from(seconds.min(MAX_BLOCK_SECONDS)));
+        self.kicked.retain(|k| k.id != peer.id);
+        if self.kicked.len() >= 4 * MAX_MICS {
+            self.kicked.remove(0);
+        }
+        self.kicked.push(Kicked {
+            id: peer.id,
+            address: peer.address,
+            rejoin,
+            until: rejoin.max(now + KICK_WINDOW),
+        });
+        Some((peer.id, peer.address))
+    }
+    /// The KICK answer for a message of a removed session from `source`, if it was kicked.
+    fn kicked_reply(&self, id: u32, source: SocketAddr, now: Instant) -> Option<String> {
+        self.kicked
+            .iter()
+            .find(|k| k.id == id && k.address == source && k.until > now)
+            .map(|k| kick_message(id, seconds_left(k.rejoin, now)))
+    }
     pub fn expire(&mut self, now: Instant) {
+        self.kicked.retain(|k| k.until > now);
         for peer in &mut self.peers {
             if peer
                 .as_ref()
@@ -69,6 +264,12 @@ impl Sessions {
             _ => (None, false),
         };
         if let Some(kind) = kind.filter(|_| (1..=32).contains(&parts[2].len())) {
+            // A device in a cooldown: refused with the seconds left. Older senders only read the
+            // word FULL and the nonce (docs/PROTOCOL.md "KICK and cooldowns").
+            let blocked = self.cooldowns.lock().unwrap().for_ip(source.ip(), now);
+            if let Some(seconds) = blocked {
+                return Some(format!("KL1 FULL {} BLOCKED {seconds}", parts[2]));
+            }
             // A retry (same source, nonce, kind and layout) gets the same session back.
             let existing = self.peers.iter().position(|p| {
                 p.as_ref().is_some_and(|p| {
@@ -109,20 +310,37 @@ impl Sessions {
             // `KL1 HELLO <id> <deviceId> <base64url(name)>` (0.6+, after ACCEPT). No reply;
             // 0.5 hosts ignore it like any unknown word (see the PING/BYE branch below).
             let (id, hello) = devices::parse_hello(&parts)?;
-            let slot = self.peers.iter().position(|p| {
+            let Some(slot) = self.peers.iter().position(|p| {
                 p.as_ref()
                     .is_some_and(|p| p.id == id && p.address == source)
-            })?;
+            }) else {
+                return self.kicked_reply(id, source, now);
+            };
+            // A blocked device that came back (on any address): removed again at once.
+            let blocked =
+                self.cooldowns
+                    .lock()
+                    .unwrap()
+                    .for_device(&hello.device, Some(source.ip()), now);
+            if let Some(seconds) = blocked {
+                self.kick(slot, seconds, now);
+                return Some(kick_message(id, seconds));
+            }
             if self.hellos.len() < 4 * MAX_MICS {
                 self.hellos.push((slot, id, hello));
             }
             return None;
         }
         let id: u32 = parts[2].parse().ok()?;
-        let slot = self.peers.iter().position(|p| {
+        let Some(slot) = self.peers.iter().position(|p| {
             p.as_ref()
                 .is_some_and(|p| p.id == id && p.address == source)
-        })?;
+        }) else {
+            return match parts[1] {
+                "PING" | "SET" => self.kicked_reply(id, source, now),
+                _ => None,
+            };
+        };
         if parts[1] == "PING" && parts.len() == 4 && parts[3].len() < 24 {
             self.peers[slot].as_mut()?.seen = now;
             Some(format!("KL1 PONG {id} {}", parts[3]))
@@ -509,5 +727,244 @@ mod tests {
         assert_eq!(s.audio_slot(&packet[..503], address(1)), None);
         packet[4..8].copy_from_slice(&(id + 1).to_be_bytes());
         assert_eq!(s.audio_slot(&packet, address(1)), None);
+    }
+    fn at(host: u8) -> SocketAddr {
+        SocketAddr::from(([10, 0, 0, host], 4000))
+    }
+    fn session_id(accept: &str) -> u32 {
+        accept.split(' ').nth(3).unwrap().parse().unwrap()
+    }
+    fn blocked(ip: SocketAddr, device: Option<&str>) -> Blocked {
+        Blocked {
+            device: device.map(str::to_owned),
+            ip: Some(ip.ip()),
+            name: "Phone A".into(),
+            kind: "mic",
+            transport: "android",
+            slot: 1,
+        }
+    }
+    /// What every Android sender since 0.2 does with a reply to its CONNECT: only the word FULL
+    /// and its nonce are checked (`"FULL" -> if (handshake?.owns(p[2]) == true)`).
+    fn old_sender_sees_full(reply: &str, nonce: &str) -> bool {
+        let p: Vec<_> = reply.split(' ').collect();
+        p.len() >= 3 && p[0] == "KL1" && p[1] == "FULL" && p[2] == nonce
+    }
+    #[test]
+    fn kick_frees_the_slot_and_answers_the_old_session_with_kick() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        let id = session_id(&s.receive("KL1 CONNECT a", address(1), now).unwrap());
+        let other = session_id(&s.receive("KL1 CONNECT b", address(2), now).unwrap());
+        assert_eq!(kick_message(id, 30), format!("KL1 KICK {id} 30"));
+        assert_eq!(s.kick(0, 30, now), Some((id, address(1))));
+        assert!(s.peers[0].is_none());
+        assert_eq!(s.kick(0, 30, now), None, "already empty");
+        // A lost KICK: the next PING (or SET, HELLO) of that session gets it again, counting down.
+        let later = now + Duration::from_millis(2500);
+        assert_eq!(
+            s.receive(&format!("KL1 PING {id} 9"), address(1), later),
+            Some(format!("KL1 KICK {id} 28"))
+        );
+        assert_eq!(
+            s.receive(&format!("KL1 SET {id} 1 muted=1"), address(1), later),
+            Some(format!("KL1 KICK {id} 28"))
+        );
+        let hello = format!("KL1 HELLO {id} 0123456789abcdef IA");
+        assert_eq!(
+            s.receive(&hello, address(1), later),
+            Some(format!("KL1 KICK {id} 28"))
+        );
+        // Nobody else can use it: another address, BYE, unknown sessions.
+        assert_eq!(
+            s.receive(&format!("KL1 PING {id} 9"), address(9), later),
+            None
+        );
+        assert_eq!(s.receive(&format!("KL1 BYE {id}"), address(1), later), None);
+        assert!(s.take_set_requests().is_empty() && s.take_hellos().is_empty());
+        // The other channel is untouched; audio of the removed session is dropped.
+        assert_eq!(
+            s.receive(&format!("KL1 PING {other} 1"), address(2), later),
+            Some(format!("KL1 PONG {other} 1"))
+        );
+        let mut packet = [0u8; MONO_PACKET];
+        packet[4..8].copy_from_slice(&id.to_be_bytes());
+        assert_eq!(s.audio_slot(&packet, address(1)), None);
+        // "Now" (0 s): still answered for the 10 s window, with 0.
+        let id2 = session_id(&s.receive("KL1 CONNECT c", address(3), now).unwrap());
+        s.kick(0, 0, now);
+        assert_eq!(
+            s.receive(
+                &format!("KL1 PING {id2} 1"),
+                address(3),
+                now + Duration::from_secs(9)
+            ),
+            Some(format!("KL1 KICK {id2} 0"))
+        );
+        assert_eq!(
+            s.receive(
+                &format!("KL1 PING {id2} 1"),
+                address(3),
+                now + Duration::from_secs(11)
+            ),
+            None
+        );
+        // The 30 s one is answered until it ends.
+        assert_eq!(
+            s.receive(
+                &format!("KL1 PING {id} 1"),
+                address(1),
+                now + Duration::from_millis(29_500)
+            ),
+            Some(format!("KL1 KICK {id} 1"))
+        );
+        assert_eq!(
+            s.receive(
+                &format!("KL1 PING {id} 1"),
+                address(1),
+                now + Duration::from_secs(31)
+            ),
+            None
+        );
+    }
+    #[test]
+    fn a_blocked_device_is_refused_with_an_extended_full_that_old_senders_read_as_full() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        let phone = address(1);
+        s.receive("KL1 CONNECT a", phone, now);
+        s.kick(0, 10, now);
+        let id = s
+            .cooldowns
+            .lock()
+            .unwrap()
+            .block(blocked(phone, None), 10, now)
+            .unwrap();
+        // Any kind, any port of that address; the reply carries the seconds left (rounded up).
+        let soon = now + Duration::from_millis(3200);
+        for (message, nonce) in [
+            ("KL1 CONNECT n1", "n1"),
+            ("KL1 CONNECT n2 MUSIC", "n2"),
+            ("KL1 CONNECT n3 MUSIC STEREO", "n3"),
+        ] {
+            let reply = s.receive(message, address(2), soon).unwrap();
+            assert_eq!(reply, format!("KL1 FULL {nonce} BLOCKED 7"));
+            assert!(old_sender_sees_full(&reply, nonce), "{reply}");
+        }
+        assert!(s.peers.iter().all(Option::is_none), "no slot is taken");
+        // Another phone still connects.
+        assert!(s
+            .receive("KL1 CONNECT other", "127.0.0.2:5".parse().unwrap(), soon)
+            .unwrap()
+            .starts_with("KL1 ACCEPT other "));
+        // Accepted again once the cooldown ends.
+        let after = now + Duration::from_secs(10);
+        assert!(s
+            .receive("KL1 CONNECT n4", phone, after)
+            .unwrap()
+            .starts_with("KL1 ACCEPT n4 "));
+        assert!(s.cooldowns.lock().unwrap().list(after).is_empty());
+        // "Allow back now" ends one early.
+        let id2 = s
+            .cooldowns
+            .lock()
+            .unwrap()
+            .block(blocked(address(3), None), 60, now)
+            .unwrap();
+        assert_ne!(id, id2);
+        assert!(s
+            .receive("KL1 CONNECT n5", address(3), soon)
+            .unwrap()
+            .contains(" BLOCKED "));
+        assert!(s.cooldowns.lock().unwrap().cancel(id2));
+        assert!(!s.cooldowns.lock().unwrap().cancel(id2));
+        assert!(s
+            .receive("KL1 CONNECT n5", address(3), soon)
+            .unwrap()
+            .starts_with("KL1 ACCEPT n5 "));
+    }
+    #[test]
+    fn a_blocked_device_is_removed_at_its_hello_on_a_new_address() {
+        use base64::Engine as _;
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        let device = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+        let key = crate::devices::device_key(device);
+        s.cooldowns
+            .lock()
+            .unwrap()
+            .block(blocked(address(1), Some(&key)), 30, now);
+        // Same phone, new address (another Wi-Fi): CONNECT is accepted (nothing known yet) ...
+        let moved: SocketAddr = "127.0.0.9:4000".parse().unwrap();
+        let id = session_id(&s.receive("KL1 CONNECT m", moved, now).unwrap());
+        let name = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode("A");
+        let later = now + Duration::from_secs(3);
+        // ... and its HELLO removes it at once with the time left.
+        assert_eq!(
+            s.receive(&format!("KL1 HELLO {id} {device} {name}"), moved, later),
+            Some(format!("KL1 KICK {id} 27"))
+        );
+        assert!(s.peers.iter().all(Option::is_none));
+        assert!(s.take_hellos().is_empty());
+        // The new address is refused from now on; the list shows one cooldown with both.
+        assert_eq!(
+            s.receive("KL1 CONNECT again", moved, later),
+            Some("KL1 FULL again BLOCKED 27".into())
+        );
+        let list = s.cooldowns.lock().unwrap().list(later);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].device_id, key);
+        assert_eq!(list[0].seconds, 27);
+        // Another device's HELLO is unaffected.
+        let other = session_id(&s.receive("KL1 CONNECT o", at(7), later).unwrap());
+        assert_eq!(
+            s.receive(
+                &format!("KL1 HELLO {other} 0123456789abcdef0123456789abcdef {name}"),
+                at(7),
+                later
+            ),
+            None
+        );
+        assert_eq!(s.take_hellos().len(), 1);
+    }
+    #[test]
+    fn cooldowns_replace_expire_and_list_soonest_first() {
+        let mut c = Cooldowns::default();
+        let now = Instant::now();
+        assert_eq!(c.block(blocked(at(1), None), 0, now), None, "Now: none");
+        let none = Blocked {
+            ip: None,
+            ..blocked(at(1), None)
+        };
+        assert_eq!(c.block(none, 5, now), None, "nothing to recognise it by");
+        let a = c
+            .block(blocked(at(1), Some("aaaaaaaaaaaa")), 60, now)
+            .unwrap();
+        let b = c.block(blocked(at(2), None), 5, now).unwrap();
+        let list = c.list(now);
+        assert_eq!(list.iter().map(|i| i.id).collect::<Vec<_>>(), vec![b, a]);
+        assert_eq!(list[1].address, "10.0.0.1");
+        assert_eq!((list[0].seconds, list[1].seconds), (5, 60));
+        // The same device again replaces its old cooldown.
+        let a2 = c
+            .block(blocked(at(4), Some("aaaaaaaaaaaa")), 10, now)
+            .unwrap();
+        assert_eq!(c.list(now).len(), 2);
+        assert!(!c.cancel(a));
+        assert_eq!(c.for_ip(at(1).ip(), now), None);
+        assert_eq!(c.for_ip(at(4).ip(), now), Some(10));
+        assert_eq!(c.for_device("aaaaaaaaaaaa", None, now), Some(10));
+        assert_eq!(c.for_device("bbbbbbbbbbbb", None, now), None);
+        // Expired entries disappear.
+        assert_eq!(c.for_ip(at(2).ip(), now + Duration::from_secs(5)), None);
+        assert_eq!(c.list(now + Duration::from_secs(6)).len(), 1);
+        assert!(c.cancel(a2));
+        // Bounded.
+        for port in 10..110 {
+            c.block(blocked(at(port), None), 60, now);
+        }
+        assert_eq!(c.list(now).len(), Cooldowns::MAX);
+        assert_eq!(seconds_left(now + Duration::from_millis(1), now), 1);
+        assert_eq!(seconds_left(now, now + Duration::from_secs(1)), 0);
     }
 }

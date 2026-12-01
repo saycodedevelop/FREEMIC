@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import { App } from '@/App';
+import { BUILD_TIME, formatTimes } from '@/changelog';
 import { messages, translate, translateError } from '@/i18n';
 import { eightPeers, installHost, type HostOptions } from './host';
 
@@ -54,7 +55,7 @@ describe('startup and Host switch', () => {
     expect(localStorage.getItem('karaokelink.language')).toBe('en');
     const later = host.calls.slice(before).map((call) => call.command);
     expect(later.filter((command) => ['start_host', 'stop_host', 'select_output'].includes(command))).toEqual([]);
-    expect(host.calls.slice(before).find((call) => call.command === 'configure_tray')?.args).toEqual({ enabled: true, language: 'en' });
+    expect(host.calls.slice(before).find((call) => call.command === 'configure_tray')?.args).toEqual({ language: 'en' });
     expect(byId('count')).toHaveTextContent('2 / 8');
   });
 
@@ -115,14 +116,12 @@ describe('speaker and settings', () => {
     expect(byId('message')).toHaveAttribute('data-state', 'error');
   });
 
-  test('tray setting is saved and applied without touching Host', async () => {
-    const { host, user } = await boot();
-    expect(byId('minimize-tray')).toHaveAttribute('aria-checked', 'true');
-    const before = host.calls.length;
-    await user.click(byId('minimize-tray'));
-    expect(localStorage.getItem('karaokelink.tray')).toBe('0');
-    await waitFor(() => expect(host.calls.slice(before).some((call) => call.command === 'configure_tray' && call.args!.enabled === false)).toBe(true));
-    expect(host.calls.slice(before).some((call) => call.command === 'stop_host')).toBe(false);
+  test('the old close-to-tray setting is gone: no switch, its saved value is removed', async () => {
+    const { host } = await boot({ 'karaokelink.language': 'th', 'karaokelink.tray': '0' });
+    expect(byId('minimize-tray')).toBeNull();
+    expect(localStorage.getItem('karaokelink.tray')).toBeNull();
+    expect(host.commands('configure_tray')[0].args).toEqual({ language: 'th' });
+    expect(Object.keys(messages.en).some((key) => key === 'minimizeTray' || key === 'trayHelp')).toBe(false);
   });
 
   test('low-latency defaults on, is applied before Host starts, live-toggles and is remembered', async () => {
@@ -301,7 +300,7 @@ describe('browser microphone panel', () => {
 
 describe('About & help', () => {
   const changelog = ['# Changelog', '', '## [Unreleased]', '', '### [en] English', '', '- New <b>thing</b> [docs](https://x.test) `code`', '',
-    '### [th] ไทย', '', '- ของใหม่', '', '## [0.3.1]', '', '### หัวข้อ', '', '- เก่า', ''].join('\n');
+    '### [th] ไทย', '', '- ของใหม่', '', '## [0.3.1] - 2026-11-22 01:20:32 +07:00', '', '### หัวข้อ', '', '- เก่า', ''].join('\n');
 
   test('dialog shows version and credit, opens allowlisted links by key and renders the changelog as text', async () => {
     const { host, user } = await boot({ 'karaokelink.language': 'en' }, { changelog });
@@ -318,6 +317,12 @@ describe('About & help', () => {
     expect(byId('support-hint')).toHaveTextContent(messages.en.supportHint);
     await user.click(support);
     expect(host.commands('open_link').map((call) => call.args!.key)).toEqual(['releases', 'support']);
+    // Privacy Policy / Terms of Use: allowlisted keys with the dashboard language.
+    expect(byId('link-privacy')).toHaveTextContent(messages.en.linkPrivacy);
+    expect(byId('link-terms')).toHaveTextContent(messages.en.linkTerms);
+    await user.click(byId('link-privacy'));
+    await user.click(byId('link-terms'));
+    expect(host.commands('open_link').map((call) => call.args!.key)).toEqual(['releases', 'support', 'privacy:en', 'terms:en']);
     await user.click(screen.getByRole('tab', { name: messages.en.tabManual }));
     expect(dialog).toHaveTextContent(messages.en.manualRoles);
     expect(dialog).toHaveTextContent(messages.en.manualStep7);
@@ -329,8 +334,14 @@ describe('About & help', () => {
     expect(byId('changelog-list').querySelector('b, a, code')).toBeNull();
     expect(releases[1].querySelector('h3')!.textContent).toBe('v0.3.1');
     expect(releases[1].querySelector('h4')!.textContent).toBe('หัวข้อ');
+    // Release time in the UI language and local time zone; the running version shows the build time.
+    const released = releases[1].querySelector('time')!;
+    expect(released.getAttribute('datetime')).toBe('2026-11-22T01:20:32+07:00');
+    expect(released.textContent).toBe(formatTimes(['2026-11-22T01:20:32+07:00'], 'en'));
+    expect(releases[0].querySelector('time')?.textContent ?? '').toBe(BUILD_TIME ? formatTimes([BUILD_TIME], 'en') : '');
     fireEvent.change(byId('language'), { target: { value: 'th' } });
     await screen.findByText('v1.2.3 (ล่าสุด)');
+    expect(byId('changelog-list').querySelectorAll('section')[1].querySelector('time')!.textContent).toBe(formatTimes(['2026-11-22T01:20:32+07:00'], 'th'));
     expect(byId('changelog-list').querySelector('li')!.textContent).toBe('ของใหม่');
     expect(host.commands('changelog')).toHaveLength(1);
     await user.keyboard('{Escape}');
@@ -340,7 +351,9 @@ describe('About & help', () => {
 
   test('a failed link shows the translated error inside the dialog', async () => {
     const { user } = await boot({ 'karaokelink.language': 'vi' });
-    window.__TAURI__!.core!.invoke = async (command: string) => { if (command === 'open_link') throw 'LINK_FAILED|denied'; return null; };
+    // Only open_link fails: polling keeps its status (a null host_status would crash a slow run).
+    const invoke = window.__TAURI__!.core!.invoke!;
+    window.__TAURI__!.core!.invoke = async (command: string, args?: Record<string, unknown>) => { if (command === 'open_link') throw 'LINK_FAILED|denied'; return invoke(command, args); };
     await user.click(byId('help-open'));
     await user.click(await screen.findByRole('button', { name: new RegExp(messages.vi.linkProject) }));
     await waitFor(() => expect(byId('help-message')).toHaveTextContent(translateError('vi', 'LINK_FAILED|denied')));

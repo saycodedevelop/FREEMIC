@@ -4,7 +4,10 @@ use crate::{
     devices::{ChannelTable, DeviceMemory},
     discovery,
     mixer::{AutoLevel, BufferMode, LatencyPhase, Mixer},
-    protocol::{measure_message, Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
+    protocol::{
+        kick_message, measure_message, Blocked, CooldownInfo, Cooldowns, Kind, Sessions,
+        KICK_WINDOW, MAX_MICS, MONO_PACKET, STEREO_PACKET,
+    },
     recording::{Recorder, RecordingInfo},
     sync::{page_state, state_message, Changes, SharedState, SyncTable},
     web_mic,
@@ -48,6 +51,9 @@ pub struct Status {
     pub latency: Option<LatencyInfo>,
     /// Recording of the final mix (`start_recording`); "idle" with no file until the first take.
     pub recording: RecordingInfo,
+    /// Devices refused for a while after "Disconnect > Block N s", soonest to end first (filled
+    /// by `host_status` from the app's list, also while the host is stopped).
+    pub cooldowns: Vec<CooldownInfo>,
 }
 /// `Status::latency` (contract: docs/MIXER.md).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -221,6 +227,9 @@ pub struct PeerInfo {
     pub feedback_active: u32,
     /// Auto level: "off", "light" (default for microphones) or "medium"; always "off" for music.
     pub auto_level: AutoLevel,
+    /// The sender's device is banned (`set_device_banned`): connected, but its audio is never
+    /// played and its requests are ignored (docs/MIXER.md "Disconnect and ban").
+    pub banned: bool,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -229,6 +238,7 @@ fn peer_infos(
     mixer: &Mixer,
     table: &ChannelTable,
     syncs: &SyncTable,
+    banned: &[bool; MAX_MICS],
 ) -> Vec<PeerInfo> {
     sessions
         .peers
@@ -284,6 +294,7 @@ fn peer_infos(
                 } else {
                     mixer.channel_auto_level(slot)
                 },
+                banned: banned[slot],
             })
         })
         .collect()
@@ -297,11 +308,12 @@ pub fn require_mic(mixer: &Mixer, table: &ChannelTable, slot: usize) -> Result<(
         Err("NOT_MIC|".into())
     }
 }
-/// The shared settings of a slot as the mixer applies them.
-fn shared_state(mixer: &Mixer, slot: usize) -> SharedState {
+/// The shared settings of a slot as the mixer applies them; a banned device is told it is muted
+/// (its audio is never played).
+fn shared_state(mixer: &Mixer, slot: usize, banned: bool) -> SharedState {
     let dsp = mixer.channel_dsp(slot);
     SharedState {
-        muted: mixer.channel_muted(slot),
+        muted: banned || mixer.channel_muted(slot),
         gain: mixer.channel_gain(slot),
         bass: dsp.bass,
         treble: dsp.treble,
@@ -339,6 +351,45 @@ fn apply_request(
         || changes.reverb.is_some()
     {
         table.remember(slot, mixer, memory);
+    }
+}
+/// When a removed sender may connect again.
+fn rejoin_at(now: Instant, seconds: u32) -> Instant {
+    now + Duration::from_secs(u64::from(seconds))
+}
+/// Until when a removed page's pings are answered with the kick (the cooldown, at least
+/// [`KICK_WINDOW`]).
+fn kick_until(now: Instant, seconds: u32) -> Instant {
+    rejoin_at(now, seconds).max(now + KICK_WINDOW)
+}
+/// The senders' SET requests, applied like dashboard changes (and remembered for the device).
+/// A banned device's requests are confirmed (the ack moves, so the sender stops repeating them
+/// and shows this PC's state) but never applied.
+fn apply_requests(
+    requests: impl IntoIterator<Item = (usize, u32, u32, Changes)>,
+    syncs: &mut SyncTable,
+    banned: &[bool; MAX_MICS],
+    mixer: &Mixer,
+    table: &Mutex<ChannelTable>,
+    memory: &Mutex<DeviceMemory>,
+) {
+    for (slot, id, request, changes) in requests {
+        let changes = syncs.receive(slot, id, request, changes);
+        if banned.get(slot).copied().unwrap_or(false) {
+            if let Some(entry) = syncs.slots.get_mut(slot) {
+                entry.muted_by_sender = false;
+            }
+            continue;
+        }
+        if let Some(changes) = changes {
+            apply_request(
+                slot,
+                changes,
+                mixer,
+                &table.lock().unwrap(),
+                &mut memory.lock().unwrap(),
+            );
+        }
     }
 }
 fn reserve_browser(sessions: &mut Sessions, nonce: &str, source: SocketAddr) -> Option<u32> {
@@ -387,6 +438,9 @@ pub struct Runtime {
     /// Recording of the final mix; the worker ends a take when the host stops.
     pub recorder: Arc<Mutex<Recorder>>,
     output_requests: mpsc::Sender<OutputRequest>,
+    /// "Disconnect" requests (0-based slot, cooldown seconds) for the worker, which owns the
+    /// session table.
+    kicks: Arc<Mutex<Vec<(usize, u32)>>>,
 }
 impl Drop for Runtime {
     fn drop(&mut self) {
@@ -420,6 +474,16 @@ struct OutputRequest {
     reply: mpsc::SyncSender<Result<(), String>>,
 }
 impl Runtime {
+    /// "Disconnect" (0-based slot): the worker removes the sender within a loop (a few ms), tells
+    /// it with `KL1 KICK` (a web mic with its next ping) and, for `seconds > 0`, refuses the
+    /// device that long. "CHANNEL_EMPTY|" for an empty slot.
+    pub fn disconnect(&self, index: usize, seconds: u32) -> Result<(), String> {
+        if !self.mixer.channel_live(index) {
+            return Err("CHANNEL_EMPTY|".into());
+        }
+        self.kicks.lock().unwrap().push((index, seconds));
+        Ok(())
+    }
     /// The dashboard's channel mute (0-based slot): silent here at once; a sender that shares
     /// its settings sees it through the worker (KL1 STATE / the web mic's pong).
     pub fn set_channel_muted(&self, index: usize, muted: bool) {
@@ -494,6 +558,7 @@ pub fn start(
     muted: bool,
     output_id: String,
     devices: Arc<Mutex<DeviceMemory>>,
+    cooldowns: Arc<Mutex<Cooldowns>>,
 ) -> Result<Runtime, String> {
     *status.lock().unwrap() = Status::default();
     let stop = Arc::new(AtomicBool::new(false));
@@ -511,6 +576,8 @@ pub fn start(
     let worker_recorder = recorder.clone();
     let recording_info = recorder.lock().unwrap().info_handle();
     let worker_devices = devices.clone();
+    let kicks = Arc::new(Mutex::new(Vec::<(usize, u32)>::new()));
+    let worker_kicks = kicks.clone();
     let (ready_tx, ready_rx) = mpsc::sync_channel(1);
     let (output_requests, requests) = mpsc::channel::<OutputRequest>();
     let worker = thread::spawn(move || {
@@ -552,7 +619,9 @@ pub fn start(
             let browser_source: SocketAddr = "127.0.0.1:0".parse().unwrap();
             let mut browser_sessions = HashSet::new();
             let mut levels = [0.0f32; MAX_MICS];
-            let mut sessions = Sessions::default();
+            let mut sessions = Sessions::with_cooldowns(cooldowns);
+            // Slots whose device is banned (looked up every loop: a ban applies at once).
+            let mut banned = [false; MAX_MICS];
             let mut bytes = [0u8; 2048];
             let mut packets = 0u64;
             let mut dropped = 0u64;
@@ -627,9 +696,24 @@ pub fn start(
                             Event::Hello { session, hello }
                                 if browser_sessions.contains(&session) =>
                             {
-                                if let Some(slot) = sessions.peers.iter().position(|peer| {
+                                let slot = sessions.peers.iter().position(|peer| {
                                     peer.as_ref().is_some_and(|peer| peer.id == session)
-                                }) {
+                                });
+                                let now = Instant::now();
+                                let blocked = sessions.cooldowns.lock().unwrap().for_device(
+                                    &hello.device,
+                                    None,
+                                    now,
+                                );
+                                if let (Some(slot), Some(seconds)) = (slot, blocked) {
+                                    // A blocked browser is only recognised by its hello.
+                                    sessions.kick(slot, seconds, now);
+                                    browser_sessions.remove(&session);
+                                    browser_shared.kicks.lock().unwrap().insert(
+                                        session,
+                                        (rejoin_at(now, seconds), kick_until(now, seconds)),
+                                    );
+                                } else if let Some(slot) = slot {
                                     let mut table = worker_channels.lock().unwrap();
                                     // Browser: always a mono mic. The HELLO may come before
                                     // the loop below saw the session: start it here first, so
@@ -652,6 +736,7 @@ pub fn start(
                             {
                                 if let Some(slot) =
                                     browser_slot(&sessions, session, &bytes, browser_source)
+                                        .filter(|slot| !banned[*slot])
                                 {
                                     if worker_mixer.push(slot, bytes.as_ref()) {
                                         packets += 1;
@@ -688,6 +773,61 @@ pub fn start(
                             }
                         }
                     }
+                    let requested = std::mem::take(&mut *worker_kicks.lock().unwrap());
+                    for (slot, seconds) in requested {
+                        let now = Instant::now();
+                        let Some(peer) = sessions.peers.get(slot).and_then(Option::as_ref) else {
+                            continue;
+                        };
+                        let browser = browser_sessions.contains(&peer.id);
+                        let kind = if !browser && peer.kind == Kind::Music {
+                            Kind::Music
+                        } else {
+                            Kind::Mic
+                        };
+                        let (device, name) = {
+                            let table = worker_channels.lock().unwrap();
+                            let meta = table.slots.get(slot).filter(|m| m.session == peer.id);
+                            (
+                                meta.and_then(|m| m.device.clone()),
+                                meta.map(|m| m.name()).unwrap_or_default(),
+                            )
+                        };
+                        let Some((id, address)) = sessions.kick(slot, seconds, now) else {
+                            continue;
+                        };
+                        sessions.cooldowns.lock().unwrap().block(
+                            Blocked {
+                                device,
+                                ip: (!browser).then_some(address.ip()),
+                                name,
+                                kind: kind.as_str(),
+                                transport: if browser { "browser" } else { "android" },
+                                slot: slot + 1,
+                            },
+                            seconds,
+                            now,
+                        );
+                        if browser {
+                            browser_sessions.remove(&id);
+                            browser_shared
+                                .kicks
+                                .lock()
+                                .unwrap()
+                                .insert(id, (rejoin_at(now, seconds), kick_until(now, seconds)));
+                        } else {
+                            // Twice (UDP may drop one); later PINGs of the session get it too.
+                            let message = kick_message(id, seconds);
+                            for _ in 0..2 {
+                                let _ = control.send_to(message.as_bytes(), address);
+                            }
+                        }
+                    }
+                    browser_shared
+                        .kicks
+                        .lock()
+                        .unwrap()
+                        .retain(|_, (_, until)| *until > Instant::now());
                     {
                         // A new session resets the slot's controls (mixer) and its name and
                         // identity (table); its HELLO then restores what the device remembers.
@@ -704,11 +844,13 @@ pub fn start(
                             }
                         }
                         let hellos = sessions.take_hellos();
-                        if !hellos.is_empty() {
-                            let mut memory = worker_devices.lock().unwrap();
-                            for (slot, id, hello) in hellos {
-                                table.identify(slot, id, hello, &mut memory, &worker_mixer);
-                            }
+                        let mut memory = worker_devices.lock().unwrap();
+                        for (slot, id, hello) in hellos {
+                            table.identify(slot, id, hello, &mut memory, &worker_mixer);
+                        }
+                        for (slot, meta) in table.slots.iter().enumerate() {
+                            banned[slot] = meta.session != 0
+                                && meta.device.as_deref().is_some_and(|d| memory.is_banned(d));
                         }
                     }
                     {
@@ -720,25 +862,20 @@ pub fn start(
                             syncs.sync(slot, peer.as_ref().map_or(0, |p| p.id));
                         }
                         let requests = sessions.take_set_requests();
-                        for (slot, id, request, changes) in
-                            requests.into_iter().chain(browser_requests.drain(..))
-                        {
-                            if let Some(changes) = syncs.receive(slot, id, request, changes) {
-                                apply_request(
-                                    slot,
-                                    changes,
-                                    &worker_mixer,
-                                    &worker_channels.lock().unwrap(),
-                                    &mut worker_devices.lock().unwrap(),
-                                );
-                            }
-                        }
+                        apply_requests(
+                            requests.into_iter().chain(browser_requests.drain(..)),
+                            &mut syncs,
+                            &banned,
+                            &worker_mixer,
+                            &worker_channels,
+                            &worker_devices,
+                        );
                         let now = Instant::now();
                         let mut pages = browser_shared.states.lock().unwrap();
                         pages.retain(|id, _| browser_sessions.contains(id));
                         for (slot, peer) in sessions.peers.iter().enumerate() {
                             let Some(peer) = peer else { continue };
-                            let state = shared_state(&worker_mixer, slot);
+                            let state = shared_state(&worker_mixer, slot, banned[slot]);
                             let Some((version, ack, state)) =
                                 syncs.slots[slot].outgoing(state, now)
                             else {
@@ -759,6 +896,10 @@ pub fn start(
                         };
                         let packet = &bytes[..length];
                         if let Some(slot) = sessions.audio_slot(packet, source) {
+                            if banned[slot] {
+                                // A banned device is never played.
+                                continue;
+                            }
                             if worker_mixer.push(slot, packet) {
                                 packets += 1;
                                 levels[slot] = levels[slot].max(peak(packet));
@@ -802,6 +943,7 @@ pub fn start(
                             &worker_mixer,
                             &worker_channels.lock().unwrap(),
                             &worker_syncs.lock().unwrap(),
+                            &banned,
                         );
                         let mut s = status.lock().unwrap();
                         s.microphones = sessions
@@ -862,6 +1004,7 @@ pub fn start(
         syncs,
         recorder,
         output_requests,
+        kicks,
     };
 
     match ready_rx.recv_timeout(Duration::from_secs(15)) {
@@ -935,6 +1078,7 @@ mod tests {
             &mixer,
             &ChannelTable::default(),
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert_eq!(peers.len(), 3);
         assert_eq!(
@@ -967,7 +1111,7 @@ mod tests {
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off"
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false
             })
         );
         // The slot's next session starts at the defaults again.
@@ -982,6 +1126,7 @@ mod tests {
             &mixer,
             &ChannelTable::default(),
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert_eq!(
             (peers[1].kind, peers[1].gain, peers[1].muted),
@@ -1016,6 +1161,7 @@ mod tests {
                 &mixer,
                 &table,
                 syncs,
+                &[false; MAX_MICS],
             )
             .iter()
             .map(|p| (p.muted, p.muted_by_sender, p.synced))
@@ -1031,7 +1177,7 @@ mod tests {
         let changes = syncs.receive(0, ids[0], 1, request).unwrap();
         apply_request(0, changes, &mixer, &table, &mut memory);
         assert_eq!(
-            shared_state(&mixer, 0),
+            shared_state(&mixer, 0, false),
             SharedState {
                 muted: true,
                 gain: 1.5,
@@ -1041,7 +1187,7 @@ mod tests {
         );
         assert_eq!(memory.get(&device.device).map(|s| s.gain), Some(1.5));
         let (version, ack, state) = syncs.slots[0]
-            .outgoing(shared_state(&mixer, 0), now)
+            .outgoing(shared_state(&mixer, 0, false), now)
             .unwrap();
         assert_eq!(
             state_message(ids[0], version, ack, state),
@@ -1062,16 +1208,90 @@ mod tests {
                 (true, false, false)
             ]
         );
-        assert_eq!(syncs.slots[2].outgoing(shared_state(&mixer, 2), now), None);
+        assert_eq!(
+            syncs.slots[2].outgoing(shared_state(&mixer, 2, false), now),
+            None
+        );
         // Unmuted on this PC: the next STATE says so, and it is no longer the phone's mute.
         syncs.host_muted(0);
         mixer.set_channel_muted(0, false);
         let later = now + crate::sync::MIN_GAP;
         let (_, _, state) = syncs.slots[0]
-            .outgoing(shared_state(&mixer, 0), later)
+            .outgoing(shared_state(&mixer, 0, false), later)
             .unwrap();
         assert!(!state.muted);
         assert_eq!(info(&syncs)[0], (false, false, true));
+    }
+    #[test]
+    fn a_banned_channel_is_shown_muted_and_its_requests_are_confirmed_but_ignored() {
+        let mut sessions = Sessions::default();
+        let mixer = Mixer::new().unwrap();
+        let mut syncs = SyncTable::default();
+        let table = Mutex::new(ChannelTable::default());
+        let memory = Mutex::new(DeviceMemory::default());
+        let now = Instant::now();
+        for port in 1..=2u16 {
+            let source: SocketAddr = format!("192.168.1.{port}:45000").parse().unwrap();
+            sessions.receive(&format!("KL1 CONNECT b{port}"), source, now);
+        }
+        let ids: Vec<u32> = sessions.peers.iter().flatten().map(|p| p.id).collect();
+        for (slot, id) in ids.iter().enumerate() {
+            mixer.peer(slot, *id);
+            syncs.sync(slot, *id);
+            table.lock().unwrap().sync(slot, *id, false);
+        }
+        let mut banned = [false; MAX_MICS];
+        banned[0] = true;
+        // The banned phone unmutes itself and raises its volume; the other one does the same.
+        let request = Changes {
+            muted: Some(false),
+            gain: Some(1.8),
+            ..Changes::default()
+        };
+        apply_requests(
+            [(0, ids[0], 3, request), (1, ids[1], 1, request)],
+            &mut syncs,
+            &banned,
+            &mixer,
+            &table,
+            &memory,
+        );
+        assert_eq!(mixer.channel_gain(0), 1.0, "ignored");
+        assert_eq!(mixer.channel_gain(1), 1.8, "applied");
+        // Confirmed (ack 3) with this PC's values, muted: the phone shows "Muted by the main
+        // device" and stops repeating the request.
+        let (_, ack, state) = syncs.slots[0]
+            .outgoing(shared_state(&mixer, 0, banned[0]), now)
+            .unwrap();
+        assert_eq!(ack, 3);
+        assert!(state.muted && state.gain == 1.0);
+        assert!(!syncs.slots[0].muted_by_sender);
+        let infos = peer_infos(
+            &sessions,
+            &HashSet::new(),
+            &[0.0; MAX_MICS],
+            &mixer,
+            &table.lock().unwrap(),
+            &syncs,
+            &banned,
+        );
+        assert_eq!(
+            infos
+                .iter()
+                .map(|p| (p.banned, p.muted))
+                .collect::<Vec<_>>(),
+            vec![(true, false), (false, false)]
+        );
+        // Unbanned: the next STATE carries the channel's own (unmuted) state again.
+        let later = now + crate::sync::MIN_GAP;
+        let (_, _, state) = syncs.slots[0]
+            .outgoing(shared_state(&mixer, 0, false), later)
+            .unwrap();
+        assert!(!state.muted);
+        // The timing helpers of a removed web mic page.
+        assert_eq!(rejoin_at(now, 30), now + Duration::from_secs(30));
+        assert_eq!(kick_until(now, 0), now + KICK_WINDOW);
+        assert_eq!(kick_until(now, 60), now + Duration::from_secs(60));
     }
     #[test]
     fn stereo_music_channel_reports_stereo_and_its_level_is_the_louder_side() {
@@ -1089,6 +1309,7 @@ mod tests {
             &mixer,
             &ChannelTable::default(),
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert!(peers[0].stereo);
         assert_eq!(peers[0].kind, "music");
@@ -1145,6 +1366,7 @@ mod tests {
             &mixer,
             &table,
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert_eq!(
             serde_json::to_value(&peers[0]).unwrap(),
@@ -1157,7 +1379,7 @@ mod tests {
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off"
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.
@@ -1170,6 +1392,7 @@ mod tests {
             &mixer,
             &table,
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert!(peers[0].pop_filter && !peers[1].pop_filter);
         mixer.set_channel_pop_filter(1, false);
@@ -1188,6 +1411,7 @@ mod tests {
             &mixer,
             &table,
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert!(!peers[1].feedback);
         assert_eq!(peers[1].auto_level, AutoLevel::Off);
@@ -1224,6 +1448,7 @@ mod tests {
             &mixer,
             &table,
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert_eq!(peers[1].pitch, -4);
         assert_eq!(peers[0].buffer_mode, BufferMode::Stable);
@@ -1241,6 +1466,7 @@ mod tests {
             &mixer,
             &table,
             &SyncTable::default(),
+            &[false; MAX_MICS],
         );
         assert_eq!(
             (peers[0].name.as_str(), peers[0].device_id.as_str()),

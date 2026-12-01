@@ -1,14 +1,15 @@
 import { useState, type KeyboardEvent } from 'react';
-import { AudioWaveform, Loader2, Mic, Minus, Music, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { AudioWaveform, Ban, ChevronDown, Loader2, Mic, Minus, Music, Plus, RotateCcw, ShieldCheck, Timer, Trash2, Unplug } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { AUTO_LEVELS, autoLevel, BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type AutoLevel, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
+import { AUTO_LEVELS, autoLevel, BLOCK_SECONDS, BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type AutoLevel, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
 import { channelKey, NAME_MAX, type LatencyResult, type useDashboard } from '@/useDashboard';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -408,6 +409,55 @@ function DeviceActions({ d, slot, channel }: { d: Dashboard; slot: number; chann
   );
 }
 
+/** Disconnect (Now / Block N s) and Ban / Unban: the same actions as the channel card's
+ *  right-click menu. */
+function AccessSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  const name = channelLabel(d, slot, channel);
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-access" aria-labelledby="channel-access-title">
+      {/* The buttons say what they do; the heading is for screen readers (the dialog must fit 900x600). */}
+      <h3 id="channel-access-title" className="sr-only">{t('accessTitle')}</h3>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button id="channel-disconnect" type="button" size="sm" variant="outline" title={t('disconnectHelp')} aria-describedby="channel-disconnect-help">
+              <Unplug />
+              {t('disconnect')}
+              <ChevronDown className="opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" id="channel-disconnect-menu" className="min-w-44">
+            <DropdownMenuItem data-action="disconnect-0" onSelect={() => void d.disconnectChannel(slot, 0)}>{t('disconnectNow')}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {BLOCK_SECONDS.map((seconds) => (
+              <DropdownMenuItem key={seconds} data-action={`disconnect-${seconds}`} onSelect={() => void d.disconnectChannel(slot, seconds)}>
+                {t('disconnectBlock', { seconds })}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {channel.banned ? (
+          <Button id="channel-unban" type="button" size="sm" variant="outline" title={t('bannedTitle')} onClick={() => void d.setBanned(channel.deviceId, false, name)}>
+            <ShieldCheck />
+            {t('unbanDevice')}
+          </Button>
+        ) : (
+          <Button id="channel-ban" type="button" size="sm" variant="ghost" className="text-danger hover:text-danger" disabled={!channel.deviceId} title={t('banHelp')} aria-describedby="channel-ban-help"
+            onClick={() => void d.setBanned(channel.deviceId, true, name)}>
+            <Ban />
+            {t('banDevice')}
+          </Button>
+        )}
+      </div>
+      {/* The explanations stay one hover (and one screen-reader description) away: the dialog must fit 900x600. */}
+      <p className="sr-only" id="channel-disconnect-help">{t('disconnectHelp')}</p>
+      <p className="sr-only" id="channel-ban-help">{t('banHelp')}</p>
+      {!channel.deviceId && <p className="text-[11px] leading-snug text-muted-foreground" id="channel-access-help">{t('banNeedsDevice')}</p>}
+    </section>
+  );
+}
+
 function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
   const { t, model: m } = d;
   const percent = Math.round(channel.reverb * 100);
@@ -439,6 +489,13 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
             </div>
           )}
           {channel.kind === 'mic' && <VoiceSection d={d} slot={slot} channel={channel} />}
+          {/* Music: the left column is the short one. */}
+          {channel.kind === 'music' && (
+            <>
+              <Separator />
+              <AccessSection d={d} slot={slot} channel={channel} />
+            </>
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           {channel.kind === 'mic' && (
@@ -456,6 +513,12 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
           <BufferSection d={d} slot={slot} channel={channel} />
           <Separator />
           <DeviceActions key={channelKey(channel)} d={d} slot={slot} channel={channel} />
+          {channel.kind === 'mic' && (
+            <>
+              <Separator />
+              <AccessSection d={d} slot={slot} channel={channel} />
+            </>
+          )}
         </div>
       </div>
       <p
@@ -487,8 +550,8 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
         showCloseButton={false}
         // Microphones have more settings (pop filter, feedback suppression, auto level): a wider
         // dialog keeps both columns short enough for a 900x600 window without scrolling.
-        className={cn('flex max-h-[calc(100vh-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none',
-          channel?.kind === 'mic' ? 'w-[min(860px,calc(100vw-2rem))]' : 'w-[min(640px,calc(100vw-2rem))]')}
+        className={cn('flex max-h-(--dialog-max-h) max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none',
+          channel?.kind === 'mic' ? 'w-[min(860px,calc(100vw-2rem))]' : 'w-[min(700px,calc(100vw-2rem))]')}
       >
         <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -498,7 +561,10 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
                 {slot === null ? '' : t('channelSettingsTitle', { number: slot })}
                 {channel?.name && <span className="font-normal text-muted-foreground"> · {channel.name}</span>}
               </DialogTitle>
-              <DialogDescription className="truncate text-xs" title={details}>{details}</DialogDescription>
+              <DialogDescription className="truncate text-xs" title={details}>
+                {channel?.banned && <span className="mr-1.5 font-semibold text-danger" id="channel-settings-banned" title={t('bannedTitle')}>{t('bannedBadge')} ·</span>}
+                {details}
+              </DialogDescription>
             </div>
           </div>
           <Button id="channel-settings-close" variant="outline" size="sm" onClick={() => d.openChannelSettings(null)}>{t('close')}</Button>
@@ -544,7 +610,7 @@ export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
       <DialogContent
         id="remembered-dialog"
         showCloseButton={false}
-        className="flex max-h-[calc(100vh-2rem)] w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+        className="flex max-h-(--dialog-max-h) w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
         <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
           <div className="min-w-0">
@@ -561,6 +627,12 @@ export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
               <div key={device.deviceId} data-device={device.deviceId} className="flex min-w-0 items-center gap-2 rounded-md border bg-secondary/30 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
+                    {device.banned === true && (
+                      <span className="mr-1.5 inline-flex items-center gap-0.5 rounded-sm bg-danger/15 px-1 align-[1px] text-[11px] leading-4 font-semibold text-danger" data-slot="device-banned" title={t('bannedTitle')}>
+                        <Ban className="size-3" aria-hidden="true" />
+                        {t('bannedBadge')}
+                      </span>
+                    )}
                     {device.name || t('unnamedDevice')}
                     <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">{device.deviceId}</span>
                   </p>
@@ -568,6 +640,13 @@ export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
                     {deviceSummary(d, device)}{device.vocalRemoval ? ` · ${t('vocalRemoval')}` : ''}
                   </p>
                 </div>
+                {device.banned === true && confirming !== device.deviceId && (
+                  <Button type="button" size="xs" variant="outline" className="shrink-0" data-action="unban" aria-label={`${t('unbanDevice')}: ${device.name || device.deviceId}`}
+                    onClick={() => void d.setBanned(device.deviceId, false, device.name || '')}>
+                    <ShieldCheck />
+                    {t('unbanDevice')}
+                  </Button>
+                )}
                 {confirming === device.deviceId ? (
                   <div className="flex shrink-0 gap-1.5">
                     <Button type="button" size="xs" variant="destructive" data-action="forget-yes" onClick={() => { setConfirming(''); void d.forgetDevice(device.deviceId); }}>{t('forgetConfirmYes')}</Button>

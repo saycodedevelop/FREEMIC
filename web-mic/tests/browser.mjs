@@ -5,8 +5,11 @@
 // the forced AudioWorklet fallback), level meter, gain, mute/unmute, stop, diagnostics, pairing
 // through the encrypted relay with the LAN blocked (local ntfy.sh mock), the relay-down error
 // without capture, the strict CSP (no violations), the "Your name on the PC" field (hello with the
-// name, renamed while live, kept after a reload), About/manual/history sheets and no horizontal
-// scroll in all 13 languages at 360x740. SCREENSHOT_DIR=<dir> saves screenshots.
+// name, renamed while live, kept after a reload), the PC disconnecting the microphone (countdown,
+// pairing again by itself without reopening the microphone, 0 = at once, Stop while waiting, in
+// all 13 languages), About/manual/history sheets and no horizontal
+// scroll in all 13 languages at 360x740, and the privacy/terms pages (language choice, no external
+// requests). SCREENSHOT_DIR=<dir> saves screenshots.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -112,6 +115,7 @@ const lanHost = () => {
     if (options.headers?.Authorization !== 'Bearer ' + 'b'.repeat(64)) qa.invalid = true;
     if (String(url).endsWith('/health')) return new Response(JSON.stringify({ ok: true, protocol: 'KaraokeLink/1' }));
     if (options.method === 'POST') {
+      qa.connects = (qa.connects || 0) + 1;
       receiver = new RTCPeerConnection({ iceServers: [] });
       receiver.ondatachannel = event => {
         const channel = event.channel; channel.binaryType = 'arraybuffer';
@@ -120,6 +124,9 @@ const lanHost = () => {
           if (typeof event.data === 'string') {
             // Like the PC host: echo the page's ping time so it can show the round trip.
             let value; try { value = JSON.parse(event.data); } catch { return; }
+            // The PC disconnected this microphone (qa.kick = seconds): its next ping gets the error
+            // instead of a pong (docs/PROTOCOL.md "KICK and cooldowns").
+            if (value?.type === 'ping' && qa.kick !== undefined) { channel.send(JSON.stringify({ error: 'kicked', seconds: qa.kick })); qa.kick = undefined; qa.kicks = (qa.kicks || 0) + 1; return; }
             // Shared settings like the PC (qa.pc null = an older PC): apply each new "set" once,
             // answer with "state".
             if (value?.type === 'ping' && value.set) {
@@ -335,6 +342,67 @@ try {
     await page.close();
   }
 
+  // The PC disconnects this microphone ({"error":"kicked","seconds":N}): the link and its pairing
+  // end (DELETE), the microphone stays open, a live countdown, then the page pairs again by itself
+  // and sound flows again; 0 pairs at once; Stop during the countdown ends everything.
+  {
+    const { page, errors } = await newPage(browser, lanHost);
+    await page.goto(pageUrl);
+    await page.waitForSelector('#start:not([disabled])');
+    await page.click('#start');
+    await page.waitForFunction(live => document.getElementById('status').textContent === live, messages.en.live, { timeout: 30000 });
+    await page.waitForFunction(() => qa.audible > 10, null, { timeout: 10000 });
+    const tracks = await page.evaluate(() => qa.tracks.length);
+    // A mute of the user's own carries over to the next session.
+    await page.click('#mute');
+    await page.evaluate(() => { qa.kick = 3; });
+    await page.waitForFunction(text => document.getElementById('status').textContent === text, messages.en.rejoin.replace('{seconds}', '3'), { timeout: 5000 });
+    assert.equal(await text(page, '#rejoin-hint'), messages.en.rejoinHint);
+    assert.equal(await page.isDisabled('#mute'), true, 'nothing to mute while waiting');
+    assert.equal(await page.isDisabled('#stop'), false);
+    await page.waitForFunction(() => qa.deleted === 1, null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => qa.byes), undefined, 'no bye: the PC already removed the session');
+    await page.waitForFunction(text => document.getElementById('status').textContent === text, messages.en.rejoin.replace('{seconds}', '2'), { timeout: 2000 });
+    assert.equal(await page.evaluate(() => qa.connects), 1, 'no pairing during the countdown');
+    assert.equal(await page.getAttribute('#level', 'aria-valuenow'), '0', 'the meter rests while nothing is sent');
+    if (shots) await page.screenshot({ path: path.join(shots, 'web-mic-en-rejoin.png'), fullPage: true });
+    await page.waitForFunction(muted => document.getElementById('status').textContent === muted, messages.en.muted, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => qa.connects), 2);
+    assert.equal(await page.evaluate(() => qa.tracks.length), tracks, 'the microphone was not opened again');
+    assert.ok(await page.evaluate(() => qa.tracks.every(track => track.readyState === 'live')));
+    await page.waitForFunction(() => qa.lastSet?.muted === true, null, { timeout: 3000 });
+    await page.click('#mute');
+    let audible = await page.evaluate(() => qa.audible);
+    await page.waitForFunction(before => qa.audible > before + 10, audible, { timeout: 10000 });
+    // 0: straight back.
+    await page.evaluate(() => { qa.kick = 0; });
+    await page.waitForFunction(() => qa.connects === 3, null, { timeout: 10000 });
+    await page.waitForFunction(live => document.getElementById('status').textContent === live, messages.en.live, { timeout: 10000 });
+    audible = await page.evaluate(() => qa.audible);
+    await page.waitForFunction(before => qa.audible > before + 10, audible, { timeout: 10000 });
+    // A long block: the countdown in Thai, English and German (no overflow), then Stop.
+    await page.evaluate(() => { qa.kick = 60; });
+    await page.waitForSelector('#rejoin-hint', { timeout: 5000 });
+    for (const language of LANGUAGES) {
+      await page.selectOption('#language', language);
+      await page.waitForFunction(language => document.documentElement.lang === language, language);
+      assert.match(await text(page, '#status'), new RegExp('^' + messages[language].rejoin.replace('{seconds}', '(60|59|58|57)') + '$'), language);
+      assert.equal(await text(page, '#rejoin-hint'), messages[language].rejoinHint);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-slot=badge], #rejoin-hint, button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': countdown clipped or overflowing');
+      if (shots && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, 'web-mic-' + language + '-rejoin.png'), fullPage: true });
+    }
+    await page.selectOption('#language', 'en');
+    await page.click('#stop');
+    await page.waitForFunction(stopped => document.getElementById('status').textContent === stopped, messages.en.stopped, { timeout: 5000 });
+    await page.waitForFunction(() => qa.tracks.every(track => track.readyState === 'ended'));
+    assert.equal(await page.$('#rejoin-hint'), null);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => qa.connects), 3, 'Stop ends the wait: no pairing afterwards');
+    assert.equal(await page.evaluate(() => qa.invalid), undefined);
+    await noViolations(page); assert.deepEqual(errors, []);
+    await page.close();
+  }
+
   // Every language: no horizontal scroll on the main screen, in the name editor or in the sheets
   // (with a long 32-character name).
   await mic.click('#name-edit'); await mic.fill('#name-input', 'Ｗ'.repeat(32)); await mic.click('#name-save');
@@ -376,13 +444,28 @@ try {
     for (const sheet of ['about', 'manual', 'changelog']) {
       await mic.click('#' + sheet + '-open');
       await mic.waitForSelector('#' + sheet + '[data-state=open]');
-      if (sheet === 'changelog') await mic.waitForSelector('#changelog-body .release');
+      if (sheet === 'changelog') {
+        await mic.waitForSelector('#changelog-body .release');
+        // Every release shows its time (the running version: the build's commit time from version.json) in the UI language.
+        const [times, built] = await Promise.all([
+          mic.$$eval('#changelog-body .release', sections => sections.map(section => [section.querySelector('time')?.getAttribute('datetime') || '', section.querySelector('time')?.textContent || ''])),
+          mic.evaluate(() => fetch('version.json').then(response => response.json())),
+        ]);
+        assert.ok(times.length > 2 && times.every(([, shown]) => shown), language + ': release times ' + JSON.stringify(times.slice(0, 2)));
+        const latest = messages[language].latest.replace('{version}', (/^\d/.test(built.version) ? 'v' : '') + built.version);
+        if (built.time && await text(mic, '#changelog-body .release h3') === latest) assert.equal(times[0][0], built.time, language + ': latest entry shows the build time');
+        assert.equal(times[1][1], await mic.evaluate(([value, language]) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)), [times[1][0], language]), language + ': localized time');
+      }
       if (sheet === 'about') assert.match(await text(mic, '#about-version'), /^(dev|v?[\w.+-]+)( \([0-9a-f]{7}\))?$/);
       if (sheet === 'about') {
         const support = await mic.$eval('#about-support', a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent, clipped: a.scrollWidth > a.clientWidth + 1 }));
         assert.deepEqual(support, { href: 'https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md', target: '_blank', rel: 'noopener noreferrer', text: messages[language].support, clipped: false }, language + ': support link');
         assert.equal(await text(mic, '#about-support-hint'), messages[language].supportHint);
         assert.ok((await text(mic, '#about')).includes(messages[language].developer), language + ': developer credit');
+        for (const [id, page, key] of [['about-privacy', 'privacy', 'privacyPolicy'], ['about-terms', 'terms', 'termsOfUse']]) {
+          const link = await mic.$eval('#' + id, a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent }));
+          assert.deepEqual(link, { href: './' + page + '.html?lang=' + language, target: '_blank', rel: 'noopener', text: messages[language][key] }, language + ': ' + page + ' link');
+        }
       }
       await mic.waitForTimeout(550); // open animation
       assert.ok(await mic.evaluate(fits), language + ': ' + sheet + ' overflows');
@@ -413,6 +496,47 @@ try {
   assert.deepEqual(await mic.evaluate(() => [...new Set(performance.getEntriesByType('resource').map(entry => entry.name).filter(name => /\.(woff2?|ttf|otf)(\?|$)/.test(name))
     .map(name => (new URL(name).origin === location.origin ? '' : 'REMOTE ') + new URL(name).pathname.replace(/^.*\/assets\/(sarabun-thai-[a-z]+)-[\w-]+\.woff2$/, '$1')))].sort()),
     ['sarabun-thai-medium', 'sarabun-thai-regular', 'sarabun-thai-semibold'], 'Sarabun served from the page');
+
+  // Privacy Policy and Terms of Use pages: one language shown (?lang=, else the browser's), the
+  // switcher, Sarabun for Thai, no horizontal scroll, no CSP violations and no request leaving
+  // the site (the CSP has no connect-src; links are only navigations).
+  for (const [locale, page, query, expected] of [['en-US', 'privacy', '?lang=th', 'th'], ['en-US', 'terms', '?lang=en', 'en'], ['th-TH', 'privacy', '', 'th'], ['de-DE', 'terms', '', 'de'], ['ar-SA', 'privacy', '?lang=xx', 'en']]) {
+    const context = await browser.newContext({ viewport: VIEWPORT, locale });
+    const legal = await context.newPage();
+    const legalErrors = []; legal.on('pageerror', e => legalErrors.push(e.message));
+    const requests = []; legal.on('request', request => requests.push(request.url()));
+    await legal.addInitScript(watchCsp);
+    await legal.goto(origin + '/FREEMIC/' + page + '.html' + query);
+    await legal.waitForFunction(expected => document.documentElement.lang === expected, expected);
+    const view = await legal.evaluate(() => ({
+      shown: [...document.querySelectorAll('section[data-lang]')].filter(section => !section.hidden && section.offsetHeight > 0).map(section => section.dataset.lang),
+      current: document.querySelector('nav a[aria-current]')?.dataset.lang, title: document.title, h1: document.querySelector('section:not([hidden]) h1')?.textContent,
+      fits: document.documentElement.scrollWidth <= innerWidth, headings: document.querySelectorAll('section:not([hidden]) h2').length,
+      background: getComputedStyle(document.body).backgroundColor, font: getComputedStyle(document.body).fontFamily,
+    }));
+    assert.deepEqual(view.shown, [expected], page + ' ' + query + ' in ' + locale);
+    assert.equal(view.current, expected); assert.equal(view.title, view.h1); assert.match(view.title, /KaraokeLink/);
+    assert.equal(view.headings, 8); assert.ok(view.fits, page + ' ' + expected + ': scrolls sideways');
+    assert.equal(view.background, 'rgb(9, 9, 11)', 'dark page'); assert.match(view.font, /^"?Sarabun"?,/);
+    if (expected === 'th') {
+      await legal.evaluate(() => document.fonts.ready);
+      assert.equal(await legal.evaluate(() => document.fonts.check('16px Sarabun', 'ก') && document.fonts.check('600 16px Sarabun', 'ไทย')), true, 'Sarabun for Thai on the ' + page + ' page');
+    }
+    if (shots && (expected === 'th' || expected === 'en')) await legal.screenshot({ path: path.join(shots, 'web-mic-' + page + '-' + expected + '.png'), fullPage: false });
+    if (locale === 'en-US' && page === 'privacy') {
+      // Switcher: in place, the address keeps the choice; then the link to the terms in that language.
+      await legal.click('nav a[data-lang=en]');
+      await legal.waitForFunction(() => document.documentElement.lang === 'en');
+      assert.equal(new URL(legal.url()).search, '?lang=en');
+      assert.equal(await legal.evaluate(() => document.title), 'KaraokeLink Privacy Policy');
+      await legal.click('section[data-lang=en] a[href="terms.html?lang=en"]');
+      await legal.waitForFunction(() => document.title === 'KaraokeLink Terms of Use');
+    }
+    await noViolations(legal);
+    assert.deepEqual(legalErrors, []);
+    assert.deepEqual(requests.filter(url => new URL(url).origin !== origin), [], page + ': requests leaving the site');
+    await context.close();
+  }
 
   // Direct LAN unreachable (as Safari's mixed-content block makes fetch throw TypeError):
   // pair through the encrypted relay with an in-browser stand-in for the PC host.
@@ -489,7 +613,7 @@ try {
   await noViolations(mic);
   assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
   await mic.close(); await host.close();
-  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; kicked by the PC: countdown, automatic re-pairing with the same capture, 0 = at once, Stop while waiting; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; privacy/terms pages (?lang=, browser language, switcher, Thai font, no requests leaving the site); no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

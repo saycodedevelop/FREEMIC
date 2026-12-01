@@ -7,8 +7,8 @@ import { WebMicChangelog } from '@/engine/changelog.js';
 import { loadChangelog, prefixed } from '@/engine/info.js';
 import { useI18n } from '@/i18n';
 
-export type Build = { version: string; commit: string };
-type Release = { version: string; unreleased: boolean; title: string; sections: { heading: string; language: string | null; items: string[] }[] };
+export type Build = { version: string; commit: string; time: string };
+type Release = { version: string; unreleased: boolean; title: string; times: string[]; sections: { heading: string; language: string | null; items: string[] }[] };
 
 const REPOSITORY = 'https://github.com/saycodedevelop/FREEMIC';
 const SUPPORT = 'https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md';
@@ -35,7 +35,7 @@ function InfoSheet({ id, label, title, icon, onOpen, children, description }: { 
 }
 
 export function AboutSheet({ build }: { build: Build }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const version = prefixed(build.version) + (build.commit ? ' (' + build.commit + ')' : '');
   return (
     <InfoSheet id="about" label={t('about')} title={t('aboutTitle')} icon={<InfoIcon />}
@@ -57,6 +57,12 @@ export function AboutSheet({ build }: { build: Build }) {
         <li><a className="text-foreground inline-flex min-h-10 items-center gap-2 underline-offset-4 hover:underline" href={REPOSITORY} target="_blank" rel="noopener">{t('sourceCode')}<ExternalLinkIcon className="size-3.5" aria-hidden="true" /></a></li>
         <li><a className="text-foreground inline-flex min-h-10 items-center gap-2 underline-offset-4 hover:underline" href={REPOSITORY + '/releases'} target="_blank" rel="noopener">{t('releases')}<ExternalLinkIcon className="size-3.5" aria-hidden="true" /></a></li>
       </ul>
+      {/* Static pages on this site (privacy.html, terms.html from docs/PRIVACY.md and docs/TERMS.md), in the current language. */}
+      <p className="flex flex-wrap items-center gap-x-1 text-xs">
+        <a id="about-privacy" className="text-foreground inline-flex min-h-10 items-center underline underline-offset-4" href={'./privacy.html?lang=' + language} target="_blank" rel="noopener">{t('privacyPolicy')}</a>
+        <span aria-hidden="true">·</span>
+        <a id="about-terms" className="text-foreground inline-flex min-h-10 items-center underline underline-offset-4" href={'./terms.html?lang=' + language} target="_blank" rel="noopener">{t('termsOfUse')}</a>
+      </p>
     </InfoSheet>
   );
 }
@@ -72,6 +78,7 @@ export function ManualSheet() {
       <p>{t('manualLimit')}</p>
       <p>{t('manualName')}</p>
       <p>{t('manualMute')}</p>
+      <p>{t('manualRejoin')}</p>
       <p>{t('manualSound')}</p>
       <p>{t('manualIphone')}</p>
       <h3 className="text-foreground mt-2 text-base font-semibold">{t('troubleTitle')}</h3>
@@ -101,21 +108,28 @@ export function HistorySheet({ build }: { build: Build }) {
     <InfoSheet id="changelog" label={t('changelog')} title={t('changelogTitle')} icon={<HistoryIcon />} onOpen={() => setWanted(true)}>
       <div id="changelog-body" className="grid gap-5">
         {!releases.length && <p>{t(changelog ? 'changelogMissing' : 'changelogLoading')}</p>}
-        {releases.map((release, index) => (
-          <section key={release.version + index} className="release grid gap-2">
-            <h3 className="text-foreground text-base font-semibold">
-              {release.unreleased ? t('latest').replace('{version}', prefixed(build.version)) : prefixed(release.version) + (release.title ? ' — ' + release.title : '')}
-            </h3>
-            {(WebMicChangelog.localize(release, language) as Release['sections']).filter(part => part.items.length).map((part, partIndex) => (
-              <div key={partIndex} className="grid gap-1.5">
-                {part.heading && <h4 className="text-foreground/90 text-sm font-medium">{part.heading}</h4>}
-                <ul className="grid list-disc gap-1.5 pl-5">
-                  {part.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
-                </ul>
+        {releases.map((release, index) => {
+          // Release time (the running version: the build's commit time) in the UI language and local time zone.
+          const times = release.unreleased ? (build.time ? [build.time] : []) : release.times;
+          return (
+            <section key={release.version + index} className="release grid gap-2">
+              <div className="grid gap-0.5">
+                <h3 className="text-foreground text-base font-semibold">
+                  {release.unreleased ? t('latest').replace('{version}', prefixed(build.version)) : prefixed(release.version) + (release.title ? ' — ' + release.title : '')}
+                </h3>
+                {times.length > 0 && <p className="text-xs"><time dateTime={times[0]}>{WebMicChangelog.formatTimes(times, language)}</time></p>}
               </div>
-            ))}
-          </section>
-        ))}
+              {(WebMicChangelog.localize(release, language) as Release['sections']).filter(part => part.items.length).map((part, partIndex) => (
+                <div key={partIndex} className="grid gap-1.5">
+                  {part.heading && <h4 className="text-foreground/90 text-sm font-medium">{part.heading}</h4>}
+                  <ul className="grid list-disc gap-1.5 pl-5">
+                    {part.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          );
+        })}
       </div>
     </InfoSheet>
   );

@@ -41,6 +41,10 @@ internal interface ChannelMixer {
  * Mute, fader, bass/treble and reverb are shared with senders that send `KL1 SET`
  * ([ChannelSync]): their requests are applied like changes made here, and [syncMessages] returns
  * the `KL1 STATE` messages for them.
+ *
+ * A banned device ([setBanned], kept in [memory]; docs/MIXER.md "Disconnect and ban") is held muted in
+ * the native mixer (native mute = this device's mute or the ban), its SETs are confirmed but not
+ * applied and its STATE says muted, so its phone shows "Muted by the main device".
  */
 internal class HostChannels(
     private val mixer: ChannelMixer,
@@ -66,7 +70,9 @@ internal class HostChannels(
         val popFilter: Boolean = true,
         /** Feedback suppression and auto level: like [popFilter], microphone settings only. */
         val feedback: Boolean = true,
-        val autoLevel: AutoLevel = AutoLevel.LIGHT
+        val autoLevel: AutoLevel = AutoLevel.LIGHT,
+        /** The device is banned (as applied to the native mute). */
+        val banned: Boolean = false
     )
     private val controls = mutableMapOf<Int, Controls>()
     /** Shared settings per live session (KL1 STATE / SET). */
@@ -92,6 +98,7 @@ internal class HostChannels(
             if (mic) { mixer.feedback(session.id, true); mixer.autoLevel(session.id, AutoLevel.LIGHT.code) }
         }
         for (session in sessions) identify(session)
+        for (session in sessions) applyBan(session.id)
         val previous = channels.associateBy { it.id }
         val measured = stats?.associateBy { it.id }
         channels = sessions.map { session ->
@@ -117,7 +124,16 @@ internal class HostChannels(
             vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
             bufferMode = c.bufferMode, popFilter = mic && c.popFilter, feedback = mic && c.feedback,
             feedbackActive = if (mic && c.feedback) feedbackActive.coerceIn(0, 8) else 0,
-            autoLevel = if (mic) c.autoLevel else AutoLevel.OFF)
+            autoLevel = if (mic) c.autoLevel else AutoLevel.OFF, banned = c.banned)
+    }
+    /** Holds a banned device's channel muted natively (and releases it on unban). True when it changed. */
+    private fun applyBan(id: Int): Boolean {
+        val c = controls[id] ?: return false
+        val banned = c.device?.let(memory::isBanned) == true
+        if (banned == c.banned) return false
+        controls[id] = c.copy(banned = banned)
+        mixer.muted(id, c.muted || banned)
+        return true
     }
     /** First HELLO of a session: remember its device and apply that device's settings. */
     private fun identify(session: HostSessions.Session) {
@@ -165,7 +181,7 @@ internal class HostChannels(
             updated.bass, updated.treble, updated.reverb, updated.vocalRemoval, pitch,
             bufferModeMic = if (music) updated.savedBufferMic else updated.bufferMode,
             bufferModeMusic = if (music) updated.bufferMode else updated.savedBufferMusic,
-            popFilter = updated.popFilter, feedback = updated.feedback, autoLevel = updated.autoLevel))
+            popFilter = updated.popFilter, feedback = updated.feedback, autoLevel = updated.autoLevel, banned = memory.isBanned(device)))
         return true
     }
     /** Returns false (and changes nothing) for an unknown session or a non-finite gain. */
@@ -178,7 +194,7 @@ internal class HostChannels(
     /** The main device's mute button (a sharing sender follows through [syncMessages]). */
     fun setMuted(id: Int, muted: Boolean): Boolean {
         if (channels.none { it.id == id }) return false
-        mixer.muted(id, muted)
+        mixer.muted(id, muted || controls[id]?.banned == true)
         syncs[id]?.hostMuted()
         return change(id, remember = false) { it.copy(muted = muted) }
     }
@@ -187,9 +203,11 @@ internal class HostChannels(
     fun request(set: SyncMessage.Set): Boolean {
         val sync = syncs[set.session] ?: return false
         val wasSynced = sync.synced
+        // Banned: confirmed (so the phone stops repeating it) but never applied.
+        if (controls[set.session]?.banned == true) { sync.acknowledge(set.id); return change(set.session, remember = false) { it } }
         val c = sync.receive(set.id, set.changes) ?: return !wasSynced && change(set.session, remember = false) { it }
         val current = controls[set.session] ?: Controls()
-        c.muted?.let { muted -> mixer.muted(set.session, muted); change(set.session, remember = false) { it.copy(muted = muted) } }
+        c.muted?.let { muted -> mixer.muted(set.session, muted || current.banned); change(set.session, remember = false) { it.copy(muted = muted) } }
         c.gain?.let { setGain(set.session, it) }
         if (c.bass != null || c.treble != null) setEq(set.session, c.bass ?: current.bass, c.treble ?: current.treble)
         c.reverb?.let { setReverb(set.session, it) }
@@ -199,11 +217,11 @@ internal class HostChannels(
      *  and a snapshot every 3 s, for senders that take part. */
     fun syncMessages(now: Long): List<Pair<Int, String>> = syncs.mapNotNull { (id, sync) ->
         val c = controls[id] ?: return@mapNotNull null
-        sync.outgoing(id, SharedState(c.muted, c.gain, c.bass, c.treble, c.reverb), now)?.let { id to it }
+        sync.outgoing(id, SharedState(c.muted || c.banned, c.gain, c.bass, c.treble, c.reverb), now)?.let { id to it }
     }
     /** A STATE change is held back by the 100 ms limit. */
     fun syncWaiting(): Boolean = syncs.any { (id, sync) ->
-        val c = controls[id]; c != null && sync.waiting(SharedState(c.muted, c.gain, c.bass, c.treble, c.reverb))
+        val c = controls[id]; c != null && sync.waiting(SharedState(c.muted || c.banned, c.gain, c.bass, c.treble, c.reverb))
     }
     fun setEq(id: Int, bass: Float, treble: Float): Boolean {
         if (!bass.isFinite() || !treble.isFinite() || channels.none { it.id == id }) return false
@@ -276,11 +294,23 @@ internal class HostChannels(
         if (kind == ChannelKind.MIC) {
             mixer.popFilter(id, true); mixer.feedback(id, true); mixer.autoLevel(id, AutoLevel.LIGHT.code)
         }
-        val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device) }
-        controls[id]?.device?.let(memory::forget)
+        val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device, banned = it.banned) }
+        // The settings are forgotten, a ban is not.
+        controls[id]?.device?.let { device -> val banned = memory.isBanned(device); memory.forget(device); if (banned) memory.setBanned(device, true) }
         return result
     }
-    fun forget(device: String): Boolean = memory.forget(device)
+    /** Forgets [device]'s settings and lifts its ban. */
+    fun forget(device: String): Boolean = memory.forget(device).also { if (it) refreshBans() }
+    /** Bans or unbans [device] (remembered; live channels of it follow at once). True when it changed. */
+    fun setBanned(device: String, banned: Boolean): Boolean {
+        if (!memory.setBanned(device, banned)) return false
+        refreshBans()
+        return true
+    }
+    /** Re-applies the bans to the live channels and refreshes the list. */
+    private fun refreshBans() {
+        for (id in controls.keys.toList()) if (applyBan(id)) change(id, remember = false) { it }
+    }
     /** Writes remembered settings changed since the last call. */
     fun flush() = memory.flush()
     fun clear() { controls.clear(); syncs.clear(); sessions = emptyMap(); channels = emptyList(); memory.flush() }

@@ -25,6 +25,9 @@ struct AppState {
     muted: Mutex<bool>,
     /// Per-device memory (devices.json in the app data directory), loaded in `setup`.
     devices: Arc<Mutex<devices::DeviceMemory>>,
+    /// Devices refused for a while after "Disconnect > Block N s": in memory only, kept across
+    /// host restarts (docs/MIXER.md "Disconnect and ban").
+    cooldowns: Arc<Mutex<protocol::Cooldowns>>,
     tray: desktop_window::TrayState,
     update: update::UpdateState,
     /// Built-in Wi-Fi actor (docs/HOTSPOT.md), started in `setup`.
@@ -62,15 +65,53 @@ fn open_link(window: tauri::WebviewWindow, key: String) -> Result<(), String> {
     dashboard(&window)?;
     about::open(&key)
 }
+/// Tray menu labels in the dashboard's language.
 #[tauri::command]
 fn configure_tray(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
-    enabled: bool,
     language: String,
 ) -> Result<(), String> {
     dashboard(&window)?;
-    desktop_window::configure(&app, enabled, &language)
+    desktop_window::set_language(&app, &language)
+}
+/// Title bar "–": minimizes to the taskbar.
+#[tauri::command]
+fn minimize_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    dashboard(&window)?;
+    window.minimize().map_err(|e| e.to_string())
+}
+/// Title bar maximize/restore; returns whether the window is maximized now.
+#[tauri::command]
+fn toggle_maximize(window: tauri::WebviewWindow) -> Result<bool, String> {
+    dashboard(&window)?;
+    let maximized = window.is_maximized().map_err(|e| e.to_string())?;
+    if maximized {
+        window.unmaximize()
+    } else {
+        window.maximize()
+    }
+    .map_err(|e| e.to_string())?;
+    Ok(!maximized)
+}
+#[tauri::command]
+fn window_maximized(window: tauri::WebviewWindow) -> Result<bool, String> {
+    dashboard(&window)?;
+    window.is_maximized().map_err(|e| e.to_string())
+}
+/// Title bar "Hide to tray": the window hides and receiving keeps running; the tray icon
+/// (or opening KaraokeLink again) shows it.
+#[tauri::command]
+fn hide_to_tray(window: tauri::WebviewWindow) -> Result<(), String> {
+    dashboard(&window)?;
+    window.hide().map_err(|e| e.to_string())
+}
+/// Title bar "×" (after the dashboard's confirmation when needed): quits the app.
+#[tauri::command]
+fn quit_app(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    dashboard(&window)?;
+    desktop_window::quit(&app);
+    Ok(())
 }
 #[tauri::command]
 fn host_status(
@@ -78,7 +119,12 @@ fn host_status(
     state: tauri::State<AppState>,
 ) -> Result<host::Status, String> {
     dashboard(&window)?;
-    let status = state.status.lock().unwrap().clone();
+    let mut status = state.status.lock().unwrap().clone();
+    status.cooldowns = state
+        .cooldowns
+        .lock()
+        .unwrap()
+        .list(std::time::Instant::now());
     Ok(status)
 }
 #[tauri::command]
@@ -103,6 +149,7 @@ async fn start_host(
         muted,
         output_id.unwrap_or_default(),
         state.devices.clone(),
+        state.cooldowns.clone(),
     )?);
     Ok(())
 }
@@ -593,6 +640,66 @@ fn set_channel_muted(
         .set_channel_muted(index, muted);
     Ok(())
 }
+/// Disconnects a channel (1-based `slot`): the sender is removed at once and its slot freed; for
+/// `seconds` (0..3600; 0 = may rejoin at once) the device is refused (by device key and IPv4).
+/// "CHANNEL_EMPTY|" for an empty slot.
+#[tauri::command]
+fn disconnect_channel(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    seconds: u32,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_block(seconds)?;
+    let index = channel_index(slot)?;
+    let runtime = state.runtime.lock().unwrap();
+    runtime
+        .as_ref()
+        .ok_or("HOST_STOPPED|")?
+        .disconnect(index, seconds)
+}
+fn check_block(seconds: u32) -> Result<(), String> {
+    if seconds > protocol::MAX_BLOCK_SECONDS {
+        return Err("Block must be between 0 and 3600 seconds".into());
+    }
+    Ok(())
+}
+/// "Allow back now": ends a cooldown (`host_status().cooldowns[].id`) early. False when it had
+/// already ended. Works while the host is stopped too.
+#[tauri::command]
+fn allow_back(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    id: u32,
+) -> Result<bool, String> {
+    dashboard(&window)?;
+    Ok(state.cooldowns.lock().unwrap().cancel(id))
+}
+/// Bans or unbans a device (`deviceId` from `peers[]` or `remembered_devices`): a banned device
+/// may connect but is never played and its requests are ignored. Remembered in devices.json;
+/// applied to a connected channel at once. "NO_DEVICE|" for a malformed key.
+#[tauri::command]
+fn set_device_banned(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    device_id: String,
+    banned: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_device_key(&device_id)?;
+    let mut memory = state.devices.lock().unwrap();
+    memory.set_banned(&device_id, banned);
+    // Written at once: a ban must survive a crash right after it.
+    memory.flush()
+}
+fn check_device_key(key: &str) -> Result<(), String> {
+    if key.len() == devices::KEY_CHARS && key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(())
+    } else {
+        Err("NO_DEVICE|".into())
+    }
+}
 fn hotspot_handle(state: &AppState) -> Result<&hotspot::Handle, String> {
     state
         .hotspot
@@ -721,6 +828,11 @@ fn main() {
             changelog,
             open_link,
             configure_tray,
+            minimize_window,
+            toggle_maximize,
+            window_maximized,
+            hide_to_tray,
+            quit_app,
             list_outputs,
             select_output,
             start_host,
@@ -742,6 +854,9 @@ fn main() {
             reset_channel,
             forget_device,
             remembered_devices,
+            disconnect_channel,
+            allow_back,
+            set_device_banned,
             measure_latency,
             cancel_latency,
             start_recording,
@@ -812,6 +927,18 @@ mod tests {
         }
         assert!(check_name(None).is_ok() && check_name(Some("ก".repeat(85).as_str())).is_ok());
         assert!(check_name(Some("x".repeat(257).as_str())).is_err());
+        assert!(check_block(0).is_ok() && check_block(60).is_ok() && check_block(3600).is_ok());
+        assert!(check_block(3601).is_err());
+        assert!(check_device_key("3eb1bd439947").is_ok());
+        for key in [
+            "",
+            "3eb1bd43994",
+            "3eb1bd4399470",
+            "3eb1bd43994g",
+            "../devices.js",
+        ] {
+            assert_eq!(check_device_key(key), Err("NO_DEVICE|".into()), "{key}");
+        }
     }
     #[test]
     fn channel_commands_need_a_running_host_and_a_valid_slot() {

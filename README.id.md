@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [ไทย](README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · **[Bahasa Indonesia](README.id.md)**
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · **[Bahasa Indonesia](README.id.md)**
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -12,7 +12,7 @@ Tanpa akun dan tanpa server milik kami: audio tetap di jaringan lokal Anda.
 
 Dikembangkan oleh **saycode development** · 💵 [Dukung pengembang](docs/SUPPORT.md)
 
-Lisensi [MIT](LICENSE) · [Kebijakan penandatanganan kode](CODE_SIGNING_POLICY.md) · Jika Windows menampilkan "Windows protected your PC", pilih **More info → Run anyway** (file belum ditandatangani dengan sertifikat; sedang diproses)
+Lisensi [MIT](LICENSE) · [Kebijakan penandatanganan kode](CODE_SIGNING_POLICY.md) · [Kebijakan privasi](docs/PRIVACY.md#id) · [Ketentuan penggunaan](docs/TERMS.md#id) · Jika Windows menampilkan "Windows protected your PC", pilih **More info → Run anyway** (file belum ditandatangani dengan sertifikat; sedang diproses)
 
 **[Unduh rilis terbaru](https://github.com/saycodedevelop/FREEMIC/releases/latest)** · [Riwayat versi](CHANGELOG.md)
 
@@ -133,7 +133,7 @@ Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodede
 - **Mixer 8 kanal:** kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen), sumber (Android atau Browser), IP, meter level, buffer, slider volume 0–200%, dan tombol bisukan.
 - **Volume utama** mengatur seluruh campuran. Matikan sakelar **Semua suara** untuk membisukan semua kanal di PC sekaligus tanpa memutus siapa pun; suara selalu aktif lagi setelah aplikasi dibuka ulang.
 - **Musik:** PC tidak punya pemutar bawaan. Putar musik di aplikasi atau browser apa pun di PC (Windows mencampurnya), atau kirim dari ponsel sebagai Musik/instrumen.
-- **System tray:** dengan **Tutup / perkecil ke system tray** aktif (bawaan), menutup atau memperkecil jendela menyembunyikannya dan penerimaan suara tetap berjalan. Klik ikon tray untuk membukanya lagi; gunakan menu Keluar untuk benar-benar menutup.
+- **Tombol jendela:** **–** memperkecil ke taskbar, **Sembunyikan ke tray** menyembunyikan jendela dan penerimaan suara tetap berjalan (klik ikon tray untuk membukanya lagi), **□** memperbesar, **×** keluar dari aplikasi, dengan konfirmasi dulu jika ada pengirim suara yang terhubung atau perekaman sedang berjalan.
 - **Satu instans:** membuka KaraokeLink lagi akan memunculkan jendela yang sudah berjalan (termasuk saat tersembunyi di tray), bukan membuka salinan kedua.
 - **Pembaruan di dalam aplikasi:** versi yang dipasang dengan installer memeriksa rilis baru sendiri (atau tekan **Periksa pembaruan** di Tentang & bantuan); tekan **Perbarui** untuk mengunduh, memasang, dan membuka ulang. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel `…-windows-x64.exe` menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
 - PC tidak membuat hotspot Wi-Fi; gunakan router atau Mobile Hotspot Windows. PC tidak memerlukan izin mikrofon karena hanya menerima audio.
