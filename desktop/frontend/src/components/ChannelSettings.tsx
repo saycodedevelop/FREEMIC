@@ -34,7 +34,9 @@ export function canChangeKey(channel: Channel) {
 }
 
 const failureKeys: Record<string, MessageKey> = {
-  notDetected: 'latencyNotDetected',
+  quiet: 'latencyQuiet',
+  noisy: 'latencyNoisy',
+  silent: 'latencySilent',
   channelGone: 'latencyChannelGone',
   timeout: 'latencyTimeout',
 };
@@ -109,39 +111,66 @@ function NameEditor({ d, slot, channel }: { d: Dashboard; slot: number; channel:
 function LatencySection({ d, slot }: { d: Dashboard; slot: number }) {
   const { t, model: m } = d;
   const busy = d.latencyBusy();
-  const measuringHere = m.latencyRequest?.slot === slot || (m.status.latency?.state === 'measuring' && m.status.latency.slot === slot);
-  const result = d.latencyResult(slot);
+  const run = d.latencyRun(slot);
+  const result = run ? null : d.latencyResult(slot);
   const time = result ? new Intl.DateTimeFormat(d.language, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(result.at) : '';
-  let status: { text: string; tone: 'muted' | 'live' | 'warn' } | null = null;
-  if (measuringHere) status = { text: t('latencyMeasuring'), tone: 'muted' };
+  let status: { text: string; tone: 'muted' | 'live' | 'warn' | 'strong' } | null = null;
+  let detail = '';
+  if (run?.state === 'preparing') { status = { text: t('latencyPrepare'), tone: 'strong' }; detail = t('latencyCountdown', { seconds: Math.max(1, run.countdown) }); }
+  else if (run) { status = { text: t('latencyMeasuring'), tone: 'strong' }; detail = t('latencyKeepStill'); }
   else if (busy) status = { text: t('latencyOther'), tone: 'muted' };
-  else if (result?.state === 'done') status = { text: t('latencyDone', { ms: result.ms ?? 0, time }), tone: 'live' };
-  else if (result) status = { text: t(latencyFailureKey(result)), tone: 'warn' };
+  else if (result?.state === 'done') {
+    status = { text: t('latencyDone', { ms: result.ms ?? 0, time }), tone: 'live' };
+    detail = `${t('latencyIncludes')} ${t('latencyConfidence', { percent: Math.round(result.confidence * 100) })}`;
+  } else if (result) status = { text: t(latencyFailureKey(result)), tone: 'warn' };
+  const percent = run?.state === 'measuring' ? Math.round(run.progress * 100) : 0;
   return (
     <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-latency-section">
       <h3 className="text-sm font-medium">{t('latencyTitle')}</h3>
-      <p className="text-[11px] leading-snug text-muted-foreground">{t('latencyHelp')}</p>
-      <Button
-        id="channel-latency-measure"
-        type="button"
-        size="sm"
-        variant="outline"
-        className="self-start"
-        disabled={busy || !m.running}
-        onClick={() => void d.measureLatency(slot)}
-      >
-        {measuringHere ? <Loader2 className="animate-spin" /> : <Timer />}
-        {t('latencyMeasure')}
-      </Button>
+      {/* The help gives way to the countdown, the progress or the result's own explanation. */}
+      {!run && !result && <p className="text-[11px] leading-snug text-muted-foreground">{t('latencyHelp')}</p>}
+      {run ? (
+        <Button id="channel-latency-cancel" type="button" size="sm" variant="outline" className="self-start" onClick={() => void d.cancelLatency()}>
+          <Loader2 className="animate-spin" />
+          {t('cancel')}
+        </Button>
+      ) : (
+        <Button
+          id="channel-latency-measure"
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-start"
+          disabled={busy || !m.running}
+          onClick={() => void d.measureLatency(slot)}
+        >
+          <Timer />
+          {t('latencyMeasure')}
+        </Button>
+      )}
       <p
         id="channel-latency-status"
         role="status"
         aria-live="polite"
-        data-state={measuringHere ? 'measuring' : result?.state ?? (busy ? 'busy' : 'idle')}
-        className={cn('min-h-4 text-xs leading-snug', status?.tone === 'live' ? 'font-medium text-live' : status?.tone === 'warn' ? 'text-warn' : 'text-muted-foreground')}
+        data-state={run?.state ?? result?.state ?? (busy ? 'busy' : 'idle')}
+        className={cn('min-h-4 text-xs leading-snug', status?.tone === 'live' ? 'font-medium text-live' : status?.tone === 'warn' ? 'text-warn' : status?.tone === 'strong' ? 'font-medium' : 'text-muted-foreground')}
       >
         {status?.text ?? ''}
       </p>
+      {run?.state === 'measuring' && (
+        <div
+          id="channel-latency-progress"
+          role="progressbar"
+          aria-label={t('latencyMeasuring')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+        >
+          <div className="h-full rounded-full bg-live transition-[width]" style={{ width: `${percent}%` }} />
+        </div>
+      )}
+      {detail && <p id="channel-latency-detail" className="text-[11px] leading-snug text-muted-foreground">{detail}</p>}
     </section>
   );
 }

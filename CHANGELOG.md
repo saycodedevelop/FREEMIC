@@ -4,6 +4,28 @@
 
 ### [th] ไทย
 
+- วัดดีเลย์แบบใหม่ ใช้งานได้จริง: กดแล้วมีเวลา 5 วินาทีให้ถือมือถือไว้ใกล้ลำโพง (ยกเลิกได้) ใช้เสียงกวาดความถี่ที่ยาวและดังขึ้น 8 ครั้ง วัดได้ถึง 1 วินาที (รองรับลำโพง Bluetooth) เครื่องส่งเสียง Android และเว็บไมค์ปิดตัวตัดเสียงและเอฟเฟกต์ชั่วคราวระหว่างวัด ถ้าวัดไม่ได้บอกสาเหตุ (ไม่มีเสียง เบาเกินไป เสียงดังเกินไป) ตัววัดเดิมใช้เวลาแค่ราว 3 วินาที และเสียงทดสอบสั้นจนถูกตัดทิ้ง จึงแทบไม่เคยวัดได้
+
+### [en] English
+
+- Latency measurement rebuilt so it actually works: after tapping, you get 5 seconds to hold the phone near the speaker (Cancel works); 8 longer, louder test sweeps detect round trips up to 1 second (Bluetooth speakers included); Android and web microphone senders briefly bypass their gate and effects while measuring; failures say why (no signal, too quiet, too noisy). The old probe ran only about 3 seconds with 10 ms chirps that senders' noise gates removed, so it rarely succeeded.
+
+### [zh-CN] 简体中文
+
+- 重新设计延迟测量，真正可用：点按后有 5 秒时间把手机拿到扬声器附近（可取消）；8 次更长、更响的测试扫频，可测最长 1 秒的往返延迟（支持蓝牙音箱）；测量时 Android 和网页麦克风发送设备会暂时绕过噪声门和效果；失败时说明原因（无信号、太小声、太吵）。旧方法只有约 3 秒，10 ms 的短音常被发送端的噪声门去掉，因此几乎无法测出。
+
+### [vi] Tiếng Việt
+
+- Làm lại tính năng đo độ trễ để dùng được thật: sau khi nhấn có 5 giây để đưa điện thoại lại gần loa (có thể hủy); 8 lần âm quét thử dài và to hơn đo được khứ hồi đến 1 giây (kể cả loa Bluetooth); thiết bị gửi Android và micro web tạm bỏ qua cổng chặn ồn và hiệu ứng khi đo; nếu thất bại sẽ cho biết lý do (không có tín hiệu, quá nhỏ, quá ồn). Cách cũ chỉ chạy khoảng 3 giây với tiếng chirp 10 ms bị cổng chặn ồn của thiết bị gửi cắt mất nên hầu như không đo được.
+
+### [id] Bahasa Indonesia
+
+- Pengukuran latensi dibangun ulang agar benar-benar berfungsi: setelah diketuk ada 5 detik untuk mendekatkan ponsel ke speaker (bisa dibatalkan); 8 sapuan uji yang lebih panjang dan keras mendeteksi pulang-pergi hingga 1 detik (termasuk speaker Bluetooth); pengirim Android dan mikrofon web sementara melewati gerbang derau dan efek saat mengukur; kegagalan disertai alasannya (tidak ada sinyal, terlalu pelan, terlalu bising). Cara lama hanya sekitar 3 detik dengan bunyi 10 ms yang dibuang gerbang derau pengirim, sehingga jarang berhasil.
+
+## [0.7.4]
+
+### [th] ไทย
+
 - กันลม/เสียงป๊อป: ช่องไมค์บนเครื่องหลัก (Android และ PC รวมเว็บไมค์) ลดเสียงพรึบพรับจากคำว่า พ/บ และเสียงลมหายใจ โดยตัดเสียงต่ำมากและกดเสียงต่ำที่พุ่งขึ้นทันทีชั่วครู่ เสียงร้องไม่เปลี่ยน ไม่เพิ่มดีเลย์ และมีตัวกันเสียงแตก เปิดเป็นค่าเริ่มต้น ปิดได้ในหน้า ตั้งค่าช่อง
 - PC: Wi-Fi ในตัวเลือกโหมดเอง ถ้า PC ต่อเน็ตอยู่จะใช้ Mobile hotspot ของ Windows (โน้ตบุ๊กต่อ Wi-Fi บ้านและปล่อย Wi-Fi พร้อมกันได้ มือถือที่ต่อเข้ามาใช้เน็ตได้ด้วย) ถ้าไม่มีเน็ตใช้ Wi-Fi Direct เลือกคลื่น 5 GHz (ค่าเริ่มต้น) หรือ 2.4 GHz ได้ และขึ้น เปิดอยู่ ก็ต่อเมื่อปล่อย Wi-Fi ได้จริง ถ้าการ์ดไม่รองรับจะบอกและมีปุ่มสลับโหมด
 

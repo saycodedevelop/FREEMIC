@@ -674,9 +674,18 @@ mod tests {
         assert_eq!(mixer.record_read(&mut pcm), 0, "not armed");
         mixer.record_start();
         let mut expected = Vec::new();
-        for block in 0..20 {
+        let mut got = Vec::new();
+        let mut read = |got: &mut Vec<i16>| loop {
+            let n = mixer.record_read(&mut pcm);
+            if n == 0 {
+                break;
+            }
+            got.extend_from_slice(&pcm[..n * 2]);
+        };
+        // 5 s of the latency probe's silent preparation, then its first test sweep.
+        for block in 0..1030 {
             // A deterministic "mix": master gain on an empty mixer is silence, so write through
-            // the latency chirp instead (it is added after the master gain, like the output).
+            // the latency sweep instead (it is added after the master gain, like the output).
             if block == 2 {
                 mixer.peer(0, 9);
                 assert!(mixer.start_latency(0));
@@ -686,18 +695,11 @@ mod tests {
                 let v = x.clamp(-1.0, 1.0) * 32767.0;
                 (v + if v >= 0.0 { 0.5 } else { -0.5 }) as i16
             }));
-        }
-        let mut got = Vec::new();
-        loop {
-            let n = mixer.record_read(&mut pcm);
-            if n == 0 {
-                break;
-            }
-            got.extend_from_slice(&pcm[..n * 2]);
+            read(&mut got);
         }
         assert_eq!(got.len(), expected.len());
         assert_eq!(got, expected);
-        assert!(got.iter().any(|s| *s != 0), "the chirp was recorded");
+        assert!(got.iter().any(|s| *s != 0), "the sweep was recorded");
         mixer.record_stop();
         mixer.render(&mut output, 2);
         assert_eq!(mixer.record_read(&mut pcm), 0);

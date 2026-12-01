@@ -21,7 +21,7 @@ struct Peer {
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
 // so 8 peers stay ~2.5 MB with or without stereo music (blocks hold PCM16, see AudioCore.h);
 // the callback only reads peers with a live session. The shared reverb adds ~108 KB, the
-// latency probe 640 KB on its first use, the recording tap 1 MB on the first recording; each
+// latency probe 1.8 MB on its first use (plus ~3.5 MB of FFT buffers on the host worker), the recording tap 1 MB on the first recording; each
 // peer's pitch shifter keeps 48 KB of history.
 constexpr unsigned MaxPeers = 8;
 struct Mixer {
@@ -127,15 +127,18 @@ void kl_desktop_channel_dsp(void* p, unsigned slot, float* out) {
     out[0] = strip.bassValue(); out[1] = strip.trebleValue(); out[2] = strip.sendValue();
     out[3] = strip.vocalRemovalValue() ? 1.f : 0.f;
 }
-// Latency probe: start (false while one runs), analysis on a non-audio thread (the host worker
-// calls it every loop), result out[5] = phase, slot, ms, confidence, detections.
+// Latency probe: start (false while one runs), cancel (false when none runs), analysis on a
+// non-audio thread (the host worker calls it every loop), result out[7] = phase, slot, ms,
+// confidence, detections, preparation ms left, progress 0..1 (kl::LatencyProbe::Result).
 bool kl_desktop_latency_start(void* p, unsigned slot) {
     return slot < MaxPeers && static_cast<Mixer*>(p)->probe.start(static_cast<int>(slot));
 }
+bool kl_desktop_latency_cancel(void* p) { return static_cast<Mixer*>(p)->probe.cancel(); }
 void kl_desktop_latency_analyze(void* p, int64_t nowMs) { static_cast<Mixer*>(p)->probe.analyze(nowMs); }
 void kl_desktop_latency_result(void* p, float* out) {
     const auto r = static_cast<Mixer*>(p)->probe.result();
     out[0] = float(r.phase); out[1] = float(r.slot); out[2] = r.ms; out[3] = r.confidence; out[4] = float(r.detections);
+    out[5] = float(r.prepareLeftMs); out[6] = r.progress;
 }
 void kl_desktop_gain(void* p, float gain) {
     static_cast<Mixer*>(p)->gain.store(std::clamp(gain, 0.f, 2.f), std::memory_order_relaxed);

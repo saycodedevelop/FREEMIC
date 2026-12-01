@@ -118,7 +118,8 @@ test('the manual explains channel names and the PC sound tools in every language
     const { manualName, manualSound } = messages[language];
     assert.match(manualName, /32/, language + ': name limit');
     assert.match(manualName, /PC/, language);
-    assert.match(manualSound, /3/, language + ': test sound length');
+    assert.match(manualSound, /5/, language + ': preparation time');
+    assert.match(manualSound, /10/, language + ': test sound length');
     assert.ok(manualName.includes(messages[language].nameEdit), language + ': manual names the Change name button');
     assert.match(messages[language].nameHint, /32/, language);
   }

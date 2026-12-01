@@ -46,12 +46,19 @@ export function bufferMode(value: unknown): BufferMode {
 /** `host_status().latency` (measure_latency, docs/MIXER.md). */
 export interface LatencyStatus {
   slot: number;
-  state: 'measuring' | 'done' | 'failed' | string;
+  /** preparing: 5 s countdown (bring the phone to the speaker); measuring: test sweeps play. */
+  state: 'preparing' | 'measuring' | 'done' | 'failed' | string;
   /** Round trip in ms when done. */
   ms: number | null;
   /** 0..1 when done. */
   confidence: number;
-  reason: 'notDetected' | 'channelGone' | 'timeout' | string | null;
+  reason: 'quiet' | 'noisy' | 'silent' | 'channelGone' | 'timeout' | string | null;
+  /** Whole seconds until the first sweep while preparing. */
+  countdown?: number;
+  /** 0..1 while measuring. */
+  progress?: number;
+  /** Agreeing sweeps (done) or sweeps heard (failed), out of 8. */
+  detections?: number;
 }
 
 /** One entry of `remembered_devices`. */

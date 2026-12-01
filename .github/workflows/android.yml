@@ -106,6 +106,9 @@ jobs:
       - run: /tmp/audio-playout-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/mixer_dsp_test.cpp -o /tmp/mixer-dsp-test
       - run: /tmp/mixer-dsp-test
+      # Latency probe full-loop simulations (14.5 s of audio each); -O1 keeps the sanitizers fast.
+      - run: g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/latency_probe_test.cpp -o /tmp/latency-probe-test
+      - run: /tmp/latency-probe-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/pitch_shift_test.cpp -o /tmp/pitch-shift-test
       - run: /tmp/pitch-shift-test
       # Optimized: asserts the CPU budget of 8 channels shifting at once.

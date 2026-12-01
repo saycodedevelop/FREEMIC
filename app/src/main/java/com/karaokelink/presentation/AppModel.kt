@@ -95,6 +95,8 @@ internal interface AppActions {
     fun forgetDevice(deviceId: String)
     fun rememberedDevices(): List<RememberedDevice>
     fun measureLatency(id: Int)
+    /** Stops the running latency measurement (preparation or test sounds). */
+    fun cancelLatency()
     /** Main device: record the final mix ([SessionState.recording]). */
     fun startRecording()
     fun stopRecording()

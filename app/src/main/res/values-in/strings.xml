@@ -307,14 +307,20 @@
     <string name="vocal_removal">Hapus vokal</string>
     <string name="vocal_removal_hint">Menghilangkan suara di tengah lagu stereo (biasanya vokal utama) dan mempertahankan bas. Paling baik untuk rekaman studio.</string>
     <string name="latency_title">Latensi</string>
-    <string name="latency_measure_hint">Speaker memutar suara uji singkat 5 kali (sekitar 3 detik) dan ponsel pengirim mendengarkannya. Kanal ini dibisukan selama pengukuran. Letakkan ponsel dekat speaker, mikrofon tidak dibisukan, dan ruangan tenang.</string>
+    <string name="latency_measure_hint">Mengukur seberapa terlambat penyanyi mendengar suaranya sendiri. Setelah hitung mundur 5 detik, speaker memutar 8 sapuan nada uji singkat (sekitar 10 detik) dan ponsel pengirim mendengarkannya; selama itu kanal ini dibisukan. Atur speaker ke volume normal dan jeda musik.</string>
     <string name="latency_busy">Kanal lain sedang diukur.</string>
     <string name="latency_start">Ukur latensi</string>
     <string name="latency_again">Ukur lagi</string>
-    <string name="latency_measuring">Mengukur… dengarkan suara uji dari speaker</string>
+    <string name="latency_measuring">Mengukur… tahan ponsel tetap diam</string>
     <string name="latency_result">Latensi pulang-pergi ≈%1$d ms</string>
     <string name="latency_result_detail">Suara → ponsel → Wi-Fi → perangkat utama → speaker, ditambah sekitar 3 ms per meter antara speaker dan ponsel.</string>
-    <string name="latency_not_detected">Suara uji tidak terdengar. Dekatkan ponsel ke speaker, aktifkan mikrofonnya, besarkan volume speaker, lalu coba lagi.</string>
+    <string name="latency_prepare_title">Dekatkan ponsel ke speaker</string>
+    <string name="latency_prepare_countdown">Mulai dalam %1$d dtk… jaga ruangan tetap tenang</string>
+    <string name="latency_confidence">Keyakinan %1$d%% · %2$d dari 8 suara uji cocok</string>
+    <string name="latency_quiet">Suara uji terlalu pelan. Keraskan speaker, dekatkan ponsel ke speaker, lalu coba lagi.</string>
+    <string name="latency_noisy">Terlalu banyak suara lain. Jeda musik, jaga ruangan tetap tenang, lalu coba lagi.</string>
+    <string name="latency_silent">Ponsel tidak mengirim suara. Nyalakan mikrofonnya (dan turunkan noise gate-nya), lalu coba lagi.</string>
+    <string name="latency_sender_hint">Perangkat utama sedang mengukur latensi: dekatkan ponsel ini ke speaker dan tahan tetap diam.</string>
     <string name="latency_channel_gone">Kanal terputus selama pengukuran.</string>
     <string name="latency_timeout">Output audio berhenti. Periksa output speaker lalu coba lagi.</string>
     <string name="latency_badge">Latensi ≈%1$d ms</string>
@@ -338,7 +344,7 @@
     <string name="sender_name_hint">Ditampilkan di mixer perangkat utama. Maksimal %1$d karakter.</string>
     <string name="sender_name_default">Pakai nama ponsel</string>
     <string name="manual_channels_title">Pengaturan kanal, nama, dan latensi</string>
-    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): speaker memutar suara uji sekitar 3 detik sementara kanal dibisukan; hasilnya adalah jeda dari bernyanyi sampai mendengar diri sendiri di speaker. Jika tidak terdeteksi, dekatkan ponsel dan aktifkan mikrofonnya.\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.\n7. Filter pop &amp; angin (kanal mikrofon, aktif secara bawaan): meredam letupan “p”/“b” dan hembusan napas atau angin saat bernyanyi dekat ponsel. Matikan hanya jika suara terdengar tipis; diingat per ponsel.</string>
+    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): ketuk, lalu dekatkan ponsel ke speaker selama hitung mundur 5 detik. Suara uji diputar sekitar 10 detik saat kanal dibisukan; hasilnya adalah jeda dari bernyanyi hingga mendengar suara sendiri. Jika gagal, pesan menyebutkan apa yang perlu diubah (speaker lebih keras, ruangan lebih tenang, ponsel tidak dibisukan).\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.\n7. Filter pop &amp; angin (kanal mikrofon, aktif secara bawaan): meredam letupan “p”/“b” dan hembusan napas atau angin saat bernyanyi dekat ponsel. Matikan hanya jika suara terdengar tipis; diingat per ponsel.</string>
     <string name="channel_key">Kunci nada</string>
     <string name="channel_key_hint">Mengubah kunci nada lagu tanpa mengubah kecepatannya. Hanya kanal ini yang sedikit tertunda.</string>
     <string name="channel_key_down">Turunkan kunci nada</string>

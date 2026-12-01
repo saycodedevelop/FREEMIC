@@ -69,7 +69,8 @@ Test reports (lint, unit tests, UI preview PNGs in `app/build/reports/ui-preview
 
 - `audio_core_test.cpp`: packet encode/validate, big-endian PCM roundtrip, SPSC queue ownership and order across two threads, sender DSP stays finite and bounded, mute ramp.
 - `audio_playout_test.cpp`: reordering, duplicates, foreign sessions, sequence wrap, short-loss concealment, long-gap recovery, mono/stereo sessions, the three buffer profiles and live switching between them, 60 s Wi-Fi simulations (jitter, ±1500 ppm clocks, small/large callbacks) and a 120 s bursty trace. Limits are listed in [LATENCY.md](LATENCY.md#automated-checks).
-- `mixer_dsp_test.cpp`: bass/treble, reverb, vocal removal, latency probe.
+- `mixer_dsp_test.cpp`: bass/treble, reverb, vocal removal.
+- `latency_probe_test.cpp`: the sweep and matched filter (noise, tones and silence rejected), and full-loop simulations (speaker/Bluetooth delay 20–880 ms, room reflections and noise, old-sender gate/echo/reverb, browser-style AGC + noise suppression, PCM16 packets, jitter and loss, playout) asserting ±1–5 ms accuracy; the phone arriving late, noisy and quiet rooms, karaoke music; failure classes (silent/quiet/noisy/channel gone/timeout); countdown, progress, ducking and cancel. Built with `-O1` and the sanitizers (14.5 s of audio per case).
 - `pitch_shift_test.cpp`: pitch accuracy, bypass, crossfades, stereo image, CPU budget (8 stereo channels < 10 % of a core, optimized build).
 - `record_tap_test.cpp`: lock-free recording ring.
 
@@ -109,7 +110,7 @@ Run these on real hardware before a wide release. A step-by-step checklist (Thai
 | Wired, USB, Bluetooth outputs; unplug USB | Route matches the selection; unplugging shows an error and recovers after restart |
 | Main device hotspot | Senders join by Wi-Fi QR; closes when the main device stops |
 | Buffer modes and Low latency | Switching live causes no gap; Stable has no dropouts on weak Wi-Fi |
-| Measure latency, key change, recording | Result shown; key change without clicks; `.m4a` saved and playable |
+| Measure latency, key change, recording | Countdown, Cancel, progress, result shown (3 runs agree within a few ms); failure hints for a muted phone, a phone left far away and loud music; the sender shows the measuring notice; key change without clicks; `.m4a` saved and playable |
 | 30 min continuous use | Record underruns, queue depth, CPU/thermal |
 | VPN, AP/client isolation, Wi-Fi without Internet | Note the limits; manual IP does not fix client isolation |
 

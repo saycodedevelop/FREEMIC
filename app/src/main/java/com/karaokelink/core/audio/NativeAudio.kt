@@ -58,8 +58,13 @@ class NativeAudio {
     external fun recordDropped(token: Int): Int
     /** Host: starts a latency measurement of session [id]; false if unknown or one is running. */
     external fun measureLatency(id: Int): Boolean
-    /** Host: `[phase, sessionId, ms * 100, confidence * 1000, detections]`; use [latency]. */
+    /** Host: stops a running measurement (the channel fades back in); false when none runs. */
+    external fun cancelLatency(): Boolean
+    /** Host: `[phase, sessionId, ms * 100, confidence * 1000, detections, prepareLeftMs,
+     *  progress * 1000]`; use [latency]. */
     external fun latencyResult(): IntArray
+    /** Sender: the main device measures latency (KL1 MEASURE): send the raw microphone. */
+    external fun setMicMeasure(on: Boolean)
     /** Host: the probe's state, null while idle. */
     fun latency(): LatencyMeasurement? = parseLatency(latencyResult())
     /** Host: per mixer slot `[sessionId, levelFloatBits, bufferMs]`; use [peers]. Reading
@@ -70,16 +75,23 @@ class NativeAudio {
     fun effects(e: MicEffects) = setEffects(e.gain, e.gate, e.echoMs, e.feedback,
         e.echoMix, e.reverb, e.low, e.mid, e.high)
 }
-/** Decodes [NativeAudio.latencyResult] (kl::LatencyProbe::Phase in MixerDsp.h). */
+/** Decodes [NativeAudio.latencyResult] (kl::LatencyProbe::Phase in LatencyProbe.h). */
 fun parseLatency(raw: IntArray): LatencyMeasurement? {
-    if (raw.size < 5) return null
+    if (raw.size < 7) return null
     val id = raw[1]
+    val detections = raw[4]
+    fun failed(failure: LatencyFailure) = LatencyMeasurement(id, LatencyState.FAILED, failure = failure, detections = detections)
     return when (raw[0]) {
-        1, 2, 3, 8 -> LatencyMeasurement(id, LatencyState.MEASURING)
-        4 -> LatencyMeasurement(id, LatencyState.DONE, raw[2] / 100f, raw[3] / 1000f)
-        5 -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED)
-        6 -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE)
-        7 -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.TIMEOUT)
+        1, 2, 11 -> LatencyMeasurement(id, LatencyState.PREPARING,
+            countdown = if (raw[0] == 2) (raw[5].coerceIn(0, 5000) + 999) / 1000 else 5)
+        3 -> LatencyMeasurement(id, LatencyState.MEASURING, progress = (raw[6] / 1000f).coerceIn(0f, 1f))
+        4 -> LatencyMeasurement(id, LatencyState.MEASURING, progress = 1f)
+        5 -> LatencyMeasurement(id, LatencyState.DONE, raw[2] / 100f, raw[3] / 1000f, detections = detections)
+        6 -> failed(LatencyFailure.QUIET)
+        7 -> failed(LatencyFailure.NOISY)
+        8 -> failed(LatencyFailure.SILENT)
+        9 -> failed(LatencyFailure.CHANNEL_GONE)
+        10 -> failed(LatencyFailure.TIMEOUT)
         else -> null
     }
 }

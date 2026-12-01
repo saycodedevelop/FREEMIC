@@ -149,9 +149,30 @@ impl Sessions {
         })
     }
 }
+/// Host -> sender during a latency measurement (docs/PROTOCOL.md): `ON` asks the sender to
+/// send its raw microphone (no gain, gate, EQ, echo or reverb) until `OFF` or 20 s after the
+/// last `ON`. Senders that predate it ignore the unknown word.
+pub fn measure_message(id: u32, on: bool) -> String {
+    format!("KL1 MEASURE {id} {}", if on { "ON" } else { "OFF" })
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn measure_message_format_and_hosts_ignore_it() {
+        assert_eq!(measure_message(42, true), "KL1 MEASURE 42 ON");
+        assert_eq!(measure_message(7, false), "KL1 MEASURE 7 OFF");
+        let mut s = Sessions::default();
+        let phone = address(45000);
+        let accept = s.receive("KL1 CONNECT n1", phone, Instant::now()).unwrap();
+        let id: u32 = accept.split(' ').nth(3).unwrap().parse().unwrap();
+        // A MEASURE echoed back to a host is not a session command: no reply, no change.
+        assert_eq!(
+            s.receive(&measure_message(id, true), phone, Instant::now()),
+            None
+        );
+        assert!(s.peers.iter().flatten().any(|p| p.id == id));
+    }
     fn address(port: u16) -> SocketAddr {
         SocketAddr::from(([127, 0, 0, 1], port))
     }

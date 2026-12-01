@@ -189,7 +189,7 @@ describe('channel settings dialog', () => {
 });
 
 describe('latency measurement', () => {
-  test('measuring → done shows ≈N ms with a time in the dialog and on the card until the channel changes', async () => {
+  test('preparing (countdown) → measuring (progress) → done shows ≈N ms with a time in the dialog and on the card until the channel changes', async () => {
     const { host, user } = await boot();
     let dialog = await openSettings(user, 2);
     expect(byId('channel-latency-measure')).toBeNull();
@@ -198,12 +198,27 @@ describe('latency measurement', () => {
     expect(within(dialog).getByText(messages.en.latencyHelp)).toBeInTheDocument();
     await user.click(byId('channel-latency-measure'));
     expect(host.commands('measure_latency')).toEqual([{ command: 'measure_latency', args: { slot: 1 } }]);
-    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'));
+    // Preparation: hold the phone near the speaker, a countdown and Cancel instead of Measure.
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'preparing'));
+    expect(byId('channel-latency-status')).toHaveTextContent(messages.en.latencyPrepare);
+    expect(byId('channel-latency-detail')).toHaveTextContent(translate('en', 'latencyCountdown', { seconds: 5 }));
+    expect(byId('channel-latency-measure')).toBeNull();
+    expect(byId('channel-latency-cancel')).toHaveTextContent(messages.en.cancel);
+    host.state.latency = { slot: 1, state: 'preparing', ms: null, confidence: 0, reason: null, countdown: 2, progress: 0 };
+    await waitFor(() => expect(byId('channel-latency-detail')).toHaveTextContent(translate('en', 'latencyCountdown', { seconds: 2 })), { timeout: POLL });
+    // Measuring: a progress bar.
+    host.state.latency = { slot: 1, state: 'measuring', ms: null, confidence: 0, reason: null, countdown: 0, progress: 0.42 };
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'), { timeout: POLL });
     expect(byId('channel-latency-status')).toHaveTextContent(messages.en.latencyMeasuring);
-    expect(byId('channel-latency-measure')).toBeDisabled();
-    host.state.latency = { slot: 1, state: 'done', ms: 84.2, confidence: 0.93, reason: null };
+    expect(byId('channel-latency-progress')).toHaveAttribute('role', 'progressbar');
+    expect(byId('channel-latency-progress')).toHaveAttribute('aria-valuenow', '42');
+    expect(byId('channel-latency-cancel')).toBeEnabled();
+    host.state.latency = { slot: 1, state: 'done', ms: 84.2, confidence: 0.93, reason: null, countdown: 0, progress: 1 };
     await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'done'), { timeout: POLL });
     expect(byId('channel-latency-status').textContent).toMatch(/^≈84 ms · measured at \d/);
+    expect(byId('channel-latency-detail')).toHaveTextContent(messages.en.latencyIncludes);
+    expect(byId('channel-latency-detail')).toHaveTextContent(translate('en', 'latencyConfidence', { percent: 93 }));
+    expect(byId('channel-latency-progress')).toBeNull();
     expect(byId('channel-latency-measure')).toBeEnabled();
     await user.click(byId('channel-settings-close'));
     const card = strip(1).querySelector('[data-slot=channel-latency]')!;
@@ -215,8 +230,28 @@ describe('latency measurement', () => {
     await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-latency]')).toBeNull(), { timeout: POLL });
   });
 
+  test('Cancel during the countdown or the measurement stops it and returns to the Measure button', async () => {
+    const { host, user } = await boot();
+    await openSettings(user, 1);
+    for (const state of ['preparing', 'measuring'] as const) {
+      await user.click(byId('channel-latency-measure'));
+      await waitFor(() => expect(byId('channel-latency-cancel')).toBeInTheDocument());
+      if (state === 'measuring') host.state.latency = { slot: 1, state, ms: null, confidence: 0, reason: null, countdown: 0, progress: 0.1 };
+      await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', state), { timeout: POLL });
+      await user.click(byId('channel-latency-cancel'));
+      await waitFor(() => expect(byId('channel-latency-measure')).toBeEnabled());
+      expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'idle');
+      expect(byId('channel-latency-cancel')).toBeNull();
+      expect(host.state.latency).toBeNull();
+    }
+    expect(host.commands('cancel_latency')).toHaveLength(2);
+    expect(strip(1).querySelector('[data-slot=channel-latency]')).toBeNull();
+  });
+
   test.each([
-    ['notDetected', 'latencyNotDetected'],
+    ['quiet', 'latencyQuiet'],
+    ['noisy', 'latencyNoisy'],
+    ['silent', 'latencySilent'],
     ['channelGone', 'latencyChannelGone'],
     ['timeout', 'latencyTimeout'],
     ['somethingNew', 'latencyUnknown'],
@@ -224,7 +259,7 @@ describe('latency measurement', () => {
     const { host, user } = await boot('th');
     await openSettings(user, 4);
     await user.click(byId('channel-latency-measure'));
-    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'));
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'preparing'));
     host.state.latency = { slot: 4, state: 'failed', ms: null, confidence: 0, reason };
     await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'failed'), { timeout: POLL });
     expect(byId('channel-latency-status')).toHaveTextContent(messages.th[key]);
@@ -249,7 +284,7 @@ describe('latency measurement', () => {
     const { host, user } = await boot();
     await openSettings(user, 1);
     await user.click(byId('channel-latency-measure'));
-    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'measuring'));
+    await waitFor(() => expect(byId('channel-latency-status')).toHaveAttribute('data-state', 'preparing'));
     act(() => { host.state.running = false; host.state.peers = []; host.state.latency = null; });
     await waitFor(() => expect(byId('channel-settings-gone')).toBeInTheDocument(), { timeout: POLL });
   });

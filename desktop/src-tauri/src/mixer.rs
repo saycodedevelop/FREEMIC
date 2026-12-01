@@ -32,6 +32,7 @@ extern "C" {
     fn kl_desktop_record_stop(p: *mut c_void);
     fn kl_desktop_record_read(p: *mut c_void, out: *mut i16, max_frames: usize) -> usize;
     fn kl_desktop_latency_start(p: *mut c_void, slot: u32) -> bool;
+    fn kl_desktop_latency_cancel(p: *mut c_void) -> bool;
     fn kl_desktop_latency_analyze(p: *mut c_void, now_ms: i64);
     fn kl_desktop_latency_result(p: *mut c_void, out: *mut f32);
     fn kl_desktop_push(p: *mut c_void, slot: u32, bytes: *const u8, length: usize) -> bool;
@@ -94,11 +95,15 @@ impl BufferMode {
 pub const MAX_EQ_DB: f32 = 12.0;
 /// Largest key change in semitones, up or down.
 pub const MAX_PITCH: i32 = 6;
-/// Why a latency measurement failed.
+/// Why a latency measurement failed (kl::LatencyProbe, docs/MIXER.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LatencyFailure {
-    /// Fewer than 3 of the 5 test signals came back (phone muted, too far, music channel).
-    NotDetected,
+    /// The test sweeps were not heard over a quiet background (speaker too soft, phone too far).
+    Quiet,
+    /// Loud background sound, or detections that disagree.
+    Noisy,
+    /// The channel carried digital silence (sender muted, gate closed, no audio).
+    Silent,
     /// The channel disconnected (or the slot was empty).
     ChannelGone,
     /// The output stopped calling back.
@@ -107,7 +112,9 @@ pub enum LatencyFailure {
 impl LatencyFailure {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::NotDetected => "notDetected",
+            Self::Quiet => "quiet",
+            Self::Noisy => "noisy",
+            Self::Silent => "silent",
             Self::ChannelGone => "channelGone",
             Self::Timeout => "timeout",
         }
@@ -116,6 +123,9 @@ impl LatencyFailure {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LatencyPhase {
     Idle,
+    /// 5 s countdown: the channel is ducked, nothing plays yet.
+    Preparing,
+    /// Sweeps playing, or the analysis of the last ones.
     Measuring,
     Done,
     Failed(LatencyFailure),
@@ -130,8 +140,12 @@ pub struct Latency {
     pub ms: f32,
     /// Median normalized correlation of the agreeing detections, 0..1.
     pub confidence: f32,
-    /// Agreeing detections (done) or detections found (failed), out of 5.
+    /// Agreeing detections (done) or detections found (failed), out of 8.
     pub detections: u32,
+    /// Preparing: ms until the first sweep.
+    pub prepare_left_ms: u32,
+    /// Measuring: share done, 0..1.
+    pub progress: f32,
 }
 pub struct Mixer(NonNull<c_void>);
 // One network producer and one CPAL consumer. Session IDs/gain are atomic.
@@ -282,20 +296,28 @@ impl Mixer {
     pub fn start_latency(&self, slot: usize) -> bool {
         slot < MAX_MICS && unsafe { kl_desktop_latency_start(self.0.as_ptr(), slot as u32) }
     }
+    /// Stops a running measurement (back to idle; the channel fades back in). False when none
+    /// runs.
+    pub fn cancel_latency(&self) -> bool {
+        unsafe { kl_desktop_latency_cancel(self.0.as_ptr()) }
+    }
     /// Only the host worker calls this, every loop: analyses finished test signals (at most two
-    /// 32768-point FFTs per call) and applies the timeouts. `now_ms` is any monotonic clock.
+    /// 65536-point FFTs per call) and applies the timeouts. `now_ms` is any monotonic clock.
     pub fn analyze_latency(&self, now_ms: i64) {
         unsafe { kl_desktop_latency_analyze(self.0.as_ptr(), now_ms) }
     }
     pub fn latency(&self) -> Latency {
-        let mut out = [0f32; 5];
+        let mut out = [0f32; 7];
         unsafe { kl_desktop_latency_result(self.0.as_ptr(), out.as_mut_ptr()) };
         let phase = match out[0] as i32 {
-            1..=3 | 8 => LatencyPhase::Measuring,
-            4 => LatencyPhase::Done,
-            5 => LatencyPhase::Failed(LatencyFailure::NotDetected),
-            6 => LatencyPhase::Failed(LatencyFailure::ChannelGone),
-            7 => LatencyPhase::Failed(LatencyFailure::Timeout),
+            1 | 2 | 11 => LatencyPhase::Preparing,
+            3 | 4 => LatencyPhase::Measuring,
+            5 => LatencyPhase::Done,
+            6 => LatencyPhase::Failed(LatencyFailure::Quiet),
+            7 => LatencyPhase::Failed(LatencyFailure::Noisy),
+            8 => LatencyPhase::Failed(LatencyFailure::Silent),
+            9 => LatencyPhase::Failed(LatencyFailure::ChannelGone),
+            10 => LatencyPhase::Failed(LatencyFailure::Timeout),
             _ => LatencyPhase::Idle,
         };
         Latency {
@@ -304,6 +326,8 @@ impl Mixer {
             ms: out[2],
             confidence: out[3],
             detections: out[4] as u32,
+            prepare_left_ms: out[5].max(0.0) as u32,
+            progress: out[6].clamp(0.0, 1.0),
         }
     }
     /// Low-latency playout (15 ms minimum reserve) or the normal profile (30 ms) for the
@@ -954,7 +978,8 @@ mod tests {
         assert!(!m.start_latency(MAX_MICS));
         assert!(m.start_latency(0));
         assert!(!m.start_latency(0));
-        assert_eq!(m.latency().phase, LatencyPhase::Measuring);
+        assert_eq!(m.latency().phase, LatencyPhase::Preparing);
+        assert_eq!(m.latency().prepare_left_ms, 5000);
         let delay = 2400; // 50 ms of speaker + air + phone + network
         let mut air = std::collections::VecDeque::from(vec![0f32; delay]);
         let mut output = [0f32; 480];
@@ -966,7 +991,10 @@ mod tests {
             seq += 1;
         }
         let mut reserve = 0;
-        for _ in 0..1200 {
+        let mut countdown = u32::MAX;
+        let mut progress = 0f32;
+        let mut measured = false;
+        for _ in 0..4000 {
             m.render(&mut output, 2);
             for frame in output.as_chunks::<2>().0 {
                 air.push_back(frame[0]);
@@ -981,6 +1009,19 @@ mod tests {
             reserve = m.buffer_ms(0);
             now += 5;
             m.analyze_latency(now);
+            let state = m.latency();
+            match state.phase {
+                LatencyPhase::Preparing => {
+                    assert!(state.prepare_left_ms <= countdown, "{state:?}");
+                    countdown = state.prepare_left_ms;
+                }
+                LatencyPhase::Measuring => {
+                    assert!(state.progress >= progress, "{state:?}");
+                    progress = state.progress;
+                    measured = true;
+                }
+                _ => {}
+            }
             if matches!(
                 m.latency().phase,
                 LatencyPhase::Done | LatencyPhase::Failed(_)
@@ -991,13 +1032,17 @@ mod tests {
         let result = m.latency();
         assert_eq!(result.phase, LatencyPhase::Done, "{result:?}");
         assert_eq!(result.slot, 0);
-        assert_eq!(result.detections, 5);
+        assert!(measured && countdown < 100 && progress > 0.99);
+        assert_eq!(result.detections, 8);
         assert!(result.confidence > 0.5, "{result:?}");
-        // delay + the 5 ms packet just rendered + this slot's playout reserve.
-        let expected = delay as f32 / 48.0 + 5.0 + reserve as f32;
+        // delay + the 5 ms packet just rendered + what waits in this slot's playout buffer,
+        // which never exceeds its reserve target (the exact loop is simulated in
+        // tests/latency_probe_test.cpp).
+        let least = delay as f32 / 48.0 + 5.0;
+        let most = least + reserve as f32;
         assert!(
-            (result.ms - expected).abs() <= 5.0,
-            "{result:?} expected {expected}"
+            result.ms >= least - 1.0 && result.ms <= most + 1.0,
+            "{result:?} expected {least}..{most}"
         );
         // Done: another measurement may start; an empty slot fails at once.
         assert!(m.start_latency(3));
@@ -1006,6 +1051,25 @@ mod tests {
             m.latency().phase,
             LatencyPhase::Failed(LatencyFailure::ChannelGone)
         );
+    }
+    #[test]
+    fn latency_cancel_returns_to_idle_and_allows_a_new_measurement() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 9);
+        assert!(!m.cancel_latency());
+        let mut output = [0f32; 480];
+        assert!(m.start_latency(0));
+        for _ in 0..10 {
+            m.render(&mut output, 2);
+        }
+        assert_eq!(m.latency().phase, LatencyPhase::Preparing);
+        assert!(m.latency().prepare_left_ms < 5000);
+        assert!(m.cancel_latency());
+        assert_eq!(m.latency().phase, LatencyPhase::Idle);
+        assert!(!m.cancel_latency());
+        m.render(&mut output, 2);
+        assert!(m.start_latency(0));
+        assert_eq!(m.latency().phase, LatencyPhase::Preparing);
     }
     /// Stereo 440 Hz music shifted +6 semitones comes out at ~622 Hz on both sides; back at 0
     /// it plays in the original key.

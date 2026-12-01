@@ -108,6 +108,8 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
         Text(levelLabel, style = MaterialTheme.typography.labelMedium, color = Kl.muted,
             modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).testTag("level-label"))
         LevelMeter(if (silenced) 0f else session.vu, Modifier.testTag("level-meter"), color = if (silenced) Kl.subtle else Kl.live, description = levelLabel)
+        if (live && !music && session.measuring) Text(stringResource(R.string.latency_sender_hint), style = MaterialTheme.typography.bodySmall,
+            color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("latency-sender-hint").semantics { liveRegion = LiveRegionMode.Polite })
         if (silentTooLong) Text(stringResource(R.string.music_silent), style = MaterialTheme.typography.bodySmall, color = Kl.warning,
             modifier = Modifier.padding(top = 10.dp).testTag("music-silent"))
         if (music && live) SpeakerControl(ui, actions)

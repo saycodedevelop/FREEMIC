@@ -105,7 +105,7 @@ class UiPreviewTest {
         save("$lang-channel-settings")
         rule.onNodeWithTag("channel-pop-filter").performScrollTo()
         save("$lang-channel-settings-pop-filter")
-        activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED))
+        activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.QUIET))
         rule.onNodeWithTag("channel-latency").performScrollTo()
         save("$lang-channel-settings-latency-failed")
         rule.clickText(activity.getString(R.string.done))

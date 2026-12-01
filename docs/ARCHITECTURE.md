@@ -39,7 +39,8 @@ Native code (`app/src/main/cpp/`):
 |---|---|
 | `AudioCore.h` | Packet format, `kl::Block`, SPSC queue, sender DSP, `ChannelControl` (gain/mute ramps) |
 | `PlayoutBuffer.h` | Per-channel reorder/playout buffer, buffer profiles, drift correction |
-| `MixerDsp.h` | `ChannelStrip` (bass/treble, reverb send, vocal removal), `Reverb`, `LatencyProbe` |
+| `MixerDsp.h` | `ChannelStrip` (bass/treble, reverb send, vocal removal), `Reverb` |
+| `LatencyProbe.h` | `LatencyProbe` (5 s preparation, 8 log sweeps, matched-filter detection, failure classification), `SweepDetector` |
 | `PitchShift.h` | `PitchShifter` (key change for music channels) |
 | `RecordTap.h` | Lock-free tap of the final mix for recording |
 | `Engine.cpp` | Android only: Oboe streams, UDP worker, JNI |
@@ -80,7 +81,7 @@ UDP worker -> validate header, size, session, source IP -> per-channel SPSC queu
        PlayoutBuffer -> level meter (pre-fader) -> pitch shift (music) -> vocal removal (stereo)
        -> bass/treble -> gain/mute ramp (+ post-fader reverb send)
   -> stereo bus (mono channels centred) + shared reverb return
-  -> master gain/mute -> [Android: added delay] -> [latency test chirp while measuring] -> clamp
+  -> master gain/mute -> [Android: added delay] -> [latency test sweeps while measuring] -> clamp
   -> output stream (mono route gets (L+R)/2)          \-> RecordTap (recording)
 ```
 
@@ -91,7 +92,7 @@ The sender does not play its own audio back (no output stream on a microphone se
 - Audio callbacks make no socket calls, JVM calls, locks, heap allocations or disk I/O. They use preallocated SPSC queues and atomics.
 - UI controls write atomics; the callback ramps to the new value (gain: linear ramp, 5 ms per 1.0; DSP controls: smoothed), so changes do not click.
 - When a slot gets a new session, its controls reset to defaults before the session id is published.
-- Latency analysis (FFT) runs off the audio thread: PC host worker; Android a short-lived analyzer thread.
+- Latency analysis (FFT) runs off the audio thread: PC host worker; Android a short-lived analyzer thread. The probe captures the measured channel right after its playout buffer (before pitch, pop filter, EQ, fader and mute).
 - Recording: the callback copies frames into a lock-free ring; an encoder thread drains it.
 
 ## Oboe and buffering (Android)

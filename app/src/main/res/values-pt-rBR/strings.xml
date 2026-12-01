@@ -307,14 +307,20 @@
     <string name="vocal_removal">Remover voz</string>
     <string name="vocal_removal_hint">Cancela o que está no centro de uma faixa estéreo (geralmente a voz principal) e mantém os graves. Funciona melhor com gravações de estúdio.</string>
     <string name="latency_title">Latência</string>
-    <string name="latency_measure_hint">A caixa de som toca um som de teste curto 5 vezes (cerca de 3 segundos) e o celular transmissor escuta. Enquanto isso, este canal fica silenciado. Deixe o celular perto da caixa de som, com o microfone ativo e o ambiente em silêncio.</string>
+    <string name="latency_measure_hint">Mede com quanto atraso quem canta ouve a própria voz. Após uma contagem regressiva de 5 segundos, o alto-falante toca 8 varreduras de teste curtas (cerca de 10 segundos) e o celular que envia escuta; enquanto isso este canal fica sem som. Deixe o alto-falante em volume normal e pause a música.</string>
     <string name="latency_busy">Outro canal está sendo medido.</string>
     <string name="latency_start">Medir latência</string>
     <string name="latency_again">Medir novamente</string>
-    <string name="latency_measuring">Medindo… ouça os sons de teste</string>
+    <string name="latency_measuring">Medindo… mantenha o celular parado</string>
     <string name="latency_result">Ida e volta ≈%1$d ms</string>
     <string name="latency_result_detail">Voz → celular → Wi-Fi → dispositivo principal → caixa de som, mais cerca de 3 ms por metro entre a caixa de som e o celular.</string>
-    <string name="latency_not_detected">O som de teste não foi ouvido. Aproxime o celular da caixa de som, ative o microfone, aumente o volume da caixa e tente novamente.</string>
+    <string name="latency_prepare_title">Aproxime o celular do alto-falante</string>
+    <string name="latency_prepare_countdown">Começa em %1$d s… mantenha silêncio</string>
+    <string name="latency_confidence">Confiança de %1$d%% · %2$d de 8 sons de teste coincidem</string>
+    <string name="latency_quiet">Os sons de teste ficaram baixos demais. Aumente o alto-falante, aproxime o celular e tente de novo.</string>
+    <string name="latency_noisy">Há muito som ao redor. Pause a música, mantenha o ambiente em silêncio e tente de novo.</string>
+    <string name="latency_silent">O celular não enviou som. Ative o microfone dele (e diminua o noise gate) e tente de novo.</string>
+    <string name="latency_sender_hint">O dispositivo principal está medindo a latência: segure este celular perto do alto-falante e fique parado.</string>
     <string name="latency_channel_gone">O canal se desconectou durante a medição.</string>
     <string name="latency_timeout">A saída de áudio parou. Verifique a saída para a caixa de som e tente novamente.</string>
     <string name="latency_badge">Latência ≈%1$d ms</string>
@@ -338,7 +344,7 @@
     <string name="sender_name_hint">Exibido no mixer do dispositivo principal. Até %1$d caracteres.</string>
     <string name="sender_name_default">Usar nome do celular</string>
     <string name="manual_channels_title">Configurações de canal, nomes e latência</string>
-    <string name="manual_channels" formatted="false">1. No dispositivo principal, toque em um canal (ou no ícone de configurações dele) para abrir Configurações do canal.\n2. Nome: dê um nome ao canal, como o do cantor. Os transmissores enviam o próprio nome (por padrão, o nome do celular; altere em Seu nome no dispositivo principal, no transmissor).\n3. Graves, Agudos (−12 a +12 dB) e Reverb (0–100%) moldam cada canal. Remover voz aparece em canais de música estéreo e cancela a voz principal centralizada para karaokê.\n4. Medir latência (canais de microfone): a caixa de som toca um som de teste curto por cerca de 3 segundos enquanto o canal fica silenciado; o resultado é o atraso entre cantar e ouvir a própria voz. Se nada for detectado, aproxime o celular e ative o microfone.\n5. Volume, som, reverb, remoção de voz e nome são lembrados por celular e restaurados quando ele reconecta (nunca o silenciamento). Redefinir canal volta ao padrão; Esquecer este aparelho, ou Aparelhos lembrados em Configurações, apaga as configurações salvas.\n6. Buffer: Automático (microfones seguem o modo de baixa latência, a música usa Estável), Baixa latência (o mais rápido, pode falhar com Wi-Fi fraco) ou Estável (cerca de 80 ms, sem falhas — ideal para música). É lembrado por celular; a etiqueta ≈ms do canal mostra o buffer atual.\n7. Filtro anti-pop e vento (canais de microfone, ligado por padrão): suaviza os estouros de “p”/“b” e os sopros de ar ou vento ao cantar perto do celular. Desligue só se a voz ficar fina; é lembrado por celular.</string>
+    <string name="manual_channels" formatted="false">1. No dispositivo principal, toque em um canal (ou no ícone de configurações dele) para abrir Configurações do canal.\n2. Nome: dê um nome ao canal, como o do cantor. Os transmissores enviam o próprio nome (por padrão, o nome do celular; altere em Seu nome no dispositivo principal, no transmissor).\n3. Graves, Agudos (−12 a +12 dB) e Reverb (0–100%) moldam cada canal. Remover voz aparece em canais de música estéreo e cancela a voz principal centralizada para karaokê.\n4. Medir latência (canais de microfone): toque e aproxime o celular do alto-falante durante a contagem regressiva de 5 segundos. Os sons de teste tocam por cerca de 10 segundos com o canal sem som; o resultado é o atraso entre cantar e ouvir a própria voz. Se falhar, a mensagem diz o que mudar (alto-falante mais alto, ambiente mais silencioso, celular com som).\n5. Volume, som, reverb, remoção de voz e nome são lembrados por celular e restaurados quando ele reconecta (nunca o silenciamento). Redefinir canal volta ao padrão; Esquecer este aparelho, ou Aparelhos lembrados em Configurações, apaga as configurações salvas.\n6. Buffer: Automático (microfones seguem o modo de baixa latência, a música usa Estável), Baixa latência (o mais rápido, pode falhar com Wi-Fi fraco) ou Estável (cerca de 80 ms, sem falhas — ideal para música). É lembrado por celular; a etiqueta ≈ms do canal mostra o buffer atual.\n7. Filtro anti-pop e vento (canais de microfone, ligado por padrão): suaviza os estouros de “p”/“b” e os sopros de ar ou vento ao cantar perto do celular. Desligue só se a voz ficar fina; é lembrado por celular.</string>
     <string name="channel_key">Tom</string>
     <string name="channel_key_hint">Muda o tom da música sem mudar a velocidade. Adiciona um pequeno atraso só a este canal.</string>
     <string name="channel_key_down">Abaixar o tom</string>

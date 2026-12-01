@@ -92,10 +92,19 @@ data class Channel(
     val popFilter: Boolean = true
 )
 /** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
-enum class LatencyState { MEASURING, DONE, FAILED }
+enum class LatencyState {
+    /** 5 s countdown: the channel is muted, the user brings the phone to the speaker. */
+    PREPARING,
+    /** Test sweeps play (~9.5 s) and are analysed; see [LatencyMeasurement.progress]. */
+    MEASURING, DONE, FAILED
+}
 enum class LatencyFailure {
-    /** Fewer than 3 of 5 test signals came back (sender muted, too far away, music channel). */
-    NOT_DETECTED,
+    /** Test sounds not heard over a quiet background: speaker too soft or phone too far. */
+    QUIET,
+    /** Loud background (music, talking) or detections that disagree. */
+    NOISY,
+    /** The channel carried digital silence: sender muted, noise gate closed or no audio. */
+    SILENT,
     /** The channel disconnected (or was unknown). */
     CHANNEL_GONE,
     /** The audio output stopped calling back. */
@@ -110,9 +119,15 @@ data class LatencyMeasurement(
     val state: LatencyState,
     /** Round trip in ms (when [LatencyState.DONE]). */
     val ms: Float? = null,
-    /** 0..1, median normalized correlation of the agreeing detections. */
+    /** 0..1: share of the test sounds that agree, lower when they were only just heard. */
     val confidence: Float = 0f,
-    val failure: LatencyFailure? = null
+    val failure: LatencyFailure? = null,
+    /** [LatencyState.PREPARING]: whole seconds until the first test sound (5..0). */
+    val countdown: Int = 0,
+    /** [LatencyState.MEASURING]: 0..1. */
+    val progress: Float = 0f,
+    /** Test sounds that agree (done) or were heard (failed), out of 8. */
+    val detections: Int = 0
 )
 /** What the main device remembers for one sender device (never the mute). */
 data class RememberedDevice(
@@ -183,7 +198,10 @@ data class SessionState(
     /** Sender role: the name this phone announces to main devices (HELLO). */
     val senderName: String = "",
     /** Host role: recording of the final mix (idle until the first take). */
-    val recording: Recording = Recording()
+    val recording: Recording = Recording(),
+    /** Sender role: the main device is measuring latency (KL1 MEASURE ON): the raw microphone is
+     *  sent, without this phone's gain, gate and effects, until it ends (or after 20 s). */
+    val measuring: Boolean = false
 )
 data class MicEffects(
     val gain: Float = 1f, val gate: Float = 0f,
@@ -233,8 +251,11 @@ interface SessionRepository {
     fun forgetDevice(deviceId: String) {}
     /** Host role: remembered devices, most recently used first (max 64). */
     fun rememberedDevices(): List<RememberedDevice> = emptyList()
-    /** Host role: measure the round-trip latency of channel [id] (~3.5 s); see [SessionState.latency]. */
+    /** Host role: measure the round-trip latency of microphone channel [id]: 5 s preparation,
+     *  then ~9.5 s of test sounds; see [SessionState.latency]. Ignored while one runs. */
     fun measureLatency(id: Int) {}
+    /** Host role: stop the running latency measurement ([SessionState.latency] becomes null). */
+    fun cancelLatency() {}
     /** Host role: record what the speaker plays (48 kHz stereo AAC .m4a); see [SessionState.recording].
      *  Ignored while recording. Ends by itself when the host stops. */
     fun startRecording() {}

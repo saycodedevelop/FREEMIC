@@ -172,14 +172,18 @@ export function installHost(options: HostOptions = {}) {
         if (peer) peer.muted = args!.muted as boolean;
         return null;
       }
+      case 'cancel_latency':
+        if (!state.running) throw 'HOST_STOPPED|';
+        if (state.latency?.state === 'preparing' || state.latency?.state === 'measuring') state.latency = null;
+        return null;
       case 'set_channel_eq': case 'set_channel_reverb': case 'set_channel_vocal_removal': case 'set_channel_name':
       case 'reset_channel': case 'measure_latency': {
         if (control.rejectSettings) throw control.rejectSettings;
         const peer = state.peers!.find((value) => value.slot === args!.slot);
         if (command === 'measure_latency') {
           if (!peer) throw 'CHANNEL_EMPTY|';
-          if (state.latency?.state === 'measuring') throw 'LATENCY_BUSY|';
-          state.latency = { slot: args!.slot as number, state: 'measuring', ms: null, confidence: 0, reason: null };
+          if (state.latency?.state === 'preparing' || state.latency?.state === 'measuring') throw 'LATENCY_BUSY|';
+          state.latency = { slot: args!.slot as number, state: 'preparing', ms: null, confidence: 0, reason: null, countdown: 5, progress: 0 };
           return null;
         }
         if (!peer) throw 'Slot is empty';

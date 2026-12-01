@@ -120,7 +120,7 @@ const lanHost = () => {
           if (typeof event.data === 'string') {
             // Like the PC host: echo the page's ping time so it can show the round trip.
             let value; try { value = JSON.parse(event.data); } catch { return; }
-            if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t })); }
+            if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t, ...(qa.measure ? { measure: true } : {}) })); }
             if (value?.type === 'bye') qa.byes = (qa.byes || 0) + 1;
             if (value?.type === 'hello') (qa.hellos ||= []).push(value);
             return;
@@ -174,6 +174,17 @@ async function lanRun(page, pathLabel) {
   await page.focus('#gain [role=slider]'); await page.keyboard.press('Home');
   assert.equal(await text(page, '#gain-value'), '0%');
   let before = await page.evaluate(() => qa.silent);
+  await page.waitForFunction(before => qa.silent > before + 10, before);
+  // The PC measures this channel (pong "measure": true): a notice appears and the plain
+  // microphone goes out even at 0 %; a pong without it restores the slider's gain.
+  assert.equal(await page.$('#measuring'), null);
+  await page.evaluate(() => { qa.measure = true; });
+  await page.waitForFunction(notice => document.getElementById('measuring')?.textContent === notice, messages.en.measuring, { timeout: 5000 });
+  let heard = await page.evaluate(() => qa.audible);
+  await page.waitForFunction(before => qa.audible > before + 10, heard);
+  await page.evaluate(() => { qa.measure = false; });
+  await page.waitForFunction(() => !document.getElementById('measuring'), null, { timeout: 5000 });
+  before = await page.evaluate(() => qa.silent);
   await page.waitForFunction(before => qa.silent > before + 10, before);
   await page.keyboard.press('End'); assert.equal(await text(page, '#gain-value'), '200%');
   let audible = await page.evaluate(() => qa.audible);

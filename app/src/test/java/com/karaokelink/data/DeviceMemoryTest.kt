@@ -286,13 +286,22 @@ class DeviceMemoryTest {
         assertTrue(pop("\t3\tlow\tstable\t1"))
     }
     @Test fun nativeLatencyResultsDecode() {
-        assertNull(parseLatency(IntArray(5)))
-        assertNull(parseLatency(IntArray(2)))
-        assertEquals(LatencyMeasurement(7, LatencyState.MEASURING), parseLatency(intArrayOf(2, 7, 0, 0, 0)))
-        assertEquals(LatencyMeasurement(7, LatencyState.MEASURING), parseLatency(intArrayOf(1, 7, 0, 0, 0)))
-        assertEquals(LatencyMeasurement(7, LatencyState.DONE, 84.25f, 0.875f), parseLatency(intArrayOf(4, 7, 8425, 875, 5)))
-        assertEquals(LatencyFailure.NOT_DETECTED, parseLatency(intArrayOf(5, 7, 0, 0, 1))!!.failure)
-        assertEquals(LatencyFailure.CHANNEL_GONE, parseLatency(intArrayOf(6, 7, 0, 0, 0))!!.failure)
-        assertEquals(LatencyFailure.TIMEOUT, parseLatency(intArrayOf(7, 7, 0, 0, 0))!!.failure)
+        // [phase, session, ms*100, confidence*1000, detections, prepareLeftMs, progress*1000]
+        assertNull(parseLatency(IntArray(7)))
+        assertNull(parseLatency(IntArray(5))) // the old 5-value layout
+        assertEquals(LatencyMeasurement(7, LatencyState.PREPARING, countdown = 5), parseLatency(intArrayOf(1, 7, 0, 0, 0, 5000, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.PREPARING, countdown = 5), parseLatency(intArrayOf(11, 7, 0, 0, 0, 0, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.PREPARING, countdown = 3), parseLatency(intArrayOf(2, 7, 0, 0, 0, 2400, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.PREPARING, countdown = 1), parseLatency(intArrayOf(2, 7, 0, 0, 0, 1, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.MEASURING, progress = 0.25f), parseLatency(intArrayOf(3, 7, 0, 0, 0, 0, 250)))
+        assertEquals(LatencyMeasurement(7, LatencyState.MEASURING, progress = 1f), parseLatency(intArrayOf(4, 7, 0, 0, 0, 0, 0)))
+        assertEquals(LatencyMeasurement(7, LatencyState.DONE, 84.25f, 0.875f, detections = 7), parseLatency(intArrayOf(5, 7, 8425, 875, 7, 0, 0)))
+        assertEquals(LatencyFailure.QUIET, parseLatency(intArrayOf(6, 7, 0, 0, 1, 0, 0))!!.failure)
+        assertEquals(1, parseLatency(intArrayOf(6, 7, 0, 0, 1, 0, 0))!!.detections)
+        assertEquals(LatencyFailure.NOISY, parseLatency(intArrayOf(7, 7, 0, 0, 0, 0, 0))!!.failure)
+        assertEquals(LatencyFailure.SILENT, parseLatency(intArrayOf(8, 7, 0, 0, 0, 0, 0))!!.failure)
+        assertEquals(LatencyFailure.CHANNEL_GONE, parseLatency(intArrayOf(9, 7, 0, 0, 0, 0, 0))!!.failure)
+        assertEquals(LatencyFailure.TIMEOUT, parseLatency(intArrayOf(10, 7, 0, 0, 0, 0, 0))!!.failure)
+        assertNull(parseLatency(intArrayOf(12, 7, 0, 0, 0, 0, 0)))
     }
 }

@@ -33,6 +33,7 @@ Sender -> Host  KL1 PING <session-id> <monotonic-ms>
 Host -> Sender  KL1 PONG <session-id> <same-monotonic-ms>
 Sender -> Host  KL1 BYE <session-id>                 # best effort; the timeout is the fallback
 Sender -> Host  KL1 HELLO <session-id> <deviceId> <base64url(name)>   # 0.6+, after ACCEPT, no reply
+Host -> Sender  KL1 MEASURE <session-id> ON|OFF      # 0.7.5+, latency measurement, no reply
 ```
 
 - CONNECT is retried about every 500 ms with the same nonce, for up to 4 s. A retry from the same source IP/port with the same nonce, kind and stereo flag gets the same session, so a lost ACCEPT does no harm.
@@ -64,6 +65,16 @@ The web microphone (PC only) sends the same data once on its WebRTC data channel
 ```
 
 Default name: "Web mic " + the first 4 characters of the id in upper case, editable (stored in `localStorage` `karaokelink.micName`). The host validates and cleans it with the same rules. The message must fit 504 bytes like every data-channel message. Older hosts ignore unknown `type`s.
+
+### MEASURE: raw microphone while the main device measures latency (0.7.5)
+
+While a main device measures a microphone channel's round-trip latency ([MIXER.md "Latency measurement"](MIXER.md#latency-measurement)) it asks that sender to send its plain microphone, so its own processing cannot remove or smear the test sweeps.
+
+- `KL1 MEASURE <session-id> ON` goes to the sender's control source address and port (where PONG goes) when the measurement starts (the 5 s preparation) and again every 2 s while it prepares or measures (UDP may drop one). `KL1 MEASURE <session-id> OFF` follows when it ends, fails, is cancelled or the slot's session changes: the Android main device sends it on the next 2 ticks (500 ms apart), the PC 3 times 250 ms apart (and once when its host stops). No reply.
+- Sender (Android 0.7.5+): accepted only from the chosen host's control port, with exactly 4 parts and its own session id, and only by microphone senders. ON: the native engine sends the raw microphone (mic gain, noise gate, 3-band EQ, echo and reverb bypassed; the DSP keeps running so its state stays current; **the sender's mute still applies**) and the sender screen shows "The main device is measuring latency…". OFF, **20 s after the last ON** (safety timeout), a disconnect or a new session restore the normal processing.
+- Android microphones already capture with `InputPreset::Unprocessed` (no platform AGC/noise suppression/AEC), so the raw path really is raw.
+- Compatibility: older senders ignore the unknown word (their control handler only acts on ACCEPT/FULL/PONG) and are still measurable — the probe is built to survive a gate, AGC/noise suppression and an echo effect (`tests/latency_probe_test.cpp`). Older hosts never send it. A music sender ignores it (it has no microphone DSP).
+- Web microphone (PC only): no new message. While its channel is measured the PC adds `"measure": true` to the pong it sends for each page ping (once a second): `{"type":"pong","t":123.4,"measure":true}`. The page then sends its microphone at 100 % (its volume slider is ignored; mute still applies; `getUserMedia` already asks for no echo cancellation, noise suppression or auto gain, and there is no software gate) and shows a notice. A pong without the field ends it at once, otherwise it ends 20 s after the last such pong. Older pages ignore the field.
 
 ### Stereo for music channels (after 0.5.0)
 

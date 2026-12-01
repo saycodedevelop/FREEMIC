@@ -1,4 +1,5 @@
-// Main-device DSP (MixerDsp.h): channel EQ, vocal removal, reverb, latency probe.
+// Main-device DSP (MixerDsp.h): channel EQ, vocal removal, reverb. The latency probe has its
+// own test (latency_probe_test.cpp).
 #include "MixerDsp.h"
 #include <cassert>
 #include <cstdio>
@@ -199,142 +200,6 @@ static void reverbReturnLevel() {
     assert(ratio < 0 && ratio > -30);
 }
 
-// ---- Latency ----
-static std::vector<float> noiseSignal(int n, float level, unsigned seed) {
-    std::mt19937 random(seed);
-    std::normal_distribution<float> noise(0.f, level);
-    std::vector<float> x(size_t(n), 0.f);
-    for (auto& v : x) v = noise(random);
-    return x;
-}
-static void detectorFindsDelayedCopies() {
-    LatencyProbe probe;
-    const auto& chirp = probe.chirp();
-    ChirpDetector detector(chirp.data(), LatencyProbe::ChirpFrames, LatencyProbe::Period);
-    for (int offset : {0, 1, 960, 7777, 20000, LatencyProbe::Period - LatencyProbe::ChirpFrames}) {
-        for (float sign : {1.f, -1.f}) {
-            auto x = noiseSignal(LatencyProbe::Period, 0.02f, unsigned(offset) + 1);
-            // Attenuated, polarity-flipped copy plus a later, weaker room reflection.
-            for (int i = 0; i < LatencyProbe::ChirpFrames && offset + i < LatencyProbe::Period; ++i) {
-                x[size_t(offset + i)] += sign * 0.2f * chirp[size_t(i)];
-                if (offset + 300 + i < LatencyProbe::Period) x[size_t(offset + 300 + i)] += 0.1f * chirp[size_t(i)];
-            }
-            const auto match = detector.find(x.data());
-            assert(match.lag == offset);
-            assert(match.confidence >= LatencyProbe::MinConfidence);
-        }
-    }
-    // Direct sound weaker than a reflection 1 ms later: the onset is still the direct sound.
-    auto x = noiseSignal(LatencyProbe::Period, 0.005f, 99);
-    for (int i = 0; i < LatencyProbe::ChirpFrames; ++i) { x[size_t(5000 + i)] += 0.15f * chirp[size_t(i)]; x[size_t(5048 + i)] += 0.2f * chirp[size_t(i)]; }
-    assert(std::abs(detector.find(x.data()).lag - 5000) <= 1);
-    // Noise only, silence, or an unrelated tone: below the confidence threshold.
-    auto noise = noiseSignal(LatencyProbe::Period, 0.1f, 5);
-    assert(detector.find(noise.data()).confidence < LatencyProbe::MinConfidence);
-    std::vector<float> silence(LatencyProbe::Period, 0.f);
-    assert(detector.find(silence.data()).confidence == 0);
-    std::vector<float> tone(LatencyProbe::Period);
-    for (int n = 0; n < LatencyProbe::Period; ++n) tone[size_t(n)] = sine(440, n, 0.5f) + noise[size_t(n)] * 0.1f;
-    assert(detector.find(tone.data()).confidence < LatencyProbe::MinConfidence);
-}
-/** Drives the probe like a mixer callback: the chirp goes out, comes back `delay` frames later
- *  (scaled, with noise) as the measured slot's input. */
-struct Loopback {
-    LatencyProbe probe;
-    std::vector<float> line;
-    size_t position = 0;
-    int delay;
-    float gain;
-    std::mt19937 random{11};
-    std::normal_distribution<float> noise{0.f, 0.01f};
-    uint32_t session = 42;
-    Loopback(int delayFrames, float loopGain) : line(size_t(delayFrames) + 1, 0.f), delay(delayFrames), gain(loopGain) {}
-    void callback(int frames, int64_t& nowMs) {
-        const bool measuring = probe.block([&](int slot) { return slot == 2 ? session : 0u; });
-        for (int i = 0; i < frames; ++i) {
-            const float back = line[position];
-            const float input = gain * back + noise(random);
-            const float out = measuring ? probe.tick(input) : 0.f;
-            line[position] = out;
-            position = (position + 1) % line.size();
-        }
-        nowMs += frames / 48;
-        probe.analyze(nowMs);
-    }
-    LatencyProbe::Result run(int frames = 240) {
-        int64_t now = 1000;
-        for (int i = 0; i < 2000 && !LatencyProbe::terminal(probe.result().phase); ++i) callback(frames, now);
-        for (int i = 0; i < 20 && !LatencyProbe::terminal(probe.result().phase); ++i) { now += 5; probe.analyze(now); }
-        return probe.result();
-    }
-};
-static void probeMeasuresALoopback() {
-    for (int delay : {1440, 4807, 13000}) {
-        for (int frames : {240, 192, 1024}) {
-            auto loop = std::make_unique<Loopback>(delay, 0.3f);
-            assert(loop->probe.result().phase == LatencyProbe::Idle);
-            assert(loop->probe.start(2));
-            assert(!loop->probe.start(2)); // busy
-            assert(loop->probe.result().phase == LatencyProbe::Requested);
-            const auto result = loop->run(frames);
-            std::fprintf(stderr, "delay %d frames=%d -> phase %d %.2f ms conf %.2f n=%d\n", delay, frames, result.phase, result.ms, result.confidence, result.detections);
-            assert(result.phase == LatencyProbe::Done && result.slot == 2);
-            // The delay line adds one frame (written after being read).
-            assert(std::abs(result.ms - (delay + 1) / 48.f) <= 1.f / 48 + 1e-3f);
-            assert(result.confidence > 0.5f && result.detections == LatencyProbe::Repeats);
-            // A finished probe can start again.
-            assert(loop->probe.start(2));
-        }
-    }
-}
-static void probeReportsMissingSignalsAndLostChannels() {
-    // Phone muted / too far: nothing comes back.
-    auto quiet = std::make_unique<Loopback>(2000, 0.f);
-    assert(quiet->probe.start(2));
-    auto result = quiet->run();
-    assert(result.phase == LatencyProbe::FailedNotDetected && result.detections < LatencyProbe::MinDetections);
-    // Empty slot.
-    auto empty = std::make_unique<Loopback>(2000, 0.3f);
-    assert(empty->probe.start(5));
-    assert(empty->run().phase == LatencyProbe::FailedChannelGone);
-    // The session in the slot changes while measuring.
-    auto gone = std::make_unique<Loopback>(2000, 0.3f);
-    assert(gone->probe.start(2));
-    int64_t now = 0;
-    for (int i = 0; i < 100; ++i) gone->callback(240, now);
-    assert(gone->probe.result().phase == LatencyProbe::Measuring);
-    gone->session = 43;
-    gone->callback(240, now);
-    assert(gone->probe.result().phase == LatencyProbe::FailedChannelGone);
-    // The measured channel is ducked while measuring and comes back afterwards.
-    auto duck = std::make_unique<Loopback>(2000, 0.3f);
-    assert(duck->probe.duckSlot() == -1);
-    duck->probe.start(2);
-    duck->probe.block([](int) { return 42u; });
-    assert(duck->probe.duckSlot() == 2);
-    float gain = 1;
-    for (int i = 0; i < 480; ++i) gain = duck->probe.duck();
-    assert(gain == 0);
-    // No audio callback at all (output stopped): the request times out.
-    auto stalled = std::make_unique<LatencyProbe>();
-    assert(stalled->start(0));
-    stalled->analyze(0);
-    stalled->analyze(LatencyProbe::RequestTimeoutMs + 1);
-    assert(stalled->result().phase == LatencyProbe::FailedTimeout);
-    // Callbacks stop mid-measurement.
-    auto halted = std::make_unique<Loopback>(2000, 0.3f);
-    halted->probe.start(2);
-    now = 0;
-    for (int i = 0; i < 10; ++i) halted->callback(240, now);
-    halted->probe.analyze(now + LatencyProbe::MeasureTimeoutMs + 1);
-    assert(halted->probe.result().phase == LatencyProbe::FailedTimeout);
-    halted->callback(240, now); // a late callback changes nothing
-    assert(halted->probe.result().phase == LatencyProbe::FailedTimeout);
-    // The chirp is a short, moderate, band-limited burst.
-    float peak = 0;
-    for (float v : halted->probe.chirp()) peak = std::max(peak, std::abs(v));
-    assert(peak <= LatencyProbe::Level && peak > 0.3f);
-}
 int main() {
     eqResponse();
     eqChangesAreSmooth();
@@ -343,8 +208,5 @@ int main() {
     reverbSendSmoothing();
     reverbIsStableBoundedAndDecaysToZero();
     reverbReturnLevel();
-    detectorFindsDelayedCopies();
-    probeMeasuresALoopback();
-    probeReportsMissingSignalsAndLostChannels();
     std::puts("mixer DSP tests passed");
 }

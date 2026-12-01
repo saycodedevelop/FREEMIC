@@ -307,14 +307,20 @@
     <string name="vocal_removal">Lọc giọng hát</string>
     <string name="vocal_removal_hint">Loại bỏ phần ở giữa bản nhạc stereo (thường là giọng hát chính) và giữ âm trầm. Hiệu quả nhất với bản thu phòng thu.</string>
     <string name="latency_title">Độ trễ</string>
-    <string name="latency_measure_hint">Loa phát một âm thử ngắn 5 lần (khoảng 3 giây) và điện thoại gửi sẽ nghe âm đó. Kênh này bị tắt tiếng trong lúc đo. Đặt điện thoại gần loa, không tắt micrô và giữ phòng yên tĩnh.</string>
+    <string name="latency_measure_hint">Đo xem người hát nghe lại giọng mình trễ bao lâu. Sau 5 giây đếm ngược, loa phát 8 âm quét thử ngắn (khoảng 10 giây) và điện thoại gửi sẽ thu lại; trong lúc đó kênh này bị tắt tiếng. Đặt loa ở âm lượng bình thường và tạm dừng nhạc.</string>
     <string name="latency_busy">Đang đo một kênh khác.</string>
     <string name="latency_start">Đo độ trễ</string>
     <string name="latency_again">Đo lại</string>
-    <string name="latency_measuring">Đang đo… hãy nghe âm thử từ loa</string>
+    <string name="latency_measuring">Đang đo… giữ điện thoại yên</string>
     <string name="latency_result">Độ trễ khứ hồi ≈%1$d ms</string>
     <string name="latency_result_detail">Giọng hát → điện thoại → Wi-Fi → máy chính → loa, cộng khoảng 3 ms cho mỗi mét giữa loa và điện thoại.</string>
-    <string name="latency_not_detected">Không nghe thấy âm thử. Hãy đặt điện thoại gần loa hơn, bật tiếng micrô, tăng âm lượng loa rồi thử lại.</string>
+    <string name="latency_prepare_title">Đưa điện thoại lại gần loa</string>
+    <string name="latency_prepare_countdown">Bắt đầu sau %1$d giây… giữ phòng yên tĩnh</string>
+    <string name="latency_confidence">Độ tin cậy %1$d%% · %2$d trên 8 âm thử khớp nhau</string>
+    <string name="latency_quiet">Âm thử quá nhỏ. Tăng âm lượng loa, đưa điện thoại lại gần loa hơn rồi thử lại.</string>
+    <string name="latency_noisy">Có quá nhiều âm thanh khác. Tạm dừng nhạc, giữ phòng yên tĩnh rồi thử lại.</string>
+    <string name="latency_silent">Điện thoại không gửi âm thanh. Bật tiếng micrô (và giảm cổng chặn tiếng ồn) rồi thử lại.</string>
+    <string name="latency_sender_hint">Thiết bị chính đang đo độ trễ: giữ điện thoại này gần loa và đứng yên.</string>
     <string name="latency_channel_gone">Kênh đã ngắt kết nối trong lúc đo.</string>
     <string name="latency_timeout">Đầu ra âm thanh đã dừng. Kiểm tra loa đầu ra rồi thử lại.</string>
     <string name="latency_badge">Trễ ≈%1$d ms</string>
@@ -338,7 +344,7 @@
     <string name="sender_name_hint">Hiển thị trên bàn trộn của máy chính. Tối đa %1$d ký tự.</string>
     <string name="sender_name_default">Dùng tên điện thoại</string>
     <string name="manual_channels_title">Cài đặt kênh, tên và độ trễ</string>
-    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): loa phát âm thử khoảng 3 giây trong khi kênh bị tắt tiếng; kết quả là thời gian từ lúc hát đến lúc nghe lại mình trên loa. Nếu không đo được, hãy đặt điện thoại gần loa và bật tiếng micrô.\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.\n7. Lọc tiếng bụp &amp; gió (kênh micrô, bật sẵn): giảm tiếng bụp “p”/“b” và luồng hơi thở hoặc gió khi hát sát điện thoại. Chỉ tắt nếu giọng nghe mỏng; được ghi nhớ theo từng điện thoại.</string>
+    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): chạm vào, rồi đưa điện thoại lại gần loa trong 5 giây đếm ngược. Âm thử phát khoảng 10 giây trong khi kênh bị tắt tiếng; kết quả là độ trễ từ lúc hát đến lúc nghe lại giọng mình. Nếu thất bại, thông báo cho biết cần thay đổi gì (loa to hơn, phòng yên tĩnh hơn, bật tiếng điện thoại).\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.\n7. Lọc tiếng bụp &amp; gió (kênh micrô, bật sẵn): giảm tiếng bụp “p”/“b” và luồng hơi thở hoặc gió khi hát sát điện thoại. Chỉ tắt nếu giọng nghe mỏng; được ghi nhớ theo từng điện thoại.</string>
     <string name="channel_key">Tông</string>
     <string name="channel_key_hint">Đổi tông bài hát mà không đổi tốc độ. Chỉ kênh này bị trễ thêm một chút.</string>
     <string name="channel_key_down">Hạ tông</string>

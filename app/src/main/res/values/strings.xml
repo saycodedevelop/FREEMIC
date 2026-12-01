@@ -307,14 +307,20 @@
     <string name="vocal_removal">Remove vocals</string>
     <string name="vocal_removal_hint">Cancels what sits in the centre of a stereo track (usually the lead vocal) and keeps the bass. Works best with studio recordings.</string>
     <string name="latency_title">Latency</string>
-    <string name="latency_measure_hint">The speaker plays a short test sound 5 times (about 3 seconds) and the sending phone listens for it. This channel is muted meanwhile. Keep the phone near the speaker, its microphone unmuted and the room quiet.</string>
+    <string name="latency_measure_hint">Measures how late a singer hears themselves. After a 5-second countdown the speaker plays 8 short test sweeps (about 10 seconds) and the sending phone listens for them; this channel is muted meanwhile. Set the speaker to a normal volume and pause the music.</string>
     <string name="latency_busy">Another channel is being measured.</string>
     <string name="latency_start">Measure latency</string>
     <string name="latency_again">Measure again</string>
-    <string name="latency_measuring">Measuring… listen for the test sounds</string>
+    <string name="latency_measuring">Measuring… keep the phone still</string>
     <string name="latency_result">Round trip ≈%1$d ms</string>
     <string name="latency_result_detail">Voice → phone → Wi-Fi → main device → speaker, plus about 3 ms per metre between the speaker and the phone.</string>
-    <string name="latency_not_detected">The test sound was not heard. Move the phone closer to the speaker, unmute its microphone, turn the speaker up and try again.</string>
+    <string name="latency_prepare_title">Hold the phone near the speaker</string>
+    <string name="latency_prepare_countdown">Starting in %1$d s… keep the room quiet</string>
+    <string name="latency_confidence">Confidence %1$d%% · %2$d of 8 test sounds agree</string>
+    <string name="latency_quiet">The test sounds were too quiet. Turn the speaker up, hold the phone closer to it and try again.</string>
+    <string name="latency_noisy">Too much other sound. Pause the music, keep the room quiet and try again.</string>
+    <string name="latency_silent">The phone sent no sound. Unmute its microphone (and turn its noise gate down), then try again.</string>
+    <string name="latency_sender_hint">The main device is measuring latency: hold this phone near the speaker and keep still.</string>
     <string name="latency_channel_gone">The channel disconnected during the measurement.</string>
     <string name="latency_timeout">The audio output stopped. Check the speaker output and try again.</string>
     <string name="latency_badge">Latency ≈%1$d ms</string>
@@ -338,7 +344,7 @@
     <string name="sender_name_hint">Shown on the main device’s mixer. Up to %1$d characters.</string>
     <string name="sender_name_default">Use phone name</string>
     <string name="manual_channels_title">Channel settings, names and latency</string>
-    <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): the speaker plays a short test sound for about 3 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If nothing is detected, move the phone closer and unmute it.\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.\n6. Buffer: Auto (microphones follow Low latency mode, music is Stable), Low latency (fastest, may drop out on weak Wi-Fi) or Stable (about 80 ms, no dropouts — best for music). It is remembered per phone; the ≈ms badge on the channel shows the current buffer.\n7. Pop &amp; wind filter (microphone channels, on by default): softens “p”/“b” pops and breath or wind blasts when singing close to the phone. Turn it off only if the voice sounds thin. It is remembered per phone.</string>
+    <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): tap it, then hold the phone near the speaker during the 5-second countdown. Test sounds play for about 10 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If it fails, the message says what to change (louder speaker, quieter room, unmuted phone).\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.\n6. Buffer: Auto (microphones follow Low latency mode, music is Stable), Low latency (fastest, may drop out on weak Wi-Fi) or Stable (about 80 ms, no dropouts — best for music). It is remembered per phone; the ≈ms badge on the channel shows the current buffer.\n7. Pop &amp; wind filter (microphone channels, on by default): softens “p”/“b” pops and breath or wind blasts when singing close to the phone. Turn it off only if the voice sounds thin. It is remembered per phone.</string>
     <string name="channel_key">Key</string>
     <string name="channel_key_hint">Changes the song’s key without changing its speed. Adds a little delay to this channel only.</string>
     <string name="channel_key_down">Lower the key</string>

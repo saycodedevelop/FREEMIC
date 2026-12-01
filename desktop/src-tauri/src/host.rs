@@ -4,7 +4,7 @@ use crate::{
     devices::{ChannelTable, DeviceMemory},
     discovery,
     mixer::{BufferMode, LatencyPhase, Mixer},
-    protocol::{Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
+    protocol::{measure_message, Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
     recording::{Recorder, RecordingInfo},
     web_mic,
 };
@@ -15,7 +15,7 @@ use std::{
     net::SocketAddr,
     net::UdpSocket,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         mpsc, Arc, Mutex,
     },
     thread,
@@ -54,19 +54,26 @@ pub struct Status {
 pub struct LatencyInfo {
     /// 1-based slot being or last measured.
     pub slot: usize,
-    /// "measuring", "done" or "failed".
+    /// "preparing" (5 s countdown), "measuring", "done" or "failed".
     pub state: &'static str,
     /// Round trip in ms (0.1 ms steps) when done, `null` otherwise.
     pub ms: Option<f32>,
-    /// 0..1, median normalized correlation of the agreeing detections (0 unless done).
+    /// 0..1: share of the 8 sweeps that agree, lower when only just detected (0 unless done).
     pub confidence: f32,
-    /// "notDetected", "channelGone" or "timeout" when failed, `null` otherwise.
+    /// "quiet", "noisy", "silent", "channelGone" or "timeout" when failed, `null` otherwise.
     pub reason: Option<&'static str>,
+    /// Whole seconds until the first sweep while preparing (5..1), 0 otherwise.
+    pub countdown: u32,
+    /// 0..1 while measuring (1 once done), 0 otherwise.
+    pub progress: f32,
+    /// Agreeing sweeps (done) or sweeps detected (failed), out of 8.
+    pub detections: u32,
 }
 pub fn latency_info(mixer: &Mixer) -> Option<LatencyInfo> {
     let latency = mixer.latency();
     let (state, ms, reason) = match latency.phase {
         LatencyPhase::Idle => return None,
+        LatencyPhase::Preparing => ("preparing", None, None),
         LatencyPhase::Measuring => ("measuring", None, None),
         LatencyPhase::Done => ("done", Some((latency.ms * 10.0).round() / 10.0), None),
         LatencyPhase::Failed(failure) => ("failed", None, Some(failure.as_str())),
@@ -81,7 +88,79 @@ pub fn latency_info(mixer: &Mixer) -> Option<LatencyInfo> {
             0.0
         },
         reason,
+        countdown: if state == "preparing" {
+            latency.prepare_left_ms.div_ceil(1000).max(1)
+        } else {
+            0
+        },
+        progress: match state {
+            "measuring" => (latency.progress * 100.0).round() / 100.0,
+            "done" => 1.0,
+            _ => 0.0,
+        },
+        detections: if state == "done" || state == "failed" {
+            latency.detections
+        } else {
+            0
+        },
     })
+}
+/// Who is told to bypass their own processing while a channel is measured (docs/PROTOCOL.md
+/// `KL1 MEASURE`): an Android sender gets `ON` at once and every 2 s, then `OFF` three times
+/// 250 ms apart once the measurement ends or the slot's session changes; a browser channel is
+/// told through its pongs (`browser_session`).
+#[derive(Default)]
+pub struct MeasureNotifier {
+    /// Measured session and, for Android senders, their control address.
+    current: Option<(u32, Option<SocketAddr>)>,
+    last_on: Option<Instant>,
+    /// Pending OFF messages: session, address, how many are left, when the next is due.
+    off: Vec<(u32, SocketAddr, u8, Instant)>,
+}
+impl MeasureNotifier {
+    pub const REPEAT_ON: Duration = Duration::from_secs(2);
+    pub const OFF_GAP: Duration = Duration::from_millis(250);
+    /// `target`: the session being prepared or measured (None when nothing runs). Returns the
+    /// control messages to send now.
+    pub fn update(
+        &mut self,
+        target: Option<(u32, Option<SocketAddr>)>,
+        now: Instant,
+    ) -> Vec<(String, SocketAddr)> {
+        if target != self.current {
+            if let Some((id, Some(address))) = self.current {
+                self.off.push((id, address, 3, now));
+            }
+            self.current = target;
+            self.last_on = None;
+        }
+        let mut messages = Vec::new();
+        if let Some((id, Some(address))) = self.current {
+            if self
+                .last_on
+                .is_none_or(|last| now.duration_since(last) >= Self::REPEAT_ON)
+            {
+                messages.push((measure_message(id, true), address));
+                self.last_on = Some(now);
+            }
+        }
+        for (id, address, left, next) in &mut self.off {
+            if now >= *next && *left > 0 {
+                messages.push((measure_message(*id, false), *address));
+                *left -= 1;
+                *next = now + Self::OFF_GAP;
+            }
+        }
+        self.off.retain(|entry| entry.2 > 0);
+        messages
+    }
+    /// Browser session whose pongs say `"measure": true` (0: none).
+    pub fn browser_session(&self) -> u32 {
+        match self.current {
+            Some((id, None)) => id,
+            _ => 0,
+        }
+    }
 }
 /// One mixer channel in `Status::peers` (contract: docs/MIXER.md).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -367,7 +446,10 @@ pub fn start(
                 };
             }
             let (browser_events, browser_input) = mpsc::sync_channel::<Event>(256);
-            let _web_mic = web_mic::start(status.clone(), browser_events);
+            let browser_measuring = Arc::new(AtomicU32::new(0));
+            let _web_mic =
+                web_mic::start(status.clone(), browser_events, browser_measuring.clone());
+            let mut notifier = MeasureNotifier::default();
             let _ = ready_tx.send(Ok(()));
             let started = Instant::now();
             let browser_source: SocketAddr = "127.0.0.1:0".parse().unwrap();
@@ -542,6 +624,23 @@ pub fn start(
                     }
                     // Latency analysis: at most one FFT pair per loop, never on the audio thread.
                     worker_mixer.analyze_latency(started.elapsed().as_millis() as i64);
+                    // Sender cooperation (KL1 MEASURE / browser pongs) while preparing or measuring.
+                    let latency = worker_mixer.latency();
+                    let target = match latency.phase {
+                        LatencyPhase::Preparing | LatencyPhase::Measuring => sessions
+                            .peers
+                            .get(latency.slot)
+                            .and_then(Option::as_ref)
+                            .map(|peer| {
+                                let android = !browser_sessions.contains(&peer.id);
+                                (peer.id, android.then_some(peer.address))
+                            }),
+                        _ => None,
+                    };
+                    for (message, address) in notifier.update(target, Instant::now()) {
+                        let _ = control.send_to(message.as_bytes(), address);
+                    }
+                    browser_measuring.store(notifier.browser_session(), Ordering::Release);
                     if flushed.elapsed() >= Duration::from_secs(1) {
                         let _ = worker_devices.lock().unwrap().flush();
                         flushed = Instant::now();
@@ -579,6 +678,11 @@ pub fn start(
             })();
             // The host stops: the take ends normally (its file is finalized and kept).
             worker_recorder.lock().unwrap().stop();
+            // A measurement in progress ends with the host: switch its sender back at once (the
+            // sender's own 20 s timeout covers a lost datagram).
+            for (message, address) in notifier.update(None, Instant::now()) {
+                let _ = control.send_to(message.as_bytes(), address);
+            }
             for slot in 0..MAX_MICS {
                 worker_mixer.peer(slot, 0);
             }
@@ -873,13 +977,59 @@ mod tests {
         assert!(mixer.start_latency(2));
         assert_eq!(
             serde_json::to_value(latency_info(&mixer)).unwrap(),
-            serde_json::json!({"slot": 3, "state": "measuring", "ms": null, "confidence": 0.0, "reason": null})
+            serde_json::json!({"slot": 3, "state": "preparing", "ms": null, "confidence": 0.0, "reason": null, "countdown": 5, "progress": 0.0, "detections": 0})
         );
         let mut output = [0f32; 480];
         mixer.render(&mut output, 2); // slot 3 is empty
         assert_eq!(
             serde_json::to_value(latency_info(&mixer)).unwrap(),
-            serde_json::json!({"slot": 3, "state": "failed", "ms": null, "confidence": 0.0, "reason": "channelGone"})
+            serde_json::json!({"slot": 3, "state": "failed", "ms": null, "confidence": 0.0, "reason": "channelGone", "countdown": 0, "progress": 0.0, "detections": 0})
+        );
+        // A live channel: the countdown runs, cancel goes back to null.
+        mixer.peer(0, 7);
+        assert!(mixer.start_latency(0));
+        for _ in 0..250 {
+            mixer.render(&mut output, 2); // 1.25 s of the 5 s preparation
+        }
+        let info = latency_info(&mixer).unwrap();
+        assert_eq!((info.state, info.countdown), ("preparing", 4));
+        assert!(mixer.cancel_latency());
+        assert_eq!(latency_info(&mixer), None);
+    }
+    #[test]
+    fn measure_notifier_tells_android_senders_and_browsers() {
+        let phone: SocketAddr = "192.168.1.20:45000".parse().unwrap();
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut n = MeasureNotifier::default();
+        assert!(n.update(None, at(0)).is_empty());
+        let on = vec![("KL1 MEASURE 5 ON".to_string(), phone)];
+        assert_eq!(n.update(Some((5, Some(phone))), at(0)), on);
+        assert!(n.update(Some((5, Some(phone))), at(1000)).is_empty());
+        assert_eq!(n.update(Some((5, Some(phone))), at(2000)), on);
+        assert_eq!(n.browser_session(), 0);
+        // Ends: OFF three times, 250 ms apart, then nothing.
+        let off = vec![("KL1 MEASURE 5 OFF".to_string(), phone)];
+        assert_eq!(n.update(None, at(3000)), off);
+        assert!(n.update(None, at(3100)).is_empty());
+        assert_eq!(n.update(None, at(3250)), off);
+        assert_eq!(n.update(None, at(3500)), off);
+        assert!(n.update(None, at(3750)).is_empty());
+        assert!(n.update(None, at(9000)).is_empty());
+        // A browser channel is told through its pongs, never by UDP.
+        assert!(n.update(Some((9, None)), at(10000)).is_empty());
+        assert_eq!(n.browser_session(), 9);
+        assert!(n.update(None, at(10100)).is_empty());
+        assert_eq!(n.browser_session(), 0);
+        // The slot's session changes mid-run: the old sender is switched off, the new one on.
+        let other: SocketAddr = "192.168.1.21:45000".parse().unwrap();
+        n.update(Some((5, Some(phone))), at(11000));
+        assert_eq!(
+            n.update(Some((6, Some(other))), at(11100)),
+            vec![
+                ("KL1 MEASURE 6 ON".to_string(), other),
+                ("KL1 MEASURE 5 OFF".to_string(), phone)
+            ]
         );
     }
     #[test]

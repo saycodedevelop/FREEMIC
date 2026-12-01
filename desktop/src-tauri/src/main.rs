@@ -501,9 +501,10 @@ fn remembered_devices(
     dashboard(&window)?;
     Ok(state.devices.lock().unwrap().list())
 }
-/// Starts a round-trip latency measurement of one channel (about 3.5 s); progress and result
-/// in `host_status().latency`. "CHANNEL_EMPTY|" for an empty slot, "LATENCY_BUSY|" while one
-/// runs.
+/// Starts a round-trip latency measurement of one channel: a 5 s preparation countdown (the
+/// channel is muted, the user brings the phone to the speaker), then about 9.5 s of test
+/// sweeps; progress and result in `host_status().latency`. "CHANNEL_EMPTY|" for an empty slot,
+/// "LATENCY_BUSY|" while one runs.
 #[tauri::command]
 fn measure_latency(
     window: tauri::WebviewWindow,
@@ -521,6 +522,20 @@ fn measure_latency(
         return Err("LATENCY_BUSY|".into());
     }
     // Visible to the next host_status poll without waiting for the worker's refresh.
+    state.status.lock().unwrap().latency = host::latency_info(&runtime.mixer);
+    Ok(())
+}
+/// Stops a running latency measurement (`host_status().latency` becomes null and the channel
+/// fades back in). Nothing happens when none runs.
+#[tauri::command]
+fn cancel_latency(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let runtime = state.runtime.lock().unwrap();
+    let runtime = runtime.as_ref().ok_or("HOST_STOPPED|")?;
+    runtime.mixer.cancel_latency();
     state.status.lock().unwrap().latency = host::latency_info(&runtime.mixer);
     Ok(())
 }
@@ -691,6 +706,7 @@ fn main() {
             forget_device,
             remembered_devices,
             measure_latency,
+            cancel_latency,
             start_recording,
             stop_recording,
             open_recordings_folder,

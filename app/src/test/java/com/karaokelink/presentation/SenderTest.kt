@@ -57,6 +57,23 @@ class SenderTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun latencyMeasurementOnTheMainDeviceShowsAHoldStillHint() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.5f)
+        rule.waitForIdle()
+        rule.onNodeWithTag("latency-sender-hint").assertDoesNotExist()
+        fake.state.value = fake.state.value.copy(measuring = true)
+        rule.waitForIdle()
+        rule.onNodeWithTag("latency-sender-hint").assertTextEquals(
+            RuntimeEnvironment.getApplication().getString(com.karaokelink.R.string.latency_sender_hint))
+        fake.state.value = fake.state.value.copy(measuring = false)
+        rule.waitForIdle()
+        rule.onNodeWithTag("latency-sender-hint").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
     @Test fun mutedStateAndOpenSheetSurviveRecreation() {
         SharedActivity.shared = FakeRepository().apply { background = true; state.value = SessionState(mode = Mode.MIC, peers = 1) }
         val controller = Robolectric.buildActivity(SharedActivity::class.java).setup()

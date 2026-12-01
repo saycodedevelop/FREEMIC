@@ -103,7 +103,9 @@ class FakeRepository : SessionRepository {
     }
     override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
     override fun rememberedDevices() = remembered
-    override fun measureLatency(id: Int) { latencyRequests += id; state.value = state.value.copy(latency = LatencyMeasurement(id, LatencyState.MEASURING)) }
+    override fun measureLatency(id: Int) { latencyRequests += id; state.value = state.value.copy(latency = LatencyMeasurement(id, LatencyState.PREPARING, countdown = 5)) }
+    var latencyCancels = 0
+    override fun cancelLatency() { latencyCancels++; state.value = state.value.copy(latency = null) }
     override fun setSenderName(name: String?) { senderNames += name; state.value = state.value.copy(senderName = name?.trim()?.ifEmpty { null } ?: "Pixel 8") }
     override fun effects(value: MicEffects) {}
     override fun hostMix(gain: Float, delayMs: Int) { mix = gain to delayMs }

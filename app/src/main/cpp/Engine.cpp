@@ -54,6 +54,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     int outputChannels=2; // Host: channel count of the opened output stream (set before start).
     std::atomic<bool> fast{true};
     std::atomic<bool> muted{false}; // Mic only: written by JNI, read by the audio callback.
+    // Mic only: the main device is measuring latency (KL1 MEASURE): send the raw microphone
+    // (mute still applies) instead of the gain/gate/EQ/echo/reverb output.
+    std::atomic<bool> measureBypass{false};
     MuteRamp muteRamp;
     int socketFd=-1;
     sockaddr_in destination{};
@@ -66,7 +69,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     size_t delayPos=0;
     float smoothHostGain=1;
     // Host only (created by start before the stream opens): shared master reverb (~108 KB)
-    // and the latency probe (640 KB on its first measurement).
+    // and the latency probe (1.8 MB capture on its first measurement, ~3.5 MB of FFT buffers
+    // on the analyzer thread).
     std::unique_ptr<Reverb> reverb;
     std::unique_ptr<LatencyProbe> probe;
     std::atomic<uint32_t> probeSession{0}; // session id of the last measureLatency request
@@ -251,12 +255,16 @@ public:
         return false;
 
     }
-    /** [phase, session id, ms * 100, confidence * 1000, detections] (LatencyProbe::Phase). */
-    std::array<int32_t,5> latency() const {
+    /** Host: stops a running measurement (the channel fades back in). */
+    bool cancelLatency() { return !mic && probe && probe->cancel(); }
+    /** [phase, session id, ms * 100, confidence * 1000, detections, preparation ms left,
+     *  progress * 1000] (LatencyProbe::Phase / Result). */
+    std::array<int32_t,7> latency() const {
         if (!probe) return {};
         const auto r=probe->result();
         return {r.phase, static_cast<int32_t>(probeSession.load()), static_cast<int32_t>(std::lround(r.ms*100)),
-                static_cast<int32_t>(std::lround(r.confidence*1000)), r.detections};
+                static_cast<int32_t>(std::lround(r.confidence*1000)), r.detections, r.prepareLeftMs,
+                static_cast<int32_t>(std::lround(r.progress*1000))};
     }
     /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms. */
     std::array<int32_t,MaxPeers*3> peerStats() {
@@ -308,6 +316,7 @@ public:
     }
     Effects& controls() { return effects; }
     void setMuted(bool on) { muted.store(on,std::memory_order_relaxed); }
+    void setMeasureBypass(bool on) { measureBypass.store(on,std::memory_order_relaxed); }
     void mix(float gain, int delay) { hostGain.store(std::clamp(gain,0.f,2.f)); delayMs.store(std::clamp(delay,0,500)); }
     std::array<float,4> metrics() { return {vu.load(),float(underruns.load()),float(queuedMs.load()),failed.load()?1.f:0.f}; }
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
@@ -317,9 +326,12 @@ public:
             // Muted: keep capturing and sending (silent) packets so the host's playout and
             // session stay steady and unmuting is instant. No locks or allocations here.
             const bool silent=muted.load(std::memory_order_relaxed);
+            const bool raw=measureBypass.load(std::memory_order_relaxed);
             for (int i=0;i<frames;++i) {
                 const float g=muteRamp.next(silent);
-                float x=dsp.process(samples[i]*g,effects)*g;
+                // The DSP keeps running while bypassed, so its echo/reverb state stays current.
+                const float processed=dsp.process(samples[i]*g,effects)*g;
+                float x=raw ? std::clamp(samples[i]*g,-1.f,1.f) : processed;
                 peak=std::max(peak,std::abs(x)); capture.set(captureOffset++,x);
                 if (captureOffset==Frames) {
                     captured.push(capture); capture.sequence++; capture.timestamp+=Frames; captureOffset=0;
@@ -521,8 +533,11 @@ JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_recordDropped
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_measureLatency(JNIEnv*,jobject,jint id) {
     return engine && engine->measureLatency(static_cast<uint32_t>(id)) ? JNI_TRUE : JNI_FALSE;
 }
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_cancelLatency(JNIEnv*,jobject) {
+    return engine && engine->cancelLatency() ? JNI_TRUE : JNI_FALSE;
+}
 JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_latencyResult(JNIEnv* env,jobject) {
-    const auto values=engine ? engine->latency() : std::array<int32_t,5>{};
+    const auto values=engine ? engine->latency() : std::array<int32_t,7>{};
     auto out=env->NewIntArray(static_cast<jsize>(values.size()));
     if(out) env->SetIntArrayRegion(out,0,static_cast<jsize>(values.size()),reinterpret_cast<const jint*>(values.data()));
     return out;
@@ -555,6 +570,9 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setLowLatency
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setMicMuted(JNIEnv*,jobject,jboolean on) {
     savedMuted=on; if(engine) engine->setMuted(on);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setMicMeasure(JNIEnv*,jobject,jboolean on) {
+    if(engine) engine->setMeasureBypass(on==JNI_TRUE);
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setMicNetwork(JNIEnv*,jobject,jlong network) {
     savedMicNetwork=static_cast<uint64_t>(network);

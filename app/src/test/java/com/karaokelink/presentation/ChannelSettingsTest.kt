@@ -1,6 +1,7 @@
 package com.karaokelink.presentation
 
 import android.Manifest
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -98,32 +99,55 @@ class ChannelSettingsTest {
         controller.pause().stop().destroy()
     }
 
-    @Test fun latencyShowsMeasuringResultAndLocalizedFailureHints() {
+    @Test fun latencyPreparesCountsDownMeasuresAndShowsEveryFailureHint() {
         val controller = mixer(mic, Channel(14, ChannelKind.MIC, "192.168.1.24"))
         rule.clickTag("channel-settings-11")
         rule.onNodeWithText(s(R.string.latency_measure_hint)).assertExists()
         rule.clickTag("channel-latency")
         assertEquals(listOf(11), fake.latencyRequests)
-        rule.onNodeWithText(s(R.string.latency_measuring)).assertExists()
-        rule.onNodeWithTag("channel-latency").assertIsNotEnabled()
+        // Preparation: where to hold the phone, a countdown and Cancel instead of Measure.
+        rule.onNodeWithTag("latency-preparing").assertExists()
+        rule.onNodeWithText(s(R.string.latency_prepare_title)).assertExists()
+        rule.onNodeWithTag("latency-countdown").assertTextEquals(s(R.string.latency_prepare_countdown, 5))
+        rule.onNodeWithTag("channel-latency").assertDoesNotExist()
         rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge_measuring))
 
         fun show(measurement: LatencyMeasurement) { fake.state.value = fake.state.value.copy(latency = measurement); rule.waitForIdle() }
-        show(LatencyMeasurement(11, LatencyState.DONE, ms = 84.4f, confidence = 0.9f))
+        show(LatencyMeasurement(11, LatencyState.PREPARING, countdown = 2))
+        rule.onNodeWithTag("latency-countdown").assertTextEquals(s(R.string.latency_prepare_countdown, 2))
+        show(LatencyMeasurement(11, LatencyState.MEASURING, progress = 0.4f))
+        rule.onNodeWithText(s(R.string.latency_measuring)).assertExists()
+        rule.onNodeWithTag("latency-progress").assertRangeInfoEquals(ProgressBarRangeInfo(0.4f, 0f..1f))
+        rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge_measuring))
+        // Cancel stops it and brings the Measure button back.
+        rule.clickTag("latency-cancel")
+        assertEquals(1, fake.latencyCancels)
+        rule.onNodeWithTag("latency-measuring").assertDoesNotExist()
+        rule.onNodeWithTag("channel-latency").assertIsEnabled().assertTextEquals(s(R.string.latency_start))
+        rule.onNodeWithTag("channel-latency-11").assertDoesNotExist()
+
+        show(LatencyMeasurement(11, LatencyState.DONE, ms = 84.4f, confidence = 0.9f, detections = 7))
         rule.onNodeWithText(s(R.string.latency_result, 84)).assertExists()
+        rule.onNodeWithText(s(R.string.latency_result_detail)).assertExists()
+        rule.onNodeWithTag("latency-confidence").assertTextEquals(s(R.string.latency_confidence, 90, 7))
         rule.onNodeWithTag("channel-latency").assertIsEnabled().assertTextEquals(s(R.string.latency_again))
         rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge, 84))
-        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED))
-        rule.onNodeWithText(s(R.string.latency_not_detected)).assertExists()
-        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.TIMEOUT))
-        rule.onNodeWithText(s(R.string.latency_timeout)).assertExists()
-        show(LatencyMeasurement(11, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE))
-        rule.onNodeWithText(s(R.string.latency_channel_gone)).assertExists()
+        for ((failure, text) in listOf(LatencyFailure.QUIET to R.string.latency_quiet, LatencyFailure.NOISY to R.string.latency_noisy,
+                LatencyFailure.SILENT to R.string.latency_silent, LatencyFailure.TIMEOUT to R.string.latency_timeout,
+                LatencyFailure.CHANNEL_GONE to R.string.latency_channel_gone)) {
+            show(LatencyMeasurement(11, LatencyState.FAILED, failure = failure))
+            rule.onNodeWithTag("latency-failed").assertTextEquals(s(text))
+        }
+        // Five distinct hints.
+        assertEquals(5, setOf(R.string.latency_quiet, R.string.latency_noisy, R.string.latency_silent, R.string.latency_timeout, R.string.latency_channel_gone).map { s(it) }.toSet().size)
         rule.onNodeWithTag("channel-latency-11").onChild().assertTextEquals(s(R.string.latency_badge_failed))
 
-        // Another channel measuring: this one waits, its own last result is no longer shown.
-        show(LatencyMeasurement(14, LatencyState.MEASURING))
+        // Another channel measuring (or preparing): this one waits, its own last result is no longer shown.
+        show(LatencyMeasurement(14, LatencyState.PREPARING, countdown = 4))
         rule.onNodeWithText(s(R.string.latency_busy)).assertExists()
+        rule.onNodeWithTag("channel-latency").assertIsNotEnabled()
+        rule.onNodeWithTag("latency-cancel").assertDoesNotExist()
+        show(LatencyMeasurement(14, LatencyState.MEASURING))
         rule.onNodeWithTag("channel-latency").assertIsNotEnabled()
         rule.onNodeWithTag("channel-latency-11").assertDoesNotExist()
         rule.onNodeWithTag("channel-latency-14").assertExists()

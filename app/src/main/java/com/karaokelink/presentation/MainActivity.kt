@@ -362,6 +362,7 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun forgetDevice(deviceId: String) = repository.forgetDevice(deviceId)
     override fun rememberedDevices(): List<RememberedDevice> = repository.rememberedDevices()
     override fun measureLatency(id: Int) = repository.measureLatency(id)
+    override fun cancelLatency() = repository.cancelLatency()
     override fun startRecording() = repository.startRecording()
     override fun stopRecording() = repository.stopRecording()
     override fun setSenderName(name: String?) = repository.setSenderName(name)

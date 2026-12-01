@@ -9,6 +9,9 @@ import android.os.SystemClock
 import com.karaokelink.core.audio.NativeAudio
 import com.karaokelink.core.network.LanTransport
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.MeasureMessage
+import com.karaokelink.core.network.MeasureSignal
+import com.karaokelink.core.network.SenderMeasure
 import com.karaokelink.core.network.SenderHandshake
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
@@ -60,6 +63,13 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var lastConnect = 0L
     private var pendingPing = ""
     private val peers = HostSessions(::now, native::allowPeer, native::removePeer) { message, ip, port -> lan.command(message, ip, port) }
+    /** Main device: KL1 MEASURE ON/OFF to the sender of the channel being measured. */
+    private val measureSignal = MeasureSignal { id, on -> peers.sendTo(id, MeasureMessage.of(id, on)) }
+    /** Sender: the main device asked for the raw microphone (KL1 MEASURE). */
+    private val senderMeasure = SenderMeasure { on ->
+        native.setMicMeasure(on)
+        if (state.value.measuring != on) mutable.update { it.copy(measuring = on) }
+    }
     /** Main device: settings remembered per sender device (SharedPreferences, debounced). */
     private val devicePreferences = appContext.getSharedPreferences("karaokelink.devices", Context.MODE_PRIVATE)
     private val channels = HostChannels(object : ChannelMixer {
@@ -205,6 +215,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                     }
                 }
                 "FULL" -> if (session == 0 && handshake?.owns(p[2]) == true) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
+                "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }
@@ -219,6 +230,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             if (time - lastReply > 4000) {
                 disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) }
             } else if (session != 0) {
+                senderMeasure.tick(time)
                 pendingPing = time.toString(); lan.command("KL1 PING $session $pendingPing", target!!)
                 hello.tick()?.let { lan.command(it, target!!) }
             } else if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
@@ -227,7 +239,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         val host = state.value.mode == Mode.HOST
         val hostChannels = if (host) channels.update(peers.sessions, native.peers()) else emptyList()
         if (host) channels.flush()
-        val latency = if (host) native.latency() ?: state.value.latency else null
+        val latency = if (host) native.latency() ?: state.value.latency?.takeIf { it.state == LatencyState.DONE || it.state == LatencyState.FAILED } else null
+        if (host) measureSignal.tick(latency != null && latency.state != LatencyState.DONE && latency.state != LatencyState.FAILED)
         val recording = if (host) recorder.snapshot else state.value.recording
         if (backgroundRequested && m[3] != 0f) {
             disconnectMic()
@@ -241,6 +254,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
+        senderMeasure.reset()
         native.stop(); target = null; session = 0; handshake = null; hello.reset()
         if (stopService) {
             clearMute()
@@ -262,6 +276,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         recorder.stop()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
+        senderMeasure.reset(); measureSignal.clear()
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
         hello.reset()
         kind = ChannelKind.MIC
@@ -311,12 +326,24 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun rememberedDevices() = channels.remembered
     override fun measureLatency(id: Int) {
         if (state.value.mode != Mode.HOST) return
+        val channel = state.value.channels.find { it.id == id }
         val measurement = when {
-            state.value.channels.none { it.id == id } -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE)
-            native.measureLatency(id) -> LatencyMeasurement(id, LatencyState.MEASURING)
+            channel == null -> LatencyMeasurement(id, LatencyState.FAILED, failure = LatencyFailure.CHANNEL_GONE)
+            channel.kind != ChannelKind.MIC -> return // music captures app audio, not the room
+            native.measureLatency(id) -> {
+                // The sender bypasses its gain, gate and effects until OFF (or its 20 s timeout).
+                measureSignal.start(id)
+                LatencyMeasurement(id, LatencyState.PREPARING, countdown = 5)
+            }
             else -> return // one is running
         }
         mutable.update { it.copy(latency = measurement) }
+    }
+    override fun cancelLatency() {
+        if (state.value.mode != Mode.HOST) return
+        native.cancelLatency()
+        measureSignal.stop()
+        mutable.update { it.copy(latency = null) }
     }
     override fun startRecording() {
         if (state.value.mode != Mode.HOST || !recorder.start()) return

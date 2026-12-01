@@ -5,6 +5,7 @@
 // is called at most once per animation frame; the per-packet path (200/s) does no UI work.
 import { KaraokeRelay } from './relay.js';
 import { helloMessage, micName, setMicName } from './identity.js';
+import { createMeasure } from './measure.js';
 
 export const ERROR_KEYS = ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'];
 
@@ -29,10 +30,12 @@ export function createMicEngine(room) {
   let snapshot = null;
   function emit() { snapshot = null; for (const listener of listeners) listener(); }
   function getState() {
-    return snapshot ||= { status, problem, active, muted, validRoom, path: diag.path, name: micName() };
+    return snapshot ||= { status, problem, active, muted, validRoom, path: diag.path, name: micName(), measuring };
   }
   // Level meter: gain is cached and the meter sink runs at most once per animation frame.
-  let gain = 1, levelPeak = 0, levelFrame = 0, meter = null;
+  let userGain = 1, levelPeak = 0, levelFrame = 0, meter = null;
+  // The PC is measuring this channel's latency: plain microphone (see measure.js).
+  const measure = createMeasure();
   function drawLevel() { levelFrame = 0; meter?.(muted ? 0 : Math.min(levelPeak, 1)); levelPeak = 0; }
   function showLevel(peak) {
     levelPeak = Math.max(levelPeak, peak);
@@ -102,6 +105,7 @@ export function createMicEngine(room) {
     else if (oldIdentity?.created && oldIdentity.viaRelay) { KaraokeRelay.send(key, { type: 'bye', id: oldIdentity.id, secret: oldIdentity.secret }).catch(() => {}); }
     const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
     if (wake) { try { await wake.release(); } catch {} wake = null; }
+    measure.reset(); measuring = false;
     status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; clearLevel(); emit();
   }
   // Per-second snapshot of the counters encode() keeps, taken by the ping timer.
@@ -109,11 +113,15 @@ export function createMicEngine(room) {
     const age = diag.ageCount > 0;
     diag.window = { age: age ? diag.ageSum / diag.ageCount : NaN, ageMax: age ? diag.ageMax : NaN, queue: diag.queueMax };
     diag.ageSum = 0; diag.ageCount = 0; diag.ageMax = 0; diag.queueMax = 0;
+    // No pong for MEASURE_TIMEOUT_MS: the safety timeout ended the measurement.
+    if (measuring !== measure.active()) { measuring = measure.active(); emit(); }
   }
+  let measuring = false;
   // time: capture time of the block's first sample in microseconds on this page's
   // performance.now() timeline (from AudioData.timestamp), or undefined/NaN when unknown.
   function encode(samples, time) {
     let peak = 0;
+    const gain = measure.gain(userGain);
     for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
     showLevel(muted ? 0 : peak);
     const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
@@ -227,7 +235,12 @@ export function createMicEngine(room) {
         if (epoch !== generation || typeof event.data !== 'string') return;
         let value; try { value = JSON.parse(event.data); } catch { return; }
         // Newer hosts echo the ping time back; older ones never answer, which shows as "—".
-        if (value.type === 'pong') { const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); } return; }
+        if (value.type === 'pong') {
+          const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); }
+          // "measure": true while the PC measures this channel's latency (older hosts never send it).
+          if (measure.pong(value)) { measuring = measure.active(); emit(); }
+          return;
+        }
         if (value.error) { stop(value.error === 'full' ? 'full' : 'connection'); return; }
         if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
           session = value.session; status = 'live'; emit(); awake(); sendHello();
@@ -281,7 +294,7 @@ export function createMicEngine(room) {
     setName(name) { const result = setMicName(name); sendHello(true); emit(); return result; },
     /** percent: 0..200 */
 
-    setGain(percent) { gain = Number(percent) / 100; },
+    setGain(percent) { userGain = Number(percent) / 100; },
     /** fn(level 0..1) is called at most once per animation frame; null detaches. */
     setMeter(fn) { meter = fn; meter?.(0); },
   };

@@ -79,6 +79,11 @@ internal class HostSessions(
             } else if (parts[1] == "BYE" && parts.size == 3) { remove(id); peers.remove(peer) }
         }
     }
+    /** Sends [message] to the control address of session [id] (e.g. KL1 MEASURE); false if unknown. */
+    fun sendTo(id: Int, message: String): Boolean {
+        val peer = peers.find { it.id == id } ?: return false
+        send(message, peer.ip, peer.port); return true
+    }
     fun expire() {
         val time = now()
         peers.filter { time - it.seen > TIMEOUT_MS }.toList().forEach { remove(it.id); peers.remove(it) }

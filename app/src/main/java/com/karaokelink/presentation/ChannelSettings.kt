@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -114,21 +115,23 @@ internal fun NameEditor(current: String, placeholder: String, onSave: (String) -
 internal fun latencyBadge(measurement: LatencyMeasurement?, id: Int): Pair<String, Color>? {
     if (measurement == null || measurement.channelId != id) return null
     return when (measurement.state) {
-        LatencyState.MEASURING -> stringResource(R.string.latency_badge_measuring) to Kl.warning
+        LatencyState.PREPARING, LatencyState.MEASURING -> stringResource(R.string.latency_badge_measuring) to Kl.warning
         LatencyState.DONE -> stringResource(R.string.latency_badge, (measurement.ms ?: 0f).roundToInt()) to Kl.live
         LatencyState.FAILED -> stringResource(R.string.latency_badge_failed) to Kl.danger
     }
 }
 
-@Composable
-private fun latencyMessage(measurement: LatencyMeasurement): Pair<String, Color> = when (measurement.state) {
-    LatencyState.MEASURING -> stringResource(R.string.latency_measuring) to Kl.warning
-    LatencyState.DONE -> stringResource(R.string.latency_result, (measurement.ms ?: 0f).roundToInt()) to Kl.live
-    LatencyState.FAILED -> stringResource(when (measurement.failure) {
-        LatencyFailure.CHANNEL_GONE -> R.string.latency_channel_gone
-        LatencyFailure.TIMEOUT -> R.string.latency_timeout
-        LatencyFailure.NOT_DETECTED, null -> R.string.latency_not_detected
-    }) to Kl.danger
+/** A preparation or measurement is running (on any channel). */
+internal fun latencyRunning(measurement: LatencyMeasurement?) =
+    measurement?.state == LatencyState.PREPARING || measurement?.state == LatencyState.MEASURING
+
+/** Failure text with its hint (what to change before trying again). */
+internal fun latencyFailureText(failure: LatencyFailure?) = when (failure) {
+    LatencyFailure.QUIET, null -> R.string.latency_quiet
+    LatencyFailure.NOISY -> R.string.latency_noisy
+    LatencyFailure.SILENT -> R.string.latency_silent
+    LatencyFailure.CHANNEL_GONE -> R.string.latency_channel_gone
+    LatencyFailure.TIMEOUT -> R.string.latency_timeout
 }
 
 @Composable
@@ -176,10 +179,12 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
 
         if (channel.kind == ChannelKind.MIC) {
             SectionTitle(stringResource(R.string.latency_title), Modifier.padding(top = 20.dp), stringResource(R.string.latency_measure_hint))
-            val busy = latency?.state == LatencyState.MEASURING
+            val busy = latencyRunning(latency)
             if (mine != null) LatencyStatus(mine)
             else if (busy) Hint(stringResource(R.string.latency_busy), Modifier.padding(bottom = 8.dp))
-            KlButton(stringResource(if (mine?.state == LatencyState.DONE || mine?.state == LatencyState.FAILED) R.string.latency_again else R.string.latency_start),
+            if (mine != null && latencyRunning(mine))
+                KlButton(stringResource(R.string.cancel), actions::cancelLatency, Modifier.fillMaxWidth().testTag("latency-cancel"), ButtonVariant.OUTLINE)
+            else KlButton(stringResource(if (mine?.state == LatencyState.DONE || mine?.state == LatencyState.FAILED) R.string.latency_again else R.string.latency_start),
                 { actions.measureLatency(id) }, Modifier.fillMaxWidth().testTag("channel-latency"), ButtonVariant.OUTLINE, enabled = !busy)
         }
 
@@ -243,12 +248,33 @@ private fun KeyStep(sign: String, description: String, enabled: Boolean, tag: St
     }
 }
 
+/** Preparation (countdown), progress, result or failure of this channel's measurement. */
 @Composable
 private fun LatencyStatus(measurement: LatencyMeasurement) {
-    val (text, color) = latencyMessage(measurement)
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = color,
-        modifier = Modifier.padding(bottom = 8.dp).testTag("latency-" + measurement.state.name.lowercase()).semantics { liveRegion = LiveRegionMode.Polite })
-    if (measurement.state == LatencyState.DONE) Hint(stringResource(R.string.latency_result_detail), Modifier.padding(bottom = 8.dp))
+    val tag = Modifier.testTag("latency-" + measurement.state.name.lowercase())
+    when (measurement.state) {
+        LatencyState.PREPARING -> Column(tag.padding(bottom = 8.dp)) {
+            Text(stringResource(R.string.latency_prepare_title), style = MaterialTheme.typography.titleMedium, color = Kl.warning)
+            Text(stringResource(R.string.latency_prepare_countdown, measurement.countdown), style = MaterialTheme.typography.bodyMedium,
+                color = Kl.foreground, modifier = Modifier.padding(top = 2.dp).testTag("latency-countdown").semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        LatencyState.MEASURING -> Column(tag.padding(bottom = 8.dp)) {
+            Text(stringResource(R.string.latency_measuring), style = MaterialTheme.typography.bodyMedium, color = Kl.warning,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            LinearProgressIndicator(progress = { measurement.progress.coerceIn(0f, 1f) },
+                Modifier.fillMaxWidth().padding(top = 8.dp).testTag("latency-progress"),
+                color = Kl.foreground, trackColor = Kl.secondary, drawStopIndicator = {})
+        }
+        LatencyState.DONE -> {
+            Text(stringResource(R.string.latency_result, (measurement.ms ?: 0f).roundToInt()), style = MaterialTheme.typography.bodyMedium,
+                color = Kl.live, modifier = tag.padding(bottom = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            Hint(stringResource(R.string.latency_result_detail), Modifier.padding(bottom = 4.dp))
+            Hint(stringResource(R.string.latency_confidence, (measurement.confidence * 100).roundToInt(), measurement.detections),
+                Modifier.padding(bottom = 8.dp).testTag("latency-confidence"))
+        }
+        LatencyState.FAILED -> Text(stringResource(latencyFailureText(measurement.failure)), style = MaterialTheme.typography.bodyMedium,
+            color = Kl.danger, modifier = tag.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
 }
 
 @Composable

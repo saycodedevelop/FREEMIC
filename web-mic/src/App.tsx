@@ -77,6 +77,12 @@ export function App({ engine }: { engine: MicEngine }) {
 
             <LevelMeter engine={engine} label={t('level')} />
 
+            {state.measuring && state.status === 'live' ? (
+              <p id="measuring" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+                {t('measuring')}
+              </p>
+            ) : null}
+
             {state.active ? (
               <div className="grid w-full grid-cols-2 gap-3">
                 <Button id="mute" size="xl" variant={state.muted ? 'default' : 'secondary'} disabled={state.status !== 'live'} aria-pressed={state.muted} onClick={() => engine.toggleMute()} className="min-w-0 h-auto min-h-14 whitespace-normal py-2 px-3 text-sm has-[>svg]:px-3">

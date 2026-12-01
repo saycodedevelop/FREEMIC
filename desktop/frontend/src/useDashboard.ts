@@ -33,9 +33,12 @@ export function formatElapsed(total: number) {
   const minutes = Math.floor((seconds % 3600) / 60);
   return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${two(minutes)}:${two(seconds % 60)}`;
 }
-export type LatencyReason = 'notDetected' | 'channelGone' | 'timeout' | 'unknown';
+export type LatencyReason = 'quiet' | 'noisy' | 'silent' | 'channelGone' | 'timeout' | 'unknown';
+const LATENCY_REASONS: readonly LatencyReason[] = ['quiet', 'noisy', 'silent', 'channelGone', 'timeout'];
 /** Finished measurement, kept per slot while the same sender stays on it. */
-export interface LatencyResult { key: string; state: 'done' | 'failed'; ms: number | null; reason: LatencyReason | null; at: number }
+export interface LatencyResult { key: string; state: 'done' | 'failed'; ms: number | null; reason: LatencyReason | null; at: number; confidence: number }
+/** A measurement running on a slot: the countdown (preparing) or the share done (measuring). */
+export interface LatencyRun { state: 'preparing' | 'measuring'; countdown: number; progress: number }
 
 /** Identity of the sender on a slot: a result belongs to it until the slot changes hands. */
 export function channelKey(channel: Channel) { return [channel.deviceId, channel.kind, channel.transport, channel.address].join('|'); }
@@ -365,14 +368,16 @@ function createController(update: () => void) {
     const request = m.latencyRequest;
     const latency = m.status.latency;
     if (request && request.after >= 0 && seq > request.after) {
-      const finish = (state: 'done' | 'failed', ms: number | null, reason: LatencyReason | null) => {
-        m.latencyResults[request.slot] = { key: request.key, state, ms, reason, at: Date.now() };
+      const finish = (state: 'done' | 'failed', ms: number | null, reason: LatencyReason | null, confidence = 0) => {
+        m.latencyResults[request.slot] = { key: request.key, state, ms, reason, at: Date.now(), confidence };
         m.latencyRequest = null;
       };
       if (!m.status.running || !latency || latency.slot !== request.slot) finish('failed', null, 'channelGone');
-      else if (latency.state === 'done' && typeof latency.ms === 'number' && Number.isFinite(latency.ms)) finish('done', Math.round(latency.ms), null);
-      else if (latency.state === 'done' || latency.state === 'failed') {
-        const reason = latency.reason === 'notDetected' || latency.reason === 'channelGone' || latency.reason === 'timeout' ? latency.reason : 'unknown';
+      else if (latency.state === 'done' && typeof latency.ms === 'number' && Number.isFinite(latency.ms)) {
+        const confidence = typeof latency.confidence === 'number' && Number.isFinite(latency.confidence) ? Math.min(1, Math.max(0, latency.confidence)) : 0;
+        finish('done', Math.round(latency.ms), null, confidence);
+      } else if (latency.state === 'done' || latency.state === 'failed') {
+        const reason = LATENCY_REASONS.find((value) => value === latency.reason) ?? 'unknown';
         finish('failed', null, reason);
       }
     }
@@ -486,7 +491,18 @@ function createController(update: () => void) {
       catch (error) { delete m.overrides[slot]; showError(error); }
     },
     /** A measurement runs (this dashboard's request or one the PC reports). */
-    latencyBusy() { return m.latencyRequest !== null || m.status.latency?.state === 'measuring'; },
+    latencyBusy() { return m.latencyRequest !== null || m.status.latency?.state === 'preparing' || m.status.latency?.state === 'measuring'; },
+    /** The measurement running on this slot (this dashboard's request or one the PC reports). */
+    latencyRun(slot: number): LatencyRun | null {
+      const latency = m.status.latency;
+      const reported = latency && latency.slot === slot && (latency.state === 'preparing' || latency.state === 'measuring') ? latency : null;
+      if (!reported && m.latencyRequest?.slot !== slot) return null;
+      // Just requested (not polled yet): the countdown starts at 5 s.
+      if (!reported) return { state: 'preparing', countdown: 5, progress: 0 };
+      const countdown = Number.isFinite(reported.countdown) ? Math.max(0, Math.round(reported.countdown!)) : 0;
+      const progress = Number.isFinite(reported.progress) ? Math.min(1, Math.max(0, reported.progress!)) : 0;
+      return { state: reported.state as LatencyRun['state'], countdown, progress };
+    },
     /** The finished measurement of the sender now on this slot, if any. */
     latencyResult(slot: number): LatencyResult | null {
       const current = findChannel(slot);
@@ -588,6 +604,15 @@ function createController(update: () => void) {
         channelFailure(error);
         return;
       }
+      await refresh();
+    },
+    /** Stops the running measurement; the section goes back to its Measure button. */
+    async cancelLatency() {
+      if (!actions.latencyBusy()) return;
+      m.latencyRequest = null; m.channelError = ''; m.channelNotice = null;
+      render();
+      try { await invoke('cancel_latency'); }
+      catch (error) { channelFailure(error); return; }
       await refresh();
     },
     /** Recording of the whole mix as the PC reports it (idle while the host is off). */

@@ -142,11 +142,16 @@ describe('i18n', () => {
       // The manual names the controls exactly as the dialog labels them.
       for (const key of ['vocalRemoval', 'channelReset', 'forgetDevice'] as const) expect(values.manualStep8, `${language}/${key}`).toContain(values[key]);
       expect(values.manualStep9, language).toContain(values.latencyMeasure);
-      expect(values.manualStep9, language).toMatch(/3/);
+      expect(values.manualStep9, language).toMatch(/5/);
+      expect(values.manualStep9, language).toMatch(/10/);
       expect(values.channelNameHelp, language).toMatch(/32/);
-      expect(values.latencyMeasuring, language).toMatch(/3/);
+      expect(values.latencyMeasuring, language).not.toMatch(/3/);
+      expect(values.latencyCountdown, language).toContain('{seconds}');
+      expect(values.latencyConfidence, language).toContain('{percent}');
+      expect(values.latencyHelp, language).toMatch(/5/);
       expect(values.rememberedHelp, language).toMatch(/64/);
-      for (const key of ['latencyNotDetected', 'latencyChannelGone', 'latencyTimeout', 'latencyUnknown'] as const) expect(new Set(languages.map((l) => messages[l][key])).size, key).toBe(languages.length);
+      expect(values, language).not.toHaveProperty('latencyNotDetected');
+      for (const key of ['latencyQuiet', 'latencyNoisy', 'latencySilent', 'latencyChannelGone', 'latencyTimeout', 'latencyUnknown', 'latencyPrepare', 'latencyKeepStill', 'latencyIncludes'] as const) expect(new Set(languages.map((l) => messages[l][key])).size, key).toBe(languages.length);
     }
   });
 

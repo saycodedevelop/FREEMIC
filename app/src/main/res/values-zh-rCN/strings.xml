@@ -307,14 +307,20 @@
     <string name="vocal_removal">消除人声</string>
     <string name="vocal_removal_hint">消除立体声音乐中间的声音（通常是主唱），保留低音。录音室录制的歌曲效果最好。</string>
     <string name="latency_title">延迟</string>
-    <string name="latency_measure_hint">扬声器会播放 5 次短促的测试音（约 3 秒），由发送手机收听。测量期间此声道静音。请让手机靠近扬声器、麦克风不静音并保持安静。</string>
+    <string name="latency_measure_hint">测量歌手听到自己声音的延迟。倒计时 5 秒后，扬声器播放 8 段短的测试扫频音（约 10 秒），发送端手机负责接收；期间此通道会静音。请把扬声器调到正常音量并暂停音乐。</string>
     <string name="latency_busy">正在测量另一个声道。</string>
     <string name="latency_start">测量延迟</string>
     <string name="latency_again">再次测量</string>
-    <string name="latency_measuring">正在测量… 请听扬声器的测试音</string>
+    <string name="latency_measuring">正在测量… 请保持手机不动</string>
     <string name="latency_result">往返延迟 ≈%1$d ms</string>
     <string name="latency_result_detail">人声 → 手机 → Wi-Fi → 主设备 → 扬声器，另加扬声器与手机之间每米约 3 ms。</string>
-    <string name="latency_not_detected">没有检测到测试音。请让手机更靠近扬声器、取消麦克风静音、调大扬声器音量后重试。</string>
+    <string name="latency_prepare_title">把手机拿到扬声器附近</string>
+    <string name="latency_prepare_countdown">%1$d 秒后开始… 请保持安静</string>
+    <string name="latency_confidence">可信度 %1$d%% · 8 个测试音中有 %2$d 个一致</string>
+    <string name="latency_quiet">测试音太小。请调大扬声器音量，把手机靠近扬声器后重试。</string>
+    <string name="latency_noisy">其他声音太大。请暂停音乐，保持房间安静后重试。</string>
+    <string name="latency_silent">手机没有传来声音。请取消麦克风静音（并调低噪声门），然后重试。</string>
+    <string name="latency_sender_hint">主设备正在测量延迟：请把这台手机拿到扬声器附近并保持不动。</string>
     <string name="latency_channel_gone">测量期间此声道已断开。</string>
     <string name="latency_timeout">音频输出已停止。请检查扬声器输出后重试。</string>
     <string name="latency_badge">延迟 ≈%1$d ms</string>
@@ -338,7 +344,7 @@
     <string name="sender_name_hint">显示在主设备的调音台上。最多 %1$d 个字符。</string>
     <string name="sender_name_default">使用手机名称</string>
     <string name="manual_channels_title">声道设置、名称和延迟</string>
-    <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. “测量延迟”（麦克风声道）：扬声器播放约 3 秒的测试音，期间该声道静音；结果是从唱歌到从扬声器听到自己的时间。如果检测不到，请让手机靠近并取消静音。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。\n6. “缓冲”：“自动”（麦克风跟随低延迟模式，音乐使用“稳定”）、“低延迟”（最快，Wi-Fi 信号弱时可能断音）或“稳定”（约 80 ms，不会断音——最适合音乐）。按手机记住；声道上的 ≈ms 标记显示当前缓冲。\n7. 防喷/防风（麦克风通道，默认开启）：贴近手机唱歌时，减弱“p”“b”喷麦声以及呼吸、风噪冲击。只有人声听起来变薄时才关闭；按手机记住。</string>
+    <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. 测量延迟（麦克风通道）：点按后，在 5 秒倒计时内把手机拿到扬声器附近。测试音约播放 10 秒，期间该通道静音；结果是从唱歌到听到自己声音的延迟。如果失败，提示会说明需要调整什么（调大扬声器、保持安静、取消手机静音）。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。\n6. “缓冲”：“自动”（麦克风跟随低延迟模式，音乐使用“稳定”）、“低延迟”（最快，Wi-Fi 信号弱时可能断音）或“稳定”（约 80 ms，不会断音——最适合音乐）。按手机记住；声道上的 ≈ms 标记显示当前缓冲。\n7. 防喷/防风（麦克风通道，默认开启）：贴近手机唱歌时，减弱“p”“b”喷麦声以及呼吸、风噪冲击。只有人声听起来变薄时才关闭；按手机记住。</string>
     <string name="channel_key">音调</string>
     <string name="channel_key_hint">改变歌曲的音调而不改变速度。仅此声道会稍有延迟。</string>
     <string name="channel_key_down">降低音调</string>

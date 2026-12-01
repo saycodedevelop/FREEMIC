@@ -23,6 +23,7 @@ export const messages = {
     "connecting": "กำลังเชื่อมต่อ PC",
     "live": "กำลังส่งเสียงไมค์",
     "muted": "ปิดเสียงไมค์อยู่",
+    "measuring": "PC กำลังวัดความหน่วง: ถือมือถือเครื่องนี้ไว้ใกล้ลำโพงและอยู่นิ่ง ๆ",
     "stopped": "หยุดไมโครโฟนแล้ว",
     "offline": "PC ไม่ออนไลน์ กรุณาเปิด Host แล้วสแกน QR ใหม่",
     "scan": "สแกน QR จาก KaraokeLink Desktop เพื่อเชื่อมต่อ",
@@ -94,7 +95,7 @@ export const messages = {
     "nameCancel": "ยกเลิก",
     "nameHint": "สูงสุด 32 ตัวอักษร เว้นว่างเพื่อใช้ชื่อเริ่มต้น",
     "manualName": "ชื่อของคุณจะแสดงที่ช่องของคุณบนมิกเซอร์ของ PC แตะ เปลี่ยนชื่อ บนหน้าหลักเพื่อตั้งชื่อ (สูงสุด 32 ตัวอักษร) ชื่อใหม่จะแสดงบน PC ทันทีแม้กำลังร้องอยู่ และ PC จะจำชื่อกับการตั้งค่าช่องของเบราว์เซอร์นี้ไว้",
-    "manualSound": "บน PC สามารถเพิ่มเสียงทุ้ม เสียงแหลม และเสียงสะท้อนห้องให้ช่องของคุณ และวัดความหน่วงของช่องได้ ระหว่างวัด PC จะเล่นเสียงทดสอบจากลำโพงประมาณ 3 วินาที ให้วางมือถือไว้ใกล้ลำโพงและอย่าปิดเสียงไมค์"
+    "manualSound": "บน PC สามารถเพิ่มเสียงทุ้ม เสียงแหลม และเสียงสะท้อนห้องให้ช่องของคุณ และวัดความหน่วงของช่องได้ เมื่อเริ่มวัด คุณมีเวลา 5 วินาทีในการถือมือถือไว้ใกล้ลำโพงของ PC จากนั้นจะมีเสียงทดสอบดังประมาณ 10 วินาที ระหว่างนี้หน้านี้จะแสดงข้อความแจ้ง และส่งเสียงไมค์แบบไม่ปรับแต่ง (ไม่ใช้ค่าระดับเสียงไมค์) อย่าปิดเสียงไมค์"
   },
   "en": {
     "title": "Your wireless microphone",
@@ -104,6 +105,7 @@ export const messages = {
     "connecting": "Connecting to PC",
     "live": "Microphone is live",
     "muted": "Microphone muted",
+    "measuring": "The PC is measuring latency: hold this phone near its speaker and keep still.",
     "stopped": "Microphone stopped",
     "offline": "PC is offline. Open Host and scan its QR again.",
     "scan": "Scan the QR in KaraokeLink Desktop to connect.",
@@ -175,7 +177,7 @@ export const messages = {
     "nameCancel": "Cancel",
     "nameHint": "Up to 32 characters. Leave blank for the default name.",
     "manualName": "Your name appears on your channel in the PC mixer. Tap Change name on the main screen to set it (up to 32 characters). A new name shows on the PC right away, even while you sing, and the PC remembers the name and your channel settings for this browser.",
-    "manualSound": "The PC can add bass, treble and reverb to your channel and measure its latency. During a measurement the PC plays a test sound from its speaker for about 3 seconds: keep the phone near the speaker and stay unmuted."
+    "manualSound": "The PC can add bass, treble and reverb to your channel and measure its latency. When a measurement starts you have 5 seconds to hold the phone near the PC's speaker; test sounds then play for about 10 seconds. Meanwhile this page shows a notice and sends the plain microphone sound (the volume slider is ignored): stay unmuted."
   },
   "zh-CN": {
     "title": "你的无线麦克风",
@@ -185,6 +187,7 @@ export const messages = {
     "connecting": "正在连接电脑",
     "live": "正在发送声音",
     "muted": "麦克风已静音",
+    "measuring": "PC 正在测量延迟：请把这部手机拿到扬声器附近并保持不动。",
     "stopped": "麦克风已停止",
     "offline": "电脑离线，请启动主机并重新扫码。",
     "scan": "请扫描 KaraokeLink Desktop 的二维码。",
@@ -256,7 +259,7 @@ export const messages = {
     "nameCancel": "取消",
     "nameHint": "最多 32 个字符。留空则使用默认名称。",
     "manualName": "你的名字会显示在 PC 混音器中你的声道上。在主界面点按“改名”即可设置（最多 32 个字符）。新名字会立即显示在 PC 上，唱歌时也可以改；PC 会记住此浏览器的名字和声道设置。",
-    "manualSound": "PC 可以为你的声道添加低音、高音和混响，并测量其延迟。测量时 PC 会从扬声器播放约 3 秒的测试音：请把手机放在扬声器附近，并保持未静音。"
+    "manualSound": "PC 可以为你的声道添加低音、高音和混响，并测量其延迟。测量开始后，你有 5 秒时间把手机拿到 PC 的扬声器附近；随后测试音会播放约 10 秒。期间本页会显示提示，并发送未经处理的麦克风声音（忽略音量滑块）：请保持未静音。"
   },
   "vi": {
     "title": "Micro không dây của bạn",
@@ -266,6 +269,7 @@ export const messages = {
     "connecting": "Đang kết nối PC",
     "live": "Đang truyền âm thanh",
     "muted": "Micro đang tắt tiếng",
+    "measuring": "PC đang đo độ trễ: hãy cầm điện thoại này gần loa và giữ yên.",
     "stopped": "Đã dừng micro",
     "offline": "PC ngoại tuyến. Bật Host và quét lại QR.",
     "scan": "Quét QR trong KaraokeLink Desktop để kết nối.",
@@ -337,7 +341,7 @@ export const messages = {
     "nameCancel": "Hủy",
     "nameHint": "Tối đa 32 ký tự. Để trống để dùng tên mặc định.",
     "manualName": "Tên của bạn hiển thị trên kênh của bạn trong bộ trộn của PC. Chạm Đổi tên trên màn hình chính để đặt tên (tối đa 32 ký tự). Tên mới hiện trên PC ngay lập tức, kể cả khi đang hát, và PC ghi nhớ tên cùng cài đặt kênh cho trình duyệt này.",
-    "manualSound": "PC có thể thêm âm trầm, âm cao và độ vang phòng cho kênh của bạn và đo độ trễ của kênh. Khi đo, PC phát âm thanh thử từ loa khoảng 3 giây: hãy để điện thoại gần loa và không tắt tiếng."
+    "manualSound": "PC có thể thêm âm trầm, âm cao và độ vang phòng cho kênh của bạn và đo độ trễ của kênh. Khi bắt đầu đo, bạn có 5 giây để cầm điện thoại lại gần loa của PC; sau đó âm thanh thử phát khoảng 10 giây. Trong lúc đó trang này hiện thông báo và gửi âm thanh micrô nguyên bản (bỏ qua thanh âm lượng): đừng tắt tiếng."
   },
   "id": {
     "title": "Mikrofon nirkabel Anda",
@@ -347,6 +351,7 @@ export const messages = {
     "connecting": "Menghubungkan ke PC",
     "live": "Mikrofon aktif",
     "muted": "Mikrofon dibisukan",
+    "measuring": "PC sedang mengukur latensi: pegang ponsel ini di dekat speaker dan jangan bergerak.",
     "stopped": "Mikrofon dihentikan",
     "offline": "PC offline. Buka Host dan pindai ulang QR.",
     "scan": "Pindai QR di KaraokeLink Desktop untuk terhubung.",
@@ -418,7 +423,7 @@ export const messages = {
     "nameCancel": "Batal",
     "nameHint": "Maksimal 32 karakter. Kosongkan untuk memakai nama bawaan.",
     "manualName": "Nama Anda tampil pada kanal Anda di mixer PC. Ketuk Ubah nama di layar utama untuk mengaturnya (maksimal 32 karakter). Nama baru langsung tampil di PC, bahkan saat bernyanyi, dan PC mengingat nama serta pengaturan kanal untuk browser ini.",
-    "manualSound": "PC dapat menambahkan bas, trebel, dan reverb ke kanal Anda serta mengukur latensinya. Selama pengukuran, PC memutar suara uji dari speakernya sekitar 3 detik: letakkan ponsel di dekat speaker dan jangan bisukan mikrofon."
+    "manualSound": "PC dapat menambahkan bas, trebel, dan reverb ke kanal Anda serta mengukur latensinya. Saat pengukuran dimulai, Anda punya 5 detik untuk memegang ponsel di dekat speaker PC; lalu suara uji diputar sekitar 10 detik. Selama itu halaman ini menampilkan pemberitahuan dan mengirim suara mikrofon apa adanya (penggeser volume diabaikan): jangan bisukan mikrofon."
   },
   "ru": {
     "title": "Ваш беспроводной микрофон",
@@ -428,6 +433,7 @@ export const messages = {
     "connecting": "Подключение к PC",
     "live": "Микрофон включён",
     "muted": "Микрофон без звука",
+    "measuring": "PC измеряет задержку: держите этот телефон рядом с колонкой и не двигайте его.",
     "stopped": "Микрофон остановлен",
     "offline": "PC не в сети. Откройте Host и снова отсканируйте QR-код.",
     "scan": "Отсканируйте QR-код в KaraokeLink Desktop для подключения.",
@@ -499,7 +505,7 @@ export const messages = {
     "nameCancel": "Отмена",
     "nameHint": "До 32 символов. Оставьте пустым для имени по умолчанию.",
     "manualName": "Ваше имя показывается на вашем канале в микшере PC. Нажмите «Изменить имя» на главном экране, чтобы задать его (до 32 символов). Новое имя сразу появляется на PC, даже во время пения, а PC запоминает имя и настройки канала для этого браузера.",
-    "manualSound": "На PC можно добавить вашему каналу низкие и высокие частоты и реверберацию, а также измерить его задержку. Во время измерения PC около 3 секунд воспроизводит тестовый звук через колонки: держите телефон рядом с колонкой и не заглушайте микрофон."
+    "manualSound": "На PC можно добавить вашему каналу низкие и высокие частоты и реверберацию, а также измерить его задержку. После начала измерения у вас есть 5 секунд, чтобы поднести телефон к колонке PC; затем около 10 секунд звучат тестовые сигналы. В это время страница показывает уведомление и отправляет необработанный звук микрофона (ползунок громкости не учитывается): не заглушайте микрофон."
   },
   "ja": {
     "title": "ワイヤレスマイク",
@@ -509,6 +515,7 @@ export const messages = {
     "connecting": "PCに接続中",
     "live": "マイク送信中",
     "muted": "マイクをミュート中",
+    "measuring": "PCが遅延を測定中です。このスマホをスピーカーの近くで動かさずに持ってください。",
     "stopped": "マイクを停止しました",
     "offline": "PCがオフラインです。Hostを開いてQRコードを再度スキャンしてください。",
     "scan": "KaraokeLink DesktopのQRコードをスキャンして接続してください。",
@@ -580,7 +587,7 @@ export const messages = {
     "nameCancel": "キャンセル",
     "nameHint": "最大32文字。空欄にすると既定の名前になります。",
     "manualName": "あなたの名前はPCのミキサーであなたのチャンネルに表示されます。メイン画面で「名前を変更」をタップして設定します（最大32文字）。新しい名前は歌っている最中でもすぐPCに反映され、PCはこのブラウザの名前とチャンネル設定を記憶します。",
-    "manualSound": "PCでは、あなたのチャンネルに低音・高音・リバーブを加えたり、遅延を測定したりできます。測定中はPCのスピーカーから約3秒間テスト音が流れます。スマホをスピーカーの近くに置き、ミュートしないでください。"
+    "manualSound": "PCでは、あなたのチャンネルに低音・高音・リバーブを加えたり、遅延を測定したりできます。測定が始まったら5秒以内にスマホをPCのスピーカーの近くに持っていきます。その後、約10秒間テスト音が流れます。その間このページにはお知らせが表示され、マイクの音をそのまま送ります（音量スライダーは無視されます）。ミュートしないでください。"
   },
   "ko": {
     "title": "나의 무선 마이크",
@@ -590,6 +597,7 @@ export const messages = {
     "connecting": "PC에 연결 중",
     "live": "마이크 송출 중",
     "muted": "마이크 음소거됨",
+    "measuring": "PC가 지연을 측정하는 중입니다. 이 휴대폰을 스피커 가까이에 두고 움직이지 마세요.",
     "stopped": "마이크 중지됨",
     "offline": "PC가 오프라인입니다. Host를 열고 QR 코드를 다시 스캔하세요.",
     "scan": "KaraokeLink Desktop의 QR 코드를 스캔해 연결하세요.",
@@ -661,7 +669,7 @@ export const messages = {
     "nameCancel": "취소",
     "nameHint": "최대 32자. 비워 두면 기본 이름을 사용합니다.",
     "manualName": "이름은 PC 믹서의 내 채널에 표시됩니다. 메인 화면에서 이름 변경을 탭해 설정하세요(최대 32자). 새 이름은 노래하는 중에도 PC에 바로 표시되며, PC는 이 브라우저의 이름과 채널 설정을 기억합니다.",
-    "manualSound": "PC에서 내 채널에 저음, 고음, 리버브를 더하고 지연을 측정할 수 있습니다. 측정 중에는 PC 스피커에서 약 3초 동안 테스트음이 나옵니다. 휴대폰을 스피커 가까이에 두고 음소거하지 마세요."
+    "manualSound": "PC에서 내 채널에 저음, 고음, 리버브를 더하고 지연을 측정할 수 있습니다. 측정이 시작되면 5초 안에 휴대폰을 PC 스피커 가까이로 가져가세요. 그다음 약 10초 동안 테스트음이 나옵니다. 그동안 이 페이지에 안내가 표시되고 마이크 소리를 그대로 보냅니다(볼륨 슬라이더는 무시됨). 음소거하지 마세요."
   },
   "es": {
     "title": "Tu micrófono inalámbrico",
@@ -671,6 +679,7 @@ export const messages = {
     "connecting": "Conectando con el PC",
     "live": "Micrófono activo",
     "muted": "Micrófono silenciado",
+    "measuring": "El PC está midiendo la latencia: sostén este teléfono cerca del altavoz y no lo muevas.",
     "stopped": "Micrófono detenido",
     "offline": "El PC no está conectado. Abre Host y vuelve a escanear su QR.",
     "scan": "Escanea el QR de KaraokeLink Desktop para conectarte.",
@@ -742,7 +751,7 @@ export const messages = {
     "nameCancel": "Cancelar",
     "nameHint": "Hasta 32 caracteres. Déjalo vacío para usar el nombre predeterminado.",
     "manualName": "Tu nombre aparece en tu canal en el mezclador del PC. Toca Cambiar nombre en la pantalla principal para elegirlo (hasta 32 caracteres). El nuevo nombre aparece en el PC al instante, incluso mientras cantas, y el PC recuerda el nombre y los ajustes de tu canal para este navegador.",
-    "manualSound": "El PC puede añadir graves, agudos y reverberación a tu canal y medir su latencia. Durante la medición, el PC reproduce un sonido de prueba por su altavoz durante unos 3 segundos: deja el teléfono cerca del altavoz y no silencies el micrófono."
+    "manualSound": "El PC puede añadir graves, agudos y reverberación a tu canal y medir su latencia. Cuando empieza una medición tienes 5 segundos para acercar el teléfono al altavoz del PC; después suenan sonidos de prueba durante unos 10 segundos. Mientras tanto, esta página muestra un aviso y envía el sonido del micrófono sin procesar (se ignora el control de volumen): no silencies el micrófono."
   },
   "pt-BR": {
     "title": "Seu microfone sem fio",
@@ -752,6 +761,7 @@ export const messages = {
     "connecting": "Conectando ao PC",
     "live": "Microfone ativo",
     "muted": "Microfone silenciado",
+    "measuring": "O PC está medindo a latência: segure este celular perto da caixa de som e não o mova.",
     "stopped": "Microfone parado",
     "offline": "O PC está offline. Abra o Host e escaneie o QR code de novo.",
     "scan": "Escaneie o QR code do KaraokeLink Desktop para conectar.",
@@ -823,7 +833,7 @@ export const messages = {
     "nameCancel": "Cancelar",
     "nameHint": "Até 32 caracteres. Deixe em branco para usar o nome padrão.",
     "manualName": "Seu nome aparece no seu canal no mixer do PC. Toque em Mudar nome na tela principal para defini-lo (até 32 caracteres). O novo nome aparece no PC na hora, mesmo enquanto você canta, e o PC lembra o nome e os ajustes do seu canal para este navegador.",
-    "manualSound": "O PC pode adicionar graves, agudos e reverb ao seu canal e medir a latência dele. Durante a medição, o PC toca um som de teste na caixa de som por cerca de 3 segundos: deixe o celular perto da caixa e não silencie o microfone."
+    "manualSound": "O PC pode adicionar graves, agudos e reverb ao seu canal e medir a latência dele. Quando uma medição começa, você tem 5 segundos para levar o celular para perto da caixa de som do PC; depois, sons de teste tocam por cerca de 10 segundos. Enquanto isso, esta página mostra um aviso e envia o som do microfone sem processamento (o controle de volume é ignorado): não silencie o microfone."
   },
   "fr": {
     "title": "Votre micro sans fil",
@@ -833,6 +843,7 @@ export const messages = {
     "connecting": "Connexion au PC",
     "live": "Micro actif",
     "muted": "Micro coupé",
+    "measuring": "Le PC mesure la latence : tenez ce téléphone près de l’enceinte sans bouger.",
     "stopped": "Micro arrêté",
     "offline": "Le PC est hors ligne. Ouvrez Host et scannez à nouveau son QR code.",
     "scan": "Scannez le QR code de KaraokeLink Desktop pour vous connecter.",
@@ -904,7 +915,7 @@ export const messages = {
     "nameCancel": "Annuler",
     "nameHint": "32 caractères max. Laissez vide pour le nom par défaut.",
     "manualName": "Votre nom s’affiche sur votre canal dans la table de mixage du PC. Touchez Renommer sur l’écran principal pour le définir (32 caractères max.). Le nouveau nom apparaît aussitôt sur le PC, même pendant que vous chantez, et le PC mémorise le nom et les réglages de votre canal pour ce navigateur.",
-    "manualSound": "Le PC peut ajouter des graves, des aigus et de la réverbération à votre canal et en mesurer la latence. Pendant la mesure, le PC joue un son de test sur son enceinte pendant environ 3 secondes : gardez le téléphone près de l’enceinte et ne coupez pas le micro."
+    "manualSound": "Le PC peut ajouter des graves, des aigus et de la réverbération à votre canal et en mesurer la latence. Au début d’une mesure, vous avez 5 secondes pour approcher le téléphone de l’enceinte du PC ; des sons de test sont ensuite joués pendant environ 10 secondes. Pendant ce temps, cette page affiche un avis et envoie le son brut du micro (le curseur de volume est ignoré) : ne coupez pas le micro."
   },
   "de": {
     "title": "Dein kabelloses Mikrofon",
@@ -914,6 +925,7 @@ export const messages = {
     "connecting": "Verbinde mit PC",
     "live": "Mikrofon ist aktiv",
     "muted": "Mikrofon stumm",
+    "measuring": "Der PC misst die Latenz: Halte dieses Handy nah an den Lautsprecher und bewege es nicht.",
     "stopped": "Mikrofon gestoppt",
     "offline": "Der PC ist offline. Öffne Host und scanne den QR-Code erneut.",
     "scan": "Scanne den QR-Code in KaraokeLink Desktop, um dich zu verbinden.",
@@ -985,7 +997,7 @@ export const messages = {
     "nameCancel": "Abbrechen",
     "nameHint": "Bis zu 32 Zeichen. Leer lassen für den Standardnamen.",
     "manualName": "Dein Name erscheint auf deinem Kanal im Mixer des PCs. Tippe auf dem Hauptbildschirm auf „Name ändern“, um ihn festzulegen (bis zu 32 Zeichen). Ein neuer Name erscheint sofort auf dem PC, auch während du singst, und der PC merkt sich den Namen und deine Kanaleinstellungen für diesen Browser.",
-    "manualSound": "Der PC kann deinem Kanal Bass, Höhen und Hall hinzufügen und seine Latenz messen. Während der Messung spielt der PC etwa 3 Sekunden lang einen Testton über seinen Lautsprecher: Halte das Handy nah an den Lautsprecher und schalte nicht stumm."
+    "manualSound": "Der PC kann deinem Kanal Bass, Höhen und Hall hinzufügen und seine Latenz messen. Startet eine Messung, hast du 5 Sekunden, um das Handy nah an den Lautsprecher des PCs zu halten; danach spielen etwa 10 Sekunden lang Testtöne. Währenddessen zeigt diese Seite einen Hinweis und sendet den unbearbeiteten Mikrofonton (der Lautstärkeregler wird ignoriert): Schalte nicht stumm."
   },
   "hi": {
     "title": "आपका वायरलेस माइक",
@@ -995,6 +1007,7 @@ export const messages = {
     "connecting": "PC से कनेक्ट हो रहा है",
     "live": "माइक चालू है",
     "muted": "माइक म्यूट है",
+    "measuring": "PC लेटेंसी माप रहा है: इस फ़ोन को स्पीकर के पास रखें और हिलाएँ नहीं।",
     "stopped": "माइक बंद है",
     "offline": "PC ऑफ़लाइन है। Host खोलें और QR फिर से स्कैन करें।",
     "scan": "कनेक्ट करने के लिए KaraokeLink Desktop का QR स्कैन करें।",
@@ -1066,6 +1079,6 @@ export const messages = {
     "nameCancel": "रद्द करें",
     "nameHint": "अधिकतम 32 अक्षर। डिफ़ॉल्ट नाम के लिए खाली छोड़ें।",
     "manualName": "आपका नाम PC मिक्सर में आपके चैनल पर दिखता है। नाम सेट करने के लिए मुख्य स्क्रीन पर नाम बदलें पर टैप करें (अधिकतम 32 अक्षर)। नया नाम गाते समय भी तुरंत PC पर दिखता है, और PC इस ब्राउज़र के लिए नाम और चैनल सेटिंग याद रखता है।",
-    "manualSound": "PC आपके चैनल में बेस, ट्रेबल और रिवर्ब जोड़ सकता है और उसकी लेटेंसी माप सकता है। मापते समय PC अपने स्पीकर से लगभग 3 सेकंड तक टेस्ट साउंड बजाता है: फ़ोन को स्पीकर के पास रखें और म्यूट न करें।"
+    "manualSound": "PC आपके चैनल में बेस, ट्रेबल और रिवर्ब जोड़ सकता है और उसकी लेटेंसी माप सकता है। माप शुरू होने पर आपके पास फ़ोन को PC के स्पीकर के पास लाने के लिए 5 सेकंड होते हैं; फिर लगभग 10 सेकंड तक टेस्ट साउंड बजते हैं। इस दौरान यह पेज एक सूचना दिखाता है और माइक्रोफ़ोन की बिना बदली आवाज़ भेजता है (वॉल्यूम स्लाइडर अनदेखा होता है): म्यूट न करें।"
   }
 };

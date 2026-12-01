@@ -34,7 +34,7 @@ function mockTauri(changelogText) {
     { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false, bufferModeMic: 'stable', bufferModeMusic: 'low' },
   ];
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
-    eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200,
+    eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 4000,
     pitch: [], buffer: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null },
     // Built-in Wi-Fi: the PC's status, starts/stops and the next start's error. The PC's own internet comes over Wi-Fi,
     // so the Mobile hotspot is used, and 5 GHz is not available (the longest layout: band note, Wi-Fi tip, firewall note).
@@ -94,10 +94,14 @@ function mockTauri(changelogText) {
       case 'forget_device': qa.forgotten.push(args.deviceId); remembered.splice(remembered.findIndex((d) => d.deviceId === args.deviceId) >>> 0, 1); return true;
       case 'remembered_devices': return JSON.parse(JSON.stringify(remembered));
       case 'measure_latency':
-        if (qa.latency && qa.latency.state === 'measuring') throw 'LATENCY_BUSY|';
+        if (qa.latency && (qa.latency.state === 'preparing' || qa.latency.state === 'measuring')) throw 'LATENCY_BUSY|';
         qa.measures.push(args.slot);
-        qa.latency = { slot: args.slot, state: 'measuring', ms: null, confidence: 0, reason: null };
-        setTimeout(() => { qa.latency = { slot: args.slot, state: 'done', ms: 84.2, confidence: 0.93, reason: null }; }, qa.latencyMs);
+        qa.latency = { slot: args.slot, state: 'preparing', ms: null, confidence: 0, reason: null, countdown: 5, progress: 0 };
+        setTimeout(() => { qa.latency = { slot: args.slot, state: 'measuring', ms: null, confidence: 0, reason: null, countdown: 0, progress: 0.4 }; }, 1500);
+        setTimeout(() => { qa.latency = { slot: args.slot, state: 'done', ms: 84.2, confidence: 0.93, reason: null, countdown: 0, progress: 1 }; }, qa.latencyMs);
+        return null;
+      case 'cancel_latency':
+        if (qa.latency && (qa.latency.state === 'preparing' || qa.latency.state === 'measuring')) qa.latency = null;
         return null;
       case 'hotspot_status': return JSON.parse(JSON.stringify(qa.hotspot));
       case 'hotspot_start':
@@ -314,9 +318,14 @@ async function closeDialog(page) {
       await page.selectOption('#language', 'en');
       await openChannelSettings(page, 1);
       await page.click('#channel-latency-measure');
-      await page.waitForSelector('#channel-latency-status[data-state=measuring]');
+      await page.waitForSelector('#channel-latency-status[data-state=preparing]');
+      assert.match(await page.textContent('#channel-latency-status'), /near the speaker/);
+      assert.match(await page.textContent('#channel-latency-detail'), /Starting in 5 s/);
+      assert.equal(await page.$('#channel-latency-measure'), null);
+      await page.waitForSelector('#channel-latency-cancel');
+      await page.waitForSelector('#channel-latency-status[data-state=measuring]', { timeout: 5000 });
       assert.match(await page.textContent('#channel-latency-status'), /Measuring/);
-      assert.equal(await page.isDisabled('#channel-latency-measure'), true);
+      assert.equal(await page.getAttribute('#channel-latency-progress', 'aria-valuenow'), '40');
       if (size.width === 1100) await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-measuring.png') });
       await page.waitForSelector('#channel-latency-status[data-state=done]', { timeout: 5000 });
       assert.match(await page.textContent('#channel-latency-status'), /^≈84 ms · measured at \d/);

@@ -10,6 +10,7 @@ fn main() {
     println!("cargo:rerun-if-changed={shared}/AudioCore.h");
     println!("cargo:rerun-if-changed={shared}/PlayoutBuffer.h");
     println!("cargo:rerun-if-changed={shared}/MixerDsp.h");
+    println!("cargo:rerun-if-changed={shared}/LatencyProbe.h");
     println!("cargo:rerun-if-changed={shared}/PitchShift.h");
     println!("cargo:rerun-if-changed={shared}/PopFilter.h");
     println!("cargo:rerun-if-changed={shared}/RecordTap.h");

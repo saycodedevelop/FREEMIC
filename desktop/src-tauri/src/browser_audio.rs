@@ -53,10 +53,22 @@ impl Peer {
         let _ = tokio::time::timeout(Duration::from_secs(2), self.connection.close()).await;
     }
 }
+/// Reply to a timed ping: echoes the page's clock (round-trip time) and, while this session's
+/// latency is being measured, `"measure": true` so the page sends its raw microphone (pages
+/// that predate it ignore the field; docs/PROTOCOL.md).
+pub fn pong(t: f64, measuring: bool) -> String {
+    if measuring {
+        serde_json::json!({ "type": "pong", "t": t, "measure": true }).to_string()
+    } else {
+        serde_json::json!({ "type": "pong", "t": t }).to_string()
+    }
+}
+/// `measuring`: session id whose latency the host is measuring (0 = none).
 pub async fn accept(
     offer: String,
     client_id: String,
     events: SyncSender<Event>,
+    measuring: Arc<AtomicU32>,
 ) -> Result<Peer, String> {
     let mut settings = SettingEngine::default();
     settings.set_ice_multicast_dns_mode(MulticastDnsMode::QueryOnly);
@@ -91,6 +103,7 @@ pub async fn accept(
         let session = dc_session.clone();
         let activity = dc_activity.clone();
         let events = events.clone();
+        let measuring = measuring.clone();
         let nonce: String = client_id
             .chars()
             .filter(|ch| ch.is_ascii_hexdigit())
@@ -165,10 +178,10 @@ pub async fn accept(
                                     // Echo the page's clock so it can show the round-trip
                                     // time; pages without "t" (older ones) get no reply.
                                     if let Some(t) = value["t"].as_f64().filter(|t| t.is_finite()) {
-                                        pong = Some(
-                                            serde_json::json!({ "type": "pong", "t": t })
-                                                .to_string(),
-                                        );
+                                        pong = Some(self::pong(
+                                            t,
+                                            measuring.load(Ordering::Acquire) == id,
+                                        ));
                                     }
                                 }
                                 Some("hello") => {
@@ -229,6 +242,16 @@ pub async fn accept(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pong_says_measure_only_while_measuring() {
+        let plain: serde_json::Value = serde_json::from_str(&pong(12.5, false)).unwrap();
+        assert_eq!(plain, serde_json::json!({ "type": "pong", "t": 12.5 }));
+        let measuring: serde_json::Value = serde_json::from_str(&pong(12.5, true)).unwrap();
+        assert_eq!(
+            measuring,
+            serde_json::json!({ "type": "pong", "t": 12.5, "measure": true })
+        );
+    }
     use crate::mixer::Mixer;
     use std::sync::atomic::AtomicBool;
     use webrtc::data_channel::data_channel_init::RTCDataChannelInit;
@@ -298,11 +321,12 @@ mod tests {
         let (ready, session_received) = oneshot::channel();
         let ready = Arc::new(Mutex::new(Some(ready)));
         let (pong_sender, mut pongs) = tokio::sync::mpsc::unbounded_channel();
+        let measuring = Arc::new(AtomicU32::new(0));
         channel.on_message(Box::new(move |message| {
             if message.is_string {
                 let value: serde_json::Value = serde_json::from_slice(&message.data).unwrap();
                 if value["type"] == "pong" {
-                    let _ = pong_sender.send(value["t"].as_f64());
+                    let _ = pong_sender.send((value["t"].as_f64(), value["measure"] == true));
                 }
                 if let Some(session) = value["session"].as_u64() {
                     if let Some(ready) = ready.lock().unwrap().take() {
@@ -321,6 +345,7 @@ mod tests {
             offer.sdp,
             "00000000-0000-4000-8000-000000000001".into(),
             events.clone(),
+            measuring.clone(),
         )
         .await
         .unwrap();
@@ -374,7 +399,18 @@ mod tests {
                 break;
             }
         }
-        assert_eq!(echoed, Some(Some(1234.5)));
+        assert_eq!(echoed, Some((Some(1234.5), false)));
+        // While the host measures this session's latency, pongs carry "measure": true.
+        measuring.store(42, Ordering::Release);
+        channel
+            .send_text("{\"type\":\"ping\",\"t\":7.0}".to_owned())
+            .await
+            .unwrap();
+        let measured = tokio::time::timeout(Duration::from_secs(2), pongs.recv())
+            .await
+            .unwrap();
+        assert_eq!(measured, Some((Some(7.0), true)));
+        measuring.store(0, Ordering::Release);
         // The page's hello reaches the host worker validated; a bad device id never does.
         channel
             .send_text("{\"type\":\"hello\",\"deviceId\":\"bad id\",\"name\":\"x\"}".to_owned())

@@ -22,7 +22,7 @@ These are buffer settings, not measured mouth-to-speaker latency. Hardware and d
 
 ## Measure it
 
-On the main device, open a microphone channel's settings and tap **Measure latency**. The speaker plays a short chirp 5 times (about 3 s) and the sender's microphone listens for it. The result is the round trip from the speaker through the sender back to the speaker, which is how late a singer hears themselves (plus about 3 ms per metre between speaker and phone). It does not include the Android **Added mic delay** setting. Details: [MIXER.md "Latency measurement"](MIXER.md#latency-measurement).
+On the main device, open a microphone channel's settings and tap **Measure latency**. You then have 5 seconds to hold the sending phone near the speaker (Cancel is possible); the speaker then plays 8 short test sweeps over about 10 seconds while that channel is muted, and the sender's microphone listens for them (the sender sends its plain microphone meanwhile: no gate or effects). If it fails, the message says why: too quiet (turn the speaker up, hold the phone closer), too noisy (pause the music), no sound from the phone (unmute it, turn off its noise gate), disconnected or timed out. The result is the round trip from the speaker through the sender back to the speaker, which is how late a singer hears themselves (plus about 3 ms per metre between speaker and phone). It does not include the Android **Added mic delay** setting. Details: [MIXER.md "Latency measurement"](MIXER.md#latency-measurement).
 
 The RTT and queue values on the sender screen are network statistics, not mouth-to-speaker latency. RTT/2 is not an end-to-end measurement.
 
