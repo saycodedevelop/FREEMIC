@@ -129,6 +129,7 @@ pub fn local_time() -> [u32; 6] {
     civil(secs)
 }
 /// UTC date and time of a Unix timestamp (Howard Hinnant's days-to-civil).
+#[cfg(any(not(windows), test))]
 pub fn civil(secs: u64) -> [u32; 6] {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
