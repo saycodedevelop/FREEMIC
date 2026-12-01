@@ -32,7 +32,9 @@ class PlayerHotspotTest {
     @Implements(WifiManager.LocalOnlyHotspotReservation::class)
     class FakeReservation {
         companion object { var closed = 0 }
-        @Implementation fun close() { closed++ }
+        // Reservations from earlier tests are closed again by their finalizer when garbage-collected;
+        // only count closes made by the app.
+        @Implementation fun close() { if (Thread.currentThread().name != "Finalizer") closed++ }
         @Implementation fun getSoftApConfiguration(): SoftApConfiguration =
             Shadow.newInstanceOf(SoftApConfiguration::class.java)
     }
