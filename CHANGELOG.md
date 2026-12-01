@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-02 04:42:32 +07:00
+
 ### [en] English
 
 - Privacy policy and Terms of use, in 13 languages, linked from About in the Android app, PC app and web microphone (pages on the web microphone site, no external requests).
