@@ -342,6 +342,7 @@ try {
   for (const language of LANGUAGES) {
     await mic.selectOption('#language', language);
     await mic.waitForFunction(language => document.documentElement.lang === language, language);
+    await mic.evaluate(() => document.fonts.ready); // Sarabun (font-display: swap) settles before measuring
     assert.equal(await text(mic, '#start'), messages[language].start);
     const fits = () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('body *')].every(node => { const r = node.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); });
     assert.ok(await mic.evaluate(fits), language + ': main screen overflows');
@@ -399,6 +400,19 @@ try {
   for (const key of ['manualName', 'manualMute', 'manualSound']) assert.ok((await text(mic, '#manual')).includes(messages.th[key]), 'manual: ' + key);
   await mic.keyboard.press('Escape'); await mic.waitForSelector('#manual', { state: 'detached' });
   assert.equal(relayState.posts.length, 0, 'a reachable LAN host never uses the relay');
+  // Sarabun: self-hosted (font-src 'self'), Thai block only, first in the stack in every language.
+  for (const language of ['en', 'th']) {
+    await mic.selectOption('#language', language);
+    await mic.waitForFunction(language => document.documentElement.lang === language, language);
+    await mic.evaluate(() => document.fonts.ready);
+    assert.match(await mic.evaluate(() => getComputedStyle(document.body).fontFamily), /^"?Sarabun"?,/, language + ': Sarabun first');
+    assert.equal(await mic.evaluate(() => document.fonts.check('16px Sarabun', 'ก') && document.fonts.check('600 16px Sarabun', 'ไทย')), true, language + ': Sarabun loaded for Thai');
+  }
+  assert.deepEqual(await mic.evaluate(() => [...document.fonts].filter(face => face.family.replace(/"/g, '') === 'Sarabun').map(face => face.weight + ' ' + face.unicodeRange + ' ' + face.status).sort()),
+    ['400 U+E00-E7F loaded', '500 U+E00-E7F loaded', '600 U+E00-E7F loaded']);
+  assert.deepEqual(await mic.evaluate(() => [...new Set(performance.getEntriesByType('resource').map(entry => entry.name).filter(name => /\.(woff2?|ttf|otf)(\?|$)/.test(name))
+    .map(name => (new URL(name).origin === location.origin ? '' : 'REMOTE ') + new URL(name).pathname.replace(/^.*\/assets\/(sarabun-thai-[a-z]+)-[\w-]+\.woff2$/, '$1')))].sort()),
+    ['sarabun-thai-medium', 'sarabun-thai-regular', 'sarabun-thai-semibold'], 'Sarabun served from the page');
 
   // Direct LAN unreachable (as Safari's mixed-content block makes fetch throw TypeError):
   // pair through the encrypted relay with an in-browser stand-in for the PC host.

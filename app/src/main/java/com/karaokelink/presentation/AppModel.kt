@@ -1,6 +1,7 @@
 package com.karaokelink.presentation
 
 import com.karaokelink.core.network.HotspotState
+import com.karaokelink.domain.AutoLevel
 import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.MicEffects
@@ -91,6 +92,10 @@ internal interface AppActions {
     fun setChannelBufferMode(id: Int, mode: BufferMode)
     /** Microphones: pop & wind filter on/off. */
     fun setChannelPopFilter(id: Int, enabled: Boolean)
+    /** Microphones: feedback suppression on/off. */
+    fun setChannelFeedback(id: Int, enabled: Boolean)
+    /** Microphones: auto level off / light / medium. */
+    fun setChannelAutoLevel(id: Int, mode: AutoLevel)
     /** null restores the sender's own name. */
     fun setChannelName(id: Int, name: String?)
     fun resetChannel(id: Int)

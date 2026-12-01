@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { Loader2, Mic, Minus, Music, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { AudioWaveform, Loader2, Mic, Minus, Music, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
+import { AUTO_LEVELS, autoLevel, BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type AutoLevel, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
 import { channelKey, NAME_MAX, type LatencyResult, type useDashboard } from '@/useDashboard';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -235,53 +235,145 @@ const bufferKeys: Record<BufferMode, { label: MessageKey; help: MessageKey }> = 
 };
 export function bufferLabel(d: Dashboard, mode: BufferMode) { return d.t(bufferKeys[mode].label); }
 
-/** Auto / Low latency / Stable as a segmented radio group (arrow keys move the choice). */
-function BufferSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
-  const { t } = d;
-  const choose = (mode: BufferMode) => { if (mode !== channel.bufferMode) void d.setChannelBuffer(slot, mode); };
+/** A segmented radio group: arrow keys move the choice; only the checked radio is in the tab order. */
+function Segmented<T extends string>({ id, labelledBy, describedBy, options, value, label, onChoose, className }: {
+  id: string; labelledBy: string; describedBy: string; options: readonly T[]; value: T; label: (option: T) => string; onChoose: (option: T) => void; className?: string;
+}) {
+  const choose = (option: T) => { if (option !== value) onChoose(option); };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    const next = BUFFER_MODES[(BUFFER_MODES.indexOf(channel.bufferMode) + step + BUFFER_MODES.length) % BUFFER_MODES.length];
+    const next = options[(options.indexOf(value) + step + options.length) % options.length];
     choose(next);
-    document.getElementById(`channel-buffer-${next}`)?.focus();
+    document.getElementById(`${id}-${next}`)?.focus();
   };
+  return (
+    <div
+      id={id}
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      className={cn('grid min-w-0 grid-cols-3 gap-0.5 rounded-lg bg-muted p-[3px]', className)}
+      onKeyDown={onKeyDown}
+    >
+      {options.map((option) => {
+        const active = value === option;
+        return (
+          <button
+            key={option}
+            id={`${id}-${option}`}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            data-state={active ? 'on' : 'off'}
+            className={cn(
+              'min-w-0 rounded-md px-1.5 py-1 text-center text-xs leading-tight font-medium break-words transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            )}
+            onClick={() => choose(option)}
+          >
+            {label(option)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Auto / Low latency / Stable as a segmented radio group (arrow keys move the choice). */
+function BufferSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
   return (
     <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-buffer-section">
       <h3 id="channel-buffer-label" className="text-sm font-medium" title={t('bufferHelp')}>{t('bufferTitle')}</h3>
-      <div
+      <Segmented
         id="channel-buffer"
-        role="radiogroup"
-        aria-labelledby="channel-buffer-label"
-        aria-describedby="channel-buffer-help"
-        className="grid min-w-0 grid-cols-3 gap-0.5 rounded-lg bg-muted p-[3px]"
-        onKeyDown={onKeyDown}
-      >
-        {BUFFER_MODES.map((mode) => {
-          const active = channel.bufferMode === mode;
-          return (
-            <button
-              key={mode}
-              id={`channel-buffer-${mode}`}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
-              data-state={active ? 'on' : 'off'}
-              className={cn(
-                'min-w-0 rounded-md px-1.5 py-1 text-center text-xs leading-tight font-medium break-words transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-              )}
-              onClick={() => choose(mode)}
-            >
-              {bufferLabel(d, mode)}
-            </button>
-          );
-        })}
-      </div>
+        labelledBy="channel-buffer-label"
+        describedBy="channel-buffer-help"
+        options={BUFFER_MODES}
+        value={channel.bufferMode}
+        label={(mode) => bufferLabel(d, mode)}
+        onChoose={(mode) => void d.setChannelBuffer(slot, mode)}
+      />
       <p id="channel-buffer-help" aria-live="polite" className="text-[11px] leading-snug text-muted-foreground">{t(bufferKeys[channel.bufferMode].help)}</p>
     </section>
+  );
+}
+
+const autoLevelKeys: Record<AutoLevel, MessageKey> = { off: 'autoLevelOff', light: 'autoLevelLight', medium: 'autoLevelMedium' };
+export function autoLevelLabel(d: Dashboard, mode: AutoLevel) { return d.t(autoLevelKeys[mode]); }
+
+/** Compact amber status while the PC is notching a howl on the channel (feedbackActive > 0). */
+export function FeedbackBadge({ d, className, id }: { d: Dashboard; className?: string; id?: string }) {
+  const text = d.t('feedbackActive');
+  return (
+    <span
+      id={id}
+      role="status"
+      data-slot="channel-feedback"
+      title={text}
+      className={cn('inline-flex min-w-0 items-center gap-0.5 rounded-sm bg-warn/15 px-1 text-[11px] leading-4 font-semibold text-warn', className)}
+    >
+      <AudioWaveform className="size-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{text}</span>
+    </span>
+  );
+}
+
+/** Microphone processing on this PC: pop & wind filter, feedback suppression and auto level. */
+function VoiceSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-voice">
+      {/* One card, no separators: the dialog must fit a 900x600 window without scrolling. */}
+      <div className="flex min-w-0 flex-col gap-0.5" data-slot="channel-pop-filter">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <label htmlFor="channel-pop-filter" className="min-w-0 cursor-pointer text-sm font-medium">{t('popFilter')}</label>
+          <Switch
+            id="channel-pop-filter"
+            checked={channel.popFilter}
+            aria-describedby="channel-pop-filter-help"
+            onCheckedChange={(value) => void d.setPopFilter(slot, value)}
+            className="data-[state=checked]:bg-live"
+          />
+        </div>
+        <p id="channel-pop-filter-help" className="text-[11px] leading-snug text-muted-foreground">{t('popFilterHelp')}</p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5" data-slot="channel-feedback-section">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <label htmlFor="channel-feedback" className="min-w-0 cursor-pointer text-sm font-medium">{t('feedback')}</label>
+          <Switch
+            id="channel-feedback"
+            checked={channel.feedback}
+            aria-describedby="channel-feedback-help"
+            onCheckedChange={(value) => void d.setFeedback(slot, value)}
+            className="data-[state=checked]:bg-live"
+          />
+        </div>
+        <p id="channel-feedback-help" className="text-[11px] leading-snug text-muted-foreground">
+          {channel.feedback && channel.feedbackActive > 0 && <FeedbackBadge d={d} id="channel-feedback-status" className="mr-1 align-bottom" />}
+          {t('feedbackHelp')}
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5" data-slot="channel-autolevel-section">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span id="channel-autolevel-label" className="min-w-0 text-sm font-medium">{t('autoLevel')}</span>
+          <Segmented
+            id="channel-autolevel"
+            className="min-w-[13rem] flex-1 basis-[13rem] sm:max-w-[16rem]"
+            labelledBy="channel-autolevel-label"
+            describedBy="channel-autolevel-help"
+            options={AUTO_LEVELS}
+            value={channel.autoLevel}
+            label={(mode) => autoLevelLabel(d, mode)}
+            onChoose={(mode) => void d.setAutoLevel(slot, mode)}
+          />
+        </div>
+        <p id="channel-autolevel-help" className="text-[11px] leading-snug text-muted-foreground">{t('autoLevelHelp')}</p>
+      </div>
+    </div>
   );
 }
 
@@ -346,21 +438,7 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
               <p className="text-[11px] leading-snug text-muted-foreground">{t('vocalRemovalHelp')}</p>
             </div>
           )}
-          {channel.kind === 'mic' && (
-            <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-pop-filter">
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <label htmlFor="channel-pop-filter" className="min-w-0 cursor-pointer text-sm font-medium">{t('popFilter')}</label>
-                <Switch
-                  id="channel-pop-filter"
-                  checked={channel.popFilter}
-                  aria-describedby="channel-pop-filter-help"
-                  onCheckedChange={(value) => void d.setPopFilter(slot, value)}
-                  className="data-[state=checked]:bg-live"
-                />
-              </div>
-              <p id="channel-pop-filter-help" className="text-[11px] leading-snug text-muted-foreground">{t('popFilterHelp')}</p>
-            </div>
-          )}
+          {channel.kind === 'mic' && <VoiceSection d={d} slot={slot} channel={channel} />}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           {channel.kind === 'mic' && (
@@ -407,7 +485,10 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
       <DialogContent
         id="channel-settings"
         showCloseButton={false}
-        className="flex max-h-[calc(100vh-2rem)] w-[min(640px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+        // Microphones have more settings (pop filter, feedback suppression, auto level): a wider
+        // dialog keeps both columns short enough for a 900x600 window without scrolling.
+        className={cn('flex max-h-[calc(100vh-2rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none',
+          channel?.kind === 'mic' ? 'w-[min(860px,calc(100vw-2rem))]' : 'w-[min(640px,calc(100vw-2rem))]')}
       >
         <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -447,7 +528,10 @@ function deviceSummary(d: Dashboard, device: RememberedDevice) {
     return mode === 'auto' ? '' : d.t('bufferCard', { mode: `${bufferLabel(d, mode)} (${d.t(kind)})` });
   };
   return [summary, pitch ? d.t('keyCard', { value: formatKey(pitch) }) : '', buffer(device.bufferModeMic, 'kindMic'), buffer(device.bufferModeMusic, 'kindMusic'),
-    device.popFilter === false ? d.t('popFilterOff') : '']
+    device.popFilter === false ? d.t('popFilterOff') : '',
+    // Microphone defaults (feedback suppression on, auto level light) are not mentioned.
+    device.feedback === false ? d.t('settingCard', { name: d.t('feedback'), value: d.t('autoLevelOff') }) : '',
+    autoLevel(device.autoLevel) !== 'light' ? d.t('settingCard', { name: d.t('autoLevel'), value: autoLevelLabel(d, autoLevel(device.autoLevel)) }) : '']
     .filter(Boolean).join(' · ');
 }
 

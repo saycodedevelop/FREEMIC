@@ -130,6 +130,9 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             if (channel.muted) KlBadge(stringResource(if (channel.mutedBySender) R.string.channel_mic_off else R.string.channel_muted),
                 Modifier.testTag(if (channel.mutedBySender) "channel-mic-off-${channel.id}" else "channel-muted-${channel.id}"),
                 color = Kl.warning, filled = true)
+            // Feedback suppression has notches in use (they release slowly, so this stays a while).
+            if (!music && channel.feedback && channel.feedbackActive > 0) KlBadge(stringResource(R.string.feedback_stopping),
+                Modifier.testTag("channel-feedback-${channel.id}"), color = Kl.warning, filled = true)
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
             if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, keyLabel(channel.pitch)), Modifier.testTag("channel-key-${channel.id}"))

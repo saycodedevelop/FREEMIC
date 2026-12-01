@@ -5,8 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.text.TextLayoutResult
 import com.karaokelink.domain.*
 import com.karaokelink.update.FakeHttp
 import com.karaokelink.update.FakeVerifier
@@ -14,6 +16,8 @@ import com.karaokelink.update.Updater
 import com.karaokelink.update.testUpdater
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
 
 /** In-memory repository recording every call the UI makes. */
@@ -85,6 +89,15 @@ class FakeRepository : SessionRepository {
     override fun setChannelPopFilter(id: Int, enabled: Boolean) {
         popFilters += id to enabled; channel(id) { if (it.kind == ChannelKind.MIC) it.copy(popFilter = enabled) else it }
     }
+    val feedbacks = mutableListOf<Pair<Int, Boolean>>()
+    override fun setChannelFeedback(id: Int, enabled: Boolean) {
+        feedbacks += id to enabled
+        channel(id) { if (it.kind == ChannelKind.MIC) it.copy(feedback = enabled, feedbackActive = if (enabled) it.feedbackActive else 0) else it }
+    }
+    val autoLevels = mutableListOf<Pair<Int, AutoLevel>>()
+    override fun setChannelAutoLevel(id: Int, mode: AutoLevel) {
+        autoLevels += id to mode; channel(id) { if (it.kind == ChannelKind.MIC) it.copy(autoLevel = mode) else it }
+    }
     var recordingStarts = 0
     var recordingStops = 0
     /** File name the next take gets. */
@@ -105,7 +118,9 @@ class FakeRepository : SessionRepository {
     }
     override fun resetChannel(id: Int) {
         resets += id
-        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, bufferMode = BufferMode.AUTO, popFilter = it.kind == ChannelKind.MIC, name = "", customName = false) }
+        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, bufferMode = BufferMode.AUTO, popFilter = it.kind == ChannelKind.MIC,
+            feedback = it.kind == ChannelKind.MIC, autoLevel = if (it.kind == ChannelKind.MIC) AutoLevel.LIGHT else AutoLevel.OFF,
+            name = "", customName = false) }
     }
     override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
     override fun rememberedDevices() = remembered
@@ -175,6 +190,28 @@ fun ComposeTestRule.clickTag(tag: String) {
     runCatching { node.performScrollTo() }
     node.performClick()
     waitForIdle()
+}
+/** The text inside [tag] is shown whole: its layout has no visual overflow (not cut or ellipsized)
+ *  and the tagged node lies within [container] horizontally. Meaningful with real text layout
+ *  (GraphicsMode NATIVE, as in UiPreviewTest). */
+fun ComposeTestRule.assertTextFits(tag: String, container: String) {
+    val text = onNode(hasAnyAncestor(hasTestTag(tag)) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+        useUnmergedTree = true).fetchSemanticsNode()
+    val layouts = mutableListOf<TextLayoutResult>()
+    text.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+    assertTrue(tag, layouts.isNotEmpty())
+    // The semantics layout keeps the paragraph at the full constraint width, so hasVisualOverflow
+    // is not usable here: check the lines themselves against the node's own size instead (1.5 px
+    // for rounding between the float line widths and the integer layout size).
+    val layout = layouts.first()
+    val paragraph = layout.multiParagraph
+    val widest = (0 until paragraph.lineCount).maxOf { paragraph.getLineRight(it) - paragraph.getLineLeft(it) }
+    val cut = paragraph.didExceedMaxLines || (0 until paragraph.lineCount).any { layout.isLineEllipsized(it) } ||
+        widest > layout.size.width + 1.5f || paragraph.height > layout.size.height + 1.5f
+    assertFalse("$tag: text is cut (size ${layout.size}, widest line $widest, height ${paragraph.height}, lines ${paragraph.lineCount})", cut)
+    val outer = onNodeWithTag(container, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    val inner = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    assertTrue("$tag $inner outside $container $outer", inner.left >= outer.left - 0.5f && inner.right <= outer.right + 0.5f)
 }
 fun ComposeTestRule.shows(text: String, substring: Boolean = false) =
     onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()

@@ -3,7 +3,7 @@ use crate::{
     browser_audio::{BrowserShared, Event},
     devices::{ChannelTable, DeviceMemory},
     discovery,
-    mixer::{BufferMode, LatencyPhase, Mixer},
+    mixer::{AutoLevel, BufferMode, LatencyPhase, Mixer},
     protocol::{measure_message, Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
     recording::{Recorder, RecordingInfo},
     sync::{page_state, state_message, Changes, SharedState, SyncTable},
@@ -213,6 +213,14 @@ pub struct PeerInfo {
     pub buffer_mode: BufferMode,
     /// Pop & wind filter on (microphone channels only; default on, always false for music).
     pub pop_filter: bool,
+    /// Feedback suppression on (microphone channels only; default on, always false for music).
+    pub feedback: bool,
+    /// Feedback notches in use right now (0..8; engaged or still releasing, so it stays above 0
+    /// for several seconds after a howl). Always 0 for music. The dashboard shows "Stopping
+    /// feedback" while it is above 0.
+    pub feedback_active: u32,
+    /// Auto level: "off", "light" (default for microphones) or "medium"; always "off" for music.
+    pub auto_level: AutoLevel,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -265,9 +273,29 @@ fn peer_infos(
                 pitch: if music { dsp.pitch } else { 0 },
                 buffer_mode: meta.map_or(BufferMode::Auto, |m| m.buffer_mode),
                 pop_filter: !music && mixer.channel_pop_filter(slot),
+                feedback: !music && mixer.channel_feedback(slot),
+                feedback_active: if music {
+                    0
+                } else {
+                    mixer.channel_feedback_active(slot)
+                },
+                auto_level: if music {
+                    AutoLevel::Off
+                } else {
+                    mixer.channel_auto_level(slot)
+                },
             })
         })
         .collect()
+}
+/// Microphone-only settings (pop & wind filter, feedback suppression, auto level): "NOT_MIC|" for a
+/// music channel or an empty slot (0-based `slot`).
+pub fn require_mic(mixer: &Mixer, table: &ChannelTable, slot: usize) -> Result<(), String> {
+    if mixer.channel_live(slot) && table.is_mic(slot) {
+        Ok(())
+    } else {
+        Err("NOT_MIC|".into())
+    }
 }
 /// The shared settings of a slot as the mixer applies them.
 fn shared_state(mixer: &Mixer, slot: usize) -> SharedState {
@@ -938,7 +966,8 @@ mod tests {
                 "gain": 1.5, "muted": false, "mutedBySender": false, "synced": false, "stereo": false,
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
-                "pitch": 0, "bufferMode": "auto", "popFilter": false
+                "pitch": 0, "bufferMode": "auto", "popFilter": false,
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off"
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1127,8 +1156,8 @@ mod tests {
                 "bass": 3.5, "treble": -6.0, "reverb": 0.25,
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
-                // Only the host worker turns it on for a new microphone (start_session).
-                "popFilter": false
+                // Only the host worker turns them on for a new microphone (start_session).
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off"
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.
@@ -1144,6 +1173,36 @@ mod tests {
         );
         assert!(peers[0].pop_filter && !peers[1].pop_filter);
         mixer.set_channel_pop_filter(1, false);
+        // Feedback suppression and auto level: on / light for the microphone (with the pop
+        // filter); never reported for the music channel even when the mixer had them set.
+        assert!(peers[0].feedback && !peers[1].feedback);
+        assert_eq!(peers[0].auto_level, AutoLevel::Light);
+        assert_eq!((peers[0].feedback_active, peers[1].feedback_active), (0, 0));
+        mixer.set_channel_feedback(1, true);
+        mixer.set_channel_auto_level(1, AutoLevel::Medium);
+        mixer.set_channel_auto_level(0, AutoLevel::Medium);
+        let peers = peer_infos(
+            &sessions,
+            &HashSet::new(),
+            &[0.0; MAX_MICS],
+            &mixer,
+            &table,
+            &SyncTable::default(),
+        );
+        assert!(!peers[1].feedback);
+        assert_eq!(peers[1].auto_level, AutoLevel::Off);
+        let json = serde_json::to_value(&peers[0]).unwrap();
+        assert_eq!(
+            (
+                &json["feedback"],
+                &json["feedbackActive"],
+                &json["autoLevel"]
+            ),
+            (&true.into(), &0.into(), &"medium".into())
+        );
+        mixer.set_channel_feedback(1, false);
+        mixer.set_channel_auto_level(1, AutoLevel::Off);
+        mixer.set_channel_auto_level(0, AutoLevel::Light);
         mixer.set_channel_pitch(1, -4);
         // Buffer mode: the music channel in auto is stable; a mic set to stable reports it.
         assert_eq!(mixer.channel_buffer_request(1), 0); // only the host worker applies auto
@@ -1282,5 +1341,28 @@ mod tests {
         assert_eq!(browser_slot(&sessions, first, &bytes, web), None);
         bytes[4..8].copy_from_slice(&first.to_be_bytes());
         assert_eq!(browser_slot(&sessions, first, &bytes, web), Some(0));
+    }
+    #[test]
+    fn microphone_only_settings_reject_music_channels_and_empty_slots() {
+        let mixer = Mixer::new().unwrap();
+        let mut table = ChannelTable::default();
+        mixer.session(0, 10, false);
+        table.sync(0, 10, false);
+        mixer.session(1, 11, true);
+        table.sync(1, 11, true);
+        // A mono music channel (a 0.5.0 sender) is still music.
+        mixer.session(2, 12, false);
+        table.sync(2, 12, true);
+        assert_eq!(require_mic(&mixer, &table, 0), Ok(()));
+        for slot in [1, 2, 3, MAX_MICS] {
+            assert_eq!(
+                require_mic(&mixer, &table, slot),
+                Err("NOT_MIC|".into()),
+                "{slot}"
+            );
+        }
+        // A table entry without a live mixer session (it just ended) is not a microphone.
+        mixer.session(0, 0, false);
+        assert_eq!(require_mic(&mixer, &table, 0), Err("NOT_MIC|".into()));
     }
 }

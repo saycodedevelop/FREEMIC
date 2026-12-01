@@ -159,6 +159,7 @@ Nhấn nút cài đặt trên một kênh trong bộ trộn của thiết bị c
 - **Âm trầm / Âm cao:** ±12 dB cho mọi kênh.
 - **Vang:** một bộ vang dùng chung; mỗi kênh chọn mức gửi vào 0–100%.
 - **Loại bỏ giọng hát:** chỉ cho kênh nhạc stereo. Giảm giọng hát ở giữa bài nhưng giữ âm trầm; hiệu quả với bài có giọng hát ở giữa.
+- **Lọc gió/tiếng bụp · Chống hú · Tự cân mức:** chỉ cho kênh micro. Giảm tiếng bụp p/b, phát hiện tiếng hú khi micro gần loa và chỉ hạ đúng tần số đó (không thêm độ trễ), và đưa người hát nhỏ và hát to về mức gần nhau (Tắt / Nhẹ / Vừa). Mặc định bật.
 - **Tông:** chỉ cho kênh nhạc. Nâng/hạ ±6 nửa cung mà không đổi tốc độ; kênh đó trễ thêm khoảng 20–35 ms (kênh micro không bị ảnh hưởng).
 - **Đo độ trễ:** chỉ cho kênh micro. Nhấn **Đo độ trễ**, bạn có 5 giây để đưa điện thoại lại gần loa (có thể hủy). Thiết bị chính phát 8 lần âm quét thử trong khoảng 10 giây (kênh bị tắt tiếng trong lúc đó và thiết bị gửi tạm bỏ qua cổng chặn ồn và hiệu ứng) rồi hiển thị độ trễ khứ hồi thực tế bằng ms: loa, không khí, micro và Wi-Fi. Nếu không đo được, ứng dụng sẽ cho biết lý do, ví dụ quá nhỏ hoặc quá ồn.
 - **Ghi nhớ thiết bị:** thiết bị chính nhớ tên, âm lượng, trầm/cao, vang và loại bỏ giọng hát của tối đa 64 thiết bị gửi và khôi phục ở lần kết nối sau (không nhớ trạng thái tắt tiếng). Dùng **Đặt lại kênh** để về mặc định hoặc **Quên thiết bị này** để xóa dữ liệu đã nhớ.

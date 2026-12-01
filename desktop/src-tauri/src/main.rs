@@ -359,14 +359,47 @@ fn set_channel_pop_filter(
 ) -> Result<(), String> {
     dashboard(&window)?;
     with_channel(&state, slot, |runtime, index| {
-        let mic =
-            runtime.mixer.channel_live(index) && runtime.channels.lock().unwrap().is_mic(index);
-        if !mic {
-            return Err("NOT_MIC|".into());
-        }
+        host::require_mic(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
         runtime.mixer.set_channel_pop_filter(index, enabled);
         Ok(())
     })
+}
+/// Feedback suppression of a microphone channel (finds a howl and puts narrow notches on its
+/// frequency; on by default). "NOT_MIC|" for a music channel or an empty slot. Remembered for the
+/// device as a microphone. `host_status` reports the notches in use as `feedbackActive`.
+#[tauri::command]
+fn set_channel_feedback(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    enabled: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    with_channel(&state, slot, |runtime, index| {
+        host::require_mic(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
+        runtime.mixer.set_channel_feedback(index, enabled);
+        Ok(())
+    })
+}
+/// Auto level of a microphone channel: "off", "light" (default) or "medium". "NOT_MIC|" for a
+/// music channel or an empty slot. Remembered for the device as a microphone.
+#[tauri::command]
+fn set_channel_autolevel(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    mode: String,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let mode = check_auto_level(&mode)?;
+    with_channel(&state, slot, |runtime, index| {
+        host::require_mic(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
+        runtime.mixer.set_channel_auto_level(index, mode);
+        Ok(())
+    })
+}
+fn check_auto_level(mode: &str) -> Result<mixer::AutoLevel, String> {
+    mixer::AutoLevel::parse(mode).ok_or_else(|| "Auto level must be off, light or medium".into())
 }
 fn check_buffer_mode(mode: &str) -> Result<mixer::BufferMode, String> {
     mixer::BufferMode::parse(mode).ok_or_else(|| "Buffer mode must be auto, low or stable".into())
@@ -467,7 +500,8 @@ fn set_channel_name(
     })
 }
 /// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, original key, auto
-/// buffer, pop filter on for a microphone, sender's name; mute unchanged) and its device forgotten.
+/// buffer, pop filter and feedback suppression on and auto level light for a microphone, sender's
+/// name; mute unchanged) and its device forgotten.
 #[tauri::command]
 fn reset_channel(
     window: tauri::WebviewWindow,
@@ -702,6 +736,8 @@ fn main() {
             set_channel_pitch,
             set_channel_buffer,
             set_channel_pop_filter,
+            set_channel_feedback,
+            set_channel_autolevel,
             set_channel_name,
             reset_channel,
             forget_device,
@@ -768,6 +804,12 @@ mod tests {
         assert_eq!(check_buffer_mode("stable"), Ok(mixer::BufferMode::Stable));
         assert_eq!(check_buffer_mode("auto"), Ok(mixer::BufferMode::Auto));
         assert!(check_buffer_mode("Stable").is_err() && check_buffer_mode("").is_err());
+        assert_eq!(check_auto_level("off"), Ok(mixer::AutoLevel::Off));
+        assert_eq!(check_auto_level("light"), Ok(mixer::AutoLevel::Light));
+        assert_eq!(check_auto_level("medium"), Ok(mixer::AutoLevel::Medium));
+        for mode in ["Medium", "", "high", "1"] {
+            assert!(check_auto_level(mode).is_err(), "{mode}");
+        }
         assert!(check_name(None).is_ok() && check_name(Some("ก".repeat(85).as_str())).is_ok());
         assert!(check_name(Some("x".repeat(257).as_str())).is_err());
     }

@@ -26,6 +26,18 @@ enum class BufferMode(val key: String) {
         fun parse(key: String?): BufferMode = entries.firstOrNull { it.key == key } ?: AUTO
     }
 }
+/**
+ * Vocal auto level of a microphone channel on the main device (docs/MIXER.md "Auto level"): quiet
+ * and loud singers end up closer in level. [MEDIUM] evens out more and lifts quiet singers a
+ * little. [code] is the native mode (0 off, 1 light, 2 medium); [key] the stored word.
+ */
+enum class AutoLevel(val code: Int, val key: String) {
+    OFF(0, "off"), LIGHT(1, "light"), MEDIUM(2, "medium");
+    companion object {
+        /** Unknown or missing words read as [LIGHT] (the default for microphones). */
+        fun parse(key: String?): AutoLevel = entries.firstOrNull { it.key == key } ?: LIGHT
+    }
+}
 /** Why a music sender's playback capture ended without the user stopping it. */
 enum class CaptureIssue {
     /** The system or the user ended screen/audio sharing (MediaProjection stopped). */
@@ -95,7 +107,16 @@ data class Channel(
     val bufferMode: BufferMode = BufferMode.AUTO,
     /** Pop & wind filter (80 Hz high-pass, plosive suppressor, safety soft clip; docs/MIXER.md).
      *  Microphones only, default on; always false for music channels. */
-    val popFilter: Boolean = true
+    val popFilter: Boolean = true,
+    /** Feedback suppression (howl detector + narrow notches; docs/MIXER.md). Microphones only,
+     *  default on; always false for music channels. */
+    val feedback: Boolean = true,
+    /** Feedback notches in use right now (0..8; 0 for music). They release slowly, so this stays
+     *  above 0 for a while after a howl. */
+    val feedbackActive: Int = 0,
+    /** Vocal auto level. Microphones only, default [AutoLevel.LIGHT]; always [AutoLevel.OFF] for
+     *  music channels. */
+    val autoLevel: AutoLevel = AutoLevel.LIGHT
 )
 /** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
 enum class LatencyState {
@@ -151,7 +172,11 @@ data class RememberedDevice(
     /** Buffer mode for when this device sends music. */
     val bufferModeMusic: BufferMode = BufferMode.AUTO,
     /** Pop & wind filter for when this device connects as a microphone (default on). */
-    val popFilter: Boolean = true
+    val popFilter: Boolean = true,
+    /** Feedback suppression for when this device connects as a microphone (default on). */
+    val feedback: Boolean = true,
+    /** Auto level for when this device connects as a microphone (default [AutoLevel.LIGHT]). */
+    val autoLevel: AutoLevel = AutoLevel.LIGHT
 ) {
     /** The remembered buffer mode for this device as [kind]. */
     fun bufferMode(kind: ChannelKind) = if (kind == ChannelKind.MUSIC) bufferModeMusic else bufferModeMic
@@ -266,11 +291,18 @@ interface SessionRepository {
     /** Host role: pop & wind filter of a microphone channel; ignored for music channels.
      *  Remembered for its device. */
     fun setChannelPopFilter(id: Int, enabled: Boolean) {}
+    /** Host role: feedback suppression of a microphone channel; ignored for music channels.
+     *  Remembered for its device. */
+    fun setChannelFeedback(id: Int, enabled: Boolean) {}
+    /** Host role: auto level of a microphone channel; ignored for music channels. Remembered for
+     *  its device. */
+    fun setChannelAutoLevel(id: Int, mode: AutoLevel) {}
     /** Host role: custom channel name (cleaned, max 32 characters); null/blank restores the
      *  sender's name. Remembered for its device. */
     fun setChannelName(id: Int, name: String?) {}
     /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, original key, auto
-     *  buffer, pop & wind filter on, sender's name; the mute is left alone) and its device forgotten. */
+     *  buffer, pop & wind filter and feedback suppression on, auto level light, sender's name; the
+     *  mute is left alone) and its device forgotten. */
     fun resetChannel(id: Int) {}
     /** Host role: forget a remembered device (see [Channel.deviceId], [rememberedDevices]). */
     fun forgetDevice(deviceId: String) {}

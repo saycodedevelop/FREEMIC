@@ -359,6 +359,8 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun setChannelPitch(id: Int, semitones: Int) = repository.setChannelPitch(id, semitones)
     override fun setChannelBufferMode(id: Int, mode: BufferMode) = repository.setChannelBufferMode(id, mode)
     override fun setChannelPopFilter(id: Int, enabled: Boolean) = repository.setChannelPopFilter(id, enabled)
+    override fun setChannelFeedback(id: Int, enabled: Boolean) = repository.setChannelFeedback(id, enabled)
+    override fun setChannelAutoLevel(id: Int, mode: AutoLevel) = repository.setChannelAutoLevel(id, mode)
     override fun setChannelName(id: Int, name: String?) = repository.setChannelName(id, name)
     override fun resetChannel(id: Int) = repository.resetChannel(id)
     override fun forgetDevice(deviceId: String) = repository.forgetDevice(deviceId)

@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, FolderOpen, Globe, Headphones, Loader2, Mic, MicOff, Music, SlidersHorizontal, Smartphone, Square, Timer, Volume2, VolumeX, X } from 'lucide-react';
+import { AudioWaveform, CircleAlert, CircleCheck, FolderOpen, Globe, Headphones, Loader2, Mic, MicOff, Music, SlidersHorizontal, Smartphone, Square, Timer, Volume2, VolumeX, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -65,6 +65,9 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   const measured = latency?.state === 'done' && latency.ms !== null ? latency.ms : null;
   const nameTitle = channel.name ? `${t('channel', { number: slot })} · ${channel.name}` : name;
   const keyText = canChangeKey(channel) && channel.pitch !== 0 ? t('keyCard', { value: formatKey(channel.pitch) }) : '';
+  // The PC is notching a howl on this microphone (stays on for a while after it: notches release
+  // slowly). Not shown while the channel is muted: nothing of it reaches the speaker then.
+  const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0 && !channel.muted;
   return (
     <div
       data-slot="channel"
@@ -73,6 +76,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       data-transport={channel.transport}
       data-muted={channel.muted || undefined}
       data-muted-by={channel.muted ? (channel.mutedBySender ? 'sender' : 'main') : undefined}
+      data-feedback={howling || undefined}
       id={`channel-${slot}`}
       className={cn(
         'flex min-h-0 min-w-0 flex-col justify-between gap-1 overflow-hidden rounded-lg border bg-secondary/40 px-2.5 py-2 short:py-1.5 narrow:px-2',
@@ -91,7 +95,19 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       <div className="flex min-w-0 items-center justify-between gap-1 text-xs narrow:gap-0.5" title={kind}>
         {/* One shared mute: when the phone muted itself the kind reads "Mic off" (it is a microphone). */}
         <span className={cn('truncate', channel.mutedBySender ? 'font-medium text-warn' : 'text-foreground/85')} data-slot="channel-kind">
-          {channel.mutedBySender ? <span data-slot="channel-mic-off">{t('channelMicOff')}</span> : channel.kind === 'music' ? t('kindMusicCard') : kind}
+          {channel.mutedBySender ? <span data-slot="channel-mic-off">{t('channelMicOff')}</span>
+            : howling ? (
+              // "Stopping feedback" in an amber pill in place of the kind (the name row shows the mic icon);
+              // narrow windows keep the kind and show only the icon, the words stay in the tooltip.
+              <span className="inline-flex max-w-full items-center gap-1" data-slot="channel-feedback" title={t('feedbackActive')}>
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-warn/15 px-1 text-[11px] leading-4 font-semibold text-warn">
+                  <AudioWaveform className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="narrow:sr-only">{t('feedbackActive')}</span>
+                </span>
+                <span className="hidden narrow:inline">{kind}</span>
+              </span>
+            )
+            : channel.kind === 'music' ? t('kindMusicCard') : kind}
         </span>
         {channel.stereo && (
           // Narrow windows show an icon: the kind label ("Music & instruments") keeps its full width.

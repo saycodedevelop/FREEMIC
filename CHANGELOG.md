@@ -4,6 +4,38 @@
 
 ### [th] ไทย
 
+- กันเสียงหอน: ช่องไมค์บนเครื่องหลัก (Android และ PC) ตรวจจับเสียงหอนเมื่อไมค์อยู่ใกล้ลำโพง แล้วกดเฉพาะความถี่นั้นลงเองภายในราวครึ่งวินาที แยกจากเสียงร้องลากยาวและลูกคอได้ ไม่เพิ่มดีเลย์ เปิดเป็นค่าเริ่มต้น ช่องขึ้นป้าย กำลังกันหอน ขณะทำงาน
+- ปรับระดับเสียงอัตโนมัติ: ช่องไมค์เลือก ปิด / เบา (ค่าเริ่มต้น) / กลาง คนร้องเบากับคนร้องดังดังใกล้เคียงกัน ไม่ดึงเสียงรบกวนในห้องขึ้นมา ไม่เพิ่มดีเลย์
+- ภาษาไทยใช้ฟอนต์ Sarabun ทั้งแอป Android โปรแกรม PC และเว็บไมค์ (ฝังในแอป ไม่โหลดจากอินเทอร์เน็ต)
+
+### [en] English
+
+- Feedback suppression: microphone channels on the main device (Android and PC) detect howling when a mic is near the speaker and notch just that frequency within about half a second, telling it apart from held notes and vibrato, with no added delay. On by default; the channel shows Stopping feedback while active.
+- Auto level: microphone channels choose Off / Light (default) / Medium so quiet and loud singers end up closer in level, without lifting room noise or adding delay.
+- Thai text uses the Sarabun font in the Android app, PC app and web microphone (bundled, never downloaded).
+
+### [zh-CN] 简体中文
+
+- 防啸叫：主设备（Android 和电脑）的麦克风声道在麦克风靠近扬声器产生啸叫时，约半秒内自动只压低该频率，可区分长音和颤音，不增加延迟。默认开启，工作时声道显示“正在抑制啸叫”。
+- 自动电平：麦克风声道可选 关 / 轻（默认）/ 中，让小声和大声的演唱者音量更接近，不会抬高环境噪声，也不增加延迟。
+- 泰语文字在 Android 应用、电脑程序和网页麦克风中使用 Sarabun 字体（内置，不从网络下载）。
+
+### [vi] Tiếng Việt
+
+- Chống hú: kênh micro trên thiết bị chính (Android và PC) phát hiện tiếng hú khi micro gần loa và chỉ hạ đúng tần số đó trong khoảng nửa giây, phân biệt được với nốt ngân dài và luyến láy, không thêm độ trễ. Mặc định bật; kênh hiện Đang chống hú khi hoạt động.
+- Tự cân mức: kênh micro chọn Tắt / Nhẹ (mặc định) / Vừa để người hát nhỏ và hát to có mức gần nhau, không kéo tiếng ồn phòng lên và không thêm độ trễ.
+- Chữ tiếng Thái dùng phông Sarabun trong ứng dụng Android, ứng dụng PC và micro web (đóng gói sẵn, không tải từ mạng).
+
+### [id] Bahasa Indonesia
+
+- Peredam feedback: saluran mikrofon di perangkat utama (Android dan PC) mendeteksi dengung saat mikrofon dekat speaker dan menekan frekuensi itu saja dalam sekitar setengah detik, bisa membedakan nada panjang dan vibrato, tanpa menambah jeda. Aktif bawaan; saluran menampilkan Meredam feedback saat bekerja.
+- Level otomatis: saluran mikrofon memilih Mati / Ringan (bawaan) / Sedang agar penyanyi pelan dan keras terdengar lebih setara, tanpa menaikkan derau ruangan atau menambah jeda.
+- Teks bahasa Thai memakai font Sarabun di aplikasi Android, aplikasi PC, dan mikrofon web (dibundel, tidak diunduh).
+
+## [0.7.7]
+
+### [th] ไทย
+
 - หน้าสนับสนุนผู้พัฒนามีครบ 13 ภาษา และชื่อหน้าเกี่ยวกับของเว็บไมค์แปลตามภาษาที่เลือก
 
 ### [en] English

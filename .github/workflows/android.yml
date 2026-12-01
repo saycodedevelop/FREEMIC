@@ -121,6 +121,16 @@ jobs:
       # Optimized: asserts the CPU budget of 8 microphone channels filtering at once.
       - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iapp/src/main/cpp tests/pop_filter_test.cpp -o /tmp/pop-filter-test-o2
       - run: /tmp/pop-filter-test-o2
+      # Feedback suppression and auto level: loop simulations with sanitizers (-O1), then the
+      # optimized builds assert the CPU budget for 8 microphone channels.
+      - run: g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/feedback_test.cpp -o /tmp/feedback-test
+      - run: /tmp/feedback-test
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iapp/src/main/cpp tests/feedback_test.cpp -o /tmp/feedback-test-o2
+      - run: /tmp/feedback-test-o2
+      - run: g++ -std=c++17 -O1 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/autolevel_test.cpp -o /tmp/autolevel-test
+      - run: /tmp/autolevel-test
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iapp/src/main/cpp tests/autolevel_test.cpp -o /tmp/autolevel-test-o2
+      - run: /tmp/autolevel-test-o2
 
   desktop:
     name: Windows validation and release EXE

@@ -139,7 +139,8 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = modifier)
 }
 
-/** Main device: name, tone, reverb, vocal removal, pop filter, key, buffer, latency, reset and forget for one channel. */
+/** Main device: name, tone, reverb, vocal removal, pop filter, feedback suppression, auto level, key, buffer, latency,
+ *  reset and forget for one channel. */
 @Composable
 internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, latency: LatencyMeasurement?, actions: AppActions, onDismiss: () -> Unit) {
     var confirmForget by rememberSaveable(id) { mutableStateOf(false) }
@@ -170,8 +171,17 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
             Modifier.padding(top = 12.dp).testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
 
         // Microphones: 80 Hz high-pass + plosive suppressor + safety soft clip (docs/MIXER.md).
-        if (channel.kind == ChannelKind.MIC) KlSwitchRow(stringResource(R.string.pop_filter), channel.popFilter, { actions.setChannelPopFilter(id, it) },
-            Modifier.padding(top = 12.dp).testTag("channel-pop-filter"), stringResource(R.string.pop_filter_hint))
+        if (channel.kind == ChannelKind.MIC) {
+            KlSwitchRow(stringResource(R.string.pop_filter), channel.popFilter, { actions.setChannelPopFilter(id, it) },
+                Modifier.padding(top = 12.dp).testTag("channel-pop-filter"), stringResource(R.string.pop_filter_hint))
+            // Howl detector + narrow notches on the howling frequency only (docs/MIXER.md).
+            KlSwitchRow(stringResource(R.string.feedback_suppression), channel.feedback, { actions.setChannelFeedback(id, it) },
+                Modifier.padding(top = 4.dp).testTag("channel-feedback"), stringResource(R.string.feedback_suppression_hint))
+            if (channel.feedback && channel.feedbackActive > 0) KlBadge(stringResource(R.string.feedback_stopping),
+                Modifier.padding(top = 2.dp).testTag("channel-feedback-active").semantics { liveRegion = LiveRegionMode.Polite },
+                color = Kl.warning, filled = true)
+            AutoLevelControl(channel.autoLevel) { actions.setChannelAutoLevel(id, it) }
+        }
 
         if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
 
@@ -214,6 +224,24 @@ private fun KeyControl(pitch: Int, set: (Int) -> Unit) {
         Spacer(Modifier.weight(1f))
         if (pitch != 0) KlButton(stringResource(R.string.channel_key_reset), { set(0) }, Modifier.testTag("channel-key-reset"), ButtonVariant.GHOST)
     }
+}
+
+/** Label of an auto level mode. */
+@Composable
+internal fun autoLevelName(mode: AutoLevel) = stringResource(when (mode) {
+    AutoLevel.OFF -> R.string.auto_level_off
+    AutoLevel.LIGHT -> R.string.auto_level_light
+    AutoLevel.MEDIUM -> R.string.auto_level_medium
+})
+
+/** Microphones: vocal auto level Off / Light / Medium with one hint for all three. */
+@Composable
+private fun AutoLevelControl(mode: AutoLevel, set: (AutoLevel) -> Unit) {
+    SectionTitle(stringResource(R.string.auto_level), Modifier.padding(top = 20.dp))
+    val modes = AutoLevel.entries
+    KlSegmented(modes.map { autoLevelName(it) }, modes.indexOf(mode), { set(modes[it]) },
+        Modifier.testTag("channel-auto-level"), modes.map { "channel-auto-level-${it.key}" })
+    Hint(stringResource(R.string.auto_level_hint), Modifier.padding(top = 6.dp).testTag("channel-auto-level-hint"))
 }
 
 /** Label of a buffer mode (the strip's ≈ms badge shows its effect). */
@@ -287,7 +315,8 @@ internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> 
 @Composable
 internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
     var refresh by remember { mutableIntStateOf(0) }
-    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode, it.popFilter) }
+    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode, it.popFilter,
+        it.feedback, it.autoLevel) }
     val devices = remember(key, refresh) { actions.rememberedDevices() }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     KlCard(Modifier.testTag("remembered-devices")) {

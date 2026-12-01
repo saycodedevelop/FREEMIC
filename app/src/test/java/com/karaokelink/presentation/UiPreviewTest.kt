@@ -95,15 +95,18 @@ class UiPreviewTest {
         activity = controller.get()
         activity.fake.background = true
         val named = eightChannels().map { channel -> when (channel.id) {
-            101 -> channel.copy(name = "Ann", customName = true, deviceId = "3eb1bd439947", bass = 3f, treble = -2f, reverb = 0.3f)
+            101 -> channel.copy(name = "Ann", customName = true, deviceId = "3eb1bd439947", bass = 3f, treble = -2f, reverb = 0.3f,
+                feedbackActive = 2)
             102 -> channel.copy(name = "Galaxy Tab S9", stereo = true, vocalRemoval = true, pitch = 2, deviceId = "a1b2c3d4e5f6")
-            103 -> channel.copy(name = "Pixel 8", muted = true, mutedBySender = true, synced = true)
+            103 -> channel.copy(name = "Pixel 8", muted = true, mutedBySender = true, synced = true, autoLevel = AutoLevel.MEDIUM)
             104 -> channel.copy(stereo = true, pitch = -3, bufferMode = BufferMode.LOW)
             else -> channel
         } }
         activity.fake.state.value = SessionState(mode = Mode.HOST, peers = 8, channels = named,
             latency = LatencyMeasurement(101, LatencyState.DONE, ms = 84.2f, confidence = 0.91f))
         rule.waitForIdle()
+        // 0.8: "Stopping feedback" on a microphone strip, whole in every language.
+        rule.assertTextFits("channel-feedback-101", "channel-101")
         save("$lang-mixer-8-channels")
         // Recording by the master volume: running for over an hour, then saved.
         activity.fake.state.value = activity.fake.state.value.copy(recording = Recording(RecordingState.RECORDING, "KaraokeLink-20261201-203000.m4a", 3725))
@@ -117,6 +120,12 @@ class UiPreviewTest {
         save("$lang-channel-settings")
         rule.onNodeWithTag("channel-pop-filter").performScrollTo()
         save("$lang-channel-settings-pop-filter")
+        // 0.8: feedback suppression (with its live status) and auto level under the pop filter.
+        rule.onNodeWithTag("channel-feedback-active").performScrollTo()
+        rule.assertTextFits("channel-feedback-active", "channel-sheet")
+        rule.onNodeWithTag("channel-auto-level-hint").performScrollTo()
+        for (mode in AutoLevel.entries) rule.assertTextFits("channel-auto-level-${mode.key}", "channel-auto-level")
+        save("$lang-channel-settings-feedback-auto-level")
         activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.QUIET))
         rule.onNodeWithTag("channel-latency").performScrollTo()
         save("$lang-channel-settings-latency-failed")
@@ -152,8 +161,10 @@ class UiPreviewTest {
         RuntimeEnvironment.setQualifiers("$lang-w800dp-h420dp-land-xhdpi")
         controller = Robolectric.buildActivity(TestActivity::class.java).setup()
         controller.get().fake.background = true
-        controller.get().fake.state.value = SessionState(mode = Mode.HOST, peers = 3, channels = eightChannels().take(3))
+        controller.get().fake.state.value = SessionState(mode = Mode.HOST, peers = 3,
+            channels = eightChannels().take(3).map { if (it.id == 101) it.copy(feedbackActive = 1) else it })
         rule.waitForIdle()
+        rule.assertTextFits("channel-feedback-101", "channel-101")
         save("$lang-mixer-landscape")
         controller.pause().stop().destroy()
 

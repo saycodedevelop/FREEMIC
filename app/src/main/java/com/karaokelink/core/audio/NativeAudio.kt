@@ -47,6 +47,12 @@ class NativeAudio {
     /** Host: pop & wind filter (80 Hz high-pass, plosive suppressor, safety soft clip) by session
      *  id; mono sessions only. A new session starts off: the repository enables it for microphones. */
     external fun setPeerPopFilter(id: Int, enabled: Boolean)
+    /** Host: feedback suppression (howl detector + up to 8 narrow notches) by session id; mono
+     *  sessions only. A new session starts off: the repository enables it for microphones. */
+    external fun setPeerFeedback(id: Int, enabled: Boolean)
+    /** Host: vocal auto level by session id, [com.karaokelink.domain.AutoLevel.code]: 0 off,
+     *  1 light, 2 medium (others ignored); mono sessions only. A new session starts at 0. */
+    external fun setPeerAutoLevel(id: Int, mode: Int)
     /** Host recording, encoder thread only: arms the final-mix tap and returns the take's token
      *  (0 without a host engine). */
     external fun recordStart(): Int
@@ -67,7 +73,7 @@ class NativeAudio {
     external fun setMicMeasure(on: Boolean)
     /** Host: the probe's state, null while idle. */
     fun latency(): LatencyMeasurement? = parseLatency(latencyResult())
-    /** Host: per mixer slot `[sessionId, levelFloatBits, bufferMs]`; use [peers]. Reading
+    /** Host: per mixer slot `[sessionId, levelFloatBits, bufferMs, feedbackNotches]`; use [peers]. Reading
      *  clears each slot's peak, so poll from one place only. */
     external fun peerStats(): IntArray
     /** Host: occupied mixer slots with their pre-fader peak since the previous call. */
@@ -96,11 +102,12 @@ fun parseLatency(raw: IntArray): LatencyMeasurement? {
         else -> null
     }
 }
-/** One occupied native mixer slot. [level] is the pre-fader peak (0..1) since the previous poll. */
-
-data class PeerStats(val id: Int, val level: Float, val bufferMs: Int)
-/** Decodes [NativeAudio.peerStats]: stride 3, id 0 marks an empty slot. */
-fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / 3).mapNotNull { slot ->
-    val id = raw[slot * 3]
-    if (id == 0) null else PeerStats(id, Float.fromBits(raw[slot * 3 + 1]), raw[slot * 3 + 2])
+/** One occupied native mixer slot. [level] is the pre-fader peak (0..1) since the previous poll;
+ *  [feedbackNotches] the feedback suppressor's notches in use (0..8). */
+data class PeerStats(val id: Int, val level: Float, val bufferMs: Int, val feedbackNotches: Int = 0)
+/** Decodes [NativeAudio.peerStats]: stride 4, id 0 marks an empty slot. */
+fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / 4).mapNotNull { slot ->
+    val id = raw[slot * 4]
+    if (id == 0) null
+    else PeerStats(id, Float.fromBits(raw[slot * 4 + 1]), raw[slot * 4 + 2], raw[slot * 4 + 3].coerceIn(0, 8))
 }

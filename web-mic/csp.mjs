@@ -6,10 +6,12 @@
 //   a <style> element (react-remove-scroll-bar) is replaced by src/lib/remove-scroll-bar.ts.
 // - connect-src: same origin (version.json, changelog.md), http: for the PC host on the LAN
 //   (any private IPv4 from the QR) and the encrypted pairing relay https://ntfy.sh.
+// - font-src 'self': the bundled Sarabun Thai font (src/fonts/sarabun), no font CDN.
 export const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
+  "font-src 'self'",
   "connect-src 'self' http: https://ntfy.sh",
   "img-src 'self' data:",
   "worker-src 'self'",

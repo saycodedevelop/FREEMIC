@@ -13,6 +13,8 @@ fn main() {
     println!("cargo:rerun-if-changed={shared}/LatencyProbe.h");
     println!("cargo:rerun-if-changed={shared}/PitchShift.h");
     println!("cargo:rerun-if-changed={shared}/PopFilter.h");
+    println!("cargo:rerun-if-changed={shared}/FeedbackSuppressor.h");
+    println!("cargo:rerun-if-changed={shared}/AutoLevel.h");
     println!("cargo:rerun-if-changed={shared}/RecordTap.h");
     tauri_build::build();
 }

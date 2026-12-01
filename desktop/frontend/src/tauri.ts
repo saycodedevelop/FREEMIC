@@ -38,6 +38,12 @@ export interface PeerInfo {
   bufferMode?: BufferMode | string;
   /** Pop & wind filter on (microphone channels; always false for music; set_channel_pop_filter). */
   popFilter?: boolean;
+  /** Feedback suppression on (microphone channels; always false for music; set_channel_feedback). */
+  feedback?: boolean;
+  /** Feedback notches in use right now, 0..8 (stays above 0 for a while after a howl; 0 for music). */
+  feedbackActive?: number;
+  /** Auto level (microphone channels; always "off" for music; set_channel_autolevel). */
+  autoLevel?: AutoLevel | string;
 }
 
 /** Per-channel playout buffer: auto (microphones follow Low-latency mode, music is stable), low, stable. */
@@ -47,6 +53,16 @@ export const BUFFER_MODES: readonly BufferMode[] = ['auto', 'low', 'stable'];
 export function bufferMode(value: unknown): BufferMode {
   return value === 'low' || value === 'stable' ? value : 'auto';
 }
+
+/** Auto level of a microphone: off, light (the default) or medium. */
+export type AutoLevel = 'off' | 'light' | 'medium';
+export const AUTO_LEVELS: readonly AutoLevel[] = ['off', 'light', 'medium'];
+/** Unknown or missing values read as light (the default for microphones). */
+export function autoLevel(value: unknown): AutoLevel {
+  return value === 'off' || value === 'medium' ? value : 'light';
+}
+/** Most feedback notches a channel uses at once (kl::FeedbackSuppressor). */
+export const FEEDBACK_NOTCHES = 8;
 
 /** `host_status().latency` (measure_latency, docs/MIXER.md). */
 export interface LatencyStatus {
@@ -71,7 +87,9 @@ export interface RememberedDevice { deviceId: string; name?: string | null; gain
   /** Buffer mode for when the device connects as a microphone / as music (absent = auto). */
   bufferModeMic?: BufferMode | string; bufferModeMusic?: BufferMode | string;
   /** Pop & wind filter of the device's microphone (absent = on). */
-  popFilter?: boolean }
+  popFilter?: boolean;
+  /** Feedback suppression (absent = on) and auto level (absent or unknown = light) of the device's microphone. */
+  feedback?: boolean; autoLevel?: AutoLevel | string }
 
 /** `host_status().recording` (start_recording, docs/MIXER.md). */
 export interface RecordingStatus {
@@ -162,6 +180,12 @@ export interface Channel {
   bufferMode: BufferMode;
   /** Pop & wind filter on; always false for music channels. */
   popFilter: boolean;
+  /** Feedback suppression on; always false for music channels. */
+  feedback: boolean;
+  /** Feedback notches in use (0..8); the card shows "Stopping feedback" while above 0. Always 0 for music. */
+  feedbackActive: number;
+  /** Auto level; always 'off' for music channels. */
+  autoLevel: AutoLevel;
 }
 
 export const EQ_DB = 12;
@@ -196,6 +220,9 @@ export function channels(status: HostStatus): Channel[] {
       pitch: peer.kind === 'music' && peer.transport !== 'browser' ? Math.round(finite(peer.pitch, 0, -PITCH_MAX, PITCH_MAX)) : 0,
       bufferMode: bufferMode(peer.bufferMode),
       popFilter: peer.kind !== 'music' && peer.popFilter !== false,
+      feedback: peer.kind !== 'music' && peer.feedback !== false,
+      feedbackActive: peer.kind === 'music' ? 0 : Math.round(finite(peer.feedbackActive, 0, 0, FEEDBACK_NOTCHES)),
+      autoLevel: peer.kind === 'music' ? 'off' : autoLevel(peer.autoLevel),
     };
   });
 }

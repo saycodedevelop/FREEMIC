@@ -83,7 +83,7 @@ test('UI renders text only: no HTML injection, no inline style attributes, safe 
 test('the CSP is strict and the dev entry has no inline code', () => {
   const directives = Object.fromEntries(CSP.split('; ').map(part => { const [name, ...values] = part.split(' '); return [name, values.join(' ')]; }));
   assert.deepEqual(directives, {
-    'default-src': "'none'", 'script-src': "'self'", 'style-src': "'self'", 'connect-src': "'self' http: https://ntfy.sh", 'img-src': "'self' data:",
+    'default-src': "'none'", 'script-src': "'self'", 'style-src': "'self'", 'font-src': "'self'", 'connect-src': "'self' http: https://ntfy.sh", 'img-src': "'self' data:",
     'worker-src': "'self'", 'media-src': "'self' blob:", 'manifest-src': "'self'", 'base-uri': "'none'", 'form-action': "'none'",
   });
   const html = read('index.html');
@@ -112,6 +112,30 @@ test('the production build has the CSP, external scripts only and every runtime 
   assert.doesNotMatch(bundle, /data-radix-select-viewport/, 'no Radix Select (it injects a <style>)');
   assert.ok(!/react-style-singleton|right-scroll-bar-position \{/.test(bundle), 'react-remove-scroll-bar replaced');
   assert.equal(fs.readFileSync(path.join(dist, 'favicon.svg'), 'utf8'), fs.readFileSync(path.join(root, '..', 'docs', 'brand', 'logo.svg'), 'utf8'));
+});
+
+test('Sarabun is self-hosted for Thai text: bundled woff2 with the Thai unicode-range, regular weight preloaded', () => {
+  const css = read('src/index.css');
+  const faces = [...css.matchAll(/@font-face \{([^}]+)\}/g)].map(match => match[1]);
+  assert.equal(faces.length, 3);
+  for (const [weight, name] of [[400, 'regular'], [500, 'medium'], [600, 'semibold']]) {
+    const face = faces.find(body => body.includes('font-weight: ' + weight + ';'));
+    assert.ok(face, 'weight ' + weight);
+    for (const part of ['font-family: "Sarabun";', 'src: url("./fonts/sarabun/sarabun-thai-' + name + '.woff2") format("woff2");', 'unicode-range: U+0E00-0E7F;', 'font-display: swap;']) assert.ok(face.includes(part), weight + ': ' + part);
+    assert.equal(fs.readFileSync(path.join(root, 'src/fonts/sarabun/sarabun-thai-' + name + '.woff2')).subarray(0, 4).toString('latin1'), 'wOF2');
+  }
+  assert.match(css, /--font-sans: "Sarabun", /);
+  for (const file of ['OFL.txt', 'README.md']) assert.ok(fs.existsSync(path.join(root, 'src/fonts/sarabun', file)), file);
+  assert.match(read('src/fonts/sarabun/OFL.txt'), /SIL OPEN FONT LICENSE Version 1\.1/);
+  assert.doesNotMatch(css + read('index.html'), /fonts\.(googleapis|gstatic)\.com|https?:\/\/(?!www\.w3\.org)/, 'no remote fonts');
+  if (!built) return;
+  const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  const preload = html.match(/<link rel="preload" href="\.\/assets\/(sarabun-thai-regular-[\w-]+\.woff2)" as="font" type="font\/woff2" crossorigin>/);
+  assert.ok(preload, 'regular weight preloaded');
+  const assets = fs.readdirSync(path.join(dist, 'assets'));
+  assert.deepEqual(assets.filter(name => name.endsWith('.woff2')).map(name => name.match(/^(sarabun-thai-[a-z]+)-[\w-]+\.woff2$/)?.[1] ?? name).sort(), ['sarabun-thai-medium', 'sarabun-thai-regular', 'sarabun-thai-semibold']);
+  const builtCss = assets.filter(name => name.endsWith('.css')).map(name => fs.readFileSync(path.join(dist, 'assets', name), 'utf8')).join('\n');
+  assert.ok(builtCss.includes(preload[1]), 'the preload is the file the CSS uses');
 });
 
 test('the manual explains channel names and the PC sound tools in every language', () => {

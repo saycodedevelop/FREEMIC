@@ -26,6 +26,11 @@ extern "C" {
     fn kl_desktop_channel_buffer(p: *mut c_void, slot: u32, request: i32);
     fn kl_desktop_channel_pop_filter(p: *mut c_void, slot: u32, enabled: bool);
     fn kl_desktop_channel_pop_filter_value(p: *mut c_void, slot: u32) -> bool;
+    fn kl_desktop_channel_feedback(p: *mut c_void, slot: u32, enabled: bool);
+    fn kl_desktop_channel_feedback_value(p: *mut c_void, slot: u32) -> bool;
+    fn kl_desktop_channel_feedback_active(p: *mut c_void, slot: u32) -> u32;
+    fn kl_desktop_channel_autolevel(p: *mut c_void, slot: u32, mode: i32);
+    fn kl_desktop_channel_autolevel_value(p: *mut c_void, slot: u32) -> i32;
     #[cfg(test)]
     fn kl_desktop_channel_buffer_value(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_record_start(p: *mut c_void);
@@ -89,6 +94,42 @@ impl BufferMode {
             Self::Auto => 0,
             Self::Low => 1,
             Self::Stable => 2,
+        }
+    }
+}
+/// Auto level of a microphone (kl::AutoLevel, docs/MIXER.md "Auto level"): a vocal leveler that
+/// brings quiet and loud singers closer. `Light` (the default for microphones) keeps it natural,
+/// `Medium` evens out more and lifts quiet singers a little.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AutoLevel {
+    Off,
+    #[default]
+    Light,
+    Medium,
+}
+impl AutoLevel {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "off" => Some(Self::Off),
+            "light" => Some(Self::Light),
+            "medium" => Some(Self::Medium),
+            _ => None,
+        }
+    }
+    /// The mixer's mode: 0 off, 1 light, 2 medium.
+    fn code(self) -> i32 {
+        match self {
+            Self::Off => 0,
+            Self::Light => 1,
+            Self::Medium => 2,
+        }
+    }
+    fn from_code(code: i32) -> Self {
+        match code {
+            1 => Self::Light,
+            2 => Self::Medium,
+            _ => Self::Off,
         }
     }
 }
@@ -248,6 +289,42 @@ impl Mixer {
     pub fn channel_pop_filter(&self, slot: usize) -> bool {
         slot < MAX_MICS
             && unsafe { kl_desktop_channel_pop_filter_value(self.0.as_ptr(), slot as u32) }
+    }
+    /// Feedback suppression of one channel (kl::FeedbackSuppressor in
+    /// app/src/main/cpp/FeedbackSuppressor.h: a howl detector that puts narrow notches on the
+    /// ringing frequencies). Mono sessions only; a new session starts off and the host enables it
+    /// for microphones. Turning it off fades the notches out over 20 ms.
+    pub fn set_channel_feedback(&self, slot: usize, enabled: bool) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_feedback(self.0.as_ptr(), slot as u32, enabled) }
+        }
+    }
+    pub fn channel_feedback(&self, slot: usize) -> bool {
+        slot < MAX_MICS
+            && unsafe { kl_desktop_channel_feedback_value(self.0.as_ptr(), slot as u32) }
+    }
+    /// Notches in use on the channel (0..8, engaged or still releasing; 0 while off).
+    pub fn channel_feedback_active(&self, slot: usize) -> u32 {
+        if slot >= MAX_MICS {
+            return 0;
+        }
+        unsafe { kl_desktop_channel_feedback_active(self.0.as_ptr(), slot as u32) }
+    }
+    /// Auto level of one channel (kl::AutoLevel in app/src/main/cpp/AutoLevel.h). Mono sessions
+    /// only; a new session starts off and the host sets the mode for microphones. Switching on or
+    /// off crossfades over 50 ms.
+    pub fn set_channel_auto_level(&self, slot: usize, mode: AutoLevel) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_autolevel(self.0.as_ptr(), slot as u32, mode.code()) }
+        }
+    }
+    pub fn channel_auto_level(&self, slot: usize) -> AutoLevel {
+        if slot >= MAX_MICS {
+            return AutoLevel::Off;
+        }
+        AutoLevel::from_code(unsafe {
+            kl_desktop_channel_autolevel_value(self.0.as_ptr(), slot as u32)
+        })
     }
     pub fn set_channel_dsp(&self, slot: usize, dsp: ChannelDsp) {
         self.set_channel_eq(slot, dsp.bass, dsp.treble);
@@ -614,6 +691,53 @@ mod tests {
         // A new session in the slot starts with the filter off again.
         on.peer(0, 6);
         assert!(!on.channel_pop_filter(0));
+    }
+    #[test]
+    fn feedback_and_auto_level_are_per_channel_and_off_for_a_new_session() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 5);
+        m.peer(1, 6);
+        // A new session starts with both off (the host turns them on for a microphone).
+        assert!(!m.channel_feedback(0) && m.channel_auto_level(0) == AutoLevel::Off);
+        m.set_channel_feedback(0, true);
+        m.set_channel_auto_level(0, AutoLevel::Medium);
+        assert!(m.channel_feedback(0) && !m.channel_feedback(1));
+        assert_eq!(m.channel_auto_level(0), AutoLevel::Medium);
+        assert_eq!(m.channel_auto_level(1), AutoLevel::Off);
+        m.set_channel_auto_level(1, AutoLevel::Light);
+        assert_eq!(m.channel_auto_level(1), AutoLevel::Light);
+        // Out of range: ignored, reads as off.
+        m.set_channel_feedback(MAX_MICS, true);
+        m.set_channel_auto_level(MAX_MICS, AutoLevel::Medium);
+        assert!(!m.channel_feedback(MAX_MICS));
+        assert_eq!(m.channel_auto_level(MAX_MICS), AutoLevel::Off);
+        assert_eq!(m.channel_feedback_active(MAX_MICS), 0);
+        // The live notch count is readable: no howl was played, so none is in use.
+        let mut out = [0f32; 480];
+        for seq in 0..50 {
+            for _ in 0..if seq == 0 { 3 } else { 1 } {
+                assert!(m.push(0, &packet(5, seq)));
+            }
+            m.render(&mut out, 2);
+        }
+        assert_eq!(m.channel_feedback_active(0), 0);
+        assert_eq!(m.channel_feedback_active(1), 0);
+        // A new session in the slot starts with both off again.
+        m.peer(0, 7);
+        assert!(!m.channel_feedback(0));
+        assert_eq!(m.channel_auto_level(0), AutoLevel::Off);
+    }
+    #[test]
+    fn auto_level_parses_and_serializes_lowercase() {
+        assert_eq!(AutoLevel::parse("light"), Some(AutoLevel::Light));
+        assert_eq!(AutoLevel::parse("medium"), Some(AutoLevel::Medium));
+        assert_eq!(AutoLevel::parse("off"), Some(AutoLevel::Off));
+        assert_eq!(AutoLevel::parse("Light"), None);
+        assert_eq!(AutoLevel::default(), AutoLevel::Light);
+        assert_eq!(serde_json::to_value(AutoLevel::Medium).unwrap(), "medium");
+        for mode in [AutoLevel::Off, AutoLevel::Light, AutoLevel::Medium] {
+            assert_eq!(AutoLevel::from_code(mode.code()), mode);
+        }
     }
     /// Like `packet`, but every sample is `value`, so the output shows which block plays.
     fn tagged(id: u32, seq: u32, value: i16) -> [u8; 504] {

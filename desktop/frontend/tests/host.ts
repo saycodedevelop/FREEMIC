@@ -148,6 +148,25 @@ export function installHost(options: HostOptions = {}) {
         peer.popFilter = args!.enabled as boolean;
         return null;
       }
+      case 'set_channel_feedback': {
+        if (!state.running) throw 'HOST_STOPPED|';
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (!peer || peer.kind === 'music') throw 'NOT_MIC|';
+        peer.feedback = args!.enabled as boolean;
+        // Like the PC mixer: switched off, no notches stay in use.
+        if (!peer.feedback) peer.feedbackActive = 0;
+        return null;
+      }
+      case 'set_channel_autolevel': {
+        // Like the PC: the mode is checked first, then the host and the slot.
+        const mode = args!.mode as string;
+        if (!['off', 'light', 'medium'].includes(mode)) throw 'Auto level must be off, light or medium';
+        if (!state.running) throw 'HOST_STOPPED|';
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (!peer || peer.kind === 'music') throw 'NOT_MIC|';
+        peer.autoLevel = mode;
+        return null;
+      }
       case 'start_recording':
         if (!state.running) throw 'HOST_STOPPED|';
         if (control.recordError) throw control.recordError;
@@ -195,7 +214,7 @@ export function installHost(options: HostOptions = {}) {
         }
         if (command === 'set_channel_name') Object.assign(peer, { name: (args!.name as string | null) ?? 'Sender name', customName: args!.name !== null });
         if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false, name: 'Sender name' },
-          peer.kind === 'music' ? {} : { popFilter: true });
+          peer.kind === 'music' ? {} : { popFilter: true, feedback: true, autoLevel: 'light' });
         return null;
       }
       case 'forget_device': {

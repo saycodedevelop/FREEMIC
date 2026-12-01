@@ -19,24 +19,25 @@ const languages = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-
 function mockTauri(changelogText) {
   const peers = [
     // 0.6 fields: named and unnamed (0.5 senders send no HELLO), custom names, stereo and mono, DSP values.
-    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, synced: true, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
-    { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false },
+    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, synced: true, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false, popFilter: true, feedback: true, feedbackActive: 2, autoLevel: 'light' },
+    { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false, feedback: false, autoLevel: 'medium' },
     { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 80, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferMode: 'auto' },
     { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
-    { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1 },
+    { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1, feedbackActive: 1 },
     { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6, bufferMode: 'stable' },
+    // Feedback: slots 1 and 5 have notches in use (the card shows "Stopping feedback"); slot 2 has it off.
     // Shared mute: slot 7 muted itself on the phone ("Mic off"); slot 4 is an older phone muted on this PC only.
     { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 15, gain: 0, muted: true, mutedBySender: true, synced: true, bufferMode: 'low' },
     { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true },
   ];
   const remembered = [
     { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferModeMusic: 'low' },
-    { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
+    { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, popFilter: false, feedback: false, autoLevel: 'medium' },
     { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false, bufferModeMic: 'stable', bufferModeMusic: 'low' },
   ];
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
     eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 4000,
-    pitch: [], buffer: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null },
+    pitch: [], buffer: [], feedback: [], autoLevel: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null },
     // Built-in Wi-Fi: the PC's status, starts/stops and the next start's error. The PC's own internet comes over Wi-Fi,
     // so the Mobile hotspot is used, and 5 GHz is not available (the longest layout: band note, Wi-Fi tip, firewall note).
     hotspot: { state: 'off', mode: null, autoMode: 'internet', ssid: 'KaraokeLink-7F3A', password: 'mt7k2xqp9d', band: '5ghz', activeBand: null, clients: null, maxClients: null, address: null, internet: 'wifi', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '' },
@@ -73,6 +74,20 @@ function mockTauri(changelogText) {
         Object.assign(p, { bufferMode: args.mode, bufferMs: args.mode === 'stable' || (args.mode === 'auto' && p.kind === 'music') ? 80 : 15 });
         return null;
       }
+      case 'set_channel_feedback': {
+        const p = peer(args.slot);
+        if (!p || p.kind !== 'mic') throw 'NOT_MIC|';
+        qa.feedback.push([args.slot, args.enabled]);
+        Object.assign(p, { feedback: args.enabled }, args.enabled ? {} : { feedbackActive: 0 });
+        return null;
+      }
+      case 'set_channel_autolevel': {
+        if (!['off', 'light', 'medium'].includes(args.mode)) throw 'Auto level must be off, light or medium';
+        const p = peer(args.slot);
+        if (!p || p.kind !== 'mic') throw 'NOT_MIC|';
+        qa.autoLevel.push([args.slot, args.mode]); p.autoLevel = args.mode;
+        return null;
+      }
       case 'start_recording':
         if (!qa.running) throw 'HOST_STOPPED|';
         qa.recordStarts++;
@@ -91,7 +106,8 @@ function mockTauri(changelogText) {
         if (!peer(args.slot) || !peer(args.slot).stereo) throw 'NOT_STEREO|';
         qa.vocal.push([args.slot, args.enabled]); peer(args.slot).vocalRemoval = args.enabled; return null;
       case 'set_channel_name': qa.names.push([args.slot, args.name]); Object.assign(peer(args.slot), { name: args.name || 'Phone', customName: Boolean(args.name) }); return null;
-      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false }); return null;
+      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false },
+        peer(args.slot).kind === 'mic' ? { popFilter: true, feedback: true, autoLevel: 'light' } : {}); return null;
       case 'forget_device': qa.forgotten.push(args.deviceId); remembered.splice(remembered.findIndex((d) => d.deviceId === args.deviceId) >>> 0, 1); return true;
       case 'remembered_devices': return JSON.parse(JSON.stringify(remembered));
       case 'measure_latency':
@@ -152,7 +168,7 @@ function layoutFailures() {
   // Texts that must never be cut off in any language.
   const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
-  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], #record, #record-stop, #record-elapsed, #hotspot-open'));
+  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], [data-slot=channel-feedback], #record, #record-stop, #record-elapsed, #hotspot-open'));
   // Record controls stay inside the master row; the master slider keeps a usable width.
   const master = document.querySelector('[data-slot=master]').getBoundingClientRect();
   const rec = document.querySelector('[data-slot=recording]');
@@ -164,6 +180,15 @@ function layoutFailures() {
   const masterSlider = document.querySelector('[data-slot=master] [data-slot=slider]');
   if (!masterSlider || masterSlider.getBoundingClientRect().width < 80) failures.push('master slider too narrow');
   if (!document.querySelector('[data-slot=channel-key]')) failures.push('no key badge');
+  // "Stopping feedback": on unmuted microphones with notches in use, inside the card's kind row.
+  const howling = [...document.querySelectorAll('[data-slot=channel][data-feedback]')];
+  if (!howling.length) failures.push('no feedback badge');
+  for (const el of howling) {
+    const badge = el.querySelector('[data-slot=channel-feedback]');
+    const card = el.getBoundingClientRect();
+    const r = badge ? badge.getBoundingClientRect() : null;
+    if (!r || r.width < 12 || r.right > card.right - 1 || r.left < card.left) failures.push('feedback badge ' + el.id);
+  }
   // Channel names (up to 32 characters) may be shortened with an ellipsis, but stay readable and keep a tooltip.
   for (const el of document.querySelectorAll('[data-slot=channel-name]')) {
     if (el.getBoundingClientRect().width < 30) failures.push('name too narrow ' + label(el));
@@ -455,6 +480,18 @@ async function closeDialog(page) {
             assert.equal(await page.getAttribute('#channel-pop-filter', 'aria-checked'), 'true', name + ' pop filter on');
             assert.ok((await page.textContent('#channel-pop-filter-help')).trim().length > 0, name + ' pop filter hint');
           }
+          // Feedback suppression (on, with its hint) and auto level (light, three radios, hint): microphones only.
+          assert.equal(Boolean(await page.$('#channel-feedback')), slot !== 3, name + ' feedback only for microphones');
+          assert.equal(Boolean(await page.$('#channel-autolevel')), slot !== 3, name + ' auto level only for microphones');
+          if (slot !== 3) {
+            assert.equal(await page.getAttribute('#channel-feedback', 'aria-checked'), 'true', name + ' feedback on');
+            assert.ok((await page.textContent('#channel-feedback-help')).trim().length > 0, name + ' feedback hint');
+            assert.equal(await page.$$eval('#channel-autolevel [role=radio]', (radios) => radios.length), 3, name + ' auto level radios');
+            assert.equal(await page.getAttribute('#channel-autolevel-light', 'aria-checked'), 'true', name + ' auto level light');
+            assert.ok((await page.textContent('#channel-autolevel-help')).trim().length > 0, name + ' auto level hint');
+          }
+          // "Stopping feedback" next to the switch while notches are in use (slot 1).
+          assert.equal(Boolean(await page.$('#channel-feedback-status')), slot === 1, name + ' feedback status');
           // Buffer mode on every channel: three radios, the current one checked, its hint shown.
           assert.equal(await page.$$eval('#channel-buffer [role=radio]', (radios) => radios.length), 3, name + ' buffer radios');
           assert.equal(await page.getAttribute('#channel-buffer-auto', 'aria-checked'), 'true', name + ' buffer auto');
@@ -609,6 +646,20 @@ async function closeDialog(page) {
     await page.waitForFunction(() => window.qa.names.length === 1);
     await closeDialog(page);
     await openChannelSettings(page, 4);
+    await page.click('#channel-feedback');
+    await page.waitForFunction(() => window.qa.feedback.length === 1);
+    assert.equal(await page.getAttribute('#channel-feedback', 'aria-checked'), 'false');
+    await page.click('#channel-autolevel-medium');
+    await page.waitForFunction(() => window.qa.autoLevel.length === 1);
+    await page.focus('#channel-autolevel-medium'); await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction(() => window.qa.autoLevel.length === 2);
+    assert.deepEqual(await page.evaluate(() => [window.qa.feedback, window.qa.autoLevel]), [[[4, false]], [[4, 'medium'], [4, 'light']]]);
+    await page.click('#channel-autolevel-off');
+    await page.waitForFunction(() => window.qa.autoLevel.length === 3);
+    assert.equal(await page.getAttribute('#channel-autolevel-off', 'aria-checked'), 'true');
+    assert.deepEqual(await page.evaluate(channelSettingsFailures), [], 'feedback off, auto level off');
+    await page.mouse.move(0, 0); await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-voice.png') });
     await page.fill('#channel-name', '  Lead   singer ');
     await page.press('#channel-name', 'Enter');
     await page.waitForFunction(() => window.qa.names.length === 2);
@@ -616,6 +667,9 @@ async function closeDialog(page) {
     await page.waitForFunction(() => document.querySelector('#channel-4 [data-slot=channel-name]').textContent === 'Lead singer');
     await page.click('#channel-reset');
     await page.waitForFunction(() => window.qa.resets.length === 1);
+    // Reset: feedback suppression on and auto level light again.
+    await page.waitForFunction(() => document.getElementById('channel-feedback').getAttribute('aria-checked') === 'true');
+    await page.waitForFunction(() => document.getElementById('channel-autolevel-light').getAttribute('aria-checked') === 'true');
     await closeDialog(page);
     await openChannelSettings(page, 1);
     await page.click('#channel-forget');
@@ -683,6 +737,21 @@ async function closeDialog(page) {
     assert.deepEqual(await page.evaluate(layoutFailures), [], 'layout while downloading an update');
     assert.equal(await page.evaluate(() => window.qa.installs), 1);
     assert.equal(await page.evaluate(() => window.qa.updateChecks), 1, "one automatic check per launch");
+    // Sarabun: bundled (font-src 'self'), Thai block only, first in the font stack of every UI language
+    // (Japanese/Korean have their own stacks), loaded in the three weights the UI uses.
+    for (const language of ['en', 'ja', 'ko', 'th']) {
+      await page.selectOption('#language', language);
+      await page.waitForFunction((language) => document.documentElement.lang === language, language);
+      await page.evaluate(() => document.fonts.ready);
+      assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /^"?Sarabun"?,/, `${language}: Sarabun first`);
+      assert.equal(await page.evaluate(() => document.fonts.check('16px Sarabun', 'ก') && document.fonts.check('600 16px Sarabun', 'ไทย')), true, `${language}: Sarabun loaded for Thai`);
+    }
+    assert.deepEqual(await page.evaluate(() => [...document.fonts].filter((face) => face.family.replace(/"/g, '') === 'Sarabun')
+      .map((face) => `${face.weight} ${face.unicodeRange} ${face.status}`).sort()), ['400 U+E00-E7F loaded', '500 U+E00-E7F loaded', '600 U+E00-E7F loaded']);
+    assert.deepEqual(await page.evaluate(() => [...new Set(performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => /\.(woff2?|ttf|otf)(\?|$)/.test(name))
+      .map((name) => (new URL(name).origin === location.origin ? '' : 'REMOTE ') + new URL(name).pathname.replace(/^.*\/assets\/(sarabun-thai-[a-z]+)-[\w-]+\.woff2$/, '$1')))].sort()),
+      ['sarabun-thai-medium', 'sarabun-thai-regular', 'sarabun-thai-semibold'], 'Sarabun served from the bundle');
+    await page.selectOption('#language', 'en');
     assert.deepEqual(await page.evaluate(() => window.qa.violations), [], 'no CSP violations');
     assert.deepEqual(errors, []);
     await page.close();
@@ -694,7 +763,7 @@ async function closeDialog(page) {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal, muted, recording and the built-in Wi-Fi dialog) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal, muted, recording and the built-in Wi-Fi dialog) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed; pop filter, feedback suppression with its status, auto level) and remembered devices dialogs in every case, "Stopping feedback" card badges, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

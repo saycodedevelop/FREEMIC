@@ -90,6 +90,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         override fun pitch(id: Int, semitones: Int) = native.setPeerPitch(id, semitones)
         override fun bufferMode(id: Int, request: Int) = native.setPeerBufferMode(id, request)
         override fun popFilter(id: Int, enabled: Boolean) = native.setPeerPopFilter(id, enabled)
+        override fun feedback(id: Int, enabled: Boolean) = native.setPeerFeedback(id, enabled)
+        override fun autoLevel(id: Int, mode: Int) = native.setPeerAutoLevel(id, mode)
     }, DeviceMemory({ devicePreferences.getString("devices", null) },
         { devicePreferences.edit().putString("devices", it).apply() }))
     /** Main device: recording of the final mix (encoder thread per take, see MixRecorder). */
@@ -378,6 +380,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun setChannelPitch(id: Int, semitones: Int) = channelChange { setPitch(id, semitones) }
     override fun setChannelBufferMode(id: Int, mode: BufferMode) = channelChange { setBufferMode(id, mode) }
     override fun setChannelPopFilter(id: Int, enabled: Boolean) = channelChange { setPopFilter(id, enabled) }
+    override fun setChannelFeedback(id: Int, enabled: Boolean) = channelChange { setFeedback(id, enabled) }
+    override fun setChannelAutoLevel(id: Int, mode: AutoLevel) = channelChange { setAutoLevel(id, mode) }
     override fun setChannelName(id: Int, name: String?) = channelChange { setName(id, name) }
     override fun resetChannel(id: Int) = channelChange { reset(id) }
     override fun forgetDevice(deviceId: String) { channels.forget(deviceId); channels.flush() }

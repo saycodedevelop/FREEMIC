@@ -3,6 +3,7 @@ package com.karaokelink.data
 import com.karaokelink.core.audio.parseLatency
 import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.domain.AutoLevel
 import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
@@ -79,7 +80,7 @@ class DeviceMemoryTest {
         val (first, second) = channels.channels
         assertEquals(Channel(11, ChannelKind.MIC, "192.168.1.11", bass = 12f, treble = -3f, reverb = 0.4f), first)
         assertEquals(Channel(22, ChannelKind.MUSIC, "192.168.1.22", stereo = true, name = "Backing track", customName = true,
-            reverb = 1f, vocalRemoval = true, popFilter = false), second)
+            reverb = 1f, vocalRemoval = true, popFilter = false, feedback = false, autoLevel = AutoLevel.OFF), second)
         // Refreshes keep the settings while the session lives.
         assertEquals(channels.channels, channels.update(listOf(mic, music), null))
         // Blank name: back to the sender's (none yet).
@@ -103,12 +104,14 @@ class DeviceMemoryTest {
         // It leaves; the same device returns as a new session: defaults until HELLO, then restored.
         channels.update(listOf(mic), null)
         val again = HostSessions.Session(33, ChannelKind.MUSIC, "192.168.1.22", stereo = true)
-        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", stereo = true, popFilter = false), channels.update(listOf(mic, again), null)[1])
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", stereo = true, popFilter = false, feedback = false, autoLevel = AutoLevel.OFF),
+            channels.update(listOf(mic, again), null)[1])
         mixer.calls.clear()
         val restored = channels.update(listOf(mic, again.copy(device = device, name = "Tablet")), null)[1]
         assertEquals(listOf("gain 33 1.5", "eq 33 4.0 -2.0", "reverb 33 0.5", "vocal 33 true", "pitch 33 0"), mixer.calls)
         assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", gain = 1.5f, stereo = true, name = "Karaoke",
-            customName = true, deviceId = device, bass = 4f, treble = -2f, reverb = 0.5f, vocalRemoval = true, popFilter = false), restored)
+            customName = true, deviceId = device, bass = 4f, treble = -2f, reverb = 0.5f, vocalRemoval = true, popFilter = false,
+            feedback = false, autoLevel = AutoLevel.OFF), restored)
         assertFalse("the mute is not remembered", restored.muted)
         // Applied once: later refreshes don't re-apply over live changes.
         channels.setGain(33, 0.8f); mixer.calls.clear()
@@ -118,7 +121,7 @@ class DeviceMemoryTest {
         channels.setMuted(33, true)
         assertTrue(channels.reset(33))
         assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", muted = true, stereo = true, name = "Tablet", deviceId = device,
-            popFilter = false), channels.channels[1])
+            popFilter = false, feedback = false, autoLevel = AutoLevel.OFF), channels.channels[1])
         assertTrue(channels.remembered.isEmpty())
         channels.flush()
         assertNull(memory().get(device))
@@ -217,7 +220,7 @@ class DeviceMemoryTest {
     @Test fun storedBufferModeIsVersionTolerant() {
         val stable = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false, pitch = 2, bufferModeMusic = BufferMode.STABLE)
         val text = DeviceMemory.encode(listOf(stable))
-        assertTrue(text.endsWith("\t2\tauto\tstable\t1"))
+        assertTrue(text.endsWith("\t2\tauto\tstable\t1\t1\tlight"))
         assertEquals(listOf(stable), DeviceMemory.decode(text))
         // 0.6 (7 fields) and 0.7.0 (8 fields) lines read as auto; so does an unknown word.
         val modes = { line: String -> DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t$line").single().let { it.bufferModeMic to it.bufferModeMusic } }
@@ -228,7 +231,7 @@ class DeviceMemoryTest {
         assertEquals(BufferMode.STABLE to BufferMode.LOW, modes("\t3\tstable\tlow"))
         assertEquals(BufferMode.AUTO to BufferMode.STABLE, modes("\t3\tturbo\tstable"))
         assertEquals(auto, modes("\t3\tturbo"))
-        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\textra").isEmpty())
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\textra").isEmpty())
         assertEquals(BufferMode.STABLE, BufferMode.parse("stable")); assertEquals(BufferMode.AUTO, BufferMode.parse(null))
     }
     @Test fun popFilterIsOnForMicrophonesRememberedAndReset() {
@@ -274,7 +277,7 @@ class DeviceMemoryTest {
     @Test fun storedPopFilterIsVersionTolerant() {
         val off = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false, popFilter = false)
         val text = DeviceMemory.encode(listOf(off))
-        assertTrue(text.endsWith("\tauto\tauto\t0"))
+        assertTrue(text.endsWith("\tauto\tauto\t0\t1\tlight"))
         assertEquals(listOf(off), DeviceMemory.decode(text))
         assertTrue(DeviceMemory.decode(DeviceMemory.encode(listOf(off.copy(popFilter = true)))).single().popFilter)
         // Lines written before the filter existed (7, 8, 10 fields) read as on.
@@ -284,6 +287,79 @@ class DeviceMemoryTest {
         assertTrue(pop("\t3\tlow\tstable"))
         assertFalse(pop("\t3\tlow\tstable\t0"))
         assertTrue(pop("\t3\tlow\tstable\t1"))
+    }
+    @Test fun feedbackAndAutoLevelAreOnForMicrophonesRememberedAndReset() {
+        val calls = mutableListOf<String>()
+        val mixer = object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) {}
+            override fun muted(id: Int, muted: Boolean) {}
+            override fun popFilter(id: Int, enabled: Boolean) { calls += "pop $id $enabled" }
+            override fun feedback(id: Int, enabled: Boolean) { calls += "feedback $id $enabled" }
+            override fun autoLevel(id: Int, mode: Int) { calls += "level $id $mode" }
+        }
+        val channels = HostChannels(mixer, memory())
+        // New sessions: a microphone gets both (light) in the same step as the pop filter; music never.
+        channels.update(listOf(mic.copy(device = device), music), null)
+        assertEquals(listOf("pop 11 true", "feedback 11 true", "level 11 1", "pop 22 false"), calls)
+        assertEquals(listOf(true, false), channels.channels.map { it.feedback })
+        assertEquals(listOf(AutoLevel.LIGHT, AutoLevel.OFF), channels.channels.map { it.autoLevel })
+        // Later refreshes do not re-send them; music channels and unknown ids refuse them.
+        channels.update(listOf(mic.copy(device = device), music), null)
+        assertFalse(channels.setFeedback(22, true)); assertFalse(channels.setFeedback(99, false))
+        assertFalse(channels.setAutoLevel(22, AutoLevel.MEDIUM)); assertFalse(channels.setAutoLevel(99, AutoLevel.OFF))
+        assertEquals(4, calls.size)
+        assertTrue(channels.setFeedback(11, false))
+        assertTrue(channels.setAutoLevel(11, AutoLevel.MEDIUM))
+        assertEquals(listOf("feedback 11 false", "level 11 2"), calls.drop(4))
+        assertFalse(channels.channels[0].feedback); assertEquals(AutoLevel.MEDIUM, channels.channels[0].autoLevel)
+        channels.flush()
+        assertEquals(false to AutoLevel.MEDIUM, memory().get(device)!!.let { it.feedback to it.autoLevel })
+        // The same phone as a music sender: neither is applied, and its microphone settings are kept.
+        channels.update(listOf(music), null); calls.clear()
+        val asMusic = HostSessions.Session(66, ChannelKind.MUSIC, "192.168.1.11", device = device)
+        val musicChannel = channels.update(listOf(music, asMusic), null)[1]
+        assertFalse(musicChannel.feedback); assertEquals(AutoLevel.OFF, musicChannel.autoLevel)
+        assertEquals(listOf("pop 66 false"), calls)
+        assertTrue(channels.setGain(66, 0.5f)); channels.flush()
+        assertEquals(false to AutoLevel.MEDIUM, memory().get(device)!!.let { it.feedback to it.autoLevel })
+        // Back as a microphone: the defaults, then the remembered settings, before its audio plays.
+        channels.update(listOf(music), null); calls.clear()
+        val asMic = HostSessions.Session(44, ChannelKind.MIC, "192.168.1.11", device = device)
+        val back = channels.update(listOf(music, asMic), null)[1]
+        assertFalse(back.feedback); assertEquals(AutoLevel.MEDIUM, back.autoLevel)
+        assertEquals(listOf("pop 44 true", "feedback 44 true", "level 44 1", "pop 44 true", "feedback 44 false", "level 44 2"), calls)
+        // Reset: on and light again, and the device forgotten.
+        calls.clear()
+        assertTrue(channels.reset(44))
+        assertTrue(channels.channels[1].feedback); assertEquals(AutoLevel.LIGHT, channels.channels[1].autoLevel)
+        assertEquals(listOf("pop 44 true", "feedback 44 true", "level 44 1"), calls)
+        assertNull(channels.remembered.firstOrNull { it.deviceId == device })
+    }
+    @Test fun storedFeedbackAndAutoLevelAreVersionTolerant() {
+        val custom = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false, feedback = false, autoLevel = AutoLevel.MEDIUM)
+        val text = DeviceMemory.encode(listOf(custom))
+        assertTrue(text.endsWith("\tauto\tauto\t1\t0\tmedium"))
+        assertEquals(listOf(custom), DeviceMemory.decode(text))
+        for (mode in AutoLevel.entries)
+            assertEquals(mode, DeviceMemory.decode(DeviceMemory.encode(listOf(custom.copy(autoLevel = mode)))).single().autoLevel)
+        // Lines written before 0.8 (7, 8, 10, 11 fields) read as on / light; so do unknown values.
+        val read = { line: String ->
+            DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t$line").single().let { it.feedback to it.autoLevel }
+        }
+        val defaults = true to AutoLevel.LIGHT
+        assertEquals(defaults, read(""))
+        assertEquals(defaults, read("\t3"))
+        assertEquals(defaults, read("\t3\tlow\tstable"))
+        assertEquals(defaults, read("\t3\tlow\tstable\t0"))
+        assertEquals(false to AutoLevel.LIGHT, read("\t3\tlow\tstable\t1\t0"))
+        assertEquals(true to AutoLevel.OFF, read("\t3\tlow\tstable\t1\t1\toff"))
+        assertEquals(false to AutoLevel.MEDIUM, read("\t3\tlow\tstable\t1\t0\tmedium"))
+        assertEquals(defaults, read("\t3\tlow\tstable\t1\tyes\tloud"))
+        assertEquals(defaults, read("\t3\tlow\tstable\t1\t\t"))
+        // An 11-field line keeps its pop filter setting.
+        assertFalse(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tstable\t0").single().popFilter)
+        assertEquals(AutoLevel.LIGHT, AutoLevel.parse(null)); assertEquals(AutoLevel.MEDIUM, AutoLevel.parse("medium"))
+        assertEquals(listOf(0, 1, 2), AutoLevel.entries.map { it.code })
     }
     @Test fun nativeLatencyResultsDecode() {
         // [phase, session, ms*100, confidence*1000, detections, prepareLeftMs, progress*1000]

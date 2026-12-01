@@ -6,6 +6,7 @@ import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
 import com.karaokelink.core.network.SharedState
 import com.karaokelink.core.network.SyncMessage
+import com.karaokelink.domain.AutoLevel
 import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
@@ -23,13 +24,18 @@ internal interface ChannelMixer {
     fun bufferMode(id: Int, request: Int) {}
     /** Pop & wind filter (mono microphones; a new native session starts with it off). */
     fun popFilter(id: Int, enabled: Boolean) {}
+    /** Feedback suppression (mono microphones; a new native session starts with it off). */
+    fun feedback(id: Int, enabled: Boolean) {}
+    /** Auto level, [AutoLevel.code] (mono microphones; a new native session starts at 0, off). */
+    fun autoLevel(id: Int, mode: Int) {}
 }
 
 /**
  * Main-thread channel list for the host mixer UI. Holds each live session's controls (the native
  * mixer holds the applied values) and forgets them when the session ends, so a new session starts
  * at the defaults like the native slot reset: gain 1, unmuted, flat EQ, no reverb, vocals kept,
- * original key, auto buffer (stable for music), pop & wind filter on (microphones only), no custom name. When the session's sender identifies itself (HELLO, see
+ * original key, auto buffer (stable for music), pop & wind filter and feedback suppression on and
+ * auto level light (microphones only), no custom name. When the session's sender identifies itself (HELLO, see
  * [HostSessions.Session.device]) the settings [memory] holds for that device are applied once (the
  * key change only to a music channel); every later change (not the mute) is remembered for it.
  * Mute, fader, bass/treble and reverb are shared with senders that send `KL1 SET`
@@ -57,7 +63,10 @@ internal class HostChannels(
         val savedBufferMusic: BufferMode = BufferMode.AUTO,
         /** Pop & wind filter: the live microphone's setting, or (music) the device's remembered
          *  microphone setting, kept so a music session never overwrites it. */
-        val popFilter: Boolean = true
+        val popFilter: Boolean = true,
+        /** Feedback suppression and auto level: like [popFilter], microphone settings only. */
+        val feedback: Boolean = true,
+        val autoLevel: AutoLevel = AutoLevel.LIGHT
     )
     private val controls = mutableMapOf<Int, Controls>()
     /** Shared settings per live session (KL1 STATE / SET). */
@@ -78,7 +87,9 @@ internal class HostChannels(
             controls[session.id] = Controls()
             syncs[session.id] = ChannelSync()
             mixer.bufferMode(session.id, BufferMode.AUTO.request(session.kind))
-            mixer.popFilter(session.id, session.kind == ChannelKind.MIC)
+            val mic = session.kind == ChannelKind.MIC
+            mixer.popFilter(session.id, mic)
+            if (mic) { mixer.feedback(session.id, true); mixer.autoLevel(session.id, AutoLevel.LIGHT.code) }
         }
         for (session in sessions) identify(session)
         val previous = channels.associateBy { it.id }
@@ -86,20 +97,28 @@ internal class HostChannels(
         channels = sessions.map { session ->
             val old = previous[session.id]
             val stat = measured?.get(session.id)
-            channel(session, controls[session.id] ?: Controls()).copy(
+            channel(session, controls[session.id] ?: Controls(),
+                feedbackActive = if (measured != null) stat?.feedbackNotches ?: 0 else old?.feedbackActive ?: 0).copy(
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
                 bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0)
         }
         return channels
     }
-    private fun channel(session: HostSessions.Session, c: Controls, sync: ChannelSync? = syncs[session.id]) = Channel(
-        id = session.id, kind = session.kind, address = session.address,
-        gain = c.gain, muted = c.muted, mutedBySender = c.muted && sync?.mutedBySender == true,
-        synced = sync?.synced == true, stereo = session.stereo,
-        name = c.customName ?: session.name ?: "", customName = c.customName != null,
-        deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb,
-        vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
-        bufferMode = c.bufferMode, popFilter = session.kind == ChannelKind.MIC && c.popFilter)
+    /** [feedbackActive]: the native notch count; shown only while the microphone's suppressor is on. */
+    private fun channel(session: HostSessions.Session, c: Controls, sync: ChannelSync? = syncs[session.id],
+                        feedbackActive: Int = 0): Channel {
+        val mic = session.kind == ChannelKind.MIC
+        return Channel(
+            id = session.id, kind = session.kind, address = session.address,
+            gain = c.gain, muted = c.muted, mutedBySender = c.muted && sync?.mutedBySender == true,
+            synced = sync?.synced == true, stereo = session.stereo,
+            name = c.customName ?: session.name ?: "", customName = c.customName != null,
+            deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb,
+            vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
+            bufferMode = c.bufferMode, popFilter = mic && c.popFilter, feedback = mic && c.feedback,
+            feedbackActive = if (mic && c.feedback) feedbackActive.coerceIn(0, 8) else 0,
+            autoLevel = if (mic) c.autoLevel else AutoLevel.OFF)
+    }
     /** First HELLO of a session: remember its device and apply that device's settings. */
     private fun identify(session: HostSessions.Session) {
         val device = session.device ?: return
@@ -117,11 +136,16 @@ internal class HostChannels(
             // Remembered per kind: a phone set to Stable for music stays a low-latency microphone.
             val buffer = saved.bufferMode(session.kind)
             mixer.bufferMode(session.id, buffer.request(session.kind))
-            if (!music) mixer.popFilter(session.id, saved.popFilter)
+            if (!music) {
+                mixer.popFilter(session.id, saved.popFilter)
+                mixer.feedback(session.id, saved.feedback)
+                mixer.autoLevel(session.id, saved.autoLevel.code)
+            }
             current.copy(device = device, customName = saved.name, gain = saved.gain, bass = saved.bass,
                 treble = saved.treble, reverb = saved.reverb, vocalRemoval = saved.vocalRemoval,
                 pitch = if (music) saved.pitch else 0, savedPitch = saved.pitch, bufferMode = buffer,
-                savedBufferMic = saved.bufferModeMic, savedBufferMusic = saved.bufferModeMusic, popFilter = saved.popFilter)
+                savedBufferMic = saved.bufferModeMic, savedBufferMusic = saved.bufferModeMusic, popFilter = saved.popFilter,
+                feedback = saved.feedback, autoLevel = saved.autoLevel)
         }
     }
     /** Applies [change] to a live session's controls, refreshes the list and remembers the
@@ -131,7 +155,9 @@ internal class HostChannels(
         if (channels.none { it.id == id }) return false
         val updated = change(controls[id] ?: Controls())
         controls[id] = updated
-        channels = channels.map { if (it.id == id) channel(session, updated).copy(level = it.level, bufferMs = it.bufferMs) else it }
+        channels = channels.map {
+            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs) else it
+        }
         val device = updated.device
         val music = session.kind == ChannelKind.MUSIC
         val pitch = if (music) updated.pitch else updated.savedPitch
@@ -139,7 +165,7 @@ internal class HostChannels(
             updated.bass, updated.treble, updated.reverb, updated.vocalRemoval, pitch,
             bufferModeMic = if (music) updated.savedBufferMic else updated.bufferMode,
             bufferModeMusic = if (music) updated.bufferMode else updated.savedBufferMusic,
-            popFilter = updated.popFilter))
+            popFilter = updated.popFilter, feedback = updated.feedback, autoLevel = updated.autoLevel))
         return true
     }
     /** Returns false (and changes nothing) for an unknown session or a non-finite gain. */
@@ -222,6 +248,22 @@ internal class HostChannels(
         mixer.popFilter(id, enabled)
         return change(id) { it.copy(popFilter = enabled) }
     }
+    /** Feedback suppression of a microphone, remembered for its device; false for music channels
+     *  and unknown sessions. */
+    fun setFeedback(id: Int, enabled: Boolean): Boolean {
+        val channel = channels.find { it.id == id } ?: return false
+        if (channel.kind != ChannelKind.MIC) return false
+        mixer.feedback(id, enabled)
+        return change(id) { it.copy(feedback = enabled) }
+    }
+    /** Auto level of a microphone, remembered for its device; false for music channels and
+     *  unknown sessions. */
+    fun setAutoLevel(id: Int, mode: AutoLevel): Boolean {
+        val channel = channels.find { it.id == id } ?: return false
+        if (channel.kind != ChannelKind.MIC) return false
+        mixer.autoLevel(id, mode.code)
+        return change(id) { it.copy(autoLevel = mode) }
+    }
     /** Custom name (cleaned, max 32 characters); null/blank: the sender's name again. */
     fun setName(id: Int, name: String?): Boolean = change(id) { it.copy(customName = name?.let(Hello::cleanName)) }
     /** Defaults again (the mute is kept) and the device forgotten. */
@@ -231,7 +273,9 @@ internal class HostChannels(
         val kind = channels.find { it.id == id }?.kind
         if (kind == ChannelKind.MUSIC) mixer.pitch(id, 0)
         if (kind != null) mixer.bufferMode(id, BufferMode.AUTO.request(kind))
-        if (kind == ChannelKind.MIC) mixer.popFilter(id, true)
+        if (kind == ChannelKind.MIC) {
+            mixer.popFilter(id, true); mixer.feedback(id, true); mixer.autoLevel(id, AutoLevel.LIGHT.code)
+        }
         val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device) }
         controls[id]?.device?.let(memory::forget)
         return result

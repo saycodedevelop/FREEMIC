@@ -62,6 +62,25 @@ class MixerTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun feedbackBadgeShowsWhileMicrophoneNotchesAreInUse() {
+        val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21", feedbackActive = 3),
+            Channel(2, ChannelKind.MIC, "192.168.1.22"),
+            Channel(3, ChannelKind.MIC, "192.168.1.23", feedback = false, feedbackActive = 2),
+            Channel(4, ChannelKind.MUSIC, "192.168.1.24", feedback = false, feedbackActive = 1, autoLevel = AutoLevel.OFF))
+        val controller = mixer(channels)
+        val fake = controller.get().fake
+        rule.onNodeWithTag("channel-feedback-1").performScrollTo().assertIsDisplayed()
+        rule.onNode(hasText(s(R.string.feedback_stopping)) and hasAnyAncestor(hasTestTag("channel-feedback-1")), useUnmergedTree = true)
+            .assertExists()
+        for (id in 2..4) rule.onNodeWithTag("channel-feedback-$id").assertDoesNotExist()
+        assertEquals(1, rule.onAllNodesWithText(s(R.string.feedback_stopping), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // It goes away once the notches are released.
+        fake.state.value = fake.state.value.copy(channels = fake.state.value.channels.map { it.copy(feedbackActive = 0) })
+        rule.waitForIdle()
+        rule.onNodeWithTag("channel-feedback-1").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
     @Test fun eightStripsShowKindAddressBufferAndMute() {
         val controller = mixer()
         rule.onNodeWithText(s(R.string.channels_connected, 8, 8)).assertExists()

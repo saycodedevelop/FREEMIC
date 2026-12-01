@@ -112,7 +112,11 @@ fun KlBadge(text: String, modifier: Modifier = Modifier, color: Color = Kl.muted
             .background(if (filled) color.copy(alpha = 0.15f) else Color.Transparent)
             .border(1.dp, if (filled) color.copy(alpha = 0.4f) else Kl.border, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp)
-    ) { Text(text, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+    ) {
+        // softWrap = false: a FlowRow then moves a multi-word badge to the next line instead of
+        // squeezing it into the space left on the current one (one line, never cut).
+        Text(text, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+    }
 }
 
 /** Status line with a coloured dot; colour is the only state signal besides the text. */

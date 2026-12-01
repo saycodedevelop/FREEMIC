@@ -259,6 +259,46 @@ class ChannelSettingsTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun feedbackAndAutoLevelOnlyForMicrophonesWithLiveStatus() {
+        val controller = mixer(mic.copy(feedbackActive = 2), stereo)
+        // The strip shows the live status while notches are in use.
+        rule.onNodeWithTag("channel-feedback-11").performScrollTo().assertExists()
+        rule.onNode(hasText(s(R.string.feedback_stopping)) and hasAnyAncestor(hasTestTag("channel-feedback-11")), useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("channel-feedback-12").assertDoesNotExist()
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-feedback").performScrollTo().assertIsOn()
+        rule.onNodeWithText(s(R.string.feedback_suppression)).assertExists()
+        rule.onNodeWithText(s(R.string.feedback_suppression_hint)).assertExists()
+        rule.onNodeWithTag("channel-feedback-active").assertExists()
+        rule.clickTag("channel-feedback")
+        assertEquals(11 to false, fake.feedbacks.last())
+        rule.onNodeWithTag("channel-feedback").assertIsOff()
+        rule.onNodeWithTag("channel-feedback-active").assertDoesNotExist()
+        // Auto level: Light by default, one hint for every mode.
+        rule.onNodeWithTag("channel-auto-level-hint").performScrollTo()
+        rule.onNodeWithText(s(R.string.auto_level)).assertExists()
+        rule.onNodeWithText(s(R.string.auto_level_hint)).assertExists()
+        rule.onNodeWithTag("channel-auto-level-light").assertIsSelected()
+        rule.clickTag("channel-auto-level-medium")
+        assertEquals(11 to AutoLevel.MEDIUM, fake.autoLevels.last())
+        rule.onNodeWithTag("channel-auto-level-medium").assertIsSelected()
+        rule.clickTag("channel-auto-level-off")
+        assertEquals(11 to AutoLevel.OFF, fake.autoLevels.last())
+        rule.onNodeWithTag("channel-auto-level-light").assertIsNotSelected()
+        // Reset: suppression on and Light again.
+        rule.clickTag("channel-reset")
+        rule.onNodeWithTag("channel-feedback").performScrollTo().assertIsOn()
+        rule.onNodeWithTag("channel-auto-level-light").performScrollTo().assertIsSelected()
+        // Music channels have neither.
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-12")
+        rule.onNodeWithTag("channel-feedback").assertDoesNotExist()
+        rule.onNodeWithTag("channel-auto-level").assertDoesNotExist()
+        assertEquals(1, fake.feedbacks.size)
+        assertEquals(2, fake.autoLevels.size)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun rememberedDevicesListForgetsAfterConfirmation() {
         val controller = mixer(mic)
         fake.remembered = listOf(RememberedDevice("3eb1bd439947", "Galaxy A54", gain = 1.2f, bass = 3f, reverb = 0.25f),

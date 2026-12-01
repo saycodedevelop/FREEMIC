@@ -2,6 +2,8 @@
 #include "PlayoutBuffer.h"
 #include "MixerDsp.h"
 #include "PopFilter.h"
+#include "FeedbackSuppressor.h"
+#include "AutoLevel.h"
 #include "PitchShift.h"
 #include "RecordTap.h"
 #include <oboe/Oboe.h>
@@ -36,6 +38,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         ChannelStrip strip; // Vocal removal, bass/treble, reverb send; reset with the fader.
         PitchShifter pitch; // Song key (music channels; the repository rejects microphones).
         PopFilter pop; // Pop & wind filter (mono microphones); off until the repository enables it.
+        FeedbackSuppressor feedback; // Howl notches (mono microphones); off until the repository enables it.
+        AutoLevel leveler; // Auto level (mono microphones); off until the repository sets the mode.
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
@@ -80,6 +84,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     // Final mix copied for recording (1 MB on the first take); token of the current take.
     RecordTap recorder;
     int recordingToken=0;
+    // Host only: feedback analysis thread (FFT every 25 ms per channel with the switch on).
+    FeedbackWorker feedbackWorker;
 
     bool openAudio(int deviceId) {
         oboe::AudioStreamBuilder builder;
@@ -152,6 +158,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         if (p.playingId!=id) {
             const int layout=p.channels.load(std::memory_order_relaxed);
             p.playingId=id; p.playout.reset(id,layout); p.control.snap(); p.strip.snap(layout==2); p.pitch.snap(layout==2); p.pop.snap(layout==2);
+            p.feedback.snap(layout==2); p.leveler.snap(layout==2);
         }
         Block block;
         int budget=64;
@@ -185,11 +192,13 @@ public:
         running.store(true,std::memory_order_release);
         worker=std::thread([this] { networkLoop(); });
         if (!external && !openAudio(deviceId)) { stop(); return false; }
+        if (!mic) feedbackWorker.start([this] { for (auto& p:peers) p.feedback.analyze(); });
         return true;
     }
     void stop() {
         if (stream) { stream->requestStop(); stream->close(); stream.reset(); }
         running.store(false,std::memory_order_release);
+        feedbackWorker.stop();
         if (worker.joinable()) worker.join();
         if (analyzer.joinable()) analyzer.join();
         if (socketFd>=0) { close(socketFd); socketFd=-1; }
@@ -199,7 +208,8 @@ public:
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
-            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls(); p.level.store(0);
+            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls();
+            p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0);
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
@@ -218,6 +228,9 @@ public:
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
     void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
     void peerPopFilter(uint32_t id, bool on) { if (auto* p=find(id)) p->pop.setEnabled(on); }
+    void peerFeedback(uint32_t id, bool on) { if (auto* p=find(id)) p->feedback.setEnabled(on); }
+    /** AutoLevel::Mode: 0 off, 1 light, 2 medium (others ignored). */
+    void peerAutoLevel(uint32_t id, int mode) { if (auto* p=find(id)) p->leveler.setMode(mode); }
     /** kl::BufferRequest: 0 follow the Low latency switch, 1 low latency, 2 stable (others ignored). */
     void peerBuffer(uint32_t id, int request) { auto* p=find(id); if (p && request>=0 && request<=2) p->buffer.store(request); }
     /** Host recording (docs/MIXER.md "Recording"). Called with engineLock held by the encoder
@@ -266,16 +279,18 @@ public:
                 static_cast<int32_t>(std::lround(r.confidence*1000)), r.detections, r.prepareLeftMs,
                 static_cast<int32_t>(std::lround(r.progress*1000))};
     }
-    /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms. */
-    std::array<int32_t,MaxPeers*3> peerStats() {
-        std::array<int32_t,MaxPeers*3> out{};
+    /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms,
+     *  feedback notches in use. */
+    std::array<int32_t,MaxPeers*4> peerStats() {
+        std::array<int32_t,MaxPeers*4> out{};
         for (size_t i=0;i<MaxPeers;++i) {
             auto& p=peers[i];
             const auto id=p.id.load(std::memory_order_acquire);
             const float level=p.level.exchange(0.f);
             if (!id) continue;
             int32_t bits; std::memcpy(&bits,&level,sizeof(bits));
-            out[i*3]=static_cast<int32_t>(id); out[i*3+1]=bits; out[i*3+2]=p.bufferMs.load();
+            out[i*4]=static_cast<int32_t>(id); out[i*4+1]=bits; out[i*4+2]=p.bufferMs.load();
+            out[i*4+3]=p.feedback.activeNotches();
         }
         return out;
     }
@@ -355,7 +370,9 @@ public:
             for (int i=0;i<frames;++i) {
                 // Stereo bus: mono channels centered (same sample both sides, 0.5.0 loudness),
                 // stereo music keeps L/R. Channel level = max of L/R (pre-DSP, pre-fader).
-                // Per channel: vocal removal + EQ, fader, post-fader send to the shared reverb.
+                // Per channel: vocal removal + EQ, fader, post-fader send to the shared reverb;
+                // microphones also pop & wind filter + feedback notches before the EQ and auto
+                // level after it (docs/MIXER.md "Channel DSP").
                 float left=0, right=0, send=0, probeInput=0;
                 const float duck=ducked>=0 ? probe->duck() : 1.f;
                 for (size_t n=0;n<MaxPeers;++n) {
@@ -366,12 +383,16 @@ public:
                     peaks[n]=std::max(peaks[n],std::max(std::abs(l),std::abs(r)));
                     if (static_cast<int>(n)==measured) probeInput=0.5f*(l+r);
                     p.pitch.process(l,r); // bypassed (bit-exact, no delay) at 0 semitones
-                    if (p.pop.mono()) l=r=p.pop.process(l); // bit-exact bypass while off
+                    // Microphones: pop & wind filter, then the feedback notches (bit-exact bypass while off).
+                    if (p.pop.mono()) l=r=p.feedback.process(p.pop.process(l));
                     p.strip.process(l,r);
+                    if (p.leveler.mono()) l=r=p.leveler.process(l,p.feedback.howling()); // auto level, pre-fader
                     float g=p.control.next();
                     if (static_cast<int>(n)==ducked) g*=duck;
                     l*=g; r*=g;
-                    if (p.pop.active()) { l=p.pop.limit(l); r=p.pop.limit(r); } // post-fader safety soft clip
+                    // Post-fader safety soft clip (pop & wind filter or auto level on).
+                    if (p.pop.active()) { l=p.pop.limit(l); r=p.pop.limit(r); }
+                    else if (p.leveler.active()) { l=p.leveler.limit(l); r=p.leveler.limit(r); }
                     left+=l; right+=r;
                     send+=p.strip.sendGain()*(l+r);
                 }
@@ -504,6 +525,12 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerPitch(
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerPopFilter(JNIEnv*,jobject,jint id,jboolean on) {
     if(engine) engine->peerPopFilter(static_cast<uint32_t>(id),on==JNI_TRUE);
 }
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerFeedback(JNIEnv*,jobject,jint id,jboolean on) {
+    if(engine) engine->peerFeedback(static_cast<uint32_t>(id),on==JNI_TRUE);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerAutoLevel(JNIEnv*,jobject,jint id,jint mode) {
+    if(engine) engine->peerAutoLevel(static_cast<uint32_t>(id),mode);
+}
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerBufferMode(JNIEnv*,jobject,jint id,jint request) {
     if(engine) engine->peerBuffer(static_cast<uint32_t>(id),request);
 }
@@ -544,7 +571,7 @@ JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_latencyR
 }
 JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_peerStats(JNIEnv* env,jobject) {
 
-    const auto values=engine ? engine->peerStats() : std::array<int32_t,MaxPeers*3>{};
+    const auto values=engine ? engine->peerStats() : std::array<int32_t,MaxPeers*4>{};
     auto out=env->NewIntArray(static_cast<jsize>(values.size()));
     if(out) env->SetIntArrayRegion(out,0,static_cast<jsize>(values.size()),reinterpret_cast<const jint*>(values.data()));
     return out;

@@ -159,6 +159,7 @@ Tap the settings button on a channel in the main device's mixer (Android or PC) 
 - **Bass / Treble:** ±12 dB on every channel.
 - **Reverb:** one shared reverb; each channel chooses how much it sends, 0–100%.
 - **Remove vocals:** stereo music channels only. Reduces vocals in the centre of the song while keeping the bass; works with songs whose vocals are centred.
+- **Pop & wind filter · Feedback suppression · Auto level:** microphone channels only. Softens p/b pops, catches howling when a mic is near the speaker and notches just that frequency (no added delay), and brings quiet and loud singers closer in level (Off / Light / Medium). On by default.
 - **Key:** music channels only. Move the key up or down ±6 semitones without changing the tempo; that channel gets about 20–35 ms of extra delay (microphone channels are not affected).
 - **Measure latency:** microphone channels only. Tap **Measure latency**, then you have 5 seconds to hold the phone near the speaker (Cancel works). The main device plays 8 test sweeps over about 10 seconds (the channel is muted meanwhile and the sender briefly bypasses its own gate and effects) and shows the real round-trip delay in ms: speaker, air, microphone and Wi-Fi. If it can't measure, it says why, e.g. too quiet or too noisy.
 - **Remembered devices:** the main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 senders and restores them on the next connection (mute is not remembered). Use **Reset channel** for defaults or **Forget this device** to delete what was remembered.

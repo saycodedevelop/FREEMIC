@@ -1,6 +1,8 @@
 #include "PlayoutBuffer.h"
 #include "MixerDsp.h"
 #include "PopFilter.h"
+#include "FeedbackSuppressor.h"
+#include "AutoLevel.h"
 #include "PitchShift.h"
 #include "RecordTap.h"
 #include <new>
@@ -16,6 +18,8 @@ struct Peer {
     kl::ChannelStrip strip; // vocal removal, bass/treble, reverb send; reset with the fader
     kl::PitchShifter pitch; // song key (music channels; the host rejects microphones)
     kl::PopFilter pop; // pop & wind filter (mono microphones; off for a new session until the host enables it)
+    kl::FeedbackSuppressor feedback; // howl notches (mono microphones; off for a new session until the host enables it)
+    kl::AutoLevel leveler; // auto level (mono microphones; off for a new session until the host sets the mode)
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
@@ -36,11 +40,18 @@ struct Mixer {
     kl::Reverb reverb; // one shared stereo reverb fed by every channel's send (audio callback only)
     kl::LatencyProbe probe; // measure_latency (docs/MIXER.md)
     kl::RecordTap recorder; // final mix for start_recording (1 MB on the first take)
+    // Feedback analysis thread (FFT every 25 ms per channel with the switch on). Declared last:
+    // destroyed (joined) first, before the peers it reads.
+    kl::FeedbackWorker feedbackWorker;
 };
 }
 extern "C" {
 unsigned kl_desktop_capacity() { return MaxPeers; }
-void* kl_desktop_new() { return new (std::nothrow) Mixer(); }
+void* kl_desktop_new() {
+    auto* mixer = new (std::nothrow) Mixer();
+    if (mixer) mixer->feedbackWorker.start([mixer] { for (auto& peer : mixer->peers) peer.feedback.analyze(); });
+    return mixer;
+}
 void kl_desktop_free(void* p) { delete static_cast<Mixer*>(p); }
 // Only the host worker calls this (single writer of `desired`). `channels` is 2 for a session
 // that negotiated stereo music (KL1 ... STEREO), otherwise 1.
@@ -55,6 +66,8 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     peer.strip.resetControls();
     peer.pitch.resetControls();
     peer.pop.resetControls();
+    peer.feedback.resetControls();
+    peer.leveler.resetControls();
     peer.buffer.store(int(kl::BufferRequest::FollowGlobal), std::memory_order_relaxed);
     peer.desired.store(id, std::memory_order_release);
 }
@@ -103,6 +116,25 @@ void kl_desktop_channel_pop_filter(void* p, unsigned slot, bool enabled) {
 }
 bool kl_desktop_channel_pop_filter_value(void* p, unsigned slot) {
     return slot < MaxPeers && static_cast<Mixer*>(p)->peers[slot].pop.enabledValue();
+}
+// Feedback suppression (docs/MIXER.md "Feedback suppression"): mono sessions only; notches
+// fade out over 20 ms when turned off. Active = notches in use (engaged or releasing).
+void kl_desktop_channel_feedback(void* p, unsigned slot, bool enabled) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].feedback.setEnabled(enabled);
+}
+bool kl_desktop_channel_feedback_value(void* p, unsigned slot) {
+    return slot < MaxPeers && static_cast<Mixer*>(p)->peers[slot].feedback.enabledValue();
+}
+unsigned kl_desktop_channel_feedback_active(void* p, unsigned slot) {
+    return slot < MaxPeers ? unsigned(static_cast<Mixer*>(p)->peers[slot].feedback.activeNotches()) : 0u;
+}
+// Auto level (docs/MIXER.md "Auto level"): 0 off, 1 light, 2 medium (others ignored); mono
+// sessions only; switching on/off crossfades over 50 ms.
+void kl_desktop_channel_autolevel(void* p, unsigned slot, int mode) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].leveler.setMode(mode);
+}
+int kl_desktop_channel_autolevel_value(void* p, unsigned slot) {
+    return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].leveler.modeValue() : 0;
 }
 // Recording tap (docs/MIXER.md "Recording"): only the recorder thread calls start/read/stop.
 void kl_desktop_record_start(void* p) { static_cast<Mixer*>(p)->recorder.start(); }
@@ -176,7 +208,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             const int layout = peer.channels.load(std::memory_order_relaxed);
             peer.playout.reset(id, layout);
             peer.current = id; peer.control.snap(); peer.strip.snap(layout == 2); peer.pitch.snap(layout == 2);
-            peer.pop.snap(layout == 2);
+            peer.pop.snap(layout == 2); peer.feedback.snap(layout == 2); peer.leveler.snap(layout == 2);
         }
         peer.playout.reserveForCallback(static_cast<int>(frames));
         kl::Block block;
@@ -194,7 +226,8 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     for (size_t frame = 0; frame < frames; ++frame) {
         // Stereo bus: a mono channel is centered (the same sample on both sides, as loud as
         // in 0.5.0); a stereo music channel keeps its left and right. Per channel: vocal
-        // removal + EQ (pre-fader), fader, post-fader reverb send.
+        // removal + EQ (pre-fader), fader, post-fader reverb send; microphones also pop & wind
+        // filter + feedback notches before the EQ and auto level after it (docs/MIXER.md).
         float left = 0.f, right = 0.f, send = 0.f, probeInput = 0.f;
         const float duck = ducked >= 0 ? probe.duck() : 1.f;
         for (int n = 0; n < static_cast<int>(MaxPeers); ++n) {
@@ -204,12 +237,16 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             peer.playout.read(l, r);
             if (n == measured) probeInput = 0.5f * (l + r); // decoded, pre-fader
             peer.pitch.process(l, r); // bypassed (bit-exact, no delay) at 0 semitones
-            if (peer.pop.mono()) l = r = peer.pop.process(l); // bit-exact bypass while off
+            // Microphones: pop & wind filter, then the feedback notches (each a bit-exact bypass while off).
+            if (peer.pop.mono()) l = r = peer.feedback.process(peer.pop.process(l));
             peer.strip.process(l, r);
+            if (peer.leveler.mono()) l = r = peer.leveler.process(l, peer.feedback.howling()); // auto level, pre-fader
             float g = peer.control.next();
             if (n == ducked) g *= duck;
             l *= g; r *= g;
-            if (peer.pop.active()) { l = peer.pop.limit(l); r = peer.pop.limit(r); } // post-fader safety soft clip
+            // Post-fader safety soft clip (pop & wind filter or auto level on).
+            if (peer.pop.active()) { l = peer.pop.limit(l); r = peer.pop.limit(r); }
+            else if (peer.leveler.active()) { l = peer.leveler.limit(l); r = peer.leveler.limit(r); }
             left += l; right += r;
             send += peer.strip.sendGain() * (l + r);
         }

@@ -5,6 +5,7 @@ import com.karaokelink.core.audio.parsePeerStats
 import com.karaokelink.core.network.HostSessions
 import com.karaokelink.core.network.SharedChanges
 import com.karaokelink.core.network.SyncMessage
+import com.karaokelink.domain.AutoLevel
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import org.junit.Assert.*
@@ -21,7 +22,7 @@ class HostChannelsTest {
         val list = channels.update(listOf(mic, music), listOf(PeerStats(22, 0.5f, 15), PeerStats(11, 0.25f, 20)))
         assertEquals(listOf(
             Channel(11, ChannelKind.MIC, "192.168.1.11", 0.25f, 20, 1f, false),
-            Channel(22, ChannelKind.MUSIC, "192.168.1.22", 0.5f, 15, 1f, false, popFilter = false)), list)
+            Channel(22, ChannelKind.MUSIC, "192.168.1.22", 0.5f, 15, 1f, false, popFilter = false, feedback = false, autoLevel = AutoLevel.OFF)), list)
         // A control-message refresh (no stats) keeps the last measurements.
         assertEquals(list, channels.update(listOf(mic, music), null))
         // A slot without stats this poll reads as idle; levels are clamped to 0..1.
@@ -56,16 +57,37 @@ class HostChannelsTest {
         channels.update(listOf(mic), null) // music sender left
         val again = HostSessions.Session(33, ChannelKind.MUSIC, "192.168.1.22")
         val list = channels.update(listOf(mic, again), null)
-        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", popFilter = false), list[1])
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", popFilter = false, feedback = false, autoLevel = AutoLevel.OFF), list[1])
         // Its old id is forgotten too, should a stale UI still send it.
         assertFalse(channels.setGain(22, 1f))
         channels.clear()
         assertTrue(channels.channels.isEmpty())
     }
     @Test fun nativePeerStatsDecodeSkipsEmptySlots() {
-        val raw = intArrayOf(0, 0, 0, 42, 0.75f.toRawBits(), 15, 0, 0, 0, 7, 0f.toRawBits(), 30)
-        assertEquals(listOf(PeerStats(42, 0.75f, 15), PeerStats(7, 0f, 30)), parsePeerStats(raw))
-        assertTrue(parsePeerStats(IntArray(24)).isEmpty())
+        // Stride 4: id, level float bits, buffer ms, feedback notches in use.
+        val raw = intArrayOf(0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0)
+        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2), PeerStats(7, 0f, 30)), parsePeerStats(raw))
+        assertTrue(parsePeerStats(IntArray(32)).isEmpty())
+        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99)).single().feedbackNotches)
+        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1)).single().feedbackNotches)
+    }
+    @Test fun feedbackActivityComesFromPeerStatsForMicrophonesOnly() {
+        channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 3), PeerStats(22, 0.5f, 15, 2)))
+        assertEquals(listOf(3, 0), channels.channels.map { it.feedbackActive })
+        // A control-message refresh keeps it, and so does a settings change.
+        assertEquals(listOf(3, 0), channels.update(listOf(mic, music), null).map { it.feedbackActive })
+        assertTrue(channels.setGain(11, 0.8f))
+        assertEquals(3, channels.channels[0].feedbackActive)
+        // Suppression off: no status, even if the native count has not dropped yet.
+        assertTrue(channels.setFeedback(11, false))
+        assertEquals(0, channels.channels[0].feedbackActive)
+        assertEquals(0, channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 2))).first().feedbackActive)
+        assertTrue(channels.setFeedback(11, true))
+        assertEquals(listOf(8, 0), channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 8))).map { it.feedbackActive })
+        // Released notches clear it; a slot without stats reads as idle.
+        assertEquals(0, channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 0))).first().feedbackActive)
+        channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 1)))
+        assertEquals(0, channels.update(listOf(mic, music), emptyList()).first().feedbackActive)
     }
     @Test fun senderRequestsApplyHereAndHostChangesGoBackAsState() {
         val applied = mutableListOf<String>()

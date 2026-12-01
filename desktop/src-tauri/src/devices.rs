@@ -9,7 +9,7 @@
 //! only to a music channel; the buffer mode separately for the device as a microphone and as a
 //! music sender). At most [`MAX_DEVICES`] devices,
 //! most recently used first, in `devices.json` in the app data directory.
-use crate::mixer::{BufferMode, ChannelDsp, Mixer, MAX_EQ_DB, MAX_PITCH};
+use crate::mixer::{AutoLevel, BufferMode, ChannelDsp, Mixer, MAX_EQ_DB, MAX_PITCH};
 use crate::protocol::MAX_MICS;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -140,6 +140,14 @@ pub struct DeviceSettings {
     /// music channels never use it).
     #[serde(default = "on", deserialize_with = "lenient_flag_on")]
     pub pop_filter: bool,
+    /// Feedback suppression when this device connects as a microphone (0.8; absent or damaged =
+    /// on; music channels never use it).
+    #[serde(default = "on", deserialize_with = "lenient_flag_on")]
+    pub feedback: bool,
+    /// Auto level when this device connects as a microphone (0.8; absent or unknown = light;
+    /// music channels never use it).
+    #[serde(default, deserialize_with = "lenient_auto_level")]
+    pub auto_level: AutoLevel,
 }
 fn on() -> bool {
     true
@@ -147,6 +155,14 @@ fn on() -> bool {
 /// A missing or non-boolean flag that defaults to on reads as on.
 fn lenient_flag_on<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(serde_json::Value::deserialize(d)?.as_bool().unwrap_or(true))
+}
+/// An unknown or damaged auto level reads as light (the default for microphones).
+fn lenient_auto_level<'de, D: serde::Deserializer<'de>>(d: D) -> Result<AutoLevel, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(value
+        .as_str()
+        .and_then(AutoLevel::parse)
+        .unwrap_or_default())
 }
 /// An unknown or damaged buffer mode reads as auto instead of dropping the whole device.
 fn lenient_buffer_mode<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BufferMode, D::Error> {
@@ -169,6 +185,8 @@ impl Default for DeviceSettings {
             buffer_mode_mic: BufferMode::Auto,
             buffer_mode_music: BufferMode::Auto,
             pop_filter: true,
+            feedback: true,
+            auto_level: AutoLevel::Light,
         }
     }
 }
@@ -189,6 +207,8 @@ impl DeviceSettings {
             buffer_mode_mic: self.buffer_mode_mic,
             buffer_mode_music: self.buffer_mode_music,
             pop_filter: self.pop_filter,
+            feedback: self.feedback,
+            auto_level: self.auto_level,
         })
     }
     /// The remembered buffer mode for the device as a music sender or as a microphone.
@@ -370,8 +390,9 @@ impl ChannelTable {
             _ => false,
         }
     }
-    /// A new session (after [`ChannelTable::sync`] returned true): its `Auto` buffer mode, and the
-    /// pop & wind filter on for a microphone (the mixer starts every session without it).
+    /// A new session (after [`ChannelTable::sync`] returned true): its `Auto` buffer mode, and for
+    /// a microphone the pop & wind filter and feedback suppression on and auto level light (the
+    /// mixer starts every session with all three off).
     pub fn start_session(&self, slot: usize, mixer: &Mixer) {
         self.apply_buffer_mode(slot, mixer);
         let microphone = self
@@ -379,8 +400,18 @@ impl ChannelTable {
             .get(slot)
             .is_some_and(|m| m.session != 0 && !m.music);
         mixer.set_channel_pop_filter(slot, microphone);
+        mixer.set_channel_feedback(slot, microphone);
+        mixer.set_channel_auto_level(
+            slot,
+            if microphone {
+                AutoLevel::Light
+            } else {
+                AutoLevel::Off
+            },
+        );
     }
-    /// True when the slot holds a live microphone session (the pop & wind filter applies).
+    /// True when the slot holds a live microphone session (the pop & wind filter, feedback
+    /// suppression and auto level apply).
     pub fn is_mic(&self, slot: usize) -> bool {
         self.slots
             .get(slot)
@@ -451,6 +482,8 @@ impl ChannelTable {
         mixer.set_channel_dsp(slot, dsp);
         if !meta.music {
             mixer.set_channel_pop_filter(slot, settings.pop_filter);
+            mixer.set_channel_feedback(slot, settings.feedback);
+            mixer.set_channel_auto_level(slot, settings.auto_level);
         }
         // Remembered per kind: a phone set to Stable for music stays a low-latency microphone.
         meta.buffer_mode = settings.buffer_mode(meta.music);
@@ -459,7 +492,8 @@ impl ChannelTable {
     }
     /// Current settings of a slot as they would be remembered. Values that belong to the other
     /// kind (the key change and buffer mode as a music sender while this is a microphone, the
-    /// microphone buffer mode and pop filter while this is music) are kept from `remembered`.
+    /// microphone buffer mode, pop filter, feedback suppression and auto level while this is
+    /// music) are kept from `remembered`.
     pub fn settings(
         &self,
         slot: usize,
@@ -492,6 +526,16 @@ impl ChannelTable {
             } else {
                 mixer.channel_pop_filter(slot)
             },
+            feedback: if music {
+                remembered.feedback
+            } else {
+                mixer.channel_feedback(slot)
+            },
+            auto_level: if music {
+                remembered.auto_level
+            } else {
+                mixer.channel_auto_level(slot)
+            },
         }
     }
     /// After a dashboard change: remembers the slot's settings for its device (if identified).
@@ -507,8 +551,8 @@ impl ChannelTable {
             meta.custom_name = name.and_then(clean_name);
         }
     }
-    /// Back to defaults (fader 1, flat, dry, vocals kept, original key, auto buffer, pop filter on
-    /// for a microphone, sender's name; the mute is left as it is) and forgets the device (with
+    /// Back to defaults (fader 1, flat, dry, vocals kept, original key, auto buffer, pop filter and
+    /// feedback suppression on and auto level light for a microphone, sender's name; the mute is left as it is) and forgets the device (with
     /// both remembered buffer modes).
     pub fn reset(&mut self, slot: usize, mixer: &Mixer, memory: &mut DeviceMemory) {
         let Some(meta) = self.slots.get_mut(slot) else {
@@ -622,6 +666,8 @@ mod tests {
             buffer_mode_mic: BufferMode::Low,
             buffer_mode_music: BufferMode::Stable,
             pop_filter: false,
+            feedback: false,
+            auto_level: AutoLevel::Medium,
         };
         for n in 0..70 {
             memory.remember(
@@ -669,6 +715,8 @@ mod tests {
                 buffer_mode_mic: BufferMode::Auto,
                 buffer_mode_music: BufferMode::Auto,
                 pop_filter: true,
+                feedback: true,
+                auto_level: AutoLevel::Light,
             })
         );
         // A 0.6 file (no pitch) loads with the original key.
@@ -726,6 +774,43 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&loaded.list()[1]).unwrap()["popFilter"],
             false
+        );
+        // Feedback suppression and auto level (0.8): a 0.7 file without them reads as on / light;
+        // a damaged flag reads as on and an unknown or damaged level as light.
+        let json = serde_json::json!({"version": 1, "devices": [
+            {"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "pitch": 2, "bufferModeMic": "low", "bufferModeMusic": "stable", "popFilter": false},
+            {"deviceId": "abcdefabcde1", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "feedback": false, "autoLevel": "medium"},
+            {"deviceId": "abcdefabcde2", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "feedback": "no", "autoLevel": "loud"},
+            {"deviceId": "abcdefabcde3", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "feedback": null, "autoLevel": 2},
+            {"deviceId": "abcdefabcde4", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "feedback": true, "autoLevel": "off"},
+        ]});
+        std::fs::write(&path, json.to_string()).unwrap();
+        let loaded = DeviceMemory::load(path.clone());
+        let values: Vec<_> = loaded
+            .list()
+            .iter()
+            .map(|d| (d.settings.feedback, d.settings.auto_level))
+            .collect();
+        assert_eq!(
+            values,
+            [
+                (true, AutoLevel::Light),
+                (false, AutoLevel::Medium),
+                (true, AutoLevel::Light),
+                (true, AutoLevel::Light),
+                (true, AutoLevel::Off)
+            ]
+        );
+        // The old fields of the 0.7 entry are kept.
+        let old = &loaded.list()[0].settings;
+        assert_eq!(
+            (old.pitch, old.buffer_mode_mic, old.pop_filter),
+            (2, BufferMode::Low, false)
+        );
+        let json = serde_json::to_value(&loaded.list()[1]).unwrap();
+        assert_eq!(
+            (&json["feedback"], &json["autoLevel"]),
+            (&false.into(), &"medium".into())
         );
         std::fs::write(&path, b"{ broken").unwrap();
         assert!(DeviceMemory::load(path.clone()).list().is_empty());
@@ -887,5 +972,58 @@ mod tests {
         assert!(mixer.channel_pop_filter(3));
         table.reset(1, &mixer, &mut memory);
         assert!(!mixer.channel_pop_filter(1));
+    }
+    #[test]
+    fn feedback_and_auto_level_default_for_microphones_and_are_remembered_as_the_mic_kind() {
+        let mixer = Mixer::new().unwrap();
+        let mut memory = DeviceMemory::default();
+        let mut table = ChannelTable::default();
+        let phone = hello(ID, Some("Phone")).unwrap();
+        // New sessions: a microphone gets feedback suppression on and auto level light (in the
+        // same step as the pop filter); a music channel never gets either.
+        mixer.session(0, 10, false);
+        assert!(table.sync(0, 10, false));
+        table.start_session(0, &mixer);
+        mixer.session(1, 11, true);
+        assert!(table.sync(1, 11, true));
+        table.start_session(1, &mixer);
+        assert!(mixer.channel_feedback(0) && !mixer.channel_feedback(1));
+        assert_eq!(mixer.channel_auto_level(0), AutoLevel::Light);
+        assert_eq!(mixer.channel_auto_level(1), AutoLevel::Off);
+        // Changed on the microphone: remembered for the device.
+        table.identify(0, 10, phone.clone(), &mut memory, &mixer);
+        mixer.set_channel_feedback(0, false);
+        mixer.set_channel_auto_level(0, AutoLevel::Medium);
+        table.remember(0, &mixer, &mut memory);
+        let remembered = |memory: &DeviceMemory| {
+            memory
+                .get(&phone.device)
+                .map(|s| (s.feedback, s.auto_level))
+        };
+        assert_eq!(remembered(&memory), Some((false, AutoLevel::Medium)));
+        // The same phone sending music: not applied there, and a change there keeps the
+        // microphone values.
+        table.identify(1, 11, phone.clone(), &mut memory, &mixer);
+        assert!(!mixer.channel_feedback(1));
+        assert_eq!(mixer.channel_auto_level(1), AutoLevel::Off);
+        mixer.set_channel_gain(1, 0.8);
+        table.remember(1, &mixer, &mut memory);
+        assert_eq!(remembered(&memory), Some((false, AutoLevel::Medium)));
+        // Reconnecting as a microphone restores the remembered values after the defaults.
+        mixer.session(3, 12, false);
+        table.sync(3, 12, false);
+        table.start_session(3, &mixer);
+        assert!(mixer.channel_feedback(3));
+        assert_eq!(mixer.channel_auto_level(3), AutoLevel::Light);
+        assert!(table.identify(3, 12, phone.clone(), &mut memory, &mixer));
+        assert!(!mixer.channel_feedback(3));
+        assert_eq!(mixer.channel_auto_level(3), AutoLevel::Medium);
+        // Reset: back to on / light for the microphone, still off for music.
+        table.reset(3, &mixer, &mut memory);
+        assert!(mixer.channel_feedback(3));
+        assert_eq!(mixer.channel_auto_level(3), AutoLevel::Light);
+        table.reset(1, &mixer, &mut memory);
+        assert!(!mixer.channel_feedback(1));
+        assert_eq!(mixer.channel_auto_level(1), AutoLevel::Off);
     }
 }

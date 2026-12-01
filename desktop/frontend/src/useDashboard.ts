@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, EQ_DB, hotspot, invoke, PITCH_MAX, recording, validPassword, validSsid, type BufferMode, type Channel, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, EQ_DB, hotspot, invoke, PITCH_MAX, recording, validPassword, validSsid, type AutoLevel, type BufferMode, type Channel, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
@@ -18,7 +18,7 @@ export const DEBOUNCE_MS = 80;
 /** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
 export const NAME_MAX = 32;
 
-type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; until: number };
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; feedback?: boolean; autoLevel?: AutoLevel; until: number };
 /** Message after a take: saved (with its file), nothing recorded, or an error (a file when part of the take was kept). */
 export interface RecordingNotice { kind: 'saved' | 'empty' | 'error'; file: string; error: string }
 /** A saved/empty notice hides itself after this long; errors stay until closed. */
@@ -341,6 +341,10 @@ function createController(update: () => void) {
       pitch: override.pitch ?? channel.pitch,
       bufferMode: override.bufferMode ?? channel.bufferMode,
       popFilter: channel.kind !== 'music' && (override.popFilter ?? channel.popFilter),
+      feedback: channel.kind !== 'music' && (override.feedback ?? channel.feedback),
+      // Just switched off here: no "Stopping feedback" until the PC reports again.
+      feedbackActive: override.feedback === false ? 0 : channel.feedbackActive,
+      autoLevel: channel.kind === 'music' ? 'off' : override.autoLevel ?? channel.autoLevel,
     };
   }
 
@@ -547,6 +551,18 @@ function createController(update: () => void) {
       try { await invoke('set_channel_pop_filter', { slot, enabled }); }
       catch (error) { dropOverride(slot, ['popFilter']); channelFailure(error); await refresh(); }
     },
+    /** Feedback suppression of a microphone channel; shown at once, rolled back when the PC rejects it. */
+    async setFeedback(slot: number, enabled: boolean) {
+      setOverride(slot, { feedback: enabled });
+      try { await invoke('set_channel_feedback', { slot, enabled }); }
+      catch (error) { dropOverride(slot, ['feedback']); channelFailure(error); await refresh(); }
+    },
+    /** Auto level of a microphone channel; shown at once, rolled back when the PC rejects it. */
+    async setAutoLevel(slot: number, mode: AutoLevel) {
+      setOverride(slot, { autoLevel: mode });
+      try { await invoke('set_channel_autolevel', { slot, mode }); }
+      catch (error) { dropOverride(slot, ['autoLevel']); channelFailure(error); await refresh(); }
+    },
     /** Key change of a music channel in semitones (-6..6), debounced; rolled back when the PC rejects it. */
     setChannelPitch(slot: number, semitones: number) {
       const value = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, Math.round(semitones)));
@@ -577,7 +593,7 @@ function createController(update: () => void) {
       cancelDebounce(slot);
       try {
         await invoke('reset_channel', { slot });
-        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter']);
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter', 'feedback', 'autoLevel']);
         channelDone('channelResetDone', { number: slot });
       } catch (error) { channelFailure(error); }
       await refresh();
