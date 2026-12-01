@@ -1,6 +1,7 @@
 #include "AudioCore.h"
 #include "PlayoutBuffer.h"
 #include "MixerDsp.h"
+#include "PopFilter.h"
 #include "PitchShift.h"
 #include "RecordTap.h"
 #include <oboe/Oboe.h>
@@ -34,6 +35,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         ChannelControl control; // Per-channel fader/mute, reset when the slot gets a new session.
         ChannelStrip strip; // Vocal removal, bass/treble, reverb send; reset with the fader.
         PitchShifter pitch; // Song key (music channels; the repository rejects microphones).
+        PopFilter pop; // Pop & wind filter (mono microphones); off until the repository enables it.
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
@@ -145,7 +147,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         const auto id=p.id.load(std::memory_order_acquire);
         if (p.playingId!=id) {
             const int layout=p.channels.load(std::memory_order_relaxed);
-            p.playingId=id; p.playout.reset(id,layout); p.control.snap(); p.strip.snap(layout==2); p.pitch.snap(layout==2);
+            p.playingId=id; p.playout.reset(id,layout); p.control.snap(); p.strip.snap(layout==2); p.pitch.snap(layout==2); p.pop.snap(layout==2);
         }
         Block block;
         int budget=64;
@@ -193,7 +195,7 @@ public:
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
-            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.level.store(0);
+            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls(); p.level.store(0);
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
@@ -211,6 +213,7 @@ public:
     void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
     void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
+    void peerPopFilter(uint32_t id, bool on) { if (auto* p=find(id)) p->pop.setEnabled(on); }
     /** kl::BufferRequest: 0 follow the Low latency switch, 1 low latency, 2 stable (others ignored). */
     void peerBuffer(uint32_t id, int request) { auto* p=find(id); if (p && request>=0 && request<=2) p->buffer.store(request); }
     /** Host recording (docs/MIXER.md "Recording"). Called with engineLock held by the encoder
@@ -351,10 +354,12 @@ public:
                     peaks[n]=std::max(peaks[n],std::max(std::abs(l),std::abs(r)));
                     if (static_cast<int>(n)==measured) probeInput=0.5f*(l+r);
                     p.pitch.process(l,r); // bypassed (bit-exact, no delay) at 0 semitones
+                    if (p.pop.mono()) l=r=p.pop.process(l); // bit-exact bypass while off
                     p.strip.process(l,r);
                     float g=p.control.next();
                     if (static_cast<int>(n)==ducked) g*=duck;
                     l*=g; r*=g;
+                    if (p.pop.active()) { l=p.pop.limit(l); r=p.pop.limit(r); } // post-fader safety soft clip
                     left+=l; right+=r;
                     send+=p.strip.sendGain()*(l+r);
                 }
@@ -483,6 +488,9 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerVocalR
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerPitch(JNIEnv*,jobject,jint id,jint semitones) {
     if(engine) engine->peerPitch(static_cast<uint32_t>(id),semitones);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerPopFilter(JNIEnv*,jobject,jint id,jboolean on) {
+    if(engine) engine->peerPopFilter(static_cast<uint32_t>(id),on==JNI_TRUE);
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerBufferMode(JNIEnv*,jobject,jint id,jint request) {
     if(engine) engine->peerBuffer(static_cast<uint32_t>(id),request);

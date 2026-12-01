@@ -31,6 +31,8 @@ export interface PeerInfo {
   pitch?: number;
   /** Playout buffer mode (set_channel_buffer); bufferMs shows its effect. */
   bufferMode?: BufferMode | string;
+  /** Pop & wind filter on (microphone channels; always false for music; set_channel_pop_filter). */
+  popFilter?: boolean;
 }
 
 /** Per-channel playout buffer: auto (microphones follow Low-latency mode, music is stable), low, stable. */
@@ -55,7 +57,9 @@ export interface LatencyStatus {
 /** One entry of `remembered_devices`. */
 export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean; pitch?: number;
   /** Buffer mode for when the device connects as a microphone / as music (absent = auto). */
-  bufferModeMic?: BufferMode | string; bufferModeMusic?: BufferMode | string }
+  bufferModeMic?: BufferMode | string; bufferModeMusic?: BufferMode | string;
+  /** Pop & wind filter of the device's microphone (absent = on). */
+  popFilter?: boolean }
 
 /** `host_status().recording` (start_recording, docs/MIXER.md). */
 export interface RecordingStatus {
@@ -139,6 +143,8 @@ export interface Channel {
   /** Key change in whole semitones, -6..6; always 0 for microphones and browser channels. */
   pitch: number;
   bufferMode: BufferMode;
+  /** Pop & wind filter on; always false for music channels. */
+  popFilter: boolean;
 }
 
 export const EQ_DB = 12;
@@ -170,6 +176,7 @@ export function channels(status: HostStatus): Channel[] {
       vocalRemoval: stereo && peer.vocalRemoval === true,
       pitch: peer.kind === 'music' && peer.transport !== 'browser' ? Math.round(finite(peer.pitch, 0, -PITCH_MAX, PITCH_MAX)) : 0,
       bufferMode: bufferMode(peer.bufferMode),
+      popFilter: peer.kind !== 'music' && peer.popFilter !== false,
     };
   });
 }
@@ -191,9 +198,14 @@ export interface HotspotStatus {
   state?: 'off' | 'starting' | 'on' | 'error' | string;
   /** Running (or last) access point: Wi-Fi Direct without internet, or the Windows Mobile hotspot. */
   mode?: 'local' | 'internet' | null;
+  /** The mode the next start uses: the Mobile hotspot when this PC's internet can be shared. */
+  autoMode?: 'local' | 'internet';
   ssid?: string;
   password?: string;
-  shareInternet?: boolean;
+  /** Chosen band (Mobile hotspot). */
+  band?: '5ghz' | '2.4ghz' | string;
+  /** Band in use while on: the chosen one, 2.4 GHz when 5 GHz was not available, or auto (Wi-Fi Direct). */
+  activeBand?: '5ghz' | '2.4ghz' | 'auto' | null;
   /** Connected devices and the limit (Mobile hotspot only). */
   clients?: number | null;
   maxClients?: number | null;
@@ -210,12 +222,13 @@ export interface HotspotStatus {
 }
 export interface Hotspot {
   state: 'off' | 'starting' | 'on' | 'error';
-  mode: 'local' | 'internet' | null;
-  ssid: string; password: string; shareInternet: boolean;
+  mode: 'local' | 'internet' | null; autoMode: 'local' | 'internet';
+  ssid: string; password: string; band: HotspotBand; activeBand: HotspotBand | 'auto' | null;
   clients: number | null; maxClients: number | null;
   address: string; internet: 'none' | 'wifi' | 'wired'; publicNetwork: boolean;
   error: string; wifiQr: string; wifiQrSvg: string;
 }
+export type HotspotBand = '5ghz' | '2.4ghz';
 /** Longest network name in bytes (UTF-8) and the WPA2 password length (src-tauri/src/hotspot.rs). */
 export const SSID_MAX_BYTES = 32;
 export const PASSWORD_MIN = 8;
@@ -235,7 +248,9 @@ export function hotspot(value: HotspotStatus | null | undefined): Hotspot {
   return {
     state: v.state === 'starting' || v.state === 'on' || v.state === 'error' ? v.state : 'off',
     mode: v.mode === 'local' || v.mode === 'internet' ? v.mode : null,
-    ssid: text(v.ssid), password: text(v.password), shareInternet: v.shareInternet === true,
+    autoMode: v.autoMode === 'internet' ? 'internet' : 'local',
+    ssid: text(v.ssid), password: text(v.password), band: v.band === '2.4ghz' ? '2.4ghz' : '5ghz',
+    activeBand: v.activeBand === '5ghz' || v.activeBand === '2.4ghz' || v.activeBand === 'auto' ? v.activeBand : null,
     clients: count(v.clients), maxClients: count(v.maxClients),
     address: text(v.address), internet: v.internet === 'wifi' || v.internet === 'wired' ? v.internet : 'none',
     publicNetwork: v.publicNetwork === true,

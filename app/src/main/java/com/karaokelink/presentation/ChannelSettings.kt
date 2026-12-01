@@ -136,7 +136,7 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = modifier)
 }
 
-/** Main device: name, tone, reverb, vocal removal, key, buffer, latency, reset and forget for one channel. */
+/** Main device: name, tone, reverb, vocal removal, pop filter, key, buffer, latency, reset and forget for one channel. */
 @Composable
 internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, latency: LatencyMeasurement?, actions: AppActions, onDismiss: () -> Unit) {
     var confirmForget by rememberSaveable(id) { mutableStateOf(false) }
@@ -165,6 +165,10 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
 
         if (channel.stereo) KlSwitchRow(stringResource(R.string.vocal_removal), channel.vocalRemoval, { actions.setChannelVocalRemoval(id, it) },
             Modifier.padding(top = 12.dp).testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
+
+        // Microphones: 80 Hz high-pass + plosive suppressor + safety soft clip (docs/MIXER.md).
+        if (channel.kind == ChannelKind.MIC) KlSwitchRow(stringResource(R.string.pop_filter), channel.popFilter, { actions.setChannelPopFilter(id, it) },
+            Modifier.padding(top = 12.dp).testTag("channel-pop-filter"), stringResource(R.string.pop_filter_hint))
 
         if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
 
@@ -257,7 +261,7 @@ internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> 
 @Composable
 internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
     var refresh by remember { mutableIntStateOf(0) }
-    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode) }
+    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode, it.popFilter) }
     val devices = remember(key, refresh) { actions.rememberedDevices() }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     KlCard(Modifier.testTag("remembered-devices")) {
@@ -270,7 +274,8 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
                     Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
                         (if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "") +
                         (if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "") +
-                        rememberedBuffer(device.bufferModeMic, ChannelKind.MIC) + rememberedBuffer(device.bufferModeMusic, ChannelKind.MUSIC),
+                        rememberedBuffer(device.bufferModeMic, ChannelKind.MIC) + rememberedBuffer(device.bufferModeMusic, ChannelKind.MUSIC) +
+                        (if (!device.popFilter) " · " + stringResource(R.string.pop_filter_off) else ""),
                         Modifier.testTag("remembered-summary-${device.deviceId}"))
                 }
                 KlButton(stringResource(R.string.forget), { forgetting = device.deviceId }, Modifier.testTag("forget-${device.deviceId}"),

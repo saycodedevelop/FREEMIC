@@ -113,6 +113,11 @@ jobs:
       - run: /tmp/pitch-shift-test-o2
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/record_tap_test.cpp -o /tmp/record-tap-test
       - run: /tmp/record-tap-test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/pop_filter_test.cpp -o /tmp/pop-filter-test
+      - run: /tmp/pop-filter-test
+      # Optimized: asserts the CPU budget of 8 microphone channels filtering at once.
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iapp/src/main/cpp tests/pop_filter_test.cpp -o /tmp/pop-filter-test-o2
+      - run: /tmp/pop-filter-test-o2
 
   desktop:
     name: Windows validation and release EXE

@@ -338,7 +338,7 @@
     <string name="sender_name_hint">Hiển thị trên bàn trộn của máy chính. Tối đa %1$d ký tự.</string>
     <string name="sender_name_default">Dùng tên điện thoại</string>
     <string name="manual_channels_title">Cài đặt kênh, tên và độ trễ</string>
-    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): loa phát âm thử khoảng 3 giây trong khi kênh bị tắt tiếng; kết quả là thời gian từ lúc hát đến lúc nghe lại mình trên loa. Nếu không đo được, hãy đặt điện thoại gần loa và bật tiếng micrô.\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.</string>
+    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): loa phát âm thử khoảng 3 giây trong khi kênh bị tắt tiếng; kết quả là thời gian từ lúc hát đến lúc nghe lại mình trên loa. Nếu không đo được, hãy đặt điện thoại gần loa và bật tiếng micrô.\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.\n7. Lọc tiếng bụp &amp; gió (kênh micrô, bật sẵn): giảm tiếng bụp “p”/“b” và luồng hơi thở hoặc gió khi hát sát điện thoại. Chỉ tắt nếu giọng nghe mỏng; được ghi nhớ theo từng điện thoại.</string>
     <string name="channel_key">Tông</string>
     <string name="channel_key_hint">Đổi tông bài hát mà không đổi tốc độ. Chỉ kênh này bị trễ thêm một chút.</string>
     <string name="channel_key_down">Hạ tông</string>
@@ -354,6 +354,9 @@
     <string name="buffer_low_hint">Nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu.</string>
     <string name="buffer_stable_hint">Trễ hơn một chút, không ngắt quãng — tốt nhất cho nhạc.</string>
     <string name="buffer_badge">Bộ đệm: %1$s</string>
+    <string name="pop_filter">Lọc tiếng bụp &amp; gió</string>
+    <string name="pop_filter_hint">Giảm tiếng bụp p/b và tiếng thở; hãy để bật trừ khi giọng nghe mỏng.</string>
+    <string name="pop_filter_off">Đã tắt lọc tiếng bụp</string>
     <string name="record_start">Ghi âm</string>
     <string name="record_stop">Dừng</string>
     <string name="record_active">Đang ghi %1$s</string>

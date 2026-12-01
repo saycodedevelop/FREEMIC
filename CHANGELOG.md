@@ -4,6 +4,33 @@
 
 ### [th] ไทย
 
+- กันลม/เสียงป๊อป: ช่องไมค์บนเครื่องหลัก (Android และ PC รวมเว็บไมค์) ลดเสียงพรึบพรับจากคำว่า พ/บ และเสียงลมหายใจ โดยตัดเสียงต่ำมากและกดเสียงต่ำที่พุ่งขึ้นทันทีชั่วครู่ เสียงร้องไม่เปลี่ยน ไม่เพิ่มดีเลย์ และมีตัวกันเสียงแตก เปิดเป็นค่าเริ่มต้น ปิดได้ในหน้า ตั้งค่าช่อง
+- PC: Wi-Fi ในตัวเลือกโหมดเอง ถ้า PC ต่อเน็ตอยู่จะใช้ Mobile hotspot ของ Windows (โน้ตบุ๊กต่อ Wi-Fi บ้านและปล่อย Wi-Fi พร้อมกันได้ มือถือที่ต่อเข้ามาใช้เน็ตได้ด้วย) ถ้าไม่มีเน็ตใช้ Wi-Fi Direct เลือกคลื่น 5 GHz (ค่าเริ่มต้น) หรือ 2.4 GHz ได้ และขึ้น เปิดอยู่ ก็ต่อเมื่อปล่อย Wi-Fi ได้จริง ถ้าการ์ดไม่รองรับจะบอกและมีปุ่มสลับโหมด
+
+### [en] English
+
+- Pop & wind filter: microphone channels on the main device (Android and PC, including web microphones) soften p/b pops and breath noise by removing rumble and briefly ducking sudden low-frequency bursts, without changing the voice or adding delay, plus a safety soft clip. On by default; can be turned off in Channel settings.
+- PC: Built-in Wi-Fi now picks its mode by itself: with internet it uses Windows Mobile hotspot (the laptop stays on its Wi-Fi while broadcasting its own, and phones also get internet), without internet Wi-Fi Direct. Choose 5 GHz (default) or 2.4 GHz. It shows On only once the network really broadcasts; if the adapter can't, it says so and offers the other mode.
+
+### [zh-CN] 简体中文
+
+- 防风/防喷麦：主设备（Android 和电脑，包括网页麦克风）的麦克风声道会减弱 p/b 喷麦声和呼吸声：去除低频隆隆声并短暂压低突然的低频冲击，不改变人声、不增加延迟，并带有防破音软削波。默认开启，可在“声道设置”中关闭。
+- 电脑：内置 Wi-Fi 会自动选择模式：有网络时使用 Windows 移动热点（笔记本保持连接自己的 Wi-Fi 同时发射热点，手机也能上网），无网络时使用 Wi-Fi Direct。可选择 5 GHz（默认）或 2.4 GHz。只有在网络真正发射后才显示“已开启”；网卡不支持时会说明并提供切换模式按钮。
+
+### [vi] Tiếng Việt
+
+- Lọc gió/tiếng bụp: kênh micro trên thiết bị chính (Android và PC, cả micro web) giảm tiếng bụp p/b và tiếng thở bằng cách cắt tiếng ù thấp và hạ nhanh các cú dội âm trầm đột ngột, không đổi giọng, không thêm độ trễ, kèm chống vỡ tiếng. Mặc định bật; có thể tắt trong Cài đặt kênh.
+- PC: Wi-Fi tích hợp tự chọn chế độ: có Internet thì dùng Điểm phát sóng di động của Windows (laptop vẫn kết nối Wi-Fi của mình trong khi phát Wi-Fi riêng, điện thoại cũng có Internet), không có Internet thì dùng Wi-Fi Direct. Chọn 5 GHz (mặc định) hoặc 2.4 GHz. Chỉ hiện Đang bật khi mạng thật sự phát; nếu card không hỗ trợ sẽ báo và có nút đổi chế độ.
+
+### [id] Bahasa Indonesia
+
+- Filter angin/letupan: saluran mikrofon di perangkat utama (Android dan PC, termasuk mikrofon web) meredam letupan p/b dan suara napas dengan membuang dengung rendah dan menekan sesaat lonjakan nada rendah tiba-tiba, tanpa mengubah suara atau menambah jeda, plus pengaman agar tidak pecah. Aktif bawaan; bisa dimatikan di Pengaturan saluran.
+- PC: Wi-Fi bawaan kini memilih mode sendiri: dengan internet memakai Hotspot seluler Windows (laptop tetap tersambung ke Wi-Fi-nya sambil memancarkan Wi-Fi sendiri, dan ponsel juga dapat internet), tanpa internet memakai Wi-Fi Direct. Pilih 5 GHz (bawaan) atau 2.4 GHz. Status Aktif hanya muncul saat jaringan benar-benar memancar; jika adaptor tidak mampu, aplikasi memberi tahu dan menawarkan mode lain.
+
+## [0.7.3]
+
+### [th] ไทย
+
 - PC: ตัวติดตั้งเพิ่มกฎไฟร์วอลล์ให้ KaraokeLink รับเสียงจากมือถือใน Wi-Fi ในตัวของ PC (192.168.137.x) แม้ Windows นับวงนั้นเป็นเครือข่ายสาธารณะ Wi-Fi สาธารณะอื่นยังถูกบล็อกเหมือนเดิม Windows ขอสิทธิ์หนึ่งครั้งตอนติดตั้ง ถ้าไม่อนุญาต แอปยังมีปุ่มพาไปตั้งค่าไฟร์วอลล์
 - Android: แก้ภาพกล้องตอนสแกน QR ที่แสดงตะแคง
 

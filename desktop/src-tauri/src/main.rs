@@ -346,6 +346,27 @@ fn set_channel_buffer(
         Ok(())
     })
 }
+/// Pop & wind filter of a microphone channel (90 Hz high-pass, plosive suppressor, soft clip;
+/// on by default). "NOT_MIC|" for a music channel or an empty slot. Remembered for the device
+/// as a microphone.
+#[tauri::command]
+fn set_channel_pop_filter(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    enabled: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    with_channel(&state, slot, |runtime, index| {
+        let mic =
+            runtime.mixer.channel_live(index) && runtime.channels.lock().unwrap().is_mic(index);
+        if !mic {
+            return Err("NOT_MIC|".into());
+        }
+        runtime.mixer.set_channel_pop_filter(index, enabled);
+        Ok(())
+    })
+}
 fn check_buffer_mode(mode: &str) -> Result<mixer::BufferMode, String> {
     mixer::BufferMode::parse(mode).ok_or_else(|| "Buffer mode must be auto, low or stable".into())
 }
@@ -445,7 +466,7 @@ fn set_channel_name(
     })
 }
 /// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, original key, auto
-/// buffer, sender's name; mute unchanged) and its device forgotten.
+/// buffer, pop filter on for a microphone, sender's name; mute unchanged) and its device forgotten.
 #[tauri::command]
 fn reset_channel(
     window: tauri::WebviewWindow,
@@ -543,21 +564,28 @@ fn hotspot_status(
     dashboard(&window)?;
     Ok(hotspot_handle(&state)?.status())
 }
-/// Remembers the settings and starts the PC's own Wi-Fi: Wi-Fi Direct without internet, or the
-/// Windows Mobile hotspot with `shareInternet`. Errors: "HOTSPOT_INVALID|ssid|password",
-/// "HOTSPOT_UNSUPPORTED|<reason>", "NO_INTERNET_PROFILE|", "WIFI_OFF|",
-/// "HOTSPOT_FAILED|<detail>".
+/// Remembers the settings and starts the PC's own Wi-Fi: the Windows Mobile hotspot when this
+/// PC's internet connection can be shared, else Wi-Fi Direct without internet; `mode` forces one
+/// (the dialog's fallback buttons). Errors: "HOTSPOT_INVALID|ssid|password",
+/// "HOTSPOT_UNSUPPORTED|<reason>" (also "HOTSPOT_UNSUPPORTED|wifi-direct"),
+/// "NO_INTERNET_PROFILE|", "WIFI_OFF|", "HOTSPOT_FAILED|<detail>".
 #[tauri::command]
 async fn hotspot_start(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
-    share_internet: bool,
     ssid: String,
     password: String,
+    band: Option<hotspot::Band>,
+    mode: Option<hotspot::Mode>,
 ) -> Result<(), String> {
     dashboard(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
-        hotspot_handle(&app.state::<AppState>())?.start(share_internet, &ssid, &password)
+        hotspot_handle(&app.state::<AppState>())?.start(
+            mode,
+            &ssid,
+            &password,
+            band.unwrap_or_default(),
+        )
     })
     .await
     .map_err(|e| format!("HOTSPOT_FAILED|{e}"))?
@@ -657,6 +685,7 @@ fn main() {
             set_channel_vocal_removal,
             set_channel_pitch,
             set_channel_buffer,
+            set_channel_pop_filter,
             set_channel_name,
             reset_channel,
             forget_device,

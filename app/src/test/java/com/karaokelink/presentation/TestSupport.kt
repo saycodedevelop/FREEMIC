@@ -75,6 +75,10 @@ class FakeRepository : SessionRepository {
     }
     val bufferModes = mutableListOf<Pair<Int, BufferMode>>()
     override fun setChannelBufferMode(id: Int, mode: BufferMode) { bufferModes += id to mode; channel(id) { it.copy(bufferMode = mode) } }
+    val popFilters = mutableListOf<Pair<Int, Boolean>>()
+    override fun setChannelPopFilter(id: Int, enabled: Boolean) {
+        popFilters += id to enabled; channel(id) { if (it.kind == ChannelKind.MIC) it.copy(popFilter = enabled) else it }
+    }
     var recordingStarts = 0
     var recordingStops = 0
     /** File name the next take gets. */
@@ -95,7 +99,7 @@ class FakeRepository : SessionRepository {
     }
     override fun resetChannel(id: Int) {
         resets += id
-        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, bufferMode = BufferMode.AUTO, name = "", customName = false) }
+        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, bufferMode = BufferMode.AUTO, popFilter = it.kind == ChannelKind.MIC, name = "", customName = false) }
     }
     override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
     override fun rememberedDevices() = remembered

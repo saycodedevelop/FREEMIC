@@ -86,7 +86,10 @@ data class Channel(
      *  for microphones); a shifted channel plays 12..35 ms later. */
     val pitch: Int = 0,
     /** Playout buffer mode (default [BufferMode.AUTO]); [bufferMs] shows its effect. */
-    val bufferMode: BufferMode = BufferMode.AUTO
+    val bufferMode: BufferMode = BufferMode.AUTO,
+    /** Pop & wind filter (80 Hz high-pass, plosive suppressor, safety soft clip; docs/MIXER.md).
+     *  Microphones only, default on; always false for music channels. */
+    val popFilter: Boolean = true
 )
 /** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
 enum class LatencyState { MEASURING, DONE, FAILED }
@@ -125,7 +128,9 @@ data class RememberedDevice(
     /** Buffer mode for when this device connects as a microphone. */
     val bufferModeMic: BufferMode = BufferMode.AUTO,
     /** Buffer mode for when this device sends music. */
-    val bufferModeMusic: BufferMode = BufferMode.AUTO
+    val bufferModeMusic: BufferMode = BufferMode.AUTO,
+    /** Pop & wind filter for when this device connects as a microphone (default on). */
+    val popFilter: Boolean = true
 ) {
     /** The remembered buffer mode for this device as [kind]. */
     fun bufferMode(kind: ChannelKind) = if (kind == ChannelKind.MUSIC) bufferModeMusic else bufferModeMic
@@ -215,11 +220,14 @@ interface SessionRepository {
     fun setChannelPitch(id: Int, semitones: Int) {}
     /** Host role: buffer mode of channel [id] (applied live without a gap). Remembered for its device. */
     fun setChannelBufferMode(id: Int, mode: BufferMode) {}
+    /** Host role: pop & wind filter of a microphone channel; ignored for music channels.
+     *  Remembered for its device. */
+    fun setChannelPopFilter(id: Int, enabled: Boolean) {}
     /** Host role: custom channel name (cleaned, max 32 characters); null/blank restores the
      *  sender's name. Remembered for its device. */
     fun setChannelName(id: Int, name: String?) {}
     /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, original key, auto
-     *  buffer, sender's name; the mute is left alone) and its device forgotten. */
+     *  buffer, pop & wind filter on, sender's name; the mute is left alone) and its device forgotten. */
     fun resetChannel(id: Int) {}
     /** Host role: forget a remembered device (see [Channel.deviceId], [rememberedDevices]). */
     fun forgetDevice(deviceId: String) {}

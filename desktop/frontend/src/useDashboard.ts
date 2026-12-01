@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, EQ_DB, hotspot, invoke, PITCH_MAX, recording, validPassword, validSsid, type BufferMode, type Channel, type DesktopInfo, type Hotspot, type HostStatus, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, EQ_DB, hotspot, invoke, PITCH_MAX, recording, validPassword, validSsid, type BufferMode, type Channel, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
@@ -18,7 +18,7 @@ export const DEBOUNCE_MS = 80;
 /** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
 export const NAME_MAX = 32;
 
-type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; until: number };
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; until: number };
 /** Message after a take: saved (with its file), nothing recorded, or an error (a file when part of the take was kept). */
 export interface RecordingNotice { kind: 'saved' | 'empty' | 'error'; file: string; error: string }
 /** A saved/empty notice hides itself after this long; errors stay until closed. */
@@ -106,7 +106,7 @@ interface Model {
   hotspotError: string;
   hotspotReveal: boolean;
 }
-export interface HotspotForm { ssid: string; password: string; shareInternet: boolean }
+export interface HotspotForm { ssid: string; password: string; band: HotspotBand }
 
 function initialModel(): Model {
   const choice = load(keys.language, 'system');
@@ -241,14 +241,16 @@ function createController(update: () => void) {
     try { m.hotspot = hotspot(await invoke<HotspotStatus | null>('hotspot_status')); }
     catch { m.hotspot = hotspot(null); }
     if (!m.hotspotForm && (m.hotspot.ssid || m.hotspot.password)) {
-      m.hotspotForm = { ssid: m.hotspot.ssid, password: m.hotspot.password, shareInternet: m.hotspot.shareInternet };
+      m.hotspotForm = { ssid: m.hotspot.ssid, password: m.hotspot.password, band: m.hotspot.band };
     }
     render();
   }
-  async function startHotspot(form: HotspotForm) {
+  /** `mode` forces Wi-Fi Direct ('local') or the Mobile hotspot ('internet'); else the PC picks. */
+  async function startHotspot(form: HotspotForm, mode?: 'local' | 'internet') {
     if (m.hotspotBusy) return;
     m.hotspotBusy = true; m.hotspotError = ''; m.hotspot = { ...m.hotspot, state: 'starting', error: '' }; render();
-    try { await invoke('hotspot_start', { shareInternet: form.shareInternet, ssid: form.ssid, password: form.password }); }
+    const args = { ssid: form.ssid, password: form.password, band: form.band, ...(mode ? { mode } : {}) };
+    try { await invoke('hotspot_start', args); }
     catch (error) { m.hotspotError = String(error); }
     finally { m.hotspotBusy = false; }
     await refreshHotspot();
@@ -333,6 +335,7 @@ function createController(update: () => void) {
       vocalRemoval: channel.stereo && (override.vocalRemoval ?? channel.vocalRemoval),
       pitch: override.pitch ?? channel.pitch,
       bufferMode: override.bufferMode ?? channel.bufferMode,
+      popFilter: channel.kind !== 'music' && (override.popFilter ?? channel.popFilter),
     };
   }
 
@@ -520,6 +523,12 @@ function createController(update: () => void) {
       try { await invoke('set_channel_vocal_removal', { slot, enabled }); }
       catch (error) { dropOverride(slot, ['vocalRemoval']); channelFailure(error); await refresh(); }
     },
+    /** Pop & wind filter of a microphone channel; shown at once, rolled back when the PC rejects it. */
+    async setPopFilter(slot: number, enabled: boolean) {
+      setOverride(slot, { popFilter: enabled });
+      try { await invoke('set_channel_pop_filter', { slot, enabled }); }
+      catch (error) { dropOverride(slot, ['popFilter']); channelFailure(error); await refresh(); }
+    },
     /** Key change of a music channel in semitones (-6..6), debounced; rolled back when the PC rejects it. */
     setChannelPitch(slot: number, semitones: number) {
       const value = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, Math.round(semitones)));
@@ -550,7 +559,7 @@ function createController(update: () => void) {
       cancelDebounce(slot);
       try {
         await invoke('reset_channel', { slot });
-        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch', 'bufferMode']);
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter']);
         channelDone('channelResetDone', { number: slot });
       } catch (error) { channelFailure(error); }
       await refresh();
@@ -614,7 +623,7 @@ function createController(update: () => void) {
     /** The settings shown in the built-in Wi-Fi dialog (the running ones while on). */
     hotspotForm(): HotspotForm {
       const h = m.hotspot;
-      if (h.state === 'on' || h.state === 'starting' || !m.hotspotForm) return { ssid: h.ssid, password: h.password, shareInternet: h.shareInternet };
+      if (h.state === 'on' || h.state === 'starting' || !m.hotspotForm) return { ssid: h.ssid, password: h.password, band: h.band };
       return m.hotspotForm;
     },
     setHotspotField<K extends keyof HotspotForm>(field: K, value: HotspotForm[K]) {
@@ -636,11 +645,10 @@ function createController(update: () => void) {
       if (!actions.hotspotValid()) return;
       await startHotspot(actions.hotspotForm());
     },
-    /** After NO_INTERNET_PROFILE: start the Wi-Fi without internet instead. */
-    async startHotspotWithoutInternet() {
-      m.hotspotForm = { ...actions.hotspotForm(), shareInternet: false };
-      if (actions.hotspotValid()) await startHotspot(m.hotspotForm);
-      else render();
+    /** After a Mobile hotspot error: Wi-Fi Direct without internet ('local'); after Wi-Fi Direct
+     * could not come up: the Windows Mobile hotspot ('internet'). */
+    async startHotspotAs(mode: 'local' | 'internet') {
+      if (actions.hotspotValid()) await startHotspot(actions.hotspotForm(), mode);
     },
     toggleHotspotReveal() { m.hotspotReveal = !m.hotspotReveal; render(); },
     async openFirewallSettings() {

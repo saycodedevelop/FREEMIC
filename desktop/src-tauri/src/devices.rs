@@ -136,6 +136,17 @@ pub struct DeviceSettings {
     /// Playout buffer mode when it connects as a music sender (0.7; absent or unknown = auto).
     #[serde(default, deserialize_with = "lenient_buffer_mode")]
     pub buffer_mode_music: BufferMode,
+    /// Pop & wind filter when this device connects as a microphone (absent or damaged = on;
+    /// music channels never use it).
+    #[serde(default = "on", deserialize_with = "lenient_flag_on")]
+    pub pop_filter: bool,
+}
+fn on() -> bool {
+    true
+}
+/// A missing or non-boolean flag that defaults to on reads as on.
+fn lenient_flag_on<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?.as_bool().unwrap_or(true))
 }
 /// An unknown or damaged buffer mode reads as auto instead of dropping the whole device.
 fn lenient_buffer_mode<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BufferMode, D::Error> {
@@ -157,6 +168,7 @@ impl Default for DeviceSettings {
             pitch: 0,
             buffer_mode_mic: BufferMode::Auto,
             buffer_mode_music: BufferMode::Auto,
+            pop_filter: true,
         }
     }
 }
@@ -176,6 +188,7 @@ impl DeviceSettings {
             pitch: self.pitch.clamp(-MAX_PITCH, MAX_PITCH),
             buffer_mode_mic: self.buffer_mode_mic,
             buffer_mode_music: self.buffer_mode_music,
+            pop_filter: self.pop_filter,
         })
     }
     /// The remembered buffer mode for the device as a music sender or as a microphone.
@@ -342,8 +355,8 @@ pub struct ChannelTable {
 impl ChannelTable {
     /// Host worker, every loop: a new session in a slot starts unnamed and unidentified (the
     /// mixer resets its controls at the same time). `music` for a music sender's session.
-    /// Returns true for a new session (the caller applies its `Auto` buffer mode, see
-    /// [`ChannelTable::apply_buffer_mode`]).
+    /// Returns true for a new session (the caller then applies its defaults, see
+    /// [`ChannelTable::start_session`]).
     pub fn sync(&mut self, slot: usize, session: u32, music: bool) -> bool {
         match self.slots.get_mut(slot) {
             Some(meta) if meta.session != session => {
@@ -356,6 +369,22 @@ impl ChannelTable {
             }
             _ => false,
         }
+    }
+    /// A new session (after [`ChannelTable::sync`] returned true): its `Auto` buffer mode, and the
+    /// pop & wind filter on for a microphone (the mixer starts every session without it).
+    pub fn start_session(&self, slot: usize, mixer: &Mixer) {
+        self.apply_buffer_mode(slot, mixer);
+        let microphone = self
+            .slots
+            .get(slot)
+            .is_some_and(|m| m.session != 0 && !m.music);
+        mixer.set_channel_pop_filter(slot, microphone);
+    }
+    /// True when the slot holds a live microphone session (the pop & wind filter applies).
+    pub fn is_mic(&self, slot: usize) -> bool {
+        self.slots
+            .get(slot)
+            .is_some_and(|m| !m.music && m.session != 0)
     }
     /// Sends the slot's buffer mode to the mixer (`Auto` resolves by kind: music is stable).
     pub fn apply_buffer_mode(&self, slot: usize, mixer: &Mixer) {
@@ -420,6 +449,9 @@ impl ChannelTable {
             dsp.pitch = 0; // the same phone as a microphone: never transposed
         }
         mixer.set_channel_dsp(slot, dsp);
+        if !meta.music {
+            mixer.set_channel_pop_filter(slot, settings.pop_filter);
+        }
         // Remembered per kind: a phone set to Stable for music stays a low-latency microphone.
         meta.buffer_mode = settings.buffer_mode(meta.music);
         self.apply_buffer_mode(slot, mixer);
@@ -427,7 +459,7 @@ impl ChannelTable {
     }
     /// Current settings of a slot as they would be remembered. Values that belong to the other
     /// kind (the key change and buffer mode as a music sender while this is a microphone, the
-    /// microphone buffer mode while this is music) are kept from `remembered`.
+    /// microphone buffer mode and pop filter while this is music) are kept from `remembered`.
     pub fn settings(
         &self,
         slot: usize,
@@ -455,6 +487,11 @@ impl ChannelTable {
             } else {
                 remembered.buffer_mode_music
             },
+            pop_filter: if music {
+                remembered.pop_filter
+            } else {
+                mixer.channel_pop_filter(slot)
+            },
         }
     }
     /// After a dashboard change: remembers the slot's settings for its device (if identified).
@@ -470,9 +507,9 @@ impl ChannelTable {
             meta.custom_name = name.and_then(clean_name);
         }
     }
-    /// Back to defaults (fader 1, flat, dry, vocals kept, original key, auto buffer, sender's
-    /// name; the mute is left as it is) and forgets the device (with both remembered buffer
-    /// modes).
+    /// Back to defaults (fader 1, flat, dry, vocals kept, original key, auto buffer, pop filter on
+    /// for a microphone, sender's name; the mute is left as it is) and forgets the device (with
+    /// both remembered buffer modes).
     pub fn reset(&mut self, slot: usize, mixer: &Mixer, memory: &mut DeviceMemory) {
         let Some(meta) = self.slots.get_mut(slot) else {
             return;
@@ -484,7 +521,7 @@ impl ChannelTable {
         if let Some(device) = meta.device.as_deref() {
             memory.forget(device);
         }
-        self.apply_buffer_mode(slot, mixer);
+        self.start_session(slot, mixer);
     }
 }
 
@@ -584,6 +621,7 @@ mod tests {
             pitch: -3,
             buffer_mode_mic: BufferMode::Low,
             buffer_mode_music: BufferMode::Stable,
+            pop_filter: false,
         };
         for n in 0..70 {
             memory.remember(
@@ -630,6 +668,7 @@ mod tests {
                 pitch: 6,
                 buffer_mode_mic: BufferMode::Auto,
                 buffer_mode_music: BufferMode::Auto,
+                pop_filter: true,
             })
         );
         // A 0.6 file (no pitch) loads with the original key.
@@ -668,6 +707,25 @@ mod tests {
         assert_eq!(
             (&json["bufferModeMic"], &json["bufferModeMusic"]),
             (&"low".into(), &"stable".into())
+        );
+        // Pop & wind filter: a file without it (0.7.1 and older) or with a damaged value reads
+        // as on; only an explicit false is off.
+        let json = serde_json::json!({"version": 1, "devices": [
+            {"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false},
+            {"deviceId": "abcdefabcde1", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "popFilter": false},
+            {"deviceId": "abcdefabcde2", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "popFilter": "off"},
+        ]});
+        std::fs::write(&path, json.to_string()).unwrap();
+        let loaded = DeviceMemory::load(path.clone());
+        let filters: Vec<_> = loaded
+            .list()
+            .iter()
+            .map(|d| d.settings.pop_filter)
+            .collect();
+        assert_eq!(filters, [true, false, true]);
+        assert_eq!(
+            serde_json::to_value(&loaded.list()[1]).unwrap()["popFilter"],
+            false
         );
         std::fs::write(&path, b"{ broken").unwrap();
         assert!(DeviceMemory::load(path.clone()).list().is_empty());
@@ -790,5 +848,44 @@ mod tests {
         table.set_custom_name(MAX_MICS, Some("X"));
         table.sync(MAX_MICS, 1, true);
         assert!(!table.is_music(MAX_MICS) && table.is_music(5) && !table.is_music(6));
+    }
+    #[test]
+    fn pop_filter_is_on_for_microphones_and_remembered_as_the_mic_kind() {
+        let mixer = Mixer::new().unwrap();
+        let mut memory = DeviceMemory::default();
+        let mut table = ChannelTable::default();
+        let phone = hello(ID, Some("Phone")).unwrap();
+        // New sessions: a microphone gets the filter, a music channel never does.
+        mixer.session(0, 10, false);
+        assert!(table.sync(0, 10, false));
+        table.start_session(0, &mixer);
+        mixer.session(1, 11, true);
+        assert!(table.sync(1, 11, true));
+        table.start_session(1, &mixer);
+        assert!(mixer.channel_pop_filter(0) && !mixer.channel_pop_filter(1));
+        assert!(table.is_mic(0) && !table.is_mic(1) && !table.is_mic(2));
+        // Turned off on the microphone: remembered for the device.
+        table.identify(0, 10, phone.clone(), &mut memory, &mixer);
+        mixer.set_channel_pop_filter(0, false);
+        table.remember(0, &mixer, &mut memory);
+        assert_eq!(memory.get(&phone.device).map(|s| s.pop_filter), Some(false));
+        // The same phone sending music: a change there keeps the microphone setting.
+        table.identify(1, 11, phone.clone(), &mut memory, &mixer);
+        assert!(!mixer.channel_pop_filter(1));
+        mixer.set_channel_gain(1, 0.8);
+        table.remember(1, &mixer, &mut memory);
+        assert_eq!(memory.get(&phone.device).map(|s| s.pop_filter), Some(false));
+        // Reconnecting as a microphone restores "off" after the default "on".
+        mixer.session(3, 12, false);
+        table.sync(3, 12, false);
+        table.start_session(3, &mixer);
+        assert!(mixer.channel_pop_filter(3));
+        assert!(table.identify(3, 12, phone.clone(), &mut memory, &mixer));
+        assert!(!mixer.channel_pop_filter(3));
+        // Reset: on again for the microphone, still off for music.
+        table.reset(3, &mixer, &mut memory);
+        assert!(mixer.channel_pop_filter(3));
+        table.reset(1, &mixer, &mut memory);
+        assert!(!mixer.channel_pop_filter(1));
     }
 }

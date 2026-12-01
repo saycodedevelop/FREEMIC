@@ -87,6 +87,8 @@ internal interface AppActions {
     /** Music channels: key change in semitones (-6..6). */
     fun setChannelPitch(id: Int, semitones: Int)
     fun setChannelBufferMode(id: Int, mode: BufferMode)
+    /** Microphones: pop & wind filter on/off. */
+    fun setChannelPopFilter(id: Int, enabled: Boolean)
     /** null restores the sender's own name. */
     fun setChannelName(id: Int, name: String?)
     fun resetChannel(id: Int)

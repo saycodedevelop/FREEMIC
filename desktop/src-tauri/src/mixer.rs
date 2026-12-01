@@ -24,6 +24,8 @@ extern "C" {
     fn kl_desktop_channel_pitch(p: *mut c_void, slot: u32, semitones: i32);
     fn kl_desktop_channel_pitch_value(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_channel_buffer(p: *mut c_void, slot: u32, request: i32);
+    fn kl_desktop_channel_pop_filter(p: *mut c_void, slot: u32, enabled: bool);
+    fn kl_desktop_channel_pop_filter_value(p: *mut c_void, slot: u32) -> bool;
     #[cfg(test)]
     fn kl_desktop_channel_buffer_value(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_record_start(p: *mut c_void);
@@ -220,6 +222,18 @@ impl Mixer {
             return 0;
         }
         unsafe { kl_desktop_channel_buffer_value(self.0.as_ptr(), slot as u32) }
+    }
+    /// Pop & wind filter of one channel (kl::PopFilter in app/src/main/cpp/PopFilter.h: 90 Hz
+    /// high-pass, plosive suppressor below 180 Hz, soft clip above -3 dBFS). Mono sessions only;
+    /// a new session starts off and the host enables it for microphones. Crossfades over 10 ms.
+    pub fn set_channel_pop_filter(&self, slot: usize, enabled: bool) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_pop_filter(self.0.as_ptr(), slot as u32, enabled) }
+        }
+    }
+    pub fn channel_pop_filter(&self, slot: usize) -> bool {
+        slot < MAX_MICS
+            && unsafe { kl_desktop_channel_pop_filter_value(self.0.as_ptr(), slot as u32) }
     }
     pub fn set_channel_dsp(&self, slot: usize, dsp: ChannelDsp) {
         self.set_channel_eq(slot, dsp.bass, dsp.treble);
@@ -541,6 +555,41 @@ mod tests {
         m.render(&mut output, 2);
         assert!(output.iter().any(|x| *x > 0.1));
         assert_eq!(m.buffer_ms(0), 30);
+    }
+    #[test]
+    fn pop_filter_is_per_mono_channel_and_off_for_a_new_session() {
+        // The packets carry a constant (DC) signal: the filter's 90 Hz high-pass removes it,
+        // while a channel without the filter plays it unchanged (bit-exact bypass).
+        let on = Mixer::new().unwrap();
+        let off = Mixer::new().unwrap();
+        on.peer(0, 5);
+        off.peer(0, 5);
+        assert!(!on.channel_pop_filter(0));
+        on.set_channel_pop_filter(0, true);
+        assert!(on.channel_pop_filter(0) && !on.channel_pop_filter(1));
+        on.set_channel_pop_filter(MAX_MICS, true); // ignored
+        assert!(!on.channel_pop_filter(MAX_MICS));
+        let mut a = [0f32; 480];
+        let mut b = [0f32; 480];
+        for seq in 0..400 {
+            for _ in 0..if seq == 0 { 3 } else { 1 } {
+                assert!(on.push(0, &packet(5, seq)));
+                assert!(off.push(0, &packet(5, seq)));
+            }
+            on.render(&mut a, 2);
+            off.render(&mut b, 2);
+        }
+        assert!(
+            b.iter().all(|x| *x == 0.25),
+            "bypass plays the samples exactly"
+        );
+        assert!(
+            a.iter().all(|x| x.abs() < 0.01),
+            "the high-pass removed the DC"
+        );
+        // A new session in the slot starts with the filter off again.
+        on.peer(0, 6);
+        assert!(!on.channel_pop_filter(0));
     }
     /// Like `packet`, but every sample is `value`, so the output shows which block plays.
     fn tagged(id: u32, seq: u32, value: i16) -> [u8; 504] {

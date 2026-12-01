@@ -1,11 +1,10 @@
-import { Eye, EyeOff, ShieldAlert, TriangleAlert, Wifi } from 'lucide-react';
+import { Eye, EyeOff, Lightbulb, ShieldAlert, Wifi } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { PASSWORD_MAX, validPassword, validSsid, type Hotspot } from '@/tauri';
+import { PASSWORD_MAX, validPassword, validSsid, type Hotspot, type HotspotBand } from '@/tauri';
 import type { useDashboard } from '@/useDashboard';
 import { LabeledSwitch } from './LabeledSwitch';
 
@@ -56,7 +55,22 @@ export function HotspotButton({ d }: { d: Dashboard }) {
   );
 }
 
-const errorHint: Record<string, MessageKey> = { NO_INTERNET_PROFILE: 'hotspotUseLocal' };
+const bands: { band: HotspotBand; id: string; label: string }[] = [
+  { band: '5ghz', id: 'hotspot-band-5', label: '5 GHz' },
+  { band: '2.4ghz', id: 'hotspot-band-24', label: '2.4 GHz' },
+];
+/** Errors not about the network itself: no point in offering the other mode. */
+const settingErrors = ['WIFI_OFF', 'HOTSPOT_INVALID', 'HOTSPOT_STOPPED'];
+
+/** The other mode to offer after a failed start: the Mobile hotspot after Wi-Fi Direct did not come
+ * up (when this PC's internet can be shared), Wi-Fi Direct after the Mobile hotspot failed. */
+function fallback(h: Hotspot, errorCode: string): { id: string; key: MessageKey; mode: 'local' | 'internet' } | null {
+  const code = errorCode.split('|')[0];
+  if (!errorCode || settingErrors.includes(code)) return null;
+  if (errorCode === 'HOTSPOT_UNSUPPORTED|wifi-direct') return h.autoMode === 'internet' ? { id: 'hotspot-use-hotspot', key: 'hotspotUseMobile', mode: 'internet' } : null;
+  if (code === 'NO_INTERNET_PROFILE' || h.mode === 'internet') return { id: 'hotspot-use-local', key: 'hotspotUseLocal', mode: 'local' };
+  return null;
+}
 
 export function HotspotDialog({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
@@ -69,9 +83,12 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
   const passwordOk = validPassword(form.password);
   const errorCode = d.hotspotErrorCode();
   const error = errorCode ? translateError(d.language, errorCode) : '';
-  const errorAction = errorHint[errorCode.split('|')[0]];
+  const errorAction = fallback(h, errorCode);
   const state = tone(h, m.hotspotBusy, errorCode);
-  const wifiWarning = form.shareInternet && h.internet === 'wifi';
+  // The mode of the running (or failed) start, else the one the next start uses.
+  const mode = (on || busy || h.state === 'error') && h.mode ? h.mode : h.autoMode;
+  const bandNote: MessageKey | null = mode === 'local' ? 'hotspotBandAuto'
+    : on && h.band === '5ghz' && h.activeBand !== null && h.activeBand !== '5ghz' ? 'hotspotBandFallback' : null;
   const status = on && h.address ? `${hotspotStateText(d, h, false)} · ${t('hotspotAddress', { address: h.address })}` : hotspotStateText(d, h, m.hotspotBusy);
   return (
     <Dialog open={m.hotspotOpen} onOpenChange={(open) => d.setHotspotOpen(open)}>
@@ -152,25 +169,42 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
                 </div>
                 {!passwordOk && <p id="hotspot-password-error" className="text-[11px] leading-snug text-danger">{t('hotspotPasswordInvalid')}</p>}
               </div>
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <label htmlFor="hotspot-share" className="min-w-0 cursor-pointer text-sm font-medium">{t('hotspotShare')}</label>
-                  <Switch id="hotspot-share" checked={form.shareInternet} disabled={locked} onCheckedChange={(value) => d.setHotspotField('shareInternet', value)} className="data-[state=checked]:bg-live" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span id="hotspot-band-label" className="text-sm font-medium">{t('hotspotBand')}</span>
+                  <div id="hotspot-band" role="radiogroup" aria-labelledby="hotspot-band-label" className="flex shrink-0 gap-1.5">
+                    {bands.map(({ band, id, label }) => (
+                      <Button
+                        key={band}
+                        id={id}
+                        type="button"
+                        role="radio"
+                        size="xs"
+                        variant={form.band === band ? 'default' : 'outline'}
+                        aria-checked={form.band === band}
+                        disabled={locked}
+                        onClick={() => d.setHotspotField('band', band)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-                <p id="hotspot-share-help" className="text-[11px] leading-snug text-muted-foreground">{t(form.shareInternet ? 'hotspotShareOnHelp' : 'hotspotShareOffHelp')}</p>
+                <p id="hotspot-band-help" className="text-[11px] leading-snug text-muted-foreground">{t('hotspotBandHelp')}</p>
+                {bandNote && <p id="hotspot-band-note" data-note={bandNote} className={cn('text-[11px] leading-snug', bandNote === 'hotspotBandFallback' ? 'text-warn' : 'text-muted-foreground')}>{t(bandNote)}</p>}
               </div>
               {locked && <p id="hotspot-locked" className="text-[11px] leading-snug text-muted-foreground">{t('hotspotEditLocked')}</p>}
-              {wifiWarning && (
-                <p id="hotspot-wifi-warning" role="status" className="flex gap-1.5 rounded-md border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-xs leading-snug text-warn">
-                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  {t('hotspotWifiWarning')}
+              {h.internet === 'wifi' && (
+                <p id="hotspot-wifi-tip" className="flex gap-1.5 text-[11px] leading-snug text-muted-foreground">
+                  <Lightbulb className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                  {t('hotspotWifiTip')}
                 </p>
               )}
               {error && (
                 <div id="hotspot-error" role="alert" data-code={errorCode.split('|')[0]} className="flex min-w-0 flex-col items-start gap-1.5 rounded-md border border-danger/40 bg-danger/10 px-2.5 py-1.5">
                   <p className="text-xs leading-snug break-words text-danger">{error}</p>
                   {errorAction && !busy && (
-                    <Button id="hotspot-use-local" type="button" size="xs" variant="outline" onClick={() => void d.startHotspotWithoutInternet()}>{t(errorAction)}</Button>
+                    <Button id={errorAction.id} type="button" size="xs" variant="outline" onClick={() => void d.startHotspotAs(errorAction.mode)}>{t(errorAction.key)}</Button>
                   )}
                 </div>
               )}
@@ -199,6 +233,10 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
                 </div>
               )}
               <p className="text-center text-[11px] leading-snug text-muted-foreground">{t('hotspotQrHint')}</p>
+              <div id="hotspot-mode" data-mode={mode} className="flex w-full min-w-0 flex-col gap-0.5 rounded-md border px-2.5 py-1.5">
+                <p className="text-xs leading-snug"><span className="text-muted-foreground">{t('hotspotModeLabel')}: </span><span className="font-medium">{t(mode === 'internet' ? 'hotspotModeHotspot' : 'hotspotModeDirect')}</span></p>
+                <p id="hotspot-mode-help" className="text-[11px] leading-snug text-muted-foreground">{t(mode === 'internet' ? 'hotspotModeHotspotHelp' : 'hotspotModeDirectHelp')}</p>
+              </div>
             </div>
           </div>
         </div>

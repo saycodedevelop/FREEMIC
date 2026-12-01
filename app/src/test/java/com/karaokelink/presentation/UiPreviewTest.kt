@@ -103,6 +103,8 @@ class UiPreviewTest {
         activity.fake.state.value = activity.fake.state.value.copy(recording = Recording())
         rule.clickTag("channel-settings-101")
         save("$lang-channel-settings")
+        rule.onNodeWithTag("channel-pop-filter").performScrollTo()
+        save("$lang-channel-settings-pop-filter")
         activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED))
         rule.onNodeWithTag("channel-latency").performScrollTo()
         save("$lang-channel-settings-latency-failed")

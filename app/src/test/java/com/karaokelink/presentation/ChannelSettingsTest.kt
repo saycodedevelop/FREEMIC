@@ -211,10 +211,35 @@ class ChannelSettingsTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun popFilterSwitchOnlyForMicrophonesOnByDefault() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-pop-filter").performScrollTo().assertIsOn()
+        rule.onNodeWithText(s(R.string.pop_filter)).assertExists()
+        rule.onNodeWithText(s(R.string.pop_filter_hint)).assertExists()
+        rule.clickTag("channel-pop-filter")
+        assertEquals(11 to false, fake.popFilters.last())
+        rule.onNodeWithTag("channel-pop-filter").assertIsOff()
+        rule.clickTag("channel-pop-filter")
+        assertEquals(11 to true, fake.popFilters.last())
+        rule.onNodeWithTag("channel-pop-filter").assertIsOn()
+        // Reset turns it back on.
+        rule.clickTag("channel-pop-filter")
+        rule.clickTag("channel-reset")
+        rule.onNodeWithTag("channel-pop-filter").performScrollTo().assertIsOn()
+        // Music channels have no pop filter.
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-12")
+        rule.onNodeWithTag("channel-pop-filter").assertDoesNotExist()
+        assertEquals(3, fake.popFilters.size)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun rememberedDevicesListForgetsAfterConfirmation() {
         val controller = mixer(mic)
         fake.remembered = listOf(RememberedDevice("3eb1bd439947", "Galaxy A54", gain = 1.2f, bass = 3f, reverb = 0.25f),
-            RememberedDevice("a1b2c3d4e5f6", null, vocalRemoval = true, bufferModeMic = BufferMode.STABLE, bufferModeMusic = BufferMode.LOW))
+            RememberedDevice("a1b2c3d4e5f6", null, vocalRemoval = true, bufferModeMic = BufferMode.STABLE, bufferModeMusic = BufferMode.LOW,
+                popFilter = false))
         rule.clickText(s(R.string.tab_settings))
         rule.onNodeWithTag("remembered-devices").performScrollTo().assertExists()
         rule.onNodeWithText("Galaxy A54").assertExists()
@@ -223,7 +248,8 @@ class ChannelSettingsTest {
         rule.onNodeWithTag("remembered-summary-a1b2c3d4e5f6").assertTextEquals(
             s(R.string.remembered_summary, "100%", "0 dB", "0 dB", "0%") + " · " + s(R.string.vocal_removal) +
                 " · " + s(R.string.buffer_badge, s(R.string.buffer_stable) + " (" + s(R.string.source_mic) + ")") +
-                " · " + s(R.string.buffer_badge, s(R.string.buffer_low) + " (" + s(R.string.source_music) + ")"))
+                " · " + s(R.string.buffer_badge, s(R.string.buffer_low) + " (" + s(R.string.source_music) + ")") +
+                " · " + s(R.string.pop_filter_off))
         rule.onNodeWithText(s(R.string.device_unnamed, "a1b2c3")).assertExists()
         rule.clickTag("forget-a1b2c3d4e5f6")
         rule.onNode(hasText(s(R.string.forget)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()

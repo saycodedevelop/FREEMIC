@@ -1,5 +1,6 @@
 #include "PlayoutBuffer.h"
 #include "MixerDsp.h"
+#include "PopFilter.h"
 #include "PitchShift.h"
 #include "RecordTap.h"
 #include <new>
@@ -14,6 +15,7 @@ struct Peer {
     kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
     kl::ChannelStrip strip; // vocal removal, bass/treble, reverb send; reset with the fader
     kl::PitchShifter pitch; // song key (music channels; the host rejects microphones)
+    kl::PopFilter pop; // pop & wind filter (mono microphones; off for a new session until the host enables it)
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
@@ -52,6 +54,7 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     peer.control.resetControls();
     peer.strip.resetControls();
     peer.pitch.resetControls();
+    peer.pop.resetControls();
     peer.buffer.store(int(kl::BufferRequest::FollowGlobal), std::memory_order_relaxed);
     peer.desired.store(id, std::memory_order_release);
 }
@@ -93,6 +96,13 @@ void kl_desktop_channel_buffer(void* p, unsigned slot, int request) {
 }
 int kl_desktop_channel_buffer_value(void* p, unsigned slot) {
     return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].buffer.load(std::memory_order_relaxed) : 0;
+}
+// Pop & wind filter (docs/MIXER.md "Pop & wind filter"): mono sessions only; crossfades 10 ms.
+void kl_desktop_channel_pop_filter(void* p, unsigned slot, bool enabled) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].pop.setEnabled(enabled);
+}
+bool kl_desktop_channel_pop_filter_value(void* p, unsigned slot) {
+    return slot < MaxPeers && static_cast<Mixer*>(p)->peers[slot].pop.enabledValue();
 }
 // Recording tap (docs/MIXER.md "Recording"): only the recorder thread calls start/read/stop.
 void kl_desktop_record_start(void* p) { static_cast<Mixer*>(p)->recorder.start(); }
@@ -163,6 +173,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             const int layout = peer.channels.load(std::memory_order_relaxed);
             peer.playout.reset(id, layout);
             peer.current = id; peer.control.snap(); peer.strip.snap(layout == 2); peer.pitch.snap(layout == 2);
+            peer.pop.snap(layout == 2);
         }
         peer.playout.reserveForCallback(static_cast<int>(frames));
         kl::Block block;
@@ -190,10 +201,12 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             peer.playout.read(l, r);
             if (n == measured) probeInput = 0.5f * (l + r); // decoded, pre-fader
             peer.pitch.process(l, r); // bypassed (bit-exact, no delay) at 0 semitones
+            if (peer.pop.mono()) l = r = peer.pop.process(l); // bit-exact bypass while off
             peer.strip.process(l, r);
             float g = peer.control.next();
             if (n == ducked) g *= duck;
             l *= g; r *= g;
+            if (peer.pop.active()) { l = peer.pop.limit(l); r = peer.pop.limit(r); } // post-fader safety soft clip
             left += l; right += r;
             send += peer.strip.sendGain() * (l + r);
         }

@@ -1,11 +1,12 @@
 //! Built-in Wi-Fi of the PC main device (docs/HOTSPOT.md).
 //!
 //! The PC creates its own WPA2 network so senders connect to it directly, close by, when the
-//! router is far from the room. Two modes:
-//! - share internet off (default): a Wi-Fi Direct group owner in legacy mode, an ordinary access
-//!   point without internet that works even when the PC has no internet;
-//! - share internet on: the Windows Mobile hotspot of the PC's internet connection (at most 8
-//!   devices).
+//! router is far from the room. The mode is chosen automatically:
+//! - the PC has an internet connection profile whose tethering capability is Enabled: the
+//!   Windows Mobile hotspot (at most 8 devices; phones also get the PC's internet, which Windows
+//!   cannot turn off), on the chosen band (5 GHz by default, else 2.4 GHz);
+//! - otherwise: a Wi-Fi Direct group owner in legacy mode, an ordinary access point without
+//!   internet (Windows picks the band). "On" is claimed only once the group's adapter is up.
 //!
 //! Everything here except the Windows backend (`win.rs`) is plain Rust: settings and their
 //! validation, the Wi-Fi QR text, the address of the new network and a small actor thread that
@@ -30,8 +31,12 @@ pub const PASSWORD_MIN: usize = 8;
 pub const PASSWORD_MAX: usize = 63;
 /// Default password characters: lowercase letters and digits without i, l, o, 0, 1.
 const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-/// Starting the Mobile hotspot can take several seconds on a slow adapter.
-const START_TIMEOUT: Duration = Duration::from_secs(45);
+/// Starting can take several seconds on a slow adapter (Wi-Fi Direct: up to 10 s for the
+/// publisher, then up to `VERIFY` for its adapter; Mobile hotspot: a band retry).
+const START_TIMEOUT: Duration = Duration::from_secs(60);
+/// After Windows reports the access point started, how long to wait for proof that it runs.
+const VERIFY: Duration = Duration::from_secs(15);
+const VERIFY_STEP: Duration = Duration::from_millis(250);
 const STOP_TIMEOUT: Duration = Duration::from_secs(15);
 /// The actor refreshes client counts and the network address this often while on.
 const POLL: Duration = Duration::from_secs(1);
@@ -44,6 +49,34 @@ const CHECK: Duration = Duration::from_secs(5);
 pub enum Mode {
     Local,
     Internet,
+}
+/// Wi-Fi band. The user picks 5 GHz (default) or 2.4 GHz; `Auto` is what Windows uses when the
+/// band cannot be chosen (Wi-Fi Direct, or neither band is reported as supported).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Band {
+    #[serde(rename = "auto")]
+    Auto,
+    #[serde(rename = "2.4ghz")]
+    TwoPointFour,
+    #[default]
+    #[serde(rename = "5ghz")]
+    Five,
+}
+/// The bands to try for a Mobile hotspot, in order: the chosen one when Windows supports it, then
+/// 2.4 GHz (or Auto when 2.4 GHz is not reported either). 5 GHz may still fail at start (the PC's
+/// own Wi-Fi on 2.4 GHz keeps the shared radio there), hence the second attempt.
+#[cfg(any(windows, test))]
+pub fn band_attempts(wanted: Band, supported: impl Fn(Band) -> bool) -> Vec<Band> {
+    let fallback = if supported(Band::TwoPointFour) {
+        Band::TwoPointFour
+    } else {
+        Band::Auto
+    };
+    if wanted != Band::Auto && supported(wanted) && wanted != fallback {
+        vec![wanted, fallback]
+    } else {
+        vec![fallback]
+    }
 }
 /// How this PC itself reaches the internet (warning: Wi-Fi shares the radio with the hotspot).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -63,8 +96,10 @@ pub enum Internet {
 pub struct Settings {
     pub ssid: String,
     pub password: String,
+    /// Chosen band (Mobile hotspot). Files from 0.7.2 have none (5 GHz) and a `shareInternet`
+    /// field, which is ignored: the mode is now chosen automatically.
     #[serde(default)]
-    pub share_internet: bool,
+    pub band: Band,
     /// Set while this app runs a Mobile hotspot, so the next launch stops a session a crash
     /// left behind (a Wi-Fi Direct group ends with the process).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,7 +114,7 @@ impl Settings {
                 .iter()
                 .map(|b| ALPHABET[*b as usize % ALPHABET.len()] as char)
                 .collect(),
-            share_internet: false,
+            band: Band::Five,
             session: None,
         }
     }
@@ -167,10 +202,13 @@ pub fn wifi_qr(ssid: &str, password: &str) -> String {
     format!("WIFI:T:WPA;S:{};P:{};;", escape(ssid), escape(password))
 }
 
-/// An IPv4 address of a network adapter (`adapter`: its GUID on Windows, its name elsewhere).
+/// A usable address of a network adapter (`adapter`: its GUID on Windows, its name elsewhere).
+/// On Windows `if-addrs` lists only addresses whose duplicate-address detection finished
+/// (`IpDadStatePreferred`), so a disconnected adapter, with its tentative 169.254.x.x and
+/// deprecated fe80:: addresses, is not listed at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Nic {
-    pub ip: Ipv4Addr,
+    pub ip: IpAddr,
     pub adapter: String,
 }
 pub fn nics() -> Vec<Nic> {
@@ -178,32 +216,47 @@ pub fn nics() -> Vec<Nic> {
         .unwrap_or_default()
         .into_iter()
         .filter(|i| !i.is_loopback())
-        .filter_map(|i| match i.ip() {
-            IpAddr::V4(ip) => Some(Nic {
-                ip,
-                #[cfg(windows)]
-                adapter: i.adapter_name,
-                #[cfg(not(windows))]
-                adapter: i.name,
-            }),
-            IpAddr::V6(_) => None,
+        .map(|i| Nic {
+            ip: i.ip(),
+            #[cfg(windows)]
+            adapter: i.adapter_name,
+            #[cfg(not(windows))]
+            adapter: i.name,
         })
         .collect()
 }
 /// The PC's address on its own Wi-Fi: Windows gives both the Mobile hotspot and a Wi-Fi Direct
 /// group 192.168.137.1 (Internet Connection Sharing); otherwise the private address that
 /// appeared after starting.
-pub fn pick_address(before: &[Nic], now: &[Nic]) -> Option<Nic> {
-    let shared = |ip: Ipv4Addr| ip.octets()[..3] == [192, 168, 137];
+pub fn pick_address(before: &[Nic], now: &[Nic]) -> Option<(Ipv4Addr, String)> {
+    let v4 = |nic: &Nic| match nic.ip {
+        IpAddr::V4(ip) => Some((ip, nic.adapter.clone())),
+        IpAddr::V6(_) => None,
+    };
+    let shared = |ip: &Ipv4Addr| ip.octets()[..3] == [192, 168, 137];
     now.iter()
-        .find(|nic| shared(nic.ip))
+        .filter_map(v4)
+        .find(|(ip, _)| shared(ip))
         .or_else(|| {
-            now.iter().find(|nic| {
-                (nic.ip.is_private() || nic.ip.is_link_local())
-                    && !before.iter().any(|old| old.ip == nic.ip)
+            now.iter().filter_map(v4).find(|(ip, _)| {
+                (ip.is_private() || ip.is_link_local())
+                    && !before.iter().any(|old| old.ip == IpAddr::V4(*ip))
             })
         })
-        .cloned()
+}
+/// Proof that a Wi-Fi Direct group really runs: Windows reports the publisher as Started even
+/// when the driver never brings the group up (no SSID on the air). A running group's virtual
+/// adapter ("Microsoft Wi-Fi Direct Virtual Adapter") is media-connected without any client: it
+/// gets a usable IPv6 link-local address within a second or two and 192.168.137.1 or an
+/// automatic IPv4 address soon after. So the group counts as up once an adapter that had no usable
+/// address before the start has one, or the PC has an address on the new network.
+pub fn came_up(before: &[Nic], now: &[Nic]) -> bool {
+    now.iter().any(|nic| {
+        let new_adapter = !before.iter().any(|old| old.adapter == nic.adapter);
+        let new_private = matches!(nic.ip, IpAddr::V4(ip) if ip.is_private() || ip.is_link_local())
+            && !before.iter().any(|old| old.ip == nic.ip);
+        new_adapter || new_private
+    })
 }
 /// Same adapter GUID, with or without braces, in any case.
 #[cfg(any(windows, test))]
@@ -237,10 +290,16 @@ pub struct Status {
     pub state: &'static str,
     /// Mode of the running (or last) access point.
     pub mode: Option<Mode>,
+    /// The mode the next start uses (checked every 5 s): `internet` when this PC has an
+    /// internet connection profile that Windows can share as a Mobile hotspot, else `local`.
+    pub auto_mode: Mode,
     /// Remembered settings (the running ones while on).
     pub ssid: String,
     pub password: String,
-    pub share_internet: bool,
+    pub band: Band,
+    /// The band in use while on: the chosen one, 2.4 GHz when 5 GHz was not available, or
+    /// `auto` (Wi-Fi Direct, where Windows picks it).
+    pub active_band: Option<Band>,
     /// Connected devices and the limit (Mobile hotspot only; `null` when unknown).
     pub clients: Option<u32>,
     pub max_clients: Option<u32>,
@@ -262,9 +321,11 @@ impl Status {
         Self {
             state: "off",
             mode: None,
+            auto_mode: Mode::Local,
             ssid: settings.ssid.clone(),
             password: settings.password.clone(),
-            share_internet: settings.share_internet,
+            band: settings.band,
+            active_band: None,
             clients: None,
             max_clients: None,
             address: None,
@@ -286,11 +347,21 @@ pub struct Poll {
 }
 /// The platform's access point. Created and used on the actor thread only.
 pub trait Backend {
-    /// Starts the access point; returns once it runs, else an error code.
-    fn start(&mut self, mode: Mode, ssid: &str, password: &str) -> Result<(), String>;
+    /// Starts the access point; returns the band in use once Windows reports it started (the
+    /// actor then verifies it), else an error code.
+    fn start(&mut self, mode: Mode, ssid: &str, password: &str, band: Band)
+        -> Result<Band, String>;
     fn stop(&mut self);
+    /// `running` only while Windows reports the access point fully on.
     fn poll(&mut self) -> Poll;
     fn internet(&mut self) -> Internet;
+    /// A Mobile hotspot is possible: an internet connection profile with tethering capability
+    /// `Enabled`.
+    fn tethering(&mut self) -> bool;
+    /// The PC's usable addresses (to verify a Wi-Fi Direct group and find the new network).
+    fn addresses(&mut self) -> Vec<Nic> {
+        nics()
+    }
     /// Network category of an adapter: `Some(true)` for Public.
     fn public_network(&mut self, adapter: &str) -> Option<bool>;
     /// Stops a Mobile hotspot left running by a previous launch.
@@ -310,7 +381,7 @@ pub fn platform() -> Box<dyn Backend> {
 struct Unsupported;
 #[cfg(not(windows))]
 impl Backend for Unsupported {
-    fn start(&mut self, _: Mode, _: &str, _: &str) -> Result<(), String> {
+    fn start(&mut self, _: Mode, _: &str, _: &str, _: Band) -> Result<Band, String> {
         Err("HOTSPOT_UNSUPPORTED|Windows only".into())
     }
     fn stop(&mut self) {}
@@ -319,6 +390,9 @@ impl Backend for Unsupported {
     }
     fn internet(&mut self) -> Internet {
         Internet::None
+    }
+    fn tethering(&mut self) -> bool {
+        false
     }
     fn public_network(&mut self, _: &str) -> Option<bool> {
         None
@@ -329,6 +403,8 @@ impl Backend for Unsupported {
 enum Request {
     Start {
         settings: Settings,
+        /// `None`: automatic (Mobile hotspot when possible, else Wi-Fi Direct).
+        mode: Option<Mode>,
         reply: mpsc::Sender<Result<(), String>>,
     },
     Stop(mpsc::Sender<()>),
@@ -343,19 +419,30 @@ impl Handle {
     pub fn status(&self) -> Status {
         self.status.lock().unwrap().clone()
     }
-    /// Validates and remembers the settings, then (re)starts the access point.
-    pub fn start(&self, share_internet: bool, ssid: &str, password: &str) -> Result<(), String> {
+    /// Validates and remembers the settings, then (re)starts the access point in `mode`, or
+    /// the automatic mode when `None`.
+    pub fn start(
+        &self,
+        mode: Option<Mode>,
+        ssid: &str,
+        password: &str,
+        band: Band,
+    ) -> Result<(), String> {
         check_ssid(ssid)?;
         check_password(password)?;
         let (reply, response) = mpsc::channel();
         let settings = Settings {
             ssid: ssid.into(),
             password: password.into(),
-            share_internet,
+            band,
             session: None,
         };
         self.requests
-            .send(Request::Start { settings, reply })
+            .send(Request::Start {
+                settings,
+                mode,
+                reply,
+            })
             .map_err(|_| "HOTSPOT_FAILED|stopped".to_owned())?;
         match response.recv_timeout(START_TIMEOUT) {
             Ok(result) => result,
@@ -391,6 +478,8 @@ struct Actor {
     settings: Settings,
     status: Arc<Mutex<Status>>,
     session: Option<Session>,
+    /// `VERIFY` (shorter in tests).
+    verify: Duration,
 }
 impl Actor {
     fn set(&self, change: impl FnOnce(&mut Status)) {
@@ -400,13 +489,33 @@ impl Actor {
         self.settings.session = session;
         self.settings.save(self.path.as_ref());
     }
-    fn start(&mut self, settings: Settings) -> Result<(), String> {
-        self.stop();
-        let mode = if settings.share_internet {
+    fn auto_mode(&mut self) -> Mode {
+        if self.backend.tethering() {
             Mode::Internet
         } else {
             Mode::Local
-        };
+        }
+    }
+    /// Never claims "on" falsely: waits until Windows reports the access point fully on and, for
+    /// Wi-Fi Direct, until its adapter came up ([`came_up`]).
+    fn verified(&mut self, mode: Mode, before: &[Nic]) -> bool {
+        let deadline = Instant::now() + self.verify;
+        loop {
+            if self.backend.poll().running
+                && (mode == Mode::Internet || came_up(before, &self.backend.addresses()))
+            {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            thread::sleep(VERIFY_STEP.min(self.verify));
+        }
+    }
+    fn start(&mut self, settings: Settings, mode: Option<Mode>) -> Result<(), String> {
+        self.stop();
+        let auto = self.auto_mode();
+        let mode = mode.unwrap_or(auto);
         self.settings = settings;
         // Remember the settings (and a Mobile hotspot session) before Windows starts it.
         self.mark((mode == Mode::Internet).then_some(mode));
@@ -415,20 +524,35 @@ impl Actor {
             *s = Status {
                 state: "starting",
                 mode: Some(mode),
+                auto_mode: auto,
                 internet: s.internet,
                 ..Status::new(&settings)
             }
         });
-        let before = nics();
-        let result = self.backend.start(mode, &settings.ssid, &settings.password);
-        match &result {
-            Ok(()) => {
+        let before = self.backend.addresses();
+        let result = self
+            .backend
+            .start(mode, &settings.ssid, &settings.password, settings.band)
+            .and_then(|band| {
+                if self.verified(mode, &before) {
+                    return Ok(band);
+                }
+                self.backend.stop();
+                Err(match mode {
+                    Mode::Local => "HOTSPOT_UNSUPPORTED|wifi-direct",
+                    Mode::Internet => "HOTSPOT_FAILED|Mobile hotspot did not turn on",
+                }
+                .to_owned())
+            });
+        match result {
+            Ok(band) => {
                 let text = wifi_qr(&settings.ssid, &settings.password);
                 let svg = QrCode::new(text.as_bytes())
                     .map(|code| code.render::<svg::Color>().min_dimensions(200, 200).build())
                     .unwrap_or_default();
                 self.set(|s| {
                     s.state = "on";
+                    s.active_band = Some(band);
                     s.wifi_qr = text;
                     s.wifi_qr_svg = svg;
                 });
@@ -438,6 +562,7 @@ impl Actor {
                     adapter: None,
                 });
                 self.refresh(true);
+                Ok(())
             }
             Err(error) => {
                 if mode == Mode::Internet {
@@ -447,9 +572,9 @@ impl Actor {
                     s.state = "error";
                     s.error = Some(error.clone());
                 });
+                Err(error)
             }
         }
-        result
     }
     fn stop(&mut self) {
         if let Some(session) = self.session.take() {
@@ -463,6 +588,7 @@ impl Actor {
         self.set(|s| {
             *s = Status {
                 internet: s.internet,
+                auto_mode: s.auto_mode,
                 ..Status::new(&settings)
             }
         });
@@ -471,7 +597,11 @@ impl Actor {
     fn refresh(&mut self, checks: bool) {
         if checks {
             let internet = self.backend.internet();
-            self.set(|s| s.internet = internet);
+            let auto = self.auto_mode();
+            self.set(|s| {
+                s.internet = internet;
+                s.auto_mode = auto;
+            });
         }
         let Some(session) = self.session.as_mut() else {
             return;
@@ -492,24 +622,25 @@ impl Actor {
                     state: "error",
                     error: Some("HOTSPOT_STOPPED|".into()),
                     internet: s.internet,
+                    auto_mode: s.auto_mode,
                     ..Status::new(&settings)
                 }
             });
             return;
         }
-        let nic = pick_address(&session.before, &nics());
-        let changed = nic.as_ref().map(|n| &n.adapter) != session.adapter.as_ref();
-        session.adapter = nic.as_ref().map(|n| n.adapter.clone());
+        let nic = pick_address(&session.before, &self.backend.addresses());
+        let changed = nic.as_ref().map(|n| &n.1) != session.adapter.as_ref();
+        session.adapter = nic.as_ref().map(|n| n.1.clone());
         let public = match (&nic, checks || changed) {
-            (Some(nic), true) => {
-                let public = self.backend.public_network(&nic.adapter);
+            (Some((ip, adapter)), true) => {
+                let public = self.backend.public_network(adapter);
                 let rule = public == Some(true) && installer_rule_present();
-                Some(firewall_blocks(public, &nic.ip.to_string(), rule))
+                Some(firewall_blocks(public, &ip.to_string(), rule))
             }
             (None, _) => Some(None),
             (Some(_), false) => None,
         };
-        let address = nic.map(|n| n.ip.to_string());
+        let address = nic.map(|n| n.0.to_string());
         *ADDRESS.lock().unwrap() = address.clone();
         self.set(|s| {
             s.clients = poll.clients;
@@ -528,8 +659,12 @@ impl Actor {
         let mut checked: Option<Instant> = None;
         loop {
             match requests.recv_timeout(POLL) {
-                Ok(Request::Start { settings, reply }) => {
-                    let _ = reply.send(self.start(settings));
+                Ok(Request::Start {
+                    settings,
+                    mode,
+                    reply,
+                }) => {
+                    let _ = reply.send(self.start(settings, mode));
                     checked = Some(Instant::now());
                     continue;
                 }
@@ -562,6 +697,13 @@ pub fn spawn(
     path: Option<PathBuf>,
     factory: impl FnOnce() -> Box<dyn Backend> + Send + 'static,
 ) -> Handle {
+    spawn_with(path, factory, VERIFY)
+}
+fn spawn_with(
+    path: Option<PathBuf>,
+    factory: impl FnOnce() -> Box<dyn Backend> + Send + 'static,
+    verify: Duration,
+) -> Handle {
     let settings = Settings::load(path.as_ref());
     let status = Arc::new(Mutex::new(Status::new(&settings)));
     let (requests, receiver) = mpsc::channel();
@@ -573,6 +715,7 @@ pub fn spawn(
             settings,
             status: shared,
             session: None,
+            verify,
         }
         .run(receiver)
     });
@@ -658,7 +801,7 @@ mod tests {
         let settings = Settings::generate([0xab, 0x01, 0, 1, 2, 30, 31, 32, 200, 255, 7, 8]);
         assert_eq!(settings.ssid, "KaraokeLink-AB01");
         assert_eq!(settings.password, "abc9abrhhj");
-        assert!(!settings.share_internet && settings.session.is_none());
+        assert!(settings.band == Band::Five && settings.session.is_none());
         let random = Settings::random();
         assert!(random.ssid.starts_with("KaraokeLink-") && random.ssid.len() == 16);
         assert!(check_ssid(&random.ssid).is_ok() && check_password(&random.password).is_ok());
@@ -725,28 +868,63 @@ mod tests {
         let saved = Settings {
             ssid: "Room 5".into(),
             password: "secret-pass".into(),
-            share_internet: true,
+            band: Band::TwoPointFour,
             session: Some(Mode::Internet),
         };
         saved.save(Some(&path));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains(r#""band": "2.4ghz""#));
         assert_eq!(Settings::load(Some(&path)), saved);
         assert_ne!(Settings::load(None).ssid, first.ssid);
+        // A 0.7.2 file: `shareInternet` is ignored (automatic mode) and the band is 5 GHz.
         std::fs::write(
             &path,
-            r#"{"ssid":"","password":"short","shareInternet":true}"#,
+            r#"{"ssid":"Room 7","password":"secret-pass","shareInternet":true}"#,
         )
         .unwrap();
+        let old = Settings::load(Some(&path));
+        assert_eq!(
+            (old.ssid.as_str(), old.band, old.session),
+            ("Room 7", Band::Five, None)
+        );
+        std::fs::write(&path, r#"{"ssid":"","password":"short","band":"5ghz"}"#).unwrap();
         let repaired = Settings::load(Some(&path));
         assert!(repaired.ssid.starts_with("KaraokeLink-") && repaired.password.len() == 10);
-        assert!(repaired.share_internet && repaired.session.is_none());
+        assert!(repaired.band == Band::Five && repaired.session.is_none());
         std::fs::write(&path, b"{ broken").unwrap();
         assert!(Settings::load(Some(&path)).ssid.starts_with("KaraokeLink-"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn five_gigahertz_falls_back_to_two_point_four_or_auto() {
+        let all = |_: Band| true;
+        let no_five = |b: Band| b != Band::Five;
+        let none = |_: Band| false;
+        assert_eq!(
+            band_attempts(Band::Five, all),
+            [Band::Five, Band::TwoPointFour]
+        );
+        assert_eq!(band_attempts(Band::Five, no_five), [Band::TwoPointFour]);
+        assert_eq!(band_attempts(Band::Five, none), [Band::Auto]);
+        assert_eq!(
+            band_attempts(Band::Five, |b| b == Band::Five),
+            [Band::Five, Band::Auto]
+        );
+        assert_eq!(band_attempts(Band::TwoPointFour, all), [Band::TwoPointFour]);
+        assert_eq!(band_attempts(Band::TwoPointFour, none), [Band::Auto]);
+        assert_eq!(band_attempts(Band::Auto, all), [Band::TwoPointFour]);
+        assert_eq!(serde_json::to_string(&Band::Five).unwrap(), r#""5ghz""#);
+        assert_eq!(
+            serde_json::from_str::<Band>(r#""2.4ghz""#).unwrap(),
+            Band::TwoPointFour
+        );
+    }
+
     fn nic(ip: [u8; 4], adapter: &str) -> Nic {
         Nic {
-            ip: ip.into(),
+            ip: Ipv4Addr::from(ip).into(),
             adapter: adapter.into(),
         }
     }
@@ -758,13 +936,17 @@ mod tests {
         let ics = nic([192, 168, 137, 1], "{WFD}");
         assert_eq!(
             pick_address(&before, &[lan.clone(), ics.clone(), vpn.clone()]),
-            Some(ics)
+            Some(([192, 168, 137, 1].into(), "{WFD}".into()))
         );
         let direct = nic([192, 168, 173, 1], "{WFD2}");
         let public = nic([8, 8, 8, 8], "{X}");
+        let v6 = Nic {
+            ip: "fe80::1".parse().unwrap(),
+            adapter: "{WFD3}".into(),
+        };
         assert_eq!(
-            pick_address(&before, &[lan.clone(), public, direct.clone()]),
-            Some(direct)
+            pick_address(&before, &[v6, lan.clone(), public, direct.clone()]),
+            Some(([192, 168, 173, 1].into(), "{WFD2}".into()))
         );
         assert_eq!(pick_address(&before, &before), None);
         assert!(same_adapter(
@@ -772,6 +954,39 @@ mod tests {
             "0F1E2D3C-0000-0000-0000-000000000000"
         ));
         assert!(!same_adapter("", "") && !same_adapter("{A}", "{B}"));
+    }
+
+    #[test]
+    fn a_wifi_direct_group_counts_as_up_once_its_adapter_has_an_address() {
+        let wifi = nic([192, 168, 1, 20], "{WIFI}");
+        let before = vec![
+            wifi.clone(),
+            Nic {
+                ip: "fe80::2".parse().unwrap(),
+                adapter: "{WIFI}".into(),
+            },
+        ];
+        // Publisher "Started" but the virtual adapter stayed disconnected: nothing new.
+        assert!(!came_up(&before, &before));
+        // An address change on the existing adapter (IPv6 privacy address) is not proof.
+        let privacy = Nic {
+            ip: "2001:db8::5".parse().unwrap(),
+            adapter: "{WIFI}".into(),
+        };
+        assert!(!came_up(&before, &[wifi.clone(), privacy]));
+        // The group's adapter is connected: IPv6 link-local first, then IPv4.
+        let link_local = Nic {
+            ip: "fe80::1".parse().unwrap(),
+            adapter: "{WFD}".into(),
+        };
+        assert!(came_up(&before, &[wifi.clone(), link_local]));
+        assert!(came_up(
+            &before,
+            &[wifi.clone(), nic([192, 168, 137, 1], "{WFD}")]
+        ));
+        // A new private address on a known adapter also counts (same adapter re-addressed).
+        assert!(came_up(&before, &[nic([169, 254, 3, 4], "{WIFI}")]));
+        assert!(!came_up(&before, &[nic([8, 8, 8, 8], "{WIFI}")]));
     }
 
     #[test]
@@ -797,25 +1012,43 @@ mod tests {
         result: Option<String>,
         running: bool,
         internet: Internet,
+        tethering: bool,
+        /// Wi-Fi Direct: the group's adapter never comes up (the publisher still "starts").
+        silent: bool,
+        /// Mobile hotspot: 5 GHz is not available, 2.4 GHz is used.
+        no_five: bool,
+        /// Windows reports the start but never `TetheringOperationalState::On`.
+        never_on: bool,
+        up: bool,
     }
     impl Backend for Fake {
-        fn start(&mut self, mode: Mode, ssid: &str, password: &str) -> Result<(), String> {
+        fn start(
+            &mut self,
+            mode: Mode,
+            ssid: &str,
+            password: &str,
+            band: Band,
+        ) -> Result<Band, String> {
             let mut state = self.0.lock().unwrap();
             state
                 .calls
-                .push(format!("start {mode:?} {ssid} {password}"));
-            match state.result.take() {
-                Some(error) => Err(error),
-                None => {
-                    state.running = true;
-                    Ok(())
-                }
+                .push(format!("start {mode:?} {ssid} {password} {band:?}"));
+            if let Some(error) = state.result.take() {
+                return Err(error);
             }
+            state.running = !(mode == Mode::Internet && state.never_on);
+            state.up = !(mode == Mode::Local && state.silent);
+            Ok(match mode {
+                Mode::Local => Band::Auto,
+                Mode::Internet if state.no_five => Band::TwoPointFour,
+                Mode::Internet => band,
+            })
         }
         fn stop(&mut self) {
             let mut state = self.0.lock().unwrap();
             state.calls.push("stop".into());
             state.running = false;
+            state.up = false;
         }
         fn poll(&mut self) -> Poll {
             let running = self.0.lock().unwrap().running;
@@ -827,6 +1060,16 @@ mod tests {
         }
         fn internet(&mut self) -> Internet {
             self.0.lock().unwrap().internet
+        }
+        fn tethering(&mut self) -> bool {
+            self.0.lock().unwrap().tethering
+        }
+        fn addresses(&mut self) -> Vec<Nic> {
+            let mut list = vec![nic([192, 168, 1, 20], "{WIFI}")];
+            if self.0.lock().unwrap().up {
+                list.push(nic([192, 168, 137, 1], "{WFD}"));
+            }
+            list
         }
         fn public_network(&mut self, _: &str) -> Option<bool> {
             Some(true)
@@ -850,85 +1093,113 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
     }
+    fn fake_actor(path: &std::path::Path, fake: &Fake) -> Handle {
+        let backend = fake.clone();
+        spawn_with(
+            Some(path.to_owned()),
+            move || Box::new(backend),
+            Duration::from_millis(300),
+        )
+    }
 
     #[test]
     fn start_stop_and_errors_follow_the_state_machine() {
         let path = temp("states");
         let fake = Fake::default();
         fake.0.lock().unwrap().internet = Internet::Wifi;
-        let backend = fake.clone();
-        let handle = spawn(Some(path.clone()), move || Box::new(backend));
+        let handle = fake_actor(&path, &fake);
         let initial = handle.status();
         assert_eq!(initial.state, "off");
         assert!(initial.ssid.starts_with("KaraokeLink-") && initial.wifi_qr.is_empty());
+        assert_eq!(initial.band, Band::Five);
         assert_eq!(
             wait(&handle, |s| s.internet == Internet::Wifi).internet,
             Internet::Wifi
         );
+        assert_eq!(handle.status().auto_mode, Mode::Local);
 
         // Invalid values never reach the backend.
         assert_eq!(
-            handle.start(false, "", "12345678"),
+            handle.start(None, "", "12345678", Band::Five),
             Err("HOTSPOT_INVALID|ssid".into())
         );
         assert_eq!(
-            handle.start(false, "Room", "short"),
+            handle.start(None, "Room", "short", Band::Five),
             Err("HOTSPOT_INVALID|password".into())
         );
 
-        assert_eq!(handle.start(false, "Room;1", "abcd2345"), Ok(()));
+        // No tethering: Wi-Fi Direct, on once its adapter is up.
+        assert_eq!(handle.start(None, "Room;1", "abcd2345", Band::Five), Ok(()));
         let on = handle.status();
         assert_eq!(
-            (on.state, on.mode, on.error.clone()),
-            ("on", Some(Mode::Local), None)
+            (on.state, on.mode, on.error.clone(), on.active_band),
+            ("on", Some(Mode::Local), None, Some(Band::Auto))
         );
         assert_eq!(on.wifi_qr, r"WIFI:T:WPA;S:Room\;1;P:abcd2345;;");
         assert!(on.wifi_qr_svg.starts_with("<?xml") || on.wifi_qr_svg.contains("<svg"));
         assert_eq!((on.clients, on.max_clients), (Some(3), Some(8)));
+        assert_eq!(on.address.as_deref(), Some("192.168.137.1"));
         // Remembered without a session marker (a Wi-Fi Direct group ends with the process).
         let saved = Settings::load(Some(&path));
         assert_eq!(
             (
                 saved.ssid.as_str(),
                 saved.password.as_str(),
-                saved.share_internet,
+                saved.band,
                 saved.session
             ),
-            ("Room;1", "abcd2345", false, None)
+            ("Room;1", "abcd2345", Band::Five, None)
         );
 
-        // Mobile hotspot: marked while it runs, cleared when stopped.
-        assert_eq!(handle.start(true, "Room 2", "abcd2345"), Ok(()));
+        // Tethering possible: the automatic mode is the Mobile hotspot, marked while it runs.
+        fake.0.lock().unwrap().tethering = true;
+        assert_eq!(handle.start(None, "Room 2", "abcd2345", Band::Five), Ok(()));
         assert_eq!(Settings::load(Some(&path)).session, Some(Mode::Internet));
-        assert_eq!(handle.status().mode, Some(Mode::Internet));
+        let hotspot = handle.status();
+        assert_eq!(
+            (hotspot.mode, hotspot.active_band),
+            (Some(Mode::Internet), Some(Band::Five))
+        );
         handle.stop();
         let off = handle.status();
         assert_eq!(
             (
                 off.state,
                 off.ssid.as_str(),
-                off.share_internet,
+                off.band,
+                off.active_band,
+                off.auto_mode,
                 off.wifi_qr.as_str()
             ),
-            ("off", "Room 2", true, "")
+            ("off", "Room 2", Band::Five, None, Mode::Internet, "")
         );
         assert_eq!(Settings::load(Some(&path)).session, None);
+
+        // 5 GHz not available: the band in use is reported.
+        fake.0.lock().unwrap().no_five = true;
+        assert_eq!(handle.start(None, "Room 2", "abcd2345", Band::Five), Ok(()));
+        assert_eq!(handle.status().active_band, Some(Band::TwoPointFour));
 
         // A failed start reports its code and leaves no marker.
         fake.0.lock().unwrap().result = Some("NO_INTERNET_PROFILE|".into());
         assert_eq!(
-            handle.start(true, "Room 2", "abcd2345"),
+            handle.start(None, "Room 2", "abcd2345", Band::TwoPointFour),
             Err("NO_INTERNET_PROFILE|".into())
         );
         let failed = handle.status();
         assert_eq!(
-            (failed.state, failed.error.as_deref()),
-            ("error", Some("NO_INTERNET_PROFILE|"))
+            (failed.state, failed.error.as_deref(), failed.band),
+            ("error", Some("NO_INTERNET_PROFILE|"), Band::TwoPointFour)
         );
         assert_eq!(Settings::load(Some(&path)).session, None);
 
-        // Windows turning the hotspot off is noticed on the next poll.
-        assert_eq!(handle.start(false, "Room 2", "abcd2345"), Ok(()));
+        // The user can still ask for a mode (the dialog's fallback buttons).
+        assert_eq!(
+            handle.start(Some(Mode::Local), "Room 2", "abcd2345", Band::Five),
+            Ok(())
+        );
+        assert_eq!(handle.status().mode, Some(Mode::Local));
+        // Windows turning it off is noticed on the next poll.
         fake.0.lock().unwrap().running = false;
         let stopped = wait(&handle, |s| s.state != "on");
         assert_eq!(
@@ -936,25 +1207,71 @@ mod tests {
             ("error", Some("HOTSPOT_STOPPED|"))
         );
 
-        assert_eq!(handle.start(false, "Room 2", "abcd2345"), Ok(()));
+        assert_eq!(
+            handle.start(Some(Mode::Local), "Room 2", "abcd2345", Band::Five),
+            Ok(())
+        );
         handle.shutdown();
         assert_eq!(handle.status().state, "off");
         assert_eq!(
-            handle.start(false, "Room 2", "abcd2345"),
+            handle.start(None, "Room 2", "abcd2345", Band::Five),
             Err("HOTSPOT_FAILED|stopped".into())
         );
         let calls = fake.0.lock().unwrap().calls.clone();
         assert_eq!(
             calls,
             [
-                "start Local Room;1 abcd2345",
+                "start Local Room;1 abcd2345 Five",
                 "stop",
-                "start Internet Room 2 abcd2345",
+                "start Internet Room 2 abcd2345 Five",
                 "stop",
-                "start Internet Room 2 abcd2345",
-                "start Local Room 2 abcd2345",
+                "start Internet Room 2 abcd2345 Five",
                 "stop",
-                "start Local Room 2 abcd2345",
+                "start Internet Room 2 abcd2345 TwoPointFour",
+                "start Local Room 2 abcd2345 Five",
+                "stop",
+                "start Local Room 2 abcd2345 Five",
+                "stop",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn on_is_never_claimed_without_proof() {
+        let path = temp("verify");
+        let fake = Fake::default();
+        fake.0.lock().unwrap().silent = true;
+        let handle = fake_actor(&path, &fake);
+        // Wi-Fi Direct "Started" but no adapter came up: stopped and reported as unsupported.
+        assert_eq!(
+            handle.start(None, "Room", "abcd2345", Band::Five),
+            Err("HOTSPOT_UNSUPPORTED|wifi-direct".into())
+        );
+        let failed = handle.status();
+        assert_eq!(
+            (failed.state, failed.mode, failed.wifi_qr.as_str()),
+            ("error", Some(Mode::Local), "")
+        );
+        // The Mobile hotspot never reaching On is a failure too, and its marker is cleared.
+        {
+            let mut state = fake.0.lock().unwrap();
+            state.never_on = true;
+            state.tethering = true;
+        }
+        assert_eq!(
+            handle.start(Some(Mode::Internet), "Room", "abcd2345", Band::Five),
+            Err("HOTSPOT_FAILED|Mobile hotspot did not turn on".into())
+        );
+        assert_eq!(handle.status().state, "error");
+        assert_eq!(Settings::load(Some(&path)).session, None);
+        handle.shutdown();
+        assert_eq!(
+            fake.0.lock().unwrap().calls,
+            [
+                "start Local Room abcd2345 Five",
+                "stop",
+                "start Internet Room abcd2345 Five",
                 "stop",
             ]
         );
@@ -967,13 +1284,12 @@ mod tests {
         Settings {
             ssid: "Room".into(),
             password: "abcd2345".into(),
-            share_internet: true,
+            band: Band::TwoPointFour,
             session: Some(Mode::Internet),
         }
         .save(Some(&path));
         let fake = Fake::default();
-        let backend = fake.clone();
-        let handle = spawn(Some(path.clone()), move || Box::new(backend));
+        let handle = fake_actor(&path, &fake);
         assert_eq!(handle.status().ssid, "Room");
         let deadline = Instant::now() + Duration::from_secs(5);
         while Settings::load(Some(&path)).session.is_some() && Instant::now() < deadline {
@@ -981,7 +1297,7 @@ mod tests {
         }
         assert_eq!(fake.0.lock().unwrap().calls, ["cleanup"]);
         let saved = Settings::load(Some(&path));
-        assert_eq!((saved.session, saved.share_internet), (None, true));
+        assert_eq!((saved.session, saved.band), (None, Band::TwoPointFour));
         handle.shutdown();
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }

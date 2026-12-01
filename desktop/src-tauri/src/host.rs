@@ -124,6 +124,8 @@ pub struct PeerInfo {
     /// Playout buffer mode: "auto" (default; microphones follow the Low latency switch, music
     /// is stable), "low" or "stable". `buffer_ms` shows the effect.
     pub buffer_mode: BufferMode,
+    /// Pop & wind filter on (microphone channels only; default on, always false for music).
+    pub pop_filter: bool,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -170,6 +172,7 @@ fn peer_infos(
                 vocal_removal: stereo && dsp.vocal_removal,
                 pitch: if music { dsp.pitch } else { 0 },
                 buffer_mode: meta.map_or(BufferMode::Auto, |m| m.buffer_mode),
+                pop_filter: !music && mixer.channel_pop_filter(slot),
             })
         })
         .collect()
@@ -441,7 +444,13 @@ pub fn start(
                                     peer.as_ref().is_some_and(|peer| peer.id == session)
                                 }) {
                                     let mut table = worker_channels.lock().unwrap();
-                                    table.sync(slot, session, false); // browser: always a mic
+                                    // Browser: always a mono mic. The HELLO may come before
+                                    // the loop below saw the session: start it here first, so
+                                    // the remembered settings are not reset afterwards.
+                                    worker_mixer.session(slot, session, false);
+                                    if table.sync(slot, session, false) {
+                                        table.start_session(slot, &worker_mixer);
+                                    }
                                     table.identify(
                                         slot,
                                         session,
@@ -504,7 +513,7 @@ pub fn start(
                             });
                             worker_mixer.session(slot, id, stereo);
                             if table.sync(slot, id, music) {
-                                table.apply_buffer_mode(slot, &worker_mixer);
+                                table.start_session(slot, &worker_mixer);
                             }
                         }
                         let hellos = sessions.take_hellos();
@@ -701,7 +710,7 @@ mod tests {
                 "gain": 1.5, "muted": false, "stereo": false,
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
-                "pitch": 0, "bufferMode": "auto"
+                "pitch": 0, "bufferMode": "auto", "popFilter": false
             })
         );
         // The slot's next session starts at the defaults again.
@@ -795,9 +804,17 @@ mod tests {
                 "name": "Phone A", "customName": false, "deviceId": device.device,
                 "bass": 3.5, "treble": -6.0, "reverb": 0.25,
                 // Requested but a microphone is mono: not active.
-                "vocalRemoval": false, "pitch": 0, "bufferMode": "auto"
+                "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
+                // Only the host worker turns it on for a new microphone (start_session).
+                "popFilter": false
             })
         );
+        // Pop & wind filter: on for the microphone; never reported for the music channel.
+        table.start_session(0, &mixer);
+        mixer.set_channel_pop_filter(1, true);
+        let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer, &table);
+        assert!(peers[0].pop_filter && !peers[1].pop_filter);
+        mixer.set_channel_pop_filter(1, false);
         mixer.set_channel_pitch(1, -4);
         // Buffer mode: the music channel in auto is stable; a mic set to stable reports it.
         assert_eq!(mixer.channel_buffer_request(1), 0); // only the host worker applies auto

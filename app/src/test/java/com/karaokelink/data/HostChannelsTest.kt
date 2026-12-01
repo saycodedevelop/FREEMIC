@@ -19,7 +19,7 @@ class HostChannelsTest {
         val list = channels.update(listOf(mic, music), listOf(PeerStats(22, 0.5f, 15), PeerStats(11, 0.25f, 20)))
         assertEquals(listOf(
             Channel(11, ChannelKind.MIC, "192.168.1.11", 0.25f, 20, 1f, false),
-            Channel(22, ChannelKind.MUSIC, "192.168.1.22", 0.5f, 15, 1f, false)), list)
+            Channel(22, ChannelKind.MUSIC, "192.168.1.22", 0.5f, 15, 1f, false, popFilter = false)), list)
         // A control-message refresh (no stats) keeps the last measurements.
         assertEquals(list, channels.update(listOf(mic, music), null))
         // A slot without stats this poll reads as idle; levels are clamped to 0..1.
@@ -54,7 +54,7 @@ class HostChannelsTest {
         channels.update(listOf(mic), null) // music sender left
         val again = HostSessions.Session(33, ChannelKind.MUSIC, "192.168.1.22")
         val list = channels.update(listOf(mic, again), null)
-        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22"), list[1])
+        assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", popFilter = false), list[1])
         // Its old id is forgotten too, should a stale UI still send it.
         assertFalse(channels.setGain(22, 1f))
         channels.clear()

@@ -317,6 +317,21 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
               <p className="text-[11px] leading-snug text-muted-foreground">{t('vocalRemovalHelp')}</p>
             </div>
           )}
+          {channel.kind === 'mic' && (
+            <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-pop-filter">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <label htmlFor="channel-pop-filter" className="min-w-0 cursor-pointer text-sm font-medium">{t('popFilter')}</label>
+                <Switch
+                  id="channel-pop-filter"
+                  checked={channel.popFilter}
+                  aria-describedby="channel-pop-filter-help"
+                  onCheckedChange={(value) => void d.setPopFilter(slot, value)}
+                  className="data-[state=checked]:bg-live"
+                />
+              </div>
+              <p id="channel-pop-filter-help" className="text-[11px] leading-snug text-muted-foreground">{t('popFilterHelp')}</p>
+            </div>
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           {channel.kind === 'mic' && (
@@ -402,7 +417,8 @@ function deviceSummary(d: Dashboard, device: RememberedDevice) {
     const mode = bufferMode(value);
     return mode === 'auto' ? '' : d.t('bufferCard', { mode: `${bufferLabel(d, mode)} (${d.t(kind)})` });
   };
-  return [summary, pitch ? d.t('keyCard', { value: formatKey(pitch) }) : '', buffer(device.bufferModeMic, 'kindMic'), buffer(device.bufferModeMusic, 'kindMusic')]
+  return [summary, pitch ? d.t('keyCard', { value: formatKey(pitch) }) : '', buffer(device.bufferModeMic, 'kindMic'), buffer(device.bufferModeMusic, 'kindMusic'),
+    device.popFilter === false ? d.t('popFilterOff') : '']
     .filter(Boolean).join(' · ');
 }
 

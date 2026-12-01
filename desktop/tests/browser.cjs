@@ -36,8 +36,9 @@ function mockTauri(changelogText) {
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
     eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200,
     pitch: [], buffer: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null },
-    // Built-in Wi-Fi: the PC's status, starts/stops and the next start's error. The PC's own internet comes over Wi-Fi.
-    hotspot: { state: 'off', mode: null, ssid: 'KaraokeLink-7F3A', password: 'mt7k2xqp9d', shareInternet: false, clients: null, maxClients: null, address: null, internet: 'wifi', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '' },
+    // Built-in Wi-Fi: the PC's status, starts/stops and the next start's error. The PC's own internet comes over Wi-Fi,
+    // so the Mobile hotspot is used, and 5 GHz is not available (the longest layout: band note, Wi-Fi tip, firewall note).
+    hotspot: { state: 'off', mode: null, autoMode: 'internet', ssid: 'KaraokeLink-7F3A', password: 'mt7k2xqp9d', band: '5ghz', activeBand: null, clients: null, maxClients: null, address: null, internet: 'wifi', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '' },
     hotspotStarts: [], hotspotStops: 0, hotspotError: null, firewall: 0 };
   const peer = (slot) => peers.find((p) => p.slot === slot);
   const MB = 1048576;
@@ -100,17 +101,21 @@ function mockTauri(changelogText) {
         return null;
       case 'hotspot_status': return JSON.parse(JSON.stringify(qa.hotspot));
       case 'hotspot_start':
-        qa.hotspotStarts.push([args.shareInternet, args.ssid, args.password]);
-        Object.assign(qa.hotspot, { ssid: args.ssid, password: args.password, shareInternet: args.shareInternet });
+      {
+        qa.hotspotStarts.push([args.mode ?? null, args.ssid, args.password, args.band]);
+        const mode = args.mode ?? qa.hotspot.autoMode;
+        const internet = mode === 'internet';
+        Object.assign(qa.hotspot, { ssid: args.ssid, password: args.password, band: args.band, mode });
         if (qa.hotspotError) { Object.assign(qa.hotspot, { state: 'error', error: qa.hotspotError }); throw qa.hotspotError; }
         Object.assign(qa.hotspot, {
-          state: 'on', mode: args.shareInternet ? 'internet' : 'local', error: null, address: '192.168.137.1', publicNetwork: true,
-          clients: args.shareInternet ? 8 : null, maxClients: args.shareInternet ? 8 : null,
+          state: 'on', error: null, address: '192.168.137.1', publicNetwork: true, activeBand: internet ? '2.4ghz' : 'auto',
+          clients: internet ? 8 : null, maxClients: internet ? 8 : null,
           wifiQr: 'WIFI:T:WPA;S:' + args.ssid + ';P:' + args.password + ';;',
           wifiQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><rect x="20" y="20" width="60" height="60"/><rect x="120" y="120" width="60" height="60"/></svg>',
         });
         return null;
-      case 'hotspot_stop': qa.hotspotStops++; Object.assign(qa.hotspot, { state: 'off', mode: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' }); return null;
+      }
+      case 'hotspot_stop': qa.hotspotStops++; Object.assign(qa.hotspot, { state: 'off', mode: null, activeBand: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' }); return null;
       case 'hotspot_open_firewall': qa.firewall++; return null;
       case 'open_music': throw new Error('open_music was removed');
       case 'check_update': qa.updateChecks++; return update;
@@ -434,6 +439,12 @@ async function closeDialog(page) {
           assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
           assert.equal(Boolean(await page.$('#channel-key-up')), slot === 3, name + ' key only for music channels');
           if (slot === 3) assert.equal(await page.textContent('#channel-key-value'), '+2');
+          // Pop & wind filter: microphones only, on by default, with its hint.
+          assert.equal(Boolean(await page.$('#channel-pop-filter')), slot !== 3, name + ' pop filter only for microphones');
+          if (slot !== 3) {
+            assert.equal(await page.getAttribute('#channel-pop-filter', 'aria-checked'), 'true', name + ' pop filter on');
+            assert.ok((await page.textContent('#channel-pop-filter-help')).trim().length > 0, name + ' pop filter hint');
+          }
           // Buffer mode on every channel: three radios, the current one checked, its hint shown.
           assert.equal(await page.$$eval('#channel-buffer [role=radio]', (radios) => radios.length), 3, name + ' buffer radios');
           assert.equal(await page.getAttribute('#channel-buffer-auto', 'aria-checked'), 'true', name + ' buffer auto');
@@ -459,21 +470,23 @@ async function closeDialog(page) {
         assert.deepEqual(devicesFailures, [], `${size.width}x${size.height}/${language}/remembered`);
         if (language === 'th' && size.width === 900) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-remembered.png') }); }
         await closeDialog(page);
-        // Built-in Wi-Fi: turned on once (Share internet on, the PC on Wi-Fi), then checked on in every language:
-        // status with clients and address, Wi-Fi warning, Public-network note and the Wi-Fi QR.
+        // Built-in Wi-Fi: turned on once (Mobile hotspot, the PC on Wi-Fi, 5 GHz not available), then checked on in every
+        // language: status with clients and address, band fallback note, Wi-Fi tip, Public-network note and the Wi-Fi QR.
         await page.click('#hotspot-open');
         await page.waitForSelector('#hotspot-dialog');
         if (!(await page.$('#hotspot-qr'))) {
           assert.equal(await page.getAttribute('#hotspot-password', 'type'), 'password');
           assert.deepEqual(await page.evaluate(hotspotFailures), [], `${size.width}x${size.height}/${language}/hotspot-off`);
-          await page.click('#hotspot-share');
-          await page.waitForSelector('#hotspot-wifi-warning');
+          assert.equal(await page.getAttribute('#hotspot-mode', 'data-mode'), 'internet');
+          assert.equal(await page.getAttribute('#hotspot-band-5', 'aria-checked'), 'true');
+          await page.waitForSelector('#hotspot-wifi-tip');
           await page.click('#hotspot-switch');
           await page.waitForSelector('#hotspot-qr');
-          assert.deepEqual(await page.evaluate(() => window.qa.hotspotStarts.at(-1)), [true, 'KaraokeLink-7F3A', 'mt7k2xqp9d']);
+          assert.deepEqual(await page.evaluate(() => window.qa.hotspotStarts.at(-1)), [null, 'KaraokeLink-7F3A', 'mt7k2xqp9d', '5ghz']);
         }
         await page.waitForSelector('#hotspot-firewall');
-        await page.waitForSelector('#hotspot-wifi-warning');
+        await page.waitForSelector('#hotspot-wifi-tip');
+        assert.equal(await page.getAttribute('#hotspot-band-note', 'data-note'), 'hotspotBandFallback');
         assert.equal(await page.getAttribute('#hotspot-qr', 'data-qr'), 'WIFI:T:WPA;S:KaraokeLink-7F3A;P:mt7k2xqp9d;;');
         assert.match(await page.textContent('#hotspot-status'), /192\.168\.137\.1/);
         if ((await page.getAttribute('#hotspot-password', 'type')) === 'password') await page.click('#hotspot-reveal');
@@ -488,30 +501,32 @@ async function closeDialog(page) {
         if (size.width === 900) { await page.mouse.move(0, 0); await page.waitForTimeout(150); await page.screenshot({ path: path.join(shots, `desktop-hotspot-900-${language}.png`) }); }
         await closeDialog(page);
       }
-      // Built-in Wi-Fi errors: no internet to share, then "Use without internet"; the layout holds in Thai and German.
+      // Built-in Wi-Fi errors, with their fallback buttons; the layout holds in Thai and German:
+      // no internet to share after all -> Wi-Fi Direct; Wi-Fi Direct never came up -> Windows Mobile hotspot.
       for (const language of ['th', 'de']) {
         await page.selectOption('#language', language);
         await page.click('#hotspot-open');
         await page.waitForSelector('#hotspot-dialog');
         if (await page.$('#hotspot-qr')) { await page.click('#hotspot-switch'); await page.waitForSelector('#hotspot-qr-placeholder'); }
-        if ((await page.getAttribute('#hotspot-share', 'aria-checked')) !== 'true') await page.click('#hotspot-share');
-        await page.evaluate(() => { window.qa.hotspotError = 'NO_INTERNET_PROFILE|'; });
-        await page.click('#hotspot-switch');
-        await page.waitForSelector('#hotspot-use-local');
-        const failures = await page.evaluate(hotspotFailures);
-        if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-hotspot-fail.png') });
-        assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/hotspot-error`);
-        if (size.width === 900) { await page.mouse.move(0, 0); await page.screenshot({ path: path.join(shots, `desktop-hotspot-error-900-${language}.png`) }); }
-        await page.evaluate(() => { window.qa.hotspotError = null; });
-        await page.click('#hotspot-use-local');
-        await page.waitForSelector('#hotspot-qr');
-        assert.equal(await page.evaluate(() => window.qa.hotspotStarts.at(-1)[0]), false);
-        // Back to Share internet on for the next case.
-        await page.click('#hotspot-switch');
-        await page.waitForSelector('#hotspot-qr-placeholder');
-        await page.click('#hotspot-share');
-        await page.click('#hotspot-switch');
-        await page.waitForSelector('#hotspot-qr');
+        for (const [error, button, mode] of [['NO_INTERNET_PROFILE|', '#hotspot-use-local', 'local'], ['HOTSPOT_UNSUPPORTED|wifi-direct', '#hotspot-use-hotspot', 'internet']]) {
+          await page.evaluate((code) => { window.qa.hotspotError = code; }, error);
+          await page.click('#hotspot-switch');
+          await page.waitForSelector(button);
+          const failures = await page.evaluate(hotspotFailures);
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-hotspot-fail.png') });
+          assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/hotspot-error-${mode}`);
+          if (size.width === 900 && mode === 'local') { await page.mouse.move(0, 0); await page.screenshot({ path: path.join(shots, `desktop-hotspot-error-900-${language}.png`) }); }
+          await page.evaluate(() => { window.qa.hotspotError = null; });
+          await page.click(button);
+          await page.waitForSelector('#hotspot-qr');
+          assert.equal(await page.evaluate(() => window.qa.hotspotStarts.at(-1)[0]), mode);
+          assert.equal(await page.getAttribute('#hotspot-mode', 'data-mode'), mode);
+          if (mode === 'local') {
+            await page.click('#hotspot-switch');
+            await page.waitForSelector('#hotspot-qr-placeholder');
+          }
+        }
+        // Left on as the Mobile hotspot for the next case.
         await closeDialog(page);
       }
       await page.selectOption('#language', 'th');

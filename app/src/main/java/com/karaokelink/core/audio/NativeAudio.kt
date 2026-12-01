@@ -44,6 +44,9 @@ class NativeAudio {
     /** Host: playout buffer by session id, kl::BufferRequest ([com.karaokelink.domain.BufferMode.request]):
      *  0 follow [setLowLatency], 1 low latency, 2 stable. A new session starts at 0. */
     external fun setPeerBufferMode(id: Int, request: Int)
+    /** Host: pop & wind filter (80 Hz high-pass, plosive suppressor, safety soft clip) by session
+     *  id; mono sessions only. A new session starts off: the repository enables it for microphones. */
+    external fun setPeerPopFilter(id: Int, enabled: Boolean)
     /** Host recording, encoder thread only: arms the final-mix tap and returns the take's token
      *  (0 without a host engine). */
     external fun recordStart(): Int

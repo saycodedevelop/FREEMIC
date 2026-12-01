@@ -1,12 +1,13 @@
 //! Windows access points (docs/HOTSPOT.md), used on the hotspot actor thread only:
-//! - share internet off: `WiFiDirectAdvertisementPublisher` with legacy settings (SSID and
-//!   WPA2 passphrase), an access point for ordinary Wi-Fi clients that needs no internet;
-//! - share internet on: `NetworkOperatorTetheringManager` (Windows Mobile hotspot) for the
-//!   internet connection profile.
+//! - `Mode::Internet`: `NetworkOperatorTetheringManager` (Windows Mobile hotspot) for the
+//!   internet connection profile, on the chosen band when Windows supports it;
+//! - `Mode::Local`: `WiFiDirectAdvertisementPublisher` with legacy settings (SSID and WPA2
+//!   passphrase), an access point for ordinary Wi-Fi clients that needs no internet (no band
+//!   setting: Windows picks it). The actor verifies that its adapter really came up.
 //!
 //! Neither needs administrator rights; Windows reports refusals (group policy, hardware) as
 //! errors, which are passed on instead of asking for elevation.
-use super::{Backend, Internet, Mode, Poll};
+use super::{band_attempts, Backend, Band, Internet, Mode, Poll};
 use std::sync::{
     atomic::{AtomicI32, Ordering},
     Arc, Mutex,
@@ -23,7 +24,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Networking::Connectivity::{NetworkConnectivityLevel, NetworkInformation};
 use windows::Networking::NetworkOperators::{
     NetworkOperatorTetheringAccessPointConfiguration, NetworkOperatorTetheringManager,
-    TetheringCapability, TetheringOperationStatus, TetheringOperationalState,
+    TetheringCapability, TetheringOperationStatus, TetheringOperationalState, TetheringWiFiBand,
 };
 use windows::Security::Credentials::PasswordCredential;
 use windows::Win32::Networking::NetworkListManager::{
@@ -42,6 +43,13 @@ fn failed(step: &str, e: &Error) -> String {
     format!("HOTSPOT_FAILED|{step} 0x{code:08X} {}", message.trim())
         .trim_end()
         .to_owned()
+}
+fn wifi_band(band: Band) -> TetheringWiFiBand {
+    match band {
+        Band::Auto => TetheringWiFiBand::Auto,
+        Band::TwoPointFour => TetheringWiFiBand::TwoPointFourGigahertz,
+        Band::Five => TetheringWiFiBand::FiveGigahertz,
+    }
 }
 fn unsupported(step: &str, e: &Error) -> String {
     if e.code().0 == CLASS_NOT_REGISTERED {
@@ -151,7 +159,7 @@ impl Windows {
         });
         Ok(())
     }
-    fn tethering(&mut self, ssid: &str, password: &str) -> Result<(), String> {
+    fn hotspot(&mut self, ssid: &str, password: &str, wanted: Band) -> Result<Band, String> {
         let profile = NetworkInformation::GetInternetConnectionProfile()
             .map_err(|_| "NO_INTERNET_PROFILE|".to_owned())?;
         let capability =
@@ -171,11 +179,45 @@ impl Windows {
         }
         let manager = NetworkOperatorTetheringManager::CreateFromConnectionProfile(&profile)
             .map_err(|e| unsupported("CreateFromConnectionProfile", &e))?;
+        let configuration = manager
+            .GetCurrentAccessPointConfiguration()
+            .or_else(|_| NetworkOperatorTetheringAccessPointConfiguration::new())
+            .map_err(|e| failed("AccessPointConfiguration", &e))?;
+        // IsBandSupported needs Windows 10 2004; where it fails, Windows picks the band (Auto).
+        let attempts = band_attempts(wanted, |band| {
+            configuration
+                .IsBandSupported(wifi_band(band))
+                .unwrap_or(false)
+        });
+        let mut error = String::new();
+        for band in attempts {
+            match Self::start_hotspot(&manager, &configuration, ssid, password, band) {
+                Ok(()) => {
+                    self.session = Some(Session::Tethering(manager));
+                    return Ok(band);
+                }
+                Err(e) if e.starts_with("WIFI_OFF|") => return Err(e),
+                Err(e) => error = e,
+            }
+        }
+        Err(error)
+    }
+    fn start_hotspot(
+        manager: &NetworkOperatorTetheringManager,
+        configuration: &NetworkOperatorTetheringAccessPointConfiguration,
+        ssid: &str,
+        password: &str,
+        band: Band,
+    ) -> Result<(), String> {
         let configure = || -> windows::core::Result<()> {
-            let configuration = NetworkOperatorTetheringAccessPointConfiguration::new()?;
             configuration.SetSsid(&HSTRING::from(ssid))?;
             configuration.SetPassphrase(&HSTRING::from(password))?;
-            manager.ConfigureAccessPointAsync(&configuration)?.join()
+            // Older Windows has no band setting: Auto is then what it does anyway.
+            let banded = configuration.SetBand(wifi_band(band));
+            if band != Band::Auto {
+                banded?;
+            }
+            manager.ConfigureAccessPointAsync(configuration)?.join()
         };
         configure().map_err(|e| failed("ConfigureAccessPoint", &e))?;
         let result = manager
@@ -189,7 +231,6 @@ impl Windows {
             .unwrap_or_default();
         let reason = match status {
             TetheringOperationStatus::Success | TetheringOperationStatus::AlreadyOn => {
-                self.session = Some(Session::Tethering(manager));
                 return Ok(());
             }
             TetheringOperationStatus::WiFiDeviceOff => return Err("WIFI_OFF|".into()),
@@ -215,11 +256,17 @@ impl Drop for Windows {
     }
 }
 impl Backend for Windows {
-    fn start(&mut self, mode: Mode, ssid: &str, password: &str) -> Result<(), String> {
+    fn start(
+        &mut self,
+        mode: Mode,
+        ssid: &str,
+        password: &str,
+        band: Band,
+    ) -> Result<Band, String> {
         self.stop();
         match mode {
-            Mode::Local => self.direct(ssid, password),
-            Mode::Internet => self.tethering(ssid, password),
+            Mode::Local => self.direct(ssid, password).map(|()| Band::Auto),
+            Mode::Internet => self.hotspot(ssid, password, band),
         }
     }
     fn stop(&mut self) {
@@ -254,8 +301,9 @@ impl Backend for Windows {
                 max_clients: None,
             },
             Some(Session::Tethering(manager)) => Poll {
+                // On only when Windows says so (not while it is still turning on).
                 running: manager.TetheringOperationalState().ok()
-                    != Some(TetheringOperationalState::Off),
+                    == Some(TetheringOperationalState::On),
                 clients: manager.ClientCount().ok(),
                 max_clients: manager.MaxClientCount().ok(),
             },
@@ -275,6 +323,16 @@ impl Backend for Windows {
         } else {
             Internet::Wired
         }
+    }
+    fn tethering(&mut self) -> bool {
+        NetworkInformation::GetInternetConnectionProfile()
+            .and_then(|profile| {
+                NetworkOperatorTetheringManager::GetTetheringCapabilityFromConnectionProfile(
+                    &profile,
+                )
+            })
+            .ok()
+            == Some(TetheringCapability::Enabled)
     }
     fn public_network(&mut self, adapter: &str) -> Option<bool> {
         let manager: INetworkListManager =

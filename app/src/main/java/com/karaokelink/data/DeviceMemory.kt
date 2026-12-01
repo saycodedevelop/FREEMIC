@@ -7,7 +7,7 @@ import java.util.Base64
 
 /**
  * Settings the main device remembers per sender device ([Hello.deviceKey]): custom name, fader,
- * bass/treble, reverb send, vocal removal, key change and buffer mode (never the mute). At most [MAX_DEVICES], most
+ * bass/treble, reverb send, vocal removal, key change, buffer mode and pop & wind filter (never the mute). At most [MAX_DEVICES], most
  * recently used first. Changes are kept in memory and written by [flush] (the repository calls
  * it on its 500 ms tick and when the host stops), so dragging a slider does not write a file per
  * step. Serialized as a small versioned text format (one tab-separated line per device); the
@@ -33,26 +33,28 @@ internal class DeviceMemory(
             append(HEADER)
             for (d in devices) {
                 val name = d.name?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray(Charsets.UTF_8)) } ?: ""
-                append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name, d.pitch, d.bufferModeMic.key, d.bufferModeMusic.key).joinToString("\t"))
+                append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name, d.pitch, d.bufferModeMic.key, d.bufferModeMusic.key, if (d.popFilter) 1 else 0).joinToString("\t"))
             }
         }
         /** Damaged lines are skipped; an unknown header reads as empty. 0.6 lines have no 8th
          *  field (key change): they read as the original key. Fields 9/10 (0.7) are the buffer
          *  mode as a microphone / as music; missing ones or unknown words read as auto, and a 9-field
-         *  line (one mode for both kinds, a 0.7 pre-release) applies its mode to both. */
+         *  line (one mode for both kinds, a 0.7 pre-release) applies its mode to both. Field 11 is the
+         *  pop & wind filter as a microphone ("0" = off); older lines without it read as on. */
         fun decode(text: String?): List<RememberedDevice> {
             val lines = text?.split('\n') ?: return emptyList()
             if (lines.firstOrNull() != HEADER) return emptyList()
             val out = mutableListOf<RememberedDevice>()
             for (line in lines.drop(1)) {
                 val f = line.split('\t')
-                if (f.size !in 7..10) continue
+                if (f.size !in 7..11) continue
                 val name = if (f[6].isEmpty()) null else runCatching { String(Base64.getUrlDecoder().decode(f[6]), Charsets.UTF_8) }.getOrNull() ?: continue
                 val pitch = if (f.size >= 8) f[7].toIntOrNull() ?: continue else 0
                 val bufferMic = BufferMode.parse(f.getOrNull(8))
                 val bufferMusic = if (f.size == 9) bufferMic else BufferMode.parse(f.getOrNull(9))
                 val device = RememberedDevice(f[0], name, f[1].toFloatOrNull() ?: continue, f[2].toFloatOrNull() ?: continue,
-                    f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1", pitch, bufferMic, bufferMusic)
+                    f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1", pitch, bufferMic, bufferMusic,
+                    popFilter = f.getOrNull(10) != "0")
                 val clean = sanitize(device) ?: continue
                 if (out.none { it.deviceId == clean.deviceId } && out.size < MAX_DEVICES) out += clean
             }

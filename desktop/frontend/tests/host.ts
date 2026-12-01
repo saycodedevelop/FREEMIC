@@ -76,11 +76,13 @@ export function installHost(options: HostOptions = {}) {
     recordFile: 'KaraokeLink-20261201-210507.m4a',
     /** Built-in Wi-Fi: the PC's status, the next start's error and the firewall page opens. */
     hotspot: {
-      state: 'off', mode: null, ssid: 'KaraokeLink-1A2B', password: 'abcd2345', shareInternet: false,
+      state: 'off', mode: null, autoMode: 'local', ssid: 'KaraokeLink-1A2B', password: 'abcd2345', band: '5ghz', activeBand: null,
       clients: null, maxClients: null, address: null, internet: 'wired', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '',
       ...options.hotspot,
     } as HotspotStatus,
     hotspotStartError: null as string | null,
+    /** The Mobile hotspot cannot use 5 GHz here (falls back to 2.4 GHz). */
+    hotspotNo5Ghz: false,
     /** Network category Windows gives the new Wi-Fi (true: Public). */
     hotspotPublic: false,
     firewallOpened: 0,
@@ -138,6 +140,14 @@ export function installHost(options: HostOptions = {}) {
         peer.bufferMs = mode === 'stable' || (mode === 'auto' && peer.kind === 'music') ? 80 : 15;
         return null;
       }
+      case 'set_channel_pop_filter': {
+        if (!state.running) throw 'HOST_STOPPED|';
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        // Like the PC: microphones only (an empty slot or a music channel is NOT_MIC).
+        if (!peer || peer.kind === 'music') throw 'NOT_MIC|';
+        peer.popFilter = args!.enabled as boolean;
+        return null;
+      }
       case 'start_recording':
         if (!state.running) throw 'HOST_STOPPED|';
         if (control.recordError) throw control.recordError;
@@ -180,7 +190,8 @@ export function installHost(options: HostOptions = {}) {
           peer.vocalRemoval = args!.enabled as boolean;
         }
         if (command === 'set_channel_name') Object.assign(peer, { name: (args!.name as string | null) ?? 'Sender name', customName: args!.name !== null });
-        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false, name: 'Sender name' });
+        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false, name: 'Sender name' },
+          peer.kind === 'music' ? {} : { popFilter: true });
         return null;
       }
       case 'forget_device': {
@@ -204,22 +215,25 @@ export function installHost(options: HostOptions = {}) {
       }
       case 'hotspot_status': return structuredClone(control.hotspot);
       case 'hotspot_start': {
-        const { shareInternet, ssid, password } = args as { shareInternet: boolean; ssid: string; password: string };
-        Object.assign(control.hotspot, { ssid, password, shareInternet });
+        const { ssid, password, band, mode: forced } = args as { ssid: string; password: string; band: '5ghz' | '2.4ghz'; mode?: 'local' | 'internet' };
+        // Like the PC: the Mobile hotspot when this PC's internet can be shared, unless a mode is forced.
+        const mode = forced ?? control.hotspot.autoMode ?? 'local';
+        const internet = mode === 'internet';
+        Object.assign(control.hotspot, { ssid, password, band, mode });
         if (control.hotspotStartError) {
           Object.assign(control.hotspot, { state: 'error', error: control.hotspotStartError });
           throw control.hotspotStartError;
         }
         Object.assign(control.hotspot, {
-          state: 'on', mode: shareInternet ? 'internet' : 'local', error: null,
-          clients: shareInternet ? 2 : null, maxClients: shareInternet ? 8 : null, address: '192.168.137.1',
+          state: 'on', error: null, activeBand: internet ? (control.hotspotNo5Ghz ? '2.4ghz' : band) : 'auto',
+          clients: internet ? 2 : null, maxClients: internet ? 8 : null, address: '192.168.137.1',
           publicNetwork: control.hotspotPublic, wifiQr: wifiQr(ssid, password),
           wifiQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
         });
         return null;
       }
       case 'hotspot_stop':
-        Object.assign(control.hotspot, { state: 'off', mode: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' });
+        Object.assign(control.hotspot, { state: 'off', mode: null, activeBand: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' });
         return null;
       case 'hotspot_open_firewall': control.firewallOpened++; return null;
       case 'open_music': throw new Error('open_music was removed');

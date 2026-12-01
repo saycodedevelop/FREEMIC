@@ -18,13 +18,15 @@ internal interface ChannelMixer {
     fun pitch(id: Int, semitones: Int) {}
     /** kl::BufferRequest ([BufferMode.request]). */
     fun bufferMode(id: Int, request: Int) {}
+    /** Pop & wind filter (mono microphones; a new native session starts with it off). */
+    fun popFilter(id: Int, enabled: Boolean) {}
 }
 
 /**
  * Main-thread channel list for the host mixer UI. Holds each live session's controls (the native
  * mixer holds the applied values) and forgets them when the session ends, so a new session starts
  * at the defaults like the native slot reset: gain 1, unmuted, flat EQ, no reverb, vocals kept,
- * original key, auto buffer (stable for music), no custom name. When the session's sender identifies itself (HELLO, see
+ * original key, auto buffer (stable for music), pop & wind filter on (microphones only), no custom name. When the session's sender identifies itself (HELLO, see
  * [HostSessions.Session.device]) the settings [memory] holds for that device are applied once (the
  * key change only to a music channel); every later change (not the mute) is remembered for it.
  */
@@ -46,7 +48,10 @@ internal class HostChannels(
         val bufferMode: BufferMode = BufferMode.AUTO,
         /** Remembered buffer modes of the device as a microphone / as music (the other kind's is kept). */
         val savedBufferMic: BufferMode = BufferMode.AUTO,
-        val savedBufferMusic: BufferMode = BufferMode.AUTO
+        val savedBufferMusic: BufferMode = BufferMode.AUTO,
+        /** Pop & wind filter: the live microphone's setting, or (music) the device's remembered
+         *  microphone setting, kept so a music session never overwrites it. */
+        val popFilter: Boolean = true
     )
     private val controls = mutableMapOf<Int, Controls>()
     private var sessions = emptyMap<Int, HostSessions.Session>()
@@ -63,6 +68,7 @@ internal class HostChannels(
         for (session in sessions) if (session.id !in controls) {
             controls[session.id] = Controls()
             mixer.bufferMode(session.id, BufferMode.AUTO.request(session.kind))
+            mixer.popFilter(session.id, session.kind == ChannelKind.MIC)
         }
         for (session in sessions) identify(session)
         val previous = channels.associateBy { it.id }
@@ -82,7 +88,7 @@ internal class HostChannels(
         name = c.customName ?: session.name ?: "", customName = c.customName != null,
         deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb,
         vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
-        bufferMode = c.bufferMode)
+        bufferMode = c.bufferMode, popFilter = session.kind == ChannelKind.MIC && c.popFilter)
     /** First HELLO of a session: remember its device and apply that device's settings. */
     private fun identify(session: HostSessions.Session) {
         val device = session.device ?: return
@@ -100,10 +106,11 @@ internal class HostChannels(
             // Remembered per kind: a phone set to Stable for music stays a low-latency microphone.
             val buffer = saved.bufferMode(session.kind)
             mixer.bufferMode(session.id, buffer.request(session.kind))
+            if (!music) mixer.popFilter(session.id, saved.popFilter)
             current.copy(device = device, customName = saved.name, gain = saved.gain, bass = saved.bass,
                 treble = saved.treble, reverb = saved.reverb, vocalRemoval = saved.vocalRemoval,
                 pitch = if (music) saved.pitch else 0, savedPitch = saved.pitch, bufferMode = buffer,
-                savedBufferMic = saved.bufferModeMic, savedBufferMusic = saved.bufferModeMusic)
+                savedBufferMic = saved.bufferModeMic, savedBufferMusic = saved.bufferModeMusic, popFilter = saved.popFilter)
         }
     }
     /** Applies [change] to a live session's controls, refreshes the list and remembers the
@@ -120,7 +127,8 @@ internal class HostChannels(
         if (remember && device != null) memory.remember(RememberedDevice(device, updated.customName, updated.gain,
             updated.bass, updated.treble, updated.reverb, updated.vocalRemoval, pitch,
             bufferModeMic = if (music) updated.savedBufferMic else updated.bufferMode,
-            bufferModeMusic = if (music) updated.bufferMode else updated.savedBufferMusic))
+            bufferModeMusic = if (music) updated.bufferMode else updated.savedBufferMusic,
+            popFilter = updated.popFilter))
         return true
     }
     /** Returns false (and changes nothing) for an unknown session or a non-finite gain. */
@@ -170,6 +178,14 @@ internal class HostChannels(
         mixer.bufferMode(id, mode.request(channel.kind))
         return change(id) { it.copy(bufferMode = mode) }
     }
+    /** Pop & wind filter of a microphone, remembered for its device; false for music channels
+     *  and unknown sessions. */
+    fun setPopFilter(id: Int, enabled: Boolean): Boolean {
+        val channel = channels.find { it.id == id } ?: return false
+        if (channel.kind != ChannelKind.MIC) return false
+        mixer.popFilter(id, enabled)
+        return change(id) { it.copy(popFilter = enabled) }
+    }
     /** Custom name (cleaned, max 32 characters); null/blank: the sender's name again. */
     fun setName(id: Int, name: String?): Boolean = change(id) { it.copy(customName = name?.let(Hello::cleanName)) }
     /** Defaults again (the mute is kept) and the device forgotten. */
@@ -179,6 +195,7 @@ internal class HostChannels(
         val kind = channels.find { it.id == id }?.kind
         if (kind == ChannelKind.MUSIC) mixer.pitch(id, 0)
         if (kind != null) mixer.bufferMode(id, BufferMode.AUTO.request(kind))
+        if (kind == ChannelKind.MIC) mixer.popFilter(id, true)
         val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device) }
         controls[id]?.device?.let(memory::forget)
         return result

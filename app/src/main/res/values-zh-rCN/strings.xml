@@ -338,7 +338,7 @@
     <string name="sender_name_hint">显示在主设备的调音台上。最多 %1$d 个字符。</string>
     <string name="sender_name_default">使用手机名称</string>
     <string name="manual_channels_title">声道设置、名称和延迟</string>
-    <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. “测量延迟”（麦克风声道）：扬声器播放约 3 秒的测试音，期间该声道静音；结果是从唱歌到从扬声器听到自己的时间。如果检测不到，请让手机靠近并取消静音。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。\n6. “缓冲”：“自动”（麦克风跟随低延迟模式，音乐使用“稳定”）、“低延迟”（最快，Wi-Fi 信号弱时可能断音）或“稳定”（约 80 ms，不会断音——最适合音乐）。按手机记住；声道上的 ≈ms 标记显示当前缓冲。</string>
+    <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. “测量延迟”（麦克风声道）：扬声器播放约 3 秒的测试音，期间该声道静音；结果是从唱歌到从扬声器听到自己的时间。如果检测不到，请让手机靠近并取消静音。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。\n6. “缓冲”：“自动”（麦克风跟随低延迟模式，音乐使用“稳定”）、“低延迟”（最快，Wi-Fi 信号弱时可能断音）或“稳定”（约 80 ms，不会断音——最适合音乐）。按手机记住；声道上的 ≈ms 标记显示当前缓冲。\n7. 防喷/防风（麦克风通道，默认开启）：贴近手机唱歌时，减弱“p”“b”喷麦声以及呼吸、风噪冲击。只有人声听起来变薄时才关闭；按手机记住。</string>
     <string name="channel_key">音调</string>
     <string name="channel_key_hint">改变歌曲的音调而不改变速度。仅此声道会稍有延迟。</string>
     <string name="channel_key_down">降低音调</string>
@@ -354,6 +354,9 @@
     <string name="buffer_low_hint">最快，Wi-Fi 信号弱时可能断音。</string>
     <string name="buffer_stable_hint">延迟稍多，不会断音——最适合音乐。</string>
     <string name="buffer_badge">缓冲：%1$s</string>
+    <string name="pop_filter">防喷/防风</string>
+    <string name="pop_filter_hint">减弱“p/b”喷麦声和呼吸声；除非人声变薄，否则请保持开启。</string>
+    <string name="pop_filter_off">防喷已关闭</string>
     <string name="record_start">录音</string>
     <string name="record_stop">停止</string>
     <string name="record_active">正在录音 %1$s</string>
