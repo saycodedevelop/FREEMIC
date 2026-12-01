@@ -122,6 +122,11 @@ class LanTransport(
         send(socket, "KL1 DISCOVER", address, discoveryPort)
         send(socket, "KL1 DISCOVER", address, controlPort)
     }
+    /** Sender: asks these addresses (e.g. from a scanned QR code) right away; answers arrive via [onHost]. */
+    fun probe(addresses: Collection<InetAddress>) {
+        val socket = discovery ?: return
+        scope?.launch { for (address in addresses) probe(socket, address) }
+    }
     fun command(message: String, ip: InetAddress, port: Int = controlPort) {
         val socket = control ?: return
         scope?.launch { send(socket, message, ip, port) }

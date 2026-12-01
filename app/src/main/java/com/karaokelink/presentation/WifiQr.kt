@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.google.zxing.common.BitMatrix
+import com.karaokelink.core.network.ConnectQr
 import com.karaokelink.core.network.WifiQrCode
 import kotlin.math.min
 
@@ -19,6 +21,18 @@ import kotlin.math.min
 @Composable
 internal fun WifiQr(ssid: String, password: String?, description: String, modifier: Modifier = Modifier) {
     val matrix = remember(ssid, password) { WifiQrCode.encode(ssid, password) }
+    QrImage(matrix, description, modifier)
+}
+
+/** QR code for any text (the main device's "scan to connect" link), drawn like [WifiQr]. */
+@Composable
+internal fun TextQr(text: String, description: String, modifier: Modifier = Modifier) {
+    val matrix = remember(text) { ConnectQr.matrix(text) }
+    QrImage(matrix, description, modifier)
+}
+
+@Composable
+private fun QrImage(matrix: BitMatrix, description: String, modifier: Modifier) {
     Canvas(modifier.widthIn(max = 280.dp).aspectRatio(1f).semantics { contentDescription = description }) {
         drawRect(Color.White)
         val scale = min(size.width / matrix.width, size.height / matrix.height).toInt()

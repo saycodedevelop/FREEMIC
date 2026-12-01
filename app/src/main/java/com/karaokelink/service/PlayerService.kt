@@ -58,7 +58,7 @@ open class PlayerService : Service() {
             stopSelf(); return START_NOT_STICKY
         }
         try {
-            val notification = notification(repository.state.value.peers)
+            val notification = notification(repository.state.value.peers, repository.state.value.recording)
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             else startForeground(NOTIFICATION, notification)
             owner = this; ownsSession = true
@@ -66,12 +66,14 @@ open class PlayerService : Service() {
             updates?.cancel()
             updates = scope.launch {
                 var previous = -1
+                var recording = false
                 repository.state.collect { state ->
                     if (state.mode != Mode.HOST || !repository.continuesInBackground) { stopSelf(); return@collect }
                     if (state.engineError) { repository.pause(); stopSelf(); return@collect }
-                    if (state.peers != previous) {
-                        previous = state.peers
-                        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state.peers))
+                    val recordingNow = state.recording.state == RecordingState.RECORDING
+                    if (state.peers != previous || recordingNow != recording) {
+                        previous = state.peers; recording = recordingNow
+                        getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state.peers, state.recording))
                     }
                 }
             }
@@ -83,14 +85,20 @@ open class PlayerService : Service() {
         }
         return START_NOT_STICKY
     }
-    private fun notification(peers: Int): Notification {
+    /** While recording, the text adds "Recording" and the system chronometer shows the elapsed time. */
+    private fun notification(peers: Int, recording: Recording): Notification {
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, 3, Intent(this, PlayerService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_mic_notification)
+        val active = getString(R.string.player_notification_active, peers, com.karaokelink.core.network.HostSessions.MAX_MICROPHONES)
+        val recordingNow = recording.state == RecordingState.RECORDING
+        val builder = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_mic_notification)
+        if (recordingNow) builder.setUsesChronometer(true).setShowWhen(true)
+            .setWhen(System.currentTimeMillis() - recording.seconds * 1000L)
+        return builder
             .setContentTitle(getString(R.string.player_notification_title))
-            .setContentText(getString(R.string.player_notification_active, peers, com.karaokelink.core.network.HostSessions.MAX_MICROPHONES))
+            .setContentText(if (recordingNow) "● " + getString(R.string.record_active, "").trim() + " · " + active else active)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_TRANSPORT)
             .addAction(Notification.Action.Builder(null, getString(R.string.stop_player), stop).build()).build()

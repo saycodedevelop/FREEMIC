@@ -27,6 +27,8 @@ export interface PeerInfo {
   reverb?: number;
   /** Vocal removal active (stereo channels only; set_channel_vocal_removal). */
   vocalRemoval?: boolean;
+  /** Key change in semitones, -6..6 (music channels only; set_channel_pitch). */
+  pitch?: number;
 }
 
 /** `host_status().latency` (measure_latency, docs/MIXER.md). */
@@ -41,7 +43,18 @@ export interface LatencyStatus {
 }
 
 /** One entry of `remembered_devices`. */
-export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean }
+export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean; pitch?: number }
+
+/** `host_status().recording` (start_recording, docs/MIXER.md). */
+export interface RecordingStatus {
+  state: 'idle' | 'recording' | 'error' | string;
+  /** Current or last take's file name in the recordings folder. */
+  file: string | null;
+  /** Whole seconds recorded in the current or last take. */
+  seconds: number;
+  /** "DISK_FULL|" or "RECORDING_FAILED|<reason>" when state is "error". */
+  error: string | null;
+}
 
 export interface HostStatus {
   running: boolean;
@@ -63,6 +76,8 @@ export interface HostStatus {
   error?: string;
   /** Last latency measurement, null until one is started. */
   latency?: LatencyStatus | null;
+  /** Recording of the whole mix (0.7). */
+  recording?: RecordingStatus | null;
 }
 
 
@@ -109,9 +124,13 @@ export interface Channel {
   reverb: number;
   /** Always false for mono channels. */
   vocalRemoval: boolean;
+  /** Key change in whole semitones, -6..6; always 0 for microphones and browser channels. */
+  pitch: number;
 }
 
 export const EQ_DB = 12;
+/** Largest key change in semitones (set_channel_pitch). */
+export const PITCH_MAX = 6;
 const finite = (value: unknown, fallback: number, min: number, max: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 
@@ -136,6 +155,19 @@ export function channels(status: HostStatus): Channel[] {
       treble: finite(peer.treble, 0, -EQ_DB, EQ_DB),
       reverb: finite(peer.reverb, 0, 0, 1),
       vocalRemoval: stereo && peer.vocalRemoval === true,
+      pitch: peer.kind === 'music' && peer.transport !== 'browser' ? Math.round(finite(peer.pitch, 0, -PITCH_MAX, PITCH_MAX)) : 0,
     };
   });
+}
+
+/** Normalized `host_status().recording`: idle when missing or malformed. */
+export function recording(status: HostStatus): { state: 'idle' | 'recording' | 'error'; file: string; seconds: number; error: string } {
+  const value = status.recording;
+  const state = value?.state === 'recording' || value?.state === 'error' ? value.state : 'idle';
+  return {
+    state,
+    file: typeof value?.file === 'string' ? value.file.trim() : '',
+    seconds: Math.floor(finite(value?.seconds, 0, 0, Number.MAX_SAFE_INTEGER)),
+    error: typeof value?.error === 'string' ? value.error : '',
+  };
 }

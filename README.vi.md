@@ -90,6 +90,8 @@ Nếu không thấy máy chính:
 
 Wi-Fi khách, cách ly AP/client, một số điểm phát điện thoại và VPN có thể chặn các thiết bị liên lạc với nhau.
 
+- **Quét mã QR (Android):** trên thiết bị gửi nhấn **Quét mã QR** rồi quét mã ở thẻ **Kết nối** của thiết bị chính Android hoặc mã QR micro web trong ứng dụng PC để kết nối ngay, kể cả khi mạng chặn tự tìm.
+
 </details>
 
 <details>
@@ -157,8 +159,21 @@ Nhấn nút cài đặt trên một kênh trong bộ trộn của thiết bị c
 - **Âm trầm / Âm cao:** ±12 dB cho mọi kênh.
 - **Vang:** một bộ vang dùng chung; mỗi kênh chọn mức gửi vào 0–100%.
 - **Loại bỏ giọng hát:** chỉ cho kênh nhạc stereo. Giảm giọng hát ở giữa bài nhưng giữ âm trầm; hiệu quả với bài có giọng hát ở giữa.
+- **Tông:** chỉ cho kênh nhạc. Nâng/hạ ±6 nửa cung mà không đổi tốc độ; kênh đó trễ thêm khoảng 20–35 ms (kênh micro không bị ảnh hưởng).
 - **Đo độ trễ:** chỉ cho kênh micro. Đặt micro gần loa rồi bắt đầu đo. Thiết bị chính phát âm thanh thử khoảng 3 giây (kênh bị tắt tiếng trong lúc đó) và hiển thị độ trễ khứ hồi thực tế bằng ms: loa, không khí, micro và Wi-Fi.
 - **Ghi nhớ thiết bị:** thiết bị chính nhớ tên, âm lượng, trầm/cao, vang và loại bỏ giọng hát của tối đa 64 thiết bị gửi và khôi phục ở lần kết nối sau (không nhớ trạng thái tắt tiếng). Dùng **Đặt lại kênh** để về mặc định hoặc **Quên thiết bị này** để xóa dữ liệu đã nhớ.
+
+</details>
+
+<details>
+<summary><b>Ghi âm</b></summary>
+
+Nhấn **Ghi âm** cạnh âm lượng tổng trên thiết bị chính để lưu toàn bộ âm thanh ra loa (micro, nhạc và hiệu ứng) thành tệp M4A. Khi ghi sẽ có chấm đỏ và thời gian; nhấn **Dừng** để lưu.
+
+- **PC:** `Music\KaraokeLink`, có nút mở thư mục
+- **Android 10+:** thư mục Music/KaraokeLink
+- **Android 9:** thư mục riêng của ứng dụng (bị xóa khi gỡ ứng dụng)
+- Khi bộ nhớ gần đầy, việc ghi tự dừng và tệp vẫn được lưu, phát được.
 
 </details>
 
@@ -218,6 +233,7 @@ Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để 
 - Nhạc/nhạc cụ chỉ dùng âm thanh; màn hình không bao giờ bị ghi hay gửi đi.
 - Internet được dùng để tải trang micro web (lưu trên GitHub Pages) và, với iPhone/Safari, vài giây ghép đôi mã hóa qua ntfy.sh.
 - Ứng dụng PC chỉ nhận âm thanh và không xin quyền micro.
+- Máy ảnh chỉ dùng để quét mã QR kết nối. Ứng dụng xin quyền máy ảnh lần đầu bạn nhấn Quét; mã được đọc trên điện thoại, hình ảnh không được lưu hay gửi đi.
 
 </details>
 

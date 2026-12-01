@@ -20,6 +20,11 @@ extern "C" {
     fn kl_desktop_channel_vocal(p: *mut c_void, slot: u32, enabled: bool);
     fn kl_desktop_channel_dsp(p: *mut c_void, slot: u32, out: *mut f32);
     fn kl_desktop_channel_layout(p: *mut c_void, slot: u32) -> u32;
+    fn kl_desktop_channel_pitch(p: *mut c_void, slot: u32, semitones: i32);
+    fn kl_desktop_channel_pitch_value(p: *mut c_void, slot: u32) -> i32;
+    fn kl_desktop_record_start(p: *mut c_void);
+    fn kl_desktop_record_stop(p: *mut c_void);
+    fn kl_desktop_record_read(p: *mut c_void, out: *mut i16, max_frames: usize) -> usize;
     fn kl_desktop_latency_start(p: *mut c_void, slot: u32) -> bool;
     fn kl_desktop_latency_analyze(p: *mut c_void, now_ms: i64);
     fn kl_desktop_latency_result(p: *mut c_void, out: *mut f32);
@@ -27,7 +32,8 @@ extern "C" {
     fn kl_desktop_render(p: *mut c_void, output: *mut f32, frames: usize, channels: usize);
 }
 /// Bass/treble shelves (dB, -12..12, half-gain points 120 Hz / 6 kHz), reverb send (0..1) and
-/// vocal removal of one channel (kl::ChannelStrip in app/src/main/cpp/MixerDsp.h).
+/// vocal removal of one channel (kl::ChannelStrip in app/src/main/cpp/MixerDsp.h), and its key
+/// change (kl::PitchShifter in app/src/main/cpp/PitchShift.h).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChannelDsp {
     pub bass: f32,
@@ -35,6 +41,8 @@ pub struct ChannelDsp {
     pub reverb: f32,
     /// Requested flag; the mixer applies it to stereo sessions only.
     pub vocal_removal: bool,
+    /// Semitones, -6..6 (0 = bypass). The host only sets it on music channels.
+    pub pitch: i32,
 }
 impl Default for ChannelDsp {
     fn default() -> Self {
@@ -43,10 +51,13 @@ impl Default for ChannelDsp {
             treble: 0.0,
             reverb: 0.0,
             vocal_removal: false,
+            pitch: 0,
         }
     }
 }
 pub const MAX_EQ_DB: f32 = 12.0;
+/// Largest key change in semitones, up or down.
+pub const MAX_PITCH: i32 = 6;
 /// Why a latency measurement failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LatencyFailure {
@@ -153,10 +164,18 @@ impl Mixer {
             unsafe { kl_desktop_channel_vocal(self.0.as_ptr(), slot as u32, enabled) }
         }
     }
+    /// Key change of one channel in semitones (clamped to -6..6; 0 = bit-exact bypass). Changes
+    /// crossfade over 8 ms; a shifted channel plays 12..35 ms later than unshifted.
+    pub fn set_channel_pitch(&self, slot: usize, semitones: i32) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_pitch(self.0.as_ptr(), slot as u32, semitones) }
+        }
+    }
     pub fn set_channel_dsp(&self, slot: usize, dsp: ChannelDsp) {
         self.set_channel_eq(slot, dsp.bass, dsp.treble);
         self.set_channel_reverb(slot, dsp.reverb);
         self.set_channel_vocal_removal(slot, dsp.vocal_removal);
+        self.set_channel_pitch(slot, dsp.pitch);
     }
     /// True when the slot holds a session that negotiated stereo (vocal removal applies).
     pub fn channel_stereo(&self, slot: usize) -> bool {
@@ -177,7 +196,22 @@ impl Mixer {
             treble: out[1],
             reverb: out[2],
             vocal_removal: out[3] != 0.0,
+            pitch: unsafe { kl_desktop_channel_pitch_value(self.0.as_ptr(), slot as u32) },
         }
+    }
+    /// Arms the recording tap: from the next audio callback every output frame is copied into a
+    /// 5.5 s lock-free ring (1 MB, allocated on the first call). Only the recorder thread calls
+    /// `record_start`, `record_read` and `record_stop`. Anything unread is discarded.
+    pub fn record_start(&self) {
+        unsafe { kl_desktop_record_start(self.0.as_ptr()) }
+    }
+    /// Stops copying; frames already copied stay readable.
+    pub fn record_stop(&self) {
+        unsafe { kl_desktop_record_stop(self.0.as_ptr()) }
+    }
+    /// Copies waiting frames (interleaved L/R PCM16 at 48 kHz) and returns how many.
+    pub fn record_read(&self, out: &mut [i16]) -> usize {
+        unsafe { kl_desktop_record_read(self.0.as_ptr(), out.as_mut_ptr(), out.len() / 2) }
     }
     /// Starts measuring the round-trip latency of a channel (0-based slot). False while a
     /// measurement is running (or for an invalid slot). Results: [`Mixer::latency`].
@@ -631,9 +665,14 @@ mod tests {
                 bass: 6.0,
                 treble: -12.0,
                 reverb: 1.0,
-                vocal_removal: true
+                vocal_removal: true,
+                pitch: 0
             }
         );
+        m.set_channel_pitch(0, 4);
+        assert_eq!(m.channel_dsp(0).pitch, 4);
+        m.set_channel_pitch(0, -9);
+        assert_eq!(m.channel_dsp(0).pitch, -MAX_PITCH);
         m.set_channel_eq(0, f32::NAN, f32::INFINITY);
         m.set_channel_reverb(0, f32::NAN);
         assert_eq!(m.channel_dsp(0).bass, 6.0);
@@ -802,6 +841,60 @@ mod tests {
             m.latency().phase,
             LatencyPhase::Failed(LatencyFailure::ChannelGone)
         );
+    }
+    /// Stereo 440 Hz music shifted +6 semitones comes out at ~622 Hz on both sides; back at 0
+    /// it plays in the original key.
+    #[test]
+    fn pitch_shift_changes_the_key_of_a_music_channel() {
+        let m = Mixer::new().unwrap();
+        m.session(0, 2, true);
+        m.set_channel_pitch(0, 6);
+        let tone = |seq: u32| {
+            let mut b = stereo(2, seq, 0, 0);
+            for i in 0..240usize {
+                let n = (seq as usize * 240 + i) as f32;
+                let v = ((n * 2.0 * std::f32::consts::PI * 440.0 / 48000.0).sin() * 8000.0) as i16;
+                b[24 + i * 4..26 + i * 4].copy_from_slice(&v.to_be_bytes());
+                b[26 + i * 4..28 + i * 4].copy_from_slice(&v.to_be_bytes());
+            }
+            b
+        };
+        let mut output = [0f32; 480];
+        let mut left = Vec::new();
+        for seq in 0..400u32 {
+            assert!(m.push(0, &tone(seq)));
+            m.render(&mut output, 2);
+            if seq >= 100 {
+                for frame in output.as_chunks::<2>().0 {
+                    assert_eq!(frame[0], frame[1]);
+                    left.push(frame[0]);
+                }
+            }
+        }
+        let frequency = |x: &[f32]| {
+            let crossings: Vec<f64> = x
+                .windows(2)
+                .enumerate()
+                .filter(|(_, w)| w[0] < 0.0 && w[1] >= 0.0)
+                .map(|(i, w)| i as f64 + f64::from(w[0] / (w[0] - w[1])))
+                .collect();
+            (crossings.len() - 1) as f64 * 48000.0 / (crossings.last().unwrap() - crossings[0])
+        };
+        let hz = frequency(&left);
+        assert!((hz / (440.0 * 2f64.sqrt()) - 1.0).abs() < 0.01, "{hz} Hz");
+        assert_eq!(m.channel_dsp(0).pitch, 6);
+        // Back to 0 (crossfade, then bypass): the original key.
+        m.set_channel_pitch(0, 0);
+        left.clear();
+        for seq in 400..600u32 {
+            m.push(0, &tone(seq));
+            m.render(&mut output, 2);
+            if seq >= 420 {
+                left.extend(output.as_chunks::<2>().0.iter().map(|f| f[0]));
+            }
+        }
+        let hz = frequency(&left);
+        assert!((hz / 440.0 - 1.0).abs() < 0.005, "{hz} Hz");
     }
     #[test]
     fn network_queue_is_bounded() {

@@ -22,7 +22,11 @@ import com.karaokelink.core.network.HostSessions
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.LatencyMeasurement
+import com.karaokelink.domain.Mode
+import com.karaokelink.domain.RecordingError
+import com.karaokelink.domain.RecordingState
 import com.karaokelink.presentation.ui.*
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Main device: a pure mixer with one strip per channel slot, connection help and settings. */
@@ -74,6 +78,7 @@ private fun MixerStatus(ui: AppUiState, copy: SessionPresentation) {
 private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, number: Int) -> Unit) {
     KlCard(Modifier.testTag("master")) {
         KlSlider(stringResource(R.string.master_volume), ui.masterVolume, actions::setMasterVolume, 0f..2f, ::percent)
+        RecordingControls(ui, actions)
         KlSwitchRow(stringResource(R.string.low_latency), ui.lowLatency, actions::setLowLatency, Modifier.testTag("low-latency"),
             detail = stringResource(R.string.low_latency_hint))
     }
@@ -98,6 +103,7 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, actions: AppActions, onSettings: () -> Unit) {
     val music = channel.kind == ChannelKind.MUSIC
@@ -116,10 +122,11 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             }
             KlIconButton(R.drawable.ic_settings, settingsLabel, onSettings, Modifier.testTag("channel-settings-${channel.id}"))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
             if (channel.muted) KlBadge(stringResource(R.string.channel_muted), color = Kl.warning, filled = true)
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
+            if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, keyLabel(channel.pitch)), Modifier.testTag("channel-key-${channel.id}"))
             KlBadge(stringResource(R.string.channel_buffer, channel.bufferMs))
             latencyBadge(latency, channel.id)?.let { (text, color) ->
                 KlBadge(text, Modifier.testTag("channel-latency-${channel.id}"), color = color, filled = true)
@@ -143,6 +150,48 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
     }
 }
 
+/** Elapsed recording time: "mm:ss", "h:mm:ss" from one hour. */
+internal fun recordingTime(seconds: Int): String {
+    val s = seconds.coerceAtLeast(0)
+    return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    else String.format(Locale.ROOT, "%02d:%02d", s / 60, s % 60)
+}
+
+/** Record button by the master volume: Record, then a red dot, the elapsed time and Stop; the saved file or an error after a take. */
+@Composable
+private fun RecordingControls(ui: AppUiState, actions: AppActions) {
+    val recording = ui.session.recording
+    val hosting = ui.session.mode == Mode.HOST && ui.background && !ui.session.engineError
+    Column(Modifier.padding(top = 4.dp, bottom = 8.dp).testTag("recording")) {
+        if (recording.state == RecordingState.RECORDING) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(Kl.danger, Modifier.size(10.dp))
+                Text(stringResource(R.string.record_active, recordingTime(recording.seconds)), style = MaterialTheme.typography.titleSmall,
+                    color = Kl.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp).weight(1f).testTag("record-elapsed"))
+                KlButton(stringResource(R.string.record_stop), actions::stopRecording, Modifier.testTag("record-stop"),
+                    ButtonVariant.SECONDARY, icon = R.drawable.ic_stop)
+            }
+        } else {
+            KlButton(stringResource(R.string.record_start), actions::startRecording, Modifier.fillMaxWidth().testTag("record-start"),
+                ButtonVariant.OUTLINE, enabled = hosting, icon = R.drawable.ic_record)
+        }
+        val saved = recording.fileName?.takeIf { recording.state != RecordingState.RECORDING }
+        val error = recording.error?.takeIf { recording.state == RecordingState.ERROR }
+        if (error != null) Text(stringResource(when (error) {
+            RecordingError.NO_SPACE -> R.string.record_error_space
+            RecordingError.STORAGE -> R.string.record_error_storage
+            RecordingError.ENCODER -> R.string.record_error_encoder
+        }), style = MaterialTheme.typography.bodySmall, color = Kl.danger,
+            modifier = Modifier.padding(top = 6.dp).testTag("record-error").semantics { liveRegion = LiveRegionMode.Polite })
+        if (saved != null) Text(stringResource(if (ui.sharedMusicFolder) R.string.record_saved else R.string.record_saved_app, saved),
+            style = MaterialTheme.typography.bodySmall, color = Kl.live,
+            modifier = Modifier.padding(top = 6.dp).testTag("record-saved").semantics { liveRegion = LiveRegionMode.Polite })
+        else if (error == null && recording.state != RecordingState.RECORDING) Text(stringResource(R.string.record_hint),
+            style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
 @Composable
 private fun EmptyStrip(number: Int) {
     KlCard(Modifier.testTag("channel-empty-$number"), dashed = true, padding = 12.dp) {
@@ -157,6 +206,13 @@ private fun EmptyStrip(number: Int) {
 private fun ConnectTab(ui: AppUiState, actions: AppActions) {
     KlCard(Modifier.testTag("connect-senders")) {
         SectionTitle(stringResource(R.string.connect_senders), detail = stringResource(R.string.connect_senders_hint))
+        ui.connectQr?.let { qr ->
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                TextQr(qr, stringResource(R.string.connect_qr_label), Modifier.fillMaxWidth(0.75f).testTag("connect-qr"))
+            }
+            Text(stringResource(R.string.connect_qr_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+                modifier = Modifier.padding(bottom = 12.dp))
+        }
         Text(stringResource(R.string.use_this_ip), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp))
         Text(ui.localIps, style = MaterialTheme.typography.titleLarge, color = Kl.foreground, modifier = Modifier.padding(vertical = 4.dp))
         KlButton(stringResource(R.string.copy_ip), { actions.copyIp(ui.localIps) }, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)

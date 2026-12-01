@@ -2689,7 +2689,7 @@ dependencies = [
 
 [[package]]
 name = "karaokelink-desktop"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -2716,6 +2716,7 @@ dependencies = [
  "tokio-rustls",
  "webpki-roots",
  "webrtc",
+ "windows 0.62.2",
 ]
 
 [[package]]

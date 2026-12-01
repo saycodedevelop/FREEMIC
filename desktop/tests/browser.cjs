@@ -21,20 +21,21 @@ function mockTauri(changelogText) {
     // 0.6 fields: named and unnamed (0.5 senders send no HELLO), custom names, stereo and mono, DSP values.
     { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
     { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false },
-    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 20, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true },
+    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 20, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2 },
     { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
     { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1 },
-    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4' },
+    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6 },
     { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 30, gain: 0, muted: false },
     { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true },
   ];
   const remembered = [
-    { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true },
+    { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2 },
     { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
     { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false },
   ];
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
-    eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200 };
+    eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200,
+    pitch: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null } };
   const peer = (slot) => peers.find((p) => p.slot === slot);
   const MB = 1048576;
   // Every case runs with a newer release announced, so layouts are checked with the update banner.
@@ -51,7 +52,22 @@ function mockTauri(changelogText) {
       case 'changelog': return changelogText;
       case 'open_link': qa.links.push(args.key); return null;
       case 'list_outputs': return [{ id: 'usb', name: 'USB Audio Device with a long name', supported: true }, { id: 'hdmi', name: 'HDMI', supported: false }];
-      case 'start_host': case 'stop_host': qa.host.push(command); qa.running = command === 'start_host'; return null;
+      case 'start_host': case 'stop_host':
+        qa.host.push(command); qa.running = command === 'start_host';
+        if (!qa.running && qa.recording.state === 'recording') qa.recording = { ...qa.recording, state: 'idle' };
+        return null;
+      case 'set_channel_pitch': {
+        const p = peer(args.slot);
+        if (args.semitones !== 0 && (!p || p.kind !== 'music' || p.transport === 'browser')) throw 'NOT_MUSIC|';
+        qa.pitch.push([args.slot, args.semitones]); p.pitch = args.semitones; return null;
+      }
+      case 'start_recording':
+        if (!qa.running) throw 'HOST_STOPPED|';
+        qa.recordStarts++;
+        qa.recording = { state: 'recording', file: 'KaraokeLink-20261201-210507.m4a', seconds: 0, error: null };
+        return qa.recording.file;
+      case 'stop_recording': qa.recordStops++; if (qa.recording.state === 'recording') qa.recording = { ...qa.recording, state: 'idle' }; return null;
+      case 'open_recordings_folder': qa.openFolder++; return null;
       case 'set_mic_muted': qa.mute.push(args.muted); return null;
       case 'set_gain': qa.gain.push(args.gain); return null;
       case 'set_low_latency': qa.lowLatency.push(args.enabled); return null;
@@ -63,7 +79,7 @@ function mockTauri(changelogText) {
         if (!peer(args.slot) || !peer(args.slot).stereo) throw 'NOT_STEREO|';
         qa.vocal.push([args.slot, args.enabled]); peer(args.slot).vocalRemoval = args.enabled; return null;
       case 'set_channel_name': qa.names.push([args.slot, args.name]); Object.assign(peer(args.slot), { name: args.name || 'Phone', customName: Boolean(args.name) }); return null;
-      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, customName: false }); return null;
+      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, customName: false }); return null;
       case 'forget_device': qa.forgotten.push(args.deviceId); remembered.splice(remembered.findIndex((d) => d.deviceId === args.deviceId) >>> 0, 1); return true;
       case 'remembered_devices': return JSON.parse(JSON.stringify(remembered));
       case 'measure_latency':
@@ -81,7 +97,7 @@ function mockTauri(changelogText) {
       case 'host_status': return {
         running: qa.running, outputBufferMs: 10, addresses: ['192.168.1.20', '10.0.0.4'], output: 'USB Audio Device with a long name', outputId: '',
         peers: qa.running ? JSON.parse(JSON.stringify(peers)) : [], packets: 2400, dropped: 3, uptimeMs: 62000,
-        webState: 'ready', webRelay: 'offline', webUrl: 'https://example.test/#room=1', latency: qa.latency,
+        webState: 'ready', webRelay: 'offline', webUrl: 'https://example.test/#room=1', latency: qa.latency, recording: qa.recording,
         webQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><rect x="20" y="20" width="60" height="60"/><rect x="120" y="20" width="60" height="60"/><rect x="20" y="120" width="60" height="60"/></svg>',
       };
       default: return null;
@@ -102,7 +118,18 @@ function layoutFailures() {
   // Texts that must never be cut off in any language.
   const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
-  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open'));
+  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], #record, #record-stop, #record-elapsed'));
+  // Record controls stay inside the master row; the master slider keeps a usable width.
+  const master = document.querySelector('[data-slot=master]').getBoundingClientRect();
+  const rec = document.querySelector('[data-slot=recording]');
+  if (!rec) failures.push('no record controls');
+  else {
+    const r = rec.getBoundingClientRect();
+    if (r.right > master.right + 0.5 || r.left < master.left || r.width < 40) failures.push('record controls ' + [r.left, r.right, master.right].map(Math.round).join(','));
+  }
+  const masterSlider = document.querySelector('[data-slot=master] [data-slot=slider]');
+  if (!masterSlider || masterSlider.getBoundingClientRect().width < 80) failures.push('master slider too narrow');
+  if (!document.querySelector('[data-slot=channel-key]')) failures.push('no key badge');
   // Channel names (up to 32 characters) may be shortened with an ellipsis, but stay readable and keep a tooltip.
   for (const el of document.querySelectorAll('[data-slot=channel-name]')) {
     if (el.getBoundingClientRect().width < 30) failures.push('name too narrow ' + label(el));
@@ -162,6 +189,24 @@ function channelSettingsFailures() {
     if (r.x < box.x - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) failures.push('outside ' + label(el));
     if (el.matches('button, label, h3, output, [data-slot=channel-control] > span') && el.scrollWidth > el.clientWidth + 1) failures.push('cut ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth);
   }
+  return failures;
+}
+
+// The saved/error notice of a take: inside the mixer card and the window, buttons and text not clipped.
+function recordingNoticeFailures() {
+  const failures = [];
+  const notice = document.getElementById('recording-notice');
+  if (!notice) return ['no notice'];
+  const box = notice.getBoundingClientRect();
+  const card = document.querySelector('[data-section=mixer]').getBoundingClientRect();
+  if (box.left < card.left - 0.5 || box.right > card.right + 0.5 || box.top < card.top || box.bottom > card.bottom || box.right > innerWidth) failures.push('notice outside ' + [box.left, box.top, box.right, box.bottom].map(Math.round).join(','));
+  if (box.width < 200) failures.push('notice too narrow ' + Math.round(box.width));
+  for (const el of notice.querySelectorAll('button')) {
+    const r = el.getBoundingClientRect();
+    if (r.right > box.right + 0.5 || r.width < 16 || el.scrollWidth > el.clientWidth + 1) failures.push('notice button ' + (el.id || el.textContent));
+  }
+  const text = document.getElementById('recording-notice-text');
+  if (text.scrollWidth > text.clientWidth + 1 || text.getBoundingClientRect().width < 60) failures.push('notice text ' + text.scrollWidth + '/' + text.clientWidth);
   return failures;
 }
 
@@ -252,6 +297,29 @@ async function closeDialog(page) {
             assert.equal(await page.$('#muted-badge'), null);
           }
         }
+        // Recording: red dot + the longest elapsed time + Stop, then the saved notice with Open folder.
+        await page.click('#record');
+        await page.waitForSelector('#record-elapsed');
+        await page.evaluate(() => { window.qa.recording.seconds = 3725; });
+        await page.waitForFunction(() => document.getElementById('record-elapsed').textContent === '1:02:05');
+        {
+          const name = `${size.width}x${size.height}/${language}/recording`;
+          const failures = await page.evaluate(layoutFailures);
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
+          assert.deepEqual(failures, [], name);
+          cases++;
+          if (size.width === 900) { await page.mouse.move(0, 0); await page.screenshot({ path: path.join(shots, `desktop-recording-900-${language}.png`) }); }
+          await page.click('#record-stop');
+          await page.waitForSelector('#recording-notice[data-kind=saved]');
+          assert.match(await page.textContent('#recording-notice-text'), /KaraokeLink-20261201-210507\.m4a/);
+          const noticeFailures = await page.evaluate(recordingNoticeFailures);
+          if (noticeFailures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
+          assert.deepEqual(noticeFailures, [], name + '/notice');
+          assert.deepEqual(await page.evaluate(layoutFailures), [], name + '/saved');
+          if (size.width === 900) { await page.mouse.move(0, 0); await page.screenshot({ path: path.join(shots, `desktop-recording-saved-900-${language}.png`) }); }
+          await page.click('#recording-notice-close');
+          await page.waitForSelector('#recording-notice', { state: 'detached' });
+        }
         await page.click('#help-open');
         await page.waitForSelector('[role=dialog]');
         for (const tab of ['about', 'manual', 'changelog']) {
@@ -317,6 +385,8 @@ async function closeDialog(page) {
           assert.equal(Boolean(await page.$('#channel-vocal-removal')), slot === 3, name + ' vocal removal only for stereo');
           assert.equal(Boolean(await page.$('#channel-latency-measure')), slot !== 3, name + ' latency only for microphones');
           assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
+          assert.equal(Boolean(await page.$('#channel-key-up')), slot === 3, name + ' key only for music channels');
+          if (slot === 3) assert.equal(await page.textContent('#channel-key-value'), '+2');
           if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 (ms|мс)/);
           await page.mouse.move(0, 0);
           await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}.png`) });
@@ -370,6 +440,16 @@ async function closeDialog(page) {
     assert.deepEqual(await page.evaluate(() => window.qa.reverb), [[3, 1]]);
     await page.click('#channel-vocal-removal');
     await page.waitForFunction(() => window.qa.vocal.length === 1);
+    // Key stepper: debounced commands; the card badge follows.
+    await page.click('#channel-key-up'); await page.click('#channel-key-up');
+    await page.waitForFunction(() => window.qa.pitch.length > 0 && window.qa.pitch.at(-1)[1] === 4);
+    assert.equal(await page.textContent('#channel-key-value'), '+4');
+    await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-key]').textContent === '♯+4');
+    await page.mouse.move(0, 0); await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-key.png') });
+    await page.click('#channel-key-reset');
+    await page.waitForFunction(() => window.qa.pitch.at(-1)[1] === 0);
+    await page.waitForSelector('#channel-3 [data-slot=channel-key]', { state: 'detached' });
     assert.deepEqual(await page.evaluate(() => window.qa.vocal), [[3, false]]);
     await page.click('#channel-name-default');
     await page.waitForFunction(() => window.qa.names.length === 1);
@@ -402,12 +482,29 @@ async function closeDialog(page) {
     await page.waitForTimeout(1600);
     assert.equal(await page.getAttribute('#host-switch', 'aria-checked'), 'false');
     assert.equal(await page.$$eval('[data-slot=channel][data-state=empty]', (list) => list.length), 8);
+    assert.equal(await page.isDisabled('#record'), true, 'Record is disabled while receiving is off');
     await page.screenshot({ path: path.join(shots, 'desktop-dashboard-stopped.png') });
     await page.focus('#host-switch'); await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.getElementById('host-switch').getAttribute('aria-checked') === 'true');
     assert.deepEqual(await page.evaluate(() => window.qa.host), ['stop_host', 'start_host']);
     assert.equal(await page.getAttribute('#master-sound', 'aria-checked'), 'false');
     await page.click('#master-sound'); await page.waitForSelector('#muted-badge', { state: 'detached' });
+    // Record -> Stop -> Open folder.
+    const starts = await page.evaluate(() => window.qa.recordStarts);
+    await page.click('#record');
+    await page.waitForSelector('#record-elapsed');
+    await page.evaluate(() => { window.qa.recording.seconds = 83; });
+    await page.waitForFunction(() => document.getElementById('record-elapsed').textContent === '01:23');
+    await page.mouse.move(0, 0); await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shots, 'desktop-recording.png') });
+    await page.click('#record-stop');
+    await page.waitForSelector('#recording-notice[data-kind=saved]');
+    await page.click('#recording-open-folder');
+    await page.waitForFunction(() => window.qa.openFolder === 1);
+    assert.equal(await page.evaluate(() => window.qa.recordStarts), starts + 1);
+    await page.mouse.move(0, 0); await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shots, 'desktop-recording-saved.png') });
+    await page.click('#recording-notice-close');
     await page.click('#help-open'); await page.click('[data-tab=about]'); await page.click('#link-releases');
     assert.deepEqual(await page.evaluate(() => window.qa.links), ['releases']);
     await page.click('#link-support');
@@ -443,7 +540,7 @@ async function closeDialog(page) {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal and muted) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal, muted and recording) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

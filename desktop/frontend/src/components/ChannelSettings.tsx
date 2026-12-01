@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Mic, Music, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { Loader2, Mic, Minus, Music, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { EQ_DB, type Channel, type RememberedDevice } from '@/tauri';
+import { EQ_DB, PITCH_MAX, type Channel, type RememberedDevice } from '@/tauri';
 import { channelKey, NAME_MAX, type LatencyResult, type useDashboard } from '@/useDashboard';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -21,6 +21,16 @@ export function channelLabel(d: Dashboard, slot: number, channel?: Channel) {
 export function formatDb(value: number) {
   const rounded = Math.round(value * 10) / 10;
   return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)} dB`;
+}
+
+/** Key change as shown: "0", "+2", "−3" (minus sign). */
+export function formatKey(semitones: number) {
+  const value = Math.round(semitones);
+  return value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '0';
+}
+/** Only music channels from Android phones can change key (browser senders are microphones). */
+export function canChangeKey(channel: Channel) {
+  return channel.kind === 'music' && channel.transport !== 'browser';
 }
 
 const failureKeys: Record<string, MessageKey> = {
@@ -136,6 +146,59 @@ function LatencySection({ d, slot }: { d: Dashboard; slot: number }) {
   );
 }
 
+function KeySection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  const value = formatKey(channel.pitch);
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-key" aria-labelledby="channel-key-label">
+      <h3 id="channel-key-label" className="text-sm font-medium">{t('channelKey')}</h3>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center rounded-md border bg-secondary/30" role="group" aria-labelledby="channel-key-label">
+          <Button
+            id="channel-key-down"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('keyDown')}
+            title={t('keyDown')}
+            disabled={channel.pitch <= -PITCH_MAX}
+            onClick={() => d.setChannelPitch(slot, channel.pitch - 1)}
+          >
+            <Minus />
+          </Button>
+          <output
+            id="channel-key-value"
+            aria-live="polite"
+            aria-label={t('keyCard', { value })}
+            className={cn('w-9 text-center text-sm font-semibold tabular-nums', channel.pitch !== 0 && 'text-live')}
+          >
+            {value}
+          </output>
+          <Button
+            id="channel-key-up"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t('keyUp')}
+            title={t('keyUp')}
+            disabled={channel.pitch >= PITCH_MAX}
+            onClick={() => d.setChannelPitch(slot, channel.pitch + 1)}
+          >
+            <Plus />
+          </Button>
+        </div>
+        {channel.pitch !== 0 && (
+          <Button id="channel-key-reset" type="button" size="xs" variant="ghost" className="text-muted-foreground" onClick={() => d.setChannelPitch(slot, 0)}>
+            <RotateCcw />
+            {t('keyReset')}
+          </Button>
+        )}
+      </div>
+      <p className="text-[11px] leading-snug text-muted-foreground">{t('keyHelp')}</p>
+    </section>
+  );
+}
+
 function DeviceActions({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
   const { t } = d;
   const [confirming, setConfirming] = useState(false);
@@ -205,6 +268,12 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
               <Separator />
             </>
           )}
+          {canChangeKey(channel) && (
+            <>
+              <KeySection d={d} slot={slot} channel={channel} />
+              <Separator />
+            </>
+          )}
           <DeviceActions key={channelKey(channel)} d={d} slot={slot} channel={channel} />
         </div>
       </div>
@@ -262,12 +331,14 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
 
 function deviceSummary(d: Dashboard, device: RememberedDevice) {
   const number = (value: unknown, fallback: number) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
-  return d.t('rememberedSummary', {
+  const summary = d.t('rememberedSummary', {
     gain: Math.round(number(device.gain, 1) * 100),
     bass: formatDb(number(device.bass, 0)).replace(' dB', ''),
     treble: formatDb(number(device.treble, 0)).replace(' dB', ''),
     reverb: Math.round(number(device.reverb, 0) * 100),
   });
+  const pitch = Math.round(Math.max(-PITCH_MAX, Math.min(PITCH_MAX, number(device.pitch, 0))));
+  return pitch ? `${summary} · ${d.t('keyCard', { value: formatKey(pitch) })}` : summary;
 }
 
 export function RememberedDevicesDialog({ d }: { d: Dashboard }) {

@@ -15,6 +15,21 @@
     <string name="ip_hint">메인 기기의 연결 탭에 IP 주소가 표시됩니다</string>
     <string name="ip_example">예: 192.168.1.10</string>
     <string name="connect_this_ip">이 IP로 연결</string>
+    <string name="qr_scan">QR 코드 스캔</string>
+    <string name="qr_searching">%1$s에서 메인 기기를 찾는 중…</string>
+    <string name="qr_not_found">%1$s에서 응답한 메인 기기가 없습니다. 이 휴대폰이 메인 기기와 같은 Wi-Fi에 연결되어 있고 메인 기기가 열려 있는지 확인한 다음 다시 스캔하세요.</string>
+    <string name="qr_invalid">KaraokeLink QR 코드가 아닙니다. 메인 기기의 연결 탭에 있는 코드나 PC의 웹 마이크 QR 코드를 스캔하세요.</string>
+    <string name="qr_failed">카메라를 시작할 수 없습니다. 다시 시도하거나 IP로 연결을 사용하세요.</string>
+    <string name="qr_camera_denied">스캔하려면 카메라가 필요합니다. 요청이 표시되면 카메라 접근을 허용하거나 IP로 연결을 사용하세요.</string>
+    <string name="qr_camera_blocked">KaraokeLink의 카메라 접근이 꺼져 있습니다. 설정 › 권한에서 허용하거나 IP로 연결을 사용하세요.</string>
+    <string name="qr_open_settings">설정 열기</string>
+    <string name="qr_no_camera">이 기기에는 카메라가 없습니다. IP로 연결을 사용하세요.</string>
+    <string name="qr_scan_title">메인 기기의 QR 코드 스캔</string>
+    <string name="qr_scan_hint">메인 기기의 연결 탭에 있는 QR 코드나 PC의 웹 마이크 QR 코드에 카메라를 맞추세요. 이미지는 이 휴대폰에만 남습니다.</string>
+    <string name="connect_qr_label">송신 기기를 이 메인 기기에 연결하는 QR 코드</string>
+    <string name="connect_qr_hint">송신 기기에서 QR 코드 스캔을 누르고 이 코드를 스캔하면 검색하거나 IP를 입력하지 않고 연결됩니다.</string>
+    <string name="manual_qr_title">QR 코드를 스캔해 연결</string>
+    <string name="manual_qr">1. 메인 기기에서 연결 탭을 열면 주소가 담긴 QR 코드가 표시됩니다. 메인 기기가 PC라면 화면의 웹 마이크 QR 코드를 사용하세요.\n2. 송신 기기에서 마이크 또는 음악·악기를 선택하고 QR 코드 스캔을 누른 뒤 카메라를 코드에 맞추세요. 처음에는 카메라 접근을 허용하세요. KaraokeLink는 스캐너가 열려 있는 동안에만 카메라를 사용하며 이미지는 휴대폰 밖으로 나가지 않습니다.\n3. 네트워크가 자동 검색을 막아도 송신 기기가 바로 연결됩니다. 다만 두 기기는 같은 Wi-Fi(또는 메인 기기의 핫스팟)에 있어야 합니다.\n4. 카메라가 없거나 카메라 접근을 허용하지 않으면 IP로 연결을 사용하세요.</string>
     <string name="ip_invalid">전체 IP 주소를 입력하세요(예: 192.168.1.10)</string>
     <string name="discovery_hint">두 기기가 같은 Wi-Fi에 연결되어 있는지 확인하세요.\n메인 기기를 열어 두면 자동으로 찾습니다.</string>
     <string name="search_again">다시 검색</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">휴대폰 이름 사용</string>
     <string name="manual_channels_title">채널 설정, 이름, 지연</string>
     <string name="manual_channels" formatted="false">1. 메인 기기에서 채널(또는 설정 아이콘)을 누르면 채널 설정이 열립니다.\n2. 이름: 가수 이름처럼 채널에 이름을 붙이세요. 송신 기기는 자기 이름을 보냅니다(기본값은 휴대폰 이름이며, 송신 기기의 메인 기기에 표시될 내 이름에서 바꿀 수 있습니다).\n3. 저음, 고음(−12~+12 dB)과 리버브(0–100%)로 채널마다 소리를 조절합니다. 보컬 제거는 스테레오 음악 채널에 표시되며 가운데 메인 보컬을 지워 노래방용으로 만듭니다.\n4. 지연 측정(마이크 채널): 채널을 음소거한 상태에서 스피커가 약 3초 동안 짧은 테스트음을 재생합니다. 결과는 노래한 뒤 내 목소리가 들리기까지의 지연입니다. 감지되지 않으면 휴대폰을 더 가까이 두고 음소거를 해제하세요.\n5. 볼륨, 사운드, 리버브, 보컬 제거, 이름은 휴대폰별로 기억되어 다시 연결할 때 복원됩니다(음소거 제외). 채널 초기화는 기본값으로 되돌리고, 이 기기 삭제 또는 설정의 기억된 기기에서 저장된 설정을 지울 수 있습니다.</string>
+    <string name="channel_key">키</string>
+    <string name="channel_key_hint">속도는 그대로 두고 곡의 키를 바꿉니다. 이 채널만 약간 지연됩니다.</string>
+    <string name="channel_key_down">키 내리기</string>
+    <string name="channel_key_up">키 올리기</string>
+    <string name="channel_key_reset">원래 키</string>
+    <string name="channel_key_badge">키 %1$s</string>
+    <string name="record_start">녹음</string>
+    <string name="record_stop">중지</string>
+    <string name="record_active">녹음 중 %1$s</string>
+    <string name="record_saved">Music/KaraokeLink에 저장됨: %1$s</string>
+    <string name="record_saved_app">앱 폴더(Android/data/com.karaokelink/files/Music/KaraokeLink)에 저장됨: %1$s</string>
+    <string name="record_error_space">저장 공간이 거의 가득 차서 녹음을 중지했습니다.</string>
+    <string name="record_error_storage">녹음 파일을 만들 수 없습니다. 휴대폰 저장 공간을 확인하세요.</string>
+    <string name="record_error_encoder">녹음 실패: 이 휴대폰의 오디오 인코더가 작동을 멈췄습니다.</string>
+    <string name="record_hint">스피커에서 재생되는 소리(모든 채널, 효과, 마스터 볼륨)를 .m4a 파일로 녹음합니다.</string>
+    <string name="manual_record_title">키 변경과 녹음</string>
+    <string name="manual_record">1. 키(음악 채널): 채널 설정에서 −와 +로 속도 변화 없이 곡의 키를 최대 6반음 내리거나 올립니다. 원래 키를 누르면 되돌아갑니다. 채널에 키 배지가 표시되고 약간 늦게 재생됩니다(약 20–35 ms). 키는 그 휴대폰이 음악을 보낼 때를 위해 기억됩니다.\n2. 녹음(메인 기기): 마스터 볼륨 아래의 녹음을 누르면 스피커에서 재생되는 소리를 그대로 녹음합니다. 빨간 점이 시간을 보여 주고, 중지를 누르면 저장됩니다. 파일 이름은 KaraokeLink-날짜-시간.m4a이며 Music/KaraokeLink에 저장됩니다(Android 9: 앱 전용 폴더 Android/data/com.karaokelink/files/Music/KaraokeLink, 앱을 삭제하면 함께 삭제). 화면이 꺼져도 계속 녹음하며, 메인 기기가 중지되거나 저장 공간이 거의 차면 끝납니다.</string>
 </resources>

@@ -15,6 +15,21 @@
     <string name="ip_hint">主设备的“连接”页会显示其 IP 地址</string>
     <string name="ip_example">例如 192.168.1.10</string>
     <string name="connect_this_ip">连接此 IP</string>
+    <string name="qr_scan">扫描二维码</string>
+    <string name="qr_searching">正在查找位于 %1$s 的主设备…</string>
+    <string name="qr_not_found">%1$s 上没有主设备响应。请确认本机与主设备连接同一个 Wi-Fi，且主设备已打开，然后重新扫描。</string>
+    <string name="qr_invalid">这不是 KaraokeLink 二维码。请扫描主设备“连接”标签页中的二维码，或 PC 上的网页麦克风二维码。</string>
+    <string name="qr_failed">无法启动相机。请重试，或使用“通过 IP 连接”。</string>
+    <string name="qr_camera_denied">扫描需要使用相机。请在询问时允许相机权限，或使用“通过 IP 连接”。</string>
+    <string name="qr_camera_blocked">KaraokeLink 的相机权限已关闭。请在“设置 › 权限”中允许，或使用“通过 IP 连接”。</string>
+    <string name="qr_open_settings">打开设置</string>
+    <string name="qr_no_camera">此设备没有相机。请使用“通过 IP 连接”。</string>
+    <string name="qr_scan_title">扫描主设备的二维码</string>
+    <string name="qr_scan_hint">将相机对准主设备“连接”标签页中的二维码，或 PC 上的网页麦克风二维码。图像只保留在本机。</string>
+    <string name="connect_qr_label">用于让发送设备连接此主设备的二维码</string>
+    <string name="connect_qr_hint">在发送设备上点按“扫描二维码”并扫描此码，无需搜索或输入 IP 即可连接。</string>
+    <string name="manual_qr_title">扫描二维码连接</string>
+    <string name="manual_qr">1. 在主设备上打开“连接”标签页，会显示包含其地址的二维码。主设备为 PC 时，请使用 PC 屏幕上的网页麦克风二维码。\n2. 在发送设备上选择麦克风或音乐/乐器，点按“扫描二维码”并将相机对准二维码。首次使用时请允许相机权限：KaraokeLink 只在扫描界面打开时使用相机，图像不会离开手机。\n3. 发送设备会立即连接，即使网络阻止了自动搜索。两台设备仍需连接同一个 Wi-Fi（或主设备的热点）。\n4. 没有相机或未授予相机权限时，请使用“通过 IP 连接”。</string>
     <string name="ip_invalid">请输入完整 IP 地址，例如 192.168.1.10</string>
     <string name="discovery_hint">请确认两台设备连接同一个 Wi-Fi。\n保持主设备页面打开，应用会自动搜索。</string>
     <string name="search_again">重新搜索</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">使用手机名称</string>
     <string name="manual_channels_title">声道设置、名称和延迟</string>
     <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. “测量延迟”（麦克风声道）：扬声器播放约 3 秒的测试音，期间该声道静音；结果是从唱歌到从扬声器听到自己的时间。如果检测不到，请让手机靠近并取消静音。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。</string>
+    <string name="channel_key">音调</string>
+    <string name="channel_key_hint">改变歌曲的音调而不改变速度。仅此声道会稍有延迟。</string>
+    <string name="channel_key_down">降低音调</string>
+    <string name="channel_key_up">升高音调</string>
+    <string name="channel_key_reset">原调</string>
+    <string name="channel_key_badge">音调 %1$s</string>
+    <string name="record_start">录音</string>
+    <string name="record_stop">停止</string>
+    <string name="record_active">正在录音 %1$s</string>
+    <string name="record_saved">已保存到 Music/KaraokeLink：%1$s</string>
+    <string name="record_saved_app">已保存到应用的文件夹（Android/data/com.karaokelink/files/Music/KaraokeLink）：%1$s</string>
+    <string name="record_error_space">存储空间几乎已满，录音已停止。</string>
+    <string name="record_error_storage">无法创建录音文件。请检查手机存储空间。</string>
+    <string name="record_error_encoder">录音失败：此手机的音频编码器停止工作。</string>
+    <string name="record_hint">将扬声器播放的内容（所有声道、效果和总音量）录制为 .m4a 文件。</string>
+    <string name="manual_record_title">音调与录音</string>
+    <string name="manual_record">1. 音调（音乐声道）：在声道设置中，用 − 和 + 将歌曲音调降低或升高最多 6 个半音，速度不变。点“原调”恢复。该声道会显示“音调”标记，并稍晚播放（约 20–35 ms）。该手机发送音乐时会记住音调。\n2. 录音（主设备）：点总音量下方的“录音”，录下扬声器播放的全部内容。红点显示时长，点“停止”保存。文件名为 KaraokeLink-日期-时间.m4a，位于 Music/KaraokeLink（Android 9：位于应用自己的文件夹 Android/data/com.karaokelink/files/Music/KaraokeLink，卸载应用时会被删除）。关闭屏幕后仍会继续录音，主设备停止或存储空间几乎已满时自动结束。</string>
 </resources>

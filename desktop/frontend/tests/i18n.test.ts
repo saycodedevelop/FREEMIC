@@ -150,6 +150,35 @@ describe('i18n', () => {
     }
   });
 
+  test('0.7 key change and recording use the shared glossary, error codes and manual steps', () => {
+    const glossary = {
+      th: ['คีย์เพลง', 'อัดเสียง'], en: ['Key', 'Record'], 'zh-CN': ['音调', '录音'], vi: ['Tông', 'Ghi âm'], id: ['Kunci nada', 'Rekam'],
+      ru: ['Тональность', 'Запись'], ja: ['キー', '録音'], ko: ['키', '녹음'], es: ['Tono', 'Grabar'], 'pt-BR': ['Tom', 'Gravar'],
+      fr: ['Tonalité', 'Enregistrer'], de: ['Tonart', 'Aufnehmen'], hi: ['की (स्केल)', 'रिकॉर्ड करें'],
+    } as const;
+    for (const language of languages) {
+      const values = messages[language];
+      const [key, record] = glossary[language];
+      expect(values.channelKey, language).toBe(key);
+      expect(values.recordStart, language).toBe(record);
+      expect(values.keyHelp, language).toMatch(/6/);
+      expect(translate(language, 'keyCard', { value: '+2' }), language).toContain('+2');
+      expect(translate(language, 'recordSaved', { file: 'KaraokeLink-1.m4a' }), language).toContain('KaraokeLink-1.m4a');
+      expect(translate(language, 'recordElapsed', { time: '01:23' }), language).toContain('01:23');
+      expect(translateError(language, 'NOT_MUSIC|'), language).toBe(values.errorNotMusic);
+      expect(translateError(language, 'DISK_FULL|'), language).toBe(values.errorDiskFull);
+      expect(values.errorDiskFull, language).toMatch(/64/);
+      expect(translateError(language, 'RECORDING_FAILED|MFStartup 0x80004005'), language).toContain('MFStartup 0x80004005');
+      // The manual names the controls exactly as the dashboard labels them.
+      expect(values.manualStep10, language).toContain(key);
+      expect(values.manualStep10, language).toContain(values.keyReset);
+      expect(values.manualStep10, language).toMatch(/6/);
+      for (const name of ['recordStart', 'recordStop', 'recordOpenFolder'] as const) expect(values.manualStep11, `${language}/${name}`).toContain(values[name]);
+      expect(values.manualStep11, language).toContain('Music\\KaraokeLink');
+      expect(values.recordTitle, language).toContain('Music\\KaraokeLink');
+    }
+  });
+
   test('backend error codes map to translated messages with their detail', () => {
     expect(translateError('en', 'LINK_FAILED|denied')).toBe(translate('en', 'errorLink', { detail: 'denied' }));
     expect(translateError('vi', 'OUTPUT_MISSING|USB')).toBe(translate('vi', 'errorOutputMissing', { detail: 'USB' }));

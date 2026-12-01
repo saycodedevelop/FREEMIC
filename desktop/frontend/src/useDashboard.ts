@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, EQ_DB, invoke, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, EQ_DB, invoke, PITCH_MAX, recording, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
@@ -18,7 +18,21 @@ export const DEBOUNCE_MS = 80;
 /** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
 export const NAME_MAX = 32;
 
-type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; until: number };
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; until: number };
+/** Message after a take: saved (with its file), nothing recorded, or an error (a file when part of the take was kept). */
+export interface RecordingNotice { kind: 'saved' | 'empty' | 'error'; file: string; error: string }
+/** A saved/empty notice hides itself after this long; errors stay until closed. */
+export const RECORDING_NOTICE_MS = 30000;
+type RecordingSnapshot = ReturnType<typeof recording>;
+
+/** Elapsed recording time: m:ss → mm:ss, h:mm:ss from one hour. */
+export function formatElapsed(total: number) {
+  const seconds = Math.max(0, Math.floor(total));
+  const two = (value: number) => String(value).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${two(minutes)}:${two(seconds % 60)}`;
+}
 export type LatencyReason = 'notDetected' | 'channelGone' | 'timeout' | 'unknown';
 /** Finished measurement, kept per slot while the same sender stays on it. */
 export interface LatencyResult { key: string; state: 'done' | 'failed'; ms: number | null; reason: LatencyReason | null; at: number }
@@ -76,6 +90,11 @@ interface Model {
   remembered: RememberedDevice[] | null;
   devicesError: string;
   update: UpdateModel;
+  /** start_recording / stop_recording in flight. */
+  recordingBusy: boolean;
+  recordingNotice: RecordingNotice | null;
+  /** Last polled recording state, to notice when a take ends (null before the first status). */
+  lastRecording: RecordingSnapshot | null;
 }
 
 function initialModel(): Model {
@@ -113,6 +132,9 @@ function initialModel(): Model {
     remembered: null,
     devicesError: '',
     update: { phase: 'idle', info: null, downloaded: 0, total: null, error: '', failed: null, dismissed: '', dialogOpen: false },
+    recordingBusy: false,
+    recordingNotice: null,
+    lastRecording: null,
   };
 }
 
@@ -141,6 +163,7 @@ function createController(update: () => void) {
   let updateInterval: ReturnType<typeof setInterval> | undefined;
   const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let refreshSeq = 0;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   const language = (): Language => resolveLanguage(m.languageChoice, navigator.language);
   const t = (key: MessageKey, params?: Params) => translate(language(), key, params);
@@ -161,6 +184,7 @@ function createController(update: () => void) {
     try {
       m.status = await invoke<HostStatus>('host_status');
       trackLatency(seq);
+      trackRecording();
       m.running = Boolean(m.status.running);
       if (m.running && !m.busy && typeof m.status.outputId === 'string' && m.status.outputId !== m.selectedOutput) {
         m.selectedOutput = m.status.outputId; save(keys.output, m.selectedOutput);
@@ -271,6 +295,7 @@ function createController(update: () => void) {
       treble: override.treble ?? channel.treble,
       reverb: override.reverb ?? channel.reverb,
       vocalRemoval: channel.stereo && (override.vocalRemoval ?? channel.vocalRemoval),
+      pitch: override.pitch ?? channel.pitch,
     };
   }
 
@@ -318,6 +343,25 @@ function createController(update: () => void) {
     }
   }
 
+  function setRecordingNotice(notice: RecordingNotice | null) {
+    clearTimeout(noticeTimer); noticeTimer = undefined;
+    m.recordingNotice = notice;
+    if (notice && notice.kind !== 'error') noticeTimer = setTimeout(() => { noticeTimer = undefined; m.recordingNotice = null; render(); }, RECORDING_NOTICE_MS);
+  }
+  /** Announces the end of a take (stopped here, by the host stopping, or by an error) from the polled status.
+   * The first status after launch only sets the baseline: earlier takes are not announced. */
+  function trackRecording() {
+    const now = recording(m.status);
+    const previous = m.lastRecording;
+    m.lastRecording = now;
+    if (!previous) return;
+    if (now.state === 'error') {
+      if (previous.state !== 'error' || previous.error !== now.error || previous.file !== now.file) setRecordingNotice({ kind: 'error', file: now.file, error: now.error || 'RECORDING_FAILED|' });
+    } else if (now.state === 'idle' && (previous.state === 'recording' || (now.file && now.file !== previous.file))) {
+      setRecordingNotice(now.file ? { kind: 'saved', file: now.file, error: '' } : { kind: 'empty', file: '', error: '' });
+    }
+  }
+
   async function loadRemembered() {
     m.devicesError = ''; render();
     try {
@@ -351,6 +395,7 @@ function createController(update: () => void) {
         for (const timer of debounceTimers.values()) clearTimeout(timer);
         debounceTimers.clear();
         clearTimeout(updateTimer); clearInterval(updateInterval); updateTimer = undefined; updateInterval = undefined;
+        clearTimeout(noticeTimer); noticeTimer = undefined;
       };
     },
     setLanguage(value: string) {
@@ -438,6 +483,16 @@ function createController(update: () => void) {
       try { await invoke('set_channel_vocal_removal', { slot, enabled }); }
       catch (error) { dropOverride(slot, ['vocalRemoval']); channelFailure(error); await refresh(); }
     },
+    /** Key change of a music channel in semitones (-6..6), debounced; rolled back when the PC rejects it. */
+    setChannelPitch(slot: number, semitones: number) {
+      const value = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, Math.round(semitones)));
+      setOverride(slot, { pitch: value });
+      debounce(`${slot}:pitch`, async () => {
+        setOverride(slot, {});
+        try { await invoke('set_channel_pitch', { slot, semitones: value }); }
+        catch (error) { dropOverride(slot, ['pitch']); channelFailure(error); await refresh(); }
+      });
+    },
     /** A blank name restores the sender's own name. */
     async renameChannel(slot: number, name: string | null) {
       const clean = (name ?? '').replace(/\s+/g, ' ').trim();
@@ -452,7 +507,7 @@ function createController(update: () => void) {
       cancelDebounce(slot);
       try {
         await invoke('reset_channel', { slot });
-        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval']);
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch']);
         channelDone('channelResetDone', { number: slot });
       } catch (error) { channelFailure(error); }
       await refresh();
@@ -483,6 +538,32 @@ function createController(update: () => void) {
       }
       await refresh();
     },
+    /** Recording of the whole mix as the PC reports it (idle while the host is off). */
+    recording() {
+      const value = recording(m.status);
+      return m.running ? value : { ...value, state: value.state === 'recording' ? 'idle' as const : value.state };
+    },
+    async startRecording() {
+      if (!m.running || m.recordingBusy || actions.recording().state === 'recording') return;
+      m.recordingBusy = true; setRecordingNotice(null); render();
+      try { await invoke<string>('start_recording'); }
+      catch (error) { setRecordingNotice({ kind: 'error', file: '', error: String(error) }); }
+      finally { m.recordingBusy = false; }
+      await refresh();
+    },
+    async stopRecording() {
+      if (m.recordingBusy) return;
+      m.recordingBusy = true; render();
+      try { await invoke('stop_recording'); }
+      catch (error) { setRecordingNotice({ kind: 'error', file: '', error: String(error) }); }
+      finally { m.recordingBusy = false; }
+      await refresh();
+    },
+    async openRecordingsFolder() {
+      try { await invoke('open_recordings_folder'); }
+      catch (error) { setRecordingNotice({ kind: 'error', file: m.recordingNotice?.file ?? '', error: String(error) }); render(); }
+    },
+    dismissRecordingNotice() { setRecordingNotice(null); render(); },
     setDevicesOpen(open: boolean) {
       m.devicesOpen = open; render();
       if (open) void loadRemembered();

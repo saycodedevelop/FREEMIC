@@ -15,6 +15,21 @@
     <string name="ip_hint">Perangkat utama menampilkan alamat IP di tab Hubungkan</string>
     <string name="ip_example">Contoh: 192.168.1.10</string>
     <string name="connect_this_ip">Hubungkan ke IP ini</string>
+    <string name="qr_scan">Pindai kode QR</string>
+    <string name="qr_searching">Mencari perangkat utama di %1$s…</string>
+    <string name="qr_not_found">Tidak ada perangkat utama yang menjawab di %1$s. Pastikan ponsel ini memakai Wi-Fi yang sama dengan perangkat utama dan perangkat utama terbuka, lalu pindai lagi.</string>
+    <string name="qr_invalid">Ini bukan kode QR KaraokeLink. Pindai kode di tab Hubungkan pada perangkat utama, atau kode QR mikrofon web di PC.</string>
+    <string name="qr_failed">Kamera tidak dapat dibuka. Coba lagi, atau gunakan Hubungkan lewat IP.</string>
+    <string name="qr_camera_denied">Pemindaian memerlukan kamera. Izinkan akses kamera saat diminta, atau gunakan Hubungkan lewat IP.</string>
+    <string name="qr_camera_blocked">Akses kamera untuk KaraokeLink dimatikan. Izinkan di Setelan › Izin, atau gunakan Hubungkan lewat IP.</string>
+    <string name="qr_open_settings">Buka setelan</string>
+    <string name="qr_no_camera">Perangkat ini tidak punya kamera. Gunakan Hubungkan lewat IP.</string>
+    <string name="qr_scan_title">Pindai kode QR perangkat utama</string>
+    <string name="qr_scan_hint">Arahkan kamera ke kode QR di tab Hubungkan perangkat utama, atau kode QR mikrofon web di PC. Gambar tetap di ponsel ini.</string>
+    <string name="connect_qr_label">Kode QR untuk menghubungkan pengirim ke perangkat utama ini</string>
+    <string name="connect_qr_hint">Di pengirim, ketuk Pindai kode QR dan pindai kode ini untuk terhubung tanpa mencari atau mengetik IP.</string>
+    <string name="manual_qr_title">Pindai kode QR untuk terhubung</string>
+    <string name="manual_qr">1. Di perangkat utama, buka tab Hubungkan: ada kode QR berisi alamatnya. Jika perangkat utama adalah PC, gunakan kode QR mikrofon web di layarnya.\n2. Di pengirim, pilih Mikrofon atau Musik/instrumen, ketuk Pindai kode QR, lalu arahkan kamera ke kode. Pertama kali, izinkan akses kamera: KaraokeLink hanya memakai kamera saat pemindai terbuka, dan gambar tidak pernah keluar dari ponsel.\n3. Pengirim langsung terhubung, meski jaringan memblokir pencarian otomatis. Kedua perangkat tetap harus memakai Wi-Fi yang sama (atau hotspot perangkat utama).\n4. Tanpa kamera atau tanpa izin kamera, gunakan Hubungkan lewat IP.</string>
     <string name="ip_invalid">Masukkan alamat IP lengkap, contoh 192.168.1.10</string>
     <string name="discovery_hint">Pastikan kedua perangkat memakai Wi-Fi yang sama.\nBiarkan perangkat utama terbuka; pencarian berjalan otomatis.</string>
     <string name="search_again">Cari lagi</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">Pakai nama ponsel</string>
     <string name="manual_channels_title">Pengaturan kanal, nama, dan latensi</string>
     <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): speaker memutar suara uji sekitar 3 detik sementara kanal dibisukan; hasilnya adalah jeda dari bernyanyi sampai mendengar diri sendiri di speaker. Jika tidak terdeteksi, dekatkan ponsel dan aktifkan mikrofonnya.\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.</string>
+    <string name="channel_key">Kunci nada</string>
+    <string name="channel_key_hint">Mengubah kunci nada lagu tanpa mengubah kecepatannya. Hanya kanal ini yang sedikit tertunda.</string>
+    <string name="channel_key_down">Turunkan kunci nada</string>
+    <string name="channel_key_up">Naikkan kunci nada</string>
+    <string name="channel_key_reset">Kunci asli</string>
+    <string name="channel_key_badge">Kunci %1$s</string>
+    <string name="record_start">Rekam</string>
+    <string name="record_stop">Berhenti</string>
+    <string name="record_active">Merekam %1$s</string>
+    <string name="record_saved">Disimpan ke Music/KaraokeLink: %1$s</string>
+    <string name="record_saved_app">Disimpan di folder aplikasi (Android/data/com.karaokelink/files/Music/KaraokeLink): %1$s</string>
+    <string name="record_error_space">Penyimpanan hampir penuh, jadi perekaman dihentikan.</string>
+    <string name="record_error_storage">Tidak dapat membuat file rekaman. Periksa penyimpanan ponsel.</string>
+    <string name="record_error_encoder">Perekaman gagal: encoder audio ponsel ini berhenti bekerja.</string>
+    <string name="record_hint">Merekam apa yang diputar speaker (semua kanal, efek, dan volume utama) sebagai file .m4a.</string>
+    <string name="manual_record_title">Kunci nada dan perekaman</string>
+    <string name="manual_record">1. Kunci nada (kanal musik): di Pengaturan kanal, − dan + menurunkan atau menaikkan kunci nada lagu hingga 6 semiton tanpa mengubah kecepatannya. Kunci asli mengembalikannya. Kanal menampilkan lencana Kunci dan diputar sedikit lebih lambat (sekitar 20–35 ms). Kunci nada diingat untuk ponsel itu saat mengirim musik.\n2. Rekam (perangkat utama): ketuk Rekam di bawah volume utama untuk merekam persis apa yang diputar speaker. Titik merah menampilkan durasi; ketuk Berhenti untuk menyimpan. File bernama KaraokeLink-tanggal-waktu.m4a di Music/KaraokeLink (Android 9: di folder aplikasi sendiri, Android/data/com.karaokelink/files/Music/KaraokeLink, terhapus saat aplikasi dicopot). Perekaman tetap berjalan saat layar mati dan berhenti saat perangkat utama berhenti atau penyimpanan hampir penuh.</string>
 </resources>

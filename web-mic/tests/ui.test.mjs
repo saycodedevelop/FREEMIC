@@ -16,7 +16,7 @@ const NATIVE = ['ไทย', 'English', '简体中文', 'Tiếng Việt', 'Bahas
 
 // Keys the components pass to t() at runtime instead of as literals.
 const DYNAMIC = {
-  status: ['ready', 'scan', 'connecting', 'live', 'muted', 'stopped', 'offline'],
+  status: ['ready', 'scan', 'appQr', 'connecting', 'live', 'muted', 'stopped', 'offline'],
   problem: ['https', 'permission', 'device', 'connection', ...ERROR_KEYS],
   diagnostics: ['diagPath', 'diagInput', 'diagTrack', 'diagContext', 'diagAge', 'diagRtt', 'diagQueue'],
   manual: ['step1', 'step2', 'step3', 'step4', 'step5', 'step6'],

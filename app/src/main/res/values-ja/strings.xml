@@ -15,6 +15,21 @@
     <string name="ip_hint">メインデバイスの「接続」タブに IP アドレスが表示されます</string>
     <string name="ip_example">例: 192.168.1.10</string>
     <string name="connect_this_ip">この IP に接続</string>
+    <string name="qr_scan">QR コードをスキャン</string>
+    <string name="qr_searching">%1$s のメインデバイスを探しています…</string>
+    <string name="qr_not_found">%1$s でメインデバイスが応答しませんでした。このスマホがメインデバイスと同じ Wi-Fi に接続され、メインデバイスが開いていることを確認して、もう一度スキャンしてください。</string>
+    <string name="qr_invalid">KaraokeLink の QR コードではありません。メインデバイスの「接続」タブにあるコード、または PC の Webマイク の QR コードをスキャンしてください。</string>
+    <string name="qr_failed">カメラを起動できませんでした。再試行するか、「IP で接続」を使ってください。</string>
+    <string name="qr_camera_denied">スキャンにはカメラが必要です。確認が表示されたらカメラを許可するか、「IP で接続」を使ってください。</string>
+    <string name="qr_camera_blocked">KaraokeLink のカメラへのアクセスがオフになっています。「設定 › 権限」で許可するか、「IP で接続」を使ってください。</string>
+    <string name="qr_open_settings">設定を開く</string>
+    <string name="qr_no_camera">このデバイスにはカメラがありません。「IP で接続」を使ってください。</string>
+    <string name="qr_scan_title">メインデバイスの QR コードをスキャン</string>
+    <string name="qr_scan_hint">メインデバイスの「接続」タブの QR コード、または PC の Webマイク の QR コードにカメラを向けてください。画像はこのスマホから出ません。</string>
+    <string name="connect_qr_label">送信デバイスをこのメインデバイスに接続するための QR コード</string>
+    <string name="connect_qr_hint">送信デバイスで「QR コードをスキャン」をタップしてこのコードを読み取ると、検索や IP 入力なしで接続できます。</string>
+    <string name="manual_qr_title">QR コードで接続</string>
+    <string name="manual_qr">1. メインデバイスで「接続」タブを開くと、アドレス入りの QR コードが表示されます。メインデバイスが PC の場合は、画面の Webマイク の QR コードを使います。\n2. 送信デバイスで「マイク」または「音楽・楽器」を選び、「QR コードをスキャン」をタップしてカメラをコードに向けます。初回はカメラへのアクセスを許可してください。KaraokeLink がカメラを使うのはスキャン画面を開いている間だけで、画像がスマホの外に出ることはありません。\n3. 自動検索がブロックされるネットワークでも、すぐに接続します。ただし両方のデバイスが同じ Wi-Fi(またはメインデバイスのアクセスポイント)に接続している必要があります。\n4. カメラがない場合やカメラを許可しない場合は「IP で接続」を使ってください。</string>
     <string name="ip_invalid">IP アドレスをすべて入力してください（例: 192.168.1.10）</string>
     <string name="discovery_hint">両方のデバイスが同じ Wi-Fi に接続されているか確認してください。\nメインデバイスを開いたままにすると自動で見つかります。</string>
     <string name="search_again">再検索</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">スマホの名前を使用</string>
     <string name="manual_channels_title">チャンネル設定、名前、遅延</string>
     <string name="manual_channels" formatted="false">1. メインデバイスでチャンネル（または設定アイコン）をタップすると「チャンネル設定」が開きます。\n2. 名前: 歌う人の名前などをチャンネルに付けます。送信デバイスは自分の名前を送ります（デフォルトはスマホの名前。送信デバイスの「メインデバイスに表示する名前」で変更できます）。\n3. 低音、高音（−12〜+12 dB）とリバーブ（0〜100%）で各チャンネルの音を調整します。「ボーカルを除去」はステレオの音楽チャンネルに表示され、中央のメインボーカルを打ち消してカラオケにします。\n4. 遅延を測定（マイクチャンネル）: チャンネルをミュートした状態で、スピーカーが約 3 秒間短いテスト音を鳴らします。結果は歌ってから自分の声が聞こえるまでの遅延です。検出されない場合はスマホを近づけ、ミュートを解除してください。\n5. 音量、サウンド、リバーブ、ボーカル除去、名前はスマホごとに記憶され、再接続時に復元されます（ミュートは除く）。「チャンネルをリセット」でデフォルトに戻ります。「このデバイスを削除」または「設定」の「記憶したデバイス」で保存した設定を消去できます。</string>
+    <string name="channel_key">キー</string>
+    <string name="channel_key_hint">テンポを変えずに曲のキーを変えます。このチャンネルだけわずかに遅れます。</string>
+    <string name="channel_key_down">キーを下げる</string>
+    <string name="channel_key_up">キーを上げる</string>
+    <string name="channel_key_reset">原曲キー</string>
+    <string name="channel_key_badge">キー %1$s</string>
+    <string name="record_start">録音</string>
+    <string name="record_stop">停止</string>
+    <string name="record_active">録音中 %1$s</string>
+    <string name="record_saved">Music/KaraokeLink に保存しました：%1$s</string>
+    <string name="record_saved_app">アプリのフォルダー（Android/data/com.karaokelink/files/Music/KaraokeLink）に保存しました：%1$s</string>
+    <string name="record_error_space">ストレージの空きが少ないため、録音を停止しました。</string>
+    <string name="record_error_storage">録音ファイルを作成できません。端末のストレージを確認してください。</string>
+    <string name="record_error_encoder">録音に失敗しました：この端末のオーディオエンコーダーが停止しました。</string>
+    <string name="record_hint">スピーカーで再生している音（全チャンネル、エフェクト、マスター音量）を .m4a ファイルに録音します。</string>
+    <string name="manual_record_title">キー変更と録音</string>
+    <string name="manual_record">1. キー（音楽チャンネル）：チャンネル設定の − と + で、テンポを変えずに曲のキーを最大 6 半音下げたり上げたりできます。「原曲キー」で元に戻ります。チャンネルにキーのバッジが表示され、少し遅れて再生されます（約 20–35 ms）。キーはその端末が音楽を送るときのために記憶されます。\n2. 録音（メインデバイス）：マスター音量の下の「録音」をタップすると、スピーカーで再生している音をそのまま録音します。赤い点が経過時間を示し、「停止」で保存します。ファイル名は KaraokeLink-日付-時刻.m4a で、Music/KaraokeLink に保存されます（Android 9：アプリ専用フォルダー Android/data/com.karaokelink/files/Music/KaraokeLink、アンインストール時に削除）。画面を消しても録音は続き、メインデバイスの停止時やストレージの空きが少なくなると終了します。</string>
 </resources>

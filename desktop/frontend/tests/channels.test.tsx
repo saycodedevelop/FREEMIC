@@ -155,7 +155,8 @@ describe('channel settings dialog', () => {
     const { host, user } = await boot();
     const dialog = await openSettings(user, 2);
     fireEvent.keyDown(within(dialog).getByRole('slider', { name: messages.en.channelBass }), { key: 'ArrowRight' });
-    await user.click(byId('channel-reset'));
+    // Synchronous click: Reset must land inside the 80 ms debounce even on a busy machine.
+    fireEvent.click(byId('channel-reset'));
     await waitFor(() => expect(host.commands('reset_channel')).toHaveLength(1));
     await sleep(200);
     expect(host.commands('set_channel_eq')).toHaveLength(0);

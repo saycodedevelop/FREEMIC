@@ -4,10 +4,11 @@
 //! Android with `KL1 HELLO <session> <deviceId> <base64url(name)>` on the control port, the web
 //! microphone with `{"type":"hello","deviceId":..,"name":..}` on its data channel. The host
 //! never stores or shows the raw id: it keeps a short SHA-256 key ([`device_key`]). Per key it
-//! remembers the main device's custom name, fader, EQ, reverb send and vocal removal (not the
-//! mute) and re-applies them when that device connects again. At most [`MAX_DEVICES`] devices,
+//! remembers the main device's custom name, fader, EQ, reverb send, vocal removal and key change
+//! (not the mute) and re-applies them when that device connects again (the key change only to a
+//! music channel). At most [`MAX_DEVICES`] devices,
 //! most recently used first, in `devices.json` in the app data directory.
-use crate::mixer::{ChannelDsp, Mixer, MAX_EQ_DB};
+use crate::mixer::{ChannelDsp, Mixer, MAX_EQ_DB, MAX_PITCH};
 use crate::protocol::MAX_MICS;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -125,6 +126,9 @@ pub struct DeviceSettings {
     pub treble: f32,
     pub reverb: f32,
     pub vocal_removal: bool,
+    /// Key change in semitones (-6..6) for when this device sends music (0.7; absent = 0).
+    #[serde(default)]
+    pub pitch: i32,
 }
 impl Default for DeviceSettings {
     fn default() -> Self {
@@ -135,6 +139,7 @@ impl Default for DeviceSettings {
             treble: 0.0,
             reverb: 0.0,
             vocal_removal: false,
+            pitch: 0,
         }
     }
 }
@@ -151,6 +156,7 @@ impl DeviceSettings {
             treble: self.treble.clamp(-MAX_EQ_DB, MAX_EQ_DB),
             reverb: self.reverb.clamp(0.0, 1.0),
             vocal_removal: self.vocal_removal,
+            pitch: self.pitch.clamp(-MAX_PITCH, MAX_PITCH),
         })
     }
     pub fn dsp(&self) -> ChannelDsp {
@@ -159,6 +165,7 @@ impl DeviceSettings {
             treble: self.treble,
             reverb: self.reverb,
             vocal_removal: self.vocal_removal,
+            pitch: self.pitch,
         }
     }
 }
@@ -284,6 +291,8 @@ impl DeviceMemory {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChannelMeta {
     pub session: u32,
+    /// A music channel (Android music sender); microphones never get a key change.
+    pub music: bool,
     pub device: Option<String>,
     pub sent_name: Option<String>,
     pub custom_name: Option<String>,
@@ -303,16 +312,23 @@ pub struct ChannelTable {
 }
 impl ChannelTable {
     /// Host worker, every loop: a new session in a slot starts unnamed and unidentified (the
-    /// mixer resets its controls at the same time).
-    pub fn sync(&mut self, slot: usize, session: u32) {
+    /// mixer resets its controls at the same time). `music` for a music sender's session.
+    pub fn sync(&mut self, slot: usize, session: u32, music: bool) {
         if let Some(meta) = self.slots.get_mut(slot) {
             if meta.session != session {
                 *meta = ChannelMeta {
                     session,
+                    music: music && session != 0,
                     ..ChannelMeta::default()
                 };
             }
         }
+    }
+    /// True when the slot holds a live music session (the key change applies).
+    pub fn is_music(&self, slot: usize) -> bool {
+        self.slots
+            .get(slot)
+            .is_some_and(|m| m.music && m.session != 0)
     }
     /// A hello for the session in `slot`. The first one identifies the channel and re-applies
     /// the device's remembered settings; repeats only refresh the sent name. Returns true when
@@ -348,11 +364,16 @@ impl ChannelTable {
         memory.touch(&hello.device);
         meta.custom_name = settings.name.clone();
         mixer.set_channel_gain(slot, settings.gain);
-        mixer.set_channel_dsp(slot, settings.dsp());
+        let mut dsp = settings.dsp();
+        if !meta.music {
+            dsp.pitch = 0; // the same phone as a microphone: never transposed
+        }
+        mixer.set_channel_dsp(slot, dsp);
         true
     }
-    /// Current settings of a slot as they would be remembered.
-    pub fn settings(&self, slot: usize, mixer: &Mixer) -> DeviceSettings {
+    /// Current settings of a slot as they would be remembered. A microphone keeps the key change
+    /// its device has as a music sender (`remembered_pitch`).
+    pub fn settings(&self, slot: usize, mixer: &Mixer, remembered_pitch: i32) -> DeviceSettings {
         let dsp = mixer.channel_dsp(slot);
         DeviceSettings {
             name: self.slots.get(slot).and_then(|m| m.custom_name.clone()),
@@ -361,12 +382,18 @@ impl ChannelTable {
             treble: dsp.treble,
             reverb: dsp.reverb,
             vocal_removal: dsp.vocal_removal,
+            pitch: if self.is_music(slot) {
+                dsp.pitch
+            } else {
+                remembered_pitch
+            },
         }
     }
     /// After a dashboard change: remembers the slot's settings for its device (if identified).
     pub fn remember(&self, slot: usize, mixer: &Mixer, memory: &mut DeviceMemory) {
         if let Some(device) = self.slots.get(slot).and_then(|m| m.device.as_deref()) {
-            memory.remember(device, self.settings(slot, mixer));
+            let pitch = memory.get(device).map_or(0, |s| s.pitch);
+            memory.remember(device, self.settings(slot, mixer, pitch));
         }
     }
     /// Custom name (`None` or blank: back to the sender's name).
@@ -375,8 +402,8 @@ impl ChannelTable {
             meta.custom_name = name.and_then(clean_name);
         }
     }
-    /// Back to defaults (fader 1, flat, dry, vocals kept, sender's name; the mute is left as
-    /// it is) and forgets the device.
+    /// Back to defaults (fader 1, flat, dry, vocals kept, original key, sender's name; the mute
+    /// is left as it is) and forgets the device.
     pub fn reset(&mut self, slot: usize, mixer: &Mixer, memory: &mut DeviceMemory) {
         let Some(meta) = self.slots.get_mut(slot) else {
             return;
@@ -483,6 +510,7 @@ mod tests {
             treble: -2.0,
             reverb: 0.25,
             vocal_removal: true,
+            pitch: -3,
         };
         for n in 0..70 {
             memory.remember(
@@ -510,7 +538,7 @@ mod tests {
             .get(&device_key("device-0069"))
             .is_none());
         let json = serde_json::json!({"version": 1, "devices": [
-            {"deviceId": "abcdefabcdef", "name": "A\u{0}B", "gain": 9.0, "bass": -40.0, "treble": 0.0, "reverb": 2.0, "vocalRemoval": false},
+            {"deviceId": "abcdefabcdef", "name": "A\u{0}B", "gain": 9.0, "bass": -40.0, "treble": 0.0, "reverb": 2.0, "vocalRemoval": false, "pitch": 9},
             {"deviceId": "not-a-key", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false},
             {"deviceId": "abcdefabcde0", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0},
         ]});
@@ -525,8 +553,20 @@ mod tests {
                 bass: -12.0,
                 treble: 0.0,
                 reverb: 1.0,
-                vocal_removal: false
+                vocal_removal: false,
+                pitch: 6
             })
+        );
+        // A 0.6 file (no pitch) loads with the original key.
+        let json = serde_json::json!({"version": 1, "devices": [
+            {"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": true},
+        ]});
+        std::fs::write(&path, json.to_string()).unwrap();
+        assert_eq!(
+            DeviceMemory::load(path.clone())
+                .get("abcdefabcdef")
+                .map(|s| s.pitch),
+            Some(0)
         );
         std::fs::write(&path, b"{ broken").unwrap();
         assert!(DeviceMemory::load(path.clone()).list().is_empty());
@@ -539,7 +579,7 @@ mod tests {
         let mut table = ChannelTable::default();
         let phone = hello(ID, Some("Phone")).unwrap();
         mixer.session(2, 41, true);
-        table.sync(2, 41);
+        table.sync(2, 41, true);
         assert!(!table.identify(2, 41, phone.clone(), &mut memory, &mixer));
         assert_eq!(table.slots[2].name(), "Phone");
         // Dashboard changes are remembered for this device (mute is not).
@@ -552,6 +592,7 @@ mod tests {
                 treble: -3.0,
                 reverb: 0.5,
                 vocal_removal: true,
+                pitch: -2,
             },
         );
         table.set_custom_name(2, Some("  Lead\nvocal "));
@@ -571,9 +612,9 @@ mod tests {
         assert_eq!(table.slots[2].device, Some(phone.device.clone()));
         // Reconnect in another slot: defaults first, then the hello restores everything.
         mixer.session(2, 0, false);
-        table.sync(2, 0);
+        table.sync(2, 0, false);
         mixer.session(5, 77, true);
-        table.sync(5, 77);
+        table.sync(5, 77, true);
         assert_eq!(mixer.channel_dsp(5), ChannelDsp::default());
         assert!(!table.identify(5, 76, phone.clone(), &mut memory, &mixer)); // stale session
         assert!(table.identify(5, 77, phone.clone(), &mut memory, &mixer));
@@ -585,18 +626,34 @@ mod tests {
                 bass: 4.0,
                 treble: -3.0,
                 reverb: 0.5,
-                vocal_removal: true
+                vocal_removal: true,
+                pitch: -2
             }
         );
         assert_eq!(table.slots[5].name(), "Lead vocal");
+        // The same phone as a microphone: everything but the key change, which stays remembered.
+        mixer.session(7, 90, false);
+        table.sync(7, 90, false);
+        assert!(table.identify(7, 90, phone.clone(), &mut memory, &mixer));
+        assert_eq!(mixer.channel_dsp(7).pitch, 0);
+        assert_eq!(mixer.channel_dsp(7).bass, 4.0);
+        mixer.set_channel_gain(7, 0.5);
+        table.remember(7, &mixer, &mut memory);
+        assert_eq!(
+            memory.get(&phone.device).map(|s| (s.gain, s.pitch)),
+            Some((0.5, -2))
+        );
+        mixer.session(7, 0, false);
+        table.sync(7, 0, false);
         // A device without memory keeps the defaults.
         mixer.session(6, 78, false);
-        table.sync(6, 78);
+        table.sync(6, 78, false);
         assert!(!table.identify(6, 78, other, &mut memory, &mixer));
         assert_eq!(mixer.channel_gain(6), 1.0);
         // Reset: defaults again and the device is forgotten.
         table.reset(5, &mixer, &mut memory);
         assert_eq!(mixer.channel_gain(5), 1.0);
+        assert_eq!(mixer.channel_dsp(5).pitch, 0);
         assert_eq!(mixer.channel_dsp(5), ChannelDsp::default());
         assert_eq!(table.slots[5].name(), "Phone");
         assert!(memory.get(&phone.device).is_none());
@@ -605,6 +662,7 @@ mod tests {
         table.set_custom_name(5, Some("   "));
         assert_eq!(table.slots[5].name(), "Phone");
         table.set_custom_name(MAX_MICS, Some("X"));
-        table.sync(MAX_MICS, 1);
+        table.sync(MAX_MICS, 1, true);
+        assert!(!table.is_music(MAX_MICS) && table.is_music(5) && !table.is_music(6));
     }
 }

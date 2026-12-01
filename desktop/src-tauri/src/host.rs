@@ -5,6 +5,7 @@ use crate::{
     discovery,
     mixer::{LatencyPhase, Mixer},
     protocol::{Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
+    recording::{Recorder, RecordingInfo},
     web_mic,
 };
 use serde::Serialize;
@@ -44,6 +45,8 @@ pub struct Status {
     pub warning: Option<String>,
     /// Last latency measurement (`measure_latency`), `null` until one is started.
     pub latency: Option<LatencyInfo>,
+    /// Recording of the final mix (`start_recording`); "idle" with no file until the first take.
+    pub recording: RecordingInfo,
 }
 /// `Status::latency` (contract: docs/MIXER.md).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -116,6 +119,8 @@ pub struct PeerInfo {
     pub reverb: f32,
     /// Vocal removal active (stereo channels only; always false for mono ones).
     pub vocal_removal: bool,
+    /// Key change in semitones, -6..6 (default 0; music channels only, always 0 for mics).
+    pub pitch: i32,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -132,6 +137,7 @@ fn peer_infos(
             let peer = peer.as_ref()?;
             let browser = browser_sessions.contains(&peer.id);
             let stereo = !browser && peer.stereo;
+            let music = !browser && peer.kind == Kind::Music;
             let dsp = mixer.channel_dsp(slot);
             let meta = table.slots.get(slot).filter(|m| m.session == peer.id);
             Some(PeerInfo {
@@ -159,6 +165,7 @@ fn peer_infos(
                 treble: dsp.treble,
                 reverb: dsp.reverb,
                 vocal_removal: stereo && dsp.vocal_removal,
+                pitch: if music { dsp.pitch } else { 0 },
             })
         })
         .collect()
@@ -204,6 +211,8 @@ pub struct Runtime {
     /// Names and device identities per slot (lock before `devices`).
     pub channels: Arc<Mutex<ChannelTable>>,
     pub devices: Arc<Mutex<DeviceMemory>>,
+    /// Recording of the final mix; the worker ends a take when the host stops.
+    pub recorder: Arc<Mutex<Recorder>>,
     output_requests: mpsc::Sender<OutputRequest>,
 }
 impl Drop for Runtime {
@@ -315,6 +324,9 @@ pub fn start(
     let worker_mixer = mixer.clone();
     let channels = Arc::new(Mutex::new(ChannelTable::default()));
     let worker_channels = channels.clone();
+    let recorder = Arc::new(Mutex::new(Recorder::default()));
+    let worker_recorder = recorder.clone();
+    let recording_info = recorder.lock().unwrap().info_handle();
     let worker_devices = devices.clone();
     let (ready_tx, ready_rx) = mpsc::sync_channel(1);
     let (output_requests, requests) = mpsc::channel::<OutputRequest>();
@@ -423,7 +435,7 @@ pub fn start(
                                     peer.as_ref().is_some_and(|peer| peer.id == session)
                                 }) {
                                     let mut table = worker_channels.lock().unwrap();
-                                    table.sync(slot, session);
+                                    table.sync(slot, session, false); // browser: always a mic
                                     table.identify(
                                         slot,
                                         session,
@@ -481,8 +493,11 @@ pub fn start(
                         for (slot, peer) in sessions.peers.iter().enumerate() {
                             let (id, stereo) =
                                 peer.as_ref().map_or((0, false), |p| (p.id, p.stereo));
+                            let music = peer.as_ref().is_some_and(|p| {
+                                p.kind == Kind::Music && !browser_sessions.contains(&p.id)
+                            });
                             worker_mixer.session(slot, id, stereo);
-                            table.sync(slot, id);
+                            table.sync(slot, id, music);
                         }
                         let hellos = sessions.take_hellos();
                         if !hellos.is_empty() {
@@ -531,6 +546,7 @@ pub fn start(
                             .collect();
                         s.peers = peers;
                         s.latency = latency_info(&worker_mixer);
+                        s.recording = recording_info.lock().unwrap().clone();
                         s.output_buffer_ms = worker_mixer.callback_frames() as f32 / 48.0;
                         s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
@@ -544,6 +560,8 @@ pub fn start(
                 }
                 Ok(())
             })();
+            // The host stops: the take ends normally (its file is finalized and kept).
+            worker_recorder.lock().unwrap().stop();
             for slot in 0..MAX_MICS {
                 worker_mixer.peer(slot, 0);
             }
@@ -562,6 +580,7 @@ pub fn start(
         s.microphones.clear();
         s.peers.clear();
         s.latency = None;
+        s.recording = worker_recorder.lock().unwrap().info();
     });
     let runtime = Runtime {
         stop,
@@ -569,6 +588,7 @@ pub fn start(
         mixer,
         channels,
         devices,
+        recorder,
         output_requests,
     };
 
@@ -672,7 +692,8 @@ mod tests {
                 "address": "192.168.1.22", "level": 0.0, "bufferMs": 0,
                 "gain": 1.5, "muted": false, "stereo": false,
                 "name": "", "customName": false, "deviceId": "",
-                "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false
+                "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
+                "pitch": 0
             })
         );
         // The slot's next session starts at the defaults again.
@@ -733,7 +754,7 @@ mod tests {
         for (slot, peer) in sessions.peers.iter().enumerate() {
             let (id, stereo) = peer.as_ref().map_or((0, false), |p| (p.id, p.stereo));
             mixer.session(slot, id, stereo);
-            table.sync(slot, id);
+            table.sync(slot, id, slot == 1);
         }
         let mic = sessions.peers[0].as_ref().unwrap().id;
         let song = sessions.peers[1].as_ref().unwrap().id;
@@ -752,6 +773,7 @@ mod tests {
             treble: -6.0,
             reverb: 0.25,
             vocal_removal: true,
+            pitch: 0,
         };
         mixer.set_channel_dsp(0, dsp);
         mixer.set_channel_dsp(1, dsp);
@@ -765,19 +787,39 @@ mod tests {
                 "name": "Phone A", "customName": false, "deviceId": device.device,
                 "bass": 3.5, "treble": -6.0, "reverb": 0.25,
                 // Requested but a microphone is mono: not active.
-                "vocalRemoval": false
+                "vocalRemoval": false, "pitch": 0
             })
         );
+        mixer.set_channel_pitch(1, -4);
+        let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer, &table);
+        assert_eq!(peers[1].pitch, -4);
         assert_eq!(peers[1].name, "Backing track");
         assert!(peers[1].custom_name);
         assert!(peers[1].vocal_removal && peers[1].stereo);
         assert_eq!(peers[1].device_id.len(), 12);
         // A stale table entry (the slot's session changed) is never shown.
-        table.sync(0, 999);
+        table.sync(0, 999, false);
         let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer, &table);
         assert_eq!(
             (peers[0].name.as_str(), peers[0].device_id.as_str()),
             ("", "")
+        );
+    }
+    #[test]
+    fn recording_status_json() {
+        assert_eq!(
+            serde_json::to_value(Status::default()).unwrap()["recording"],
+            serde_json::json!({"state": "idle", "file": null, "seconds": 0, "error": null})
+        );
+        let info = RecordingInfo {
+            state: "error",
+            file: Some("KaraokeLink-20261201-090507.m4a".into()),
+            seconds: 12,
+            error: Some("DISK_FULL|".into()),
+        };
+        assert_eq!(
+            serde_json::to_value(info).unwrap(),
+            serde_json::json!({"state": "error", "file": "KaraokeLink-20261201-090507.m4a", "seconds": 12, "error": "DISK_FULL|"})
         );
     }
     #[test]

@@ -1,4 +1,4 @@
-# KaraokeLink 0.5/0.6 mixer contract
+# KaraokeLink 0.5–0.7 mixer contract
 
 Shared contract for the 0.5.0 redesign. Every platform implements against this file; change it here first.
 
@@ -28,7 +28,8 @@ Localized names live in each app's strings; use these meanings consistently. The
 - Per-channel gain/mute apply to both sides of a stereo channel; the channel level is the max of L/R (pre-fader).
 - Buffers: playout/queue blocks hold the wire's PCM16 (up to 480 interleaved values) instead of 240 floats, so supporting stereo did not grow per-slot memory (~125 KB Android, ~320 KB PC). Each PlayoutBuffer is mono or stereo per session; reordering, loss concealment, the fade-out after 4 lost blocks and the fractional drift correction run on both sides with one shared clock.
 - Every channel has its own gain (0.0–2.0, default 1.0) and mute (default off) on the main device, plus the existing master volume and master mute. Per-channel gain/mute reset to defaults when the slot is taken by a new session.
-- 0.6: every channel also has bass/treble, a reverb send and (stereo only) vocal removal, a name, and a per-device memory; the main device can measure a channel's round-trip latency. See "Channel DSP", "Channel names and device memory" and "Latency measurement" below. A new session always starts at the defaults (gain 1, unmuted, flat, dry, vocals kept, no custom name); when its sender identifies itself with HELLO, the settings remembered for that device are applied (smoothed, so the first few ms after connecting play at the defaults).
+- 0.6: every channel also has bass/treble, a reverb send and (stereo only) vocal removal, a name, and a per-device memory; the main device can measure a channel's round-trip latency. See "Channel DSP", "Channel names and device memory" and "Latency measurement" below. A new session always starts at the defaults (gain 1, unmuted, flat, dry, vocals kept, original key, no custom name); when its sender identifies itself with HELLO, the settings remembered for that device are applied (smoothed, so the first few ms after connecting play at the defaults).
+- 0.7: music channels can change key (−6..+6 semitones, see "Pitch shift"), and the main device can record its whole output to an .m4a file (see "Recording").
 
 ## Control protocol change (UDP, Android senders)
 
@@ -38,9 +39,19 @@ Localized names live in each app's strings; use these meanings consistently. The
 - Everything else (`FULL`, `PING`/`PONG`, `BYE`) is unchanged; mono audio packets are byte-identical to 0.5.0.
 - Browser (web mic) channels are always kind `mic`.
 
+## Scan a QR code to connect (0.7, Android senders)
+
+An Android sender (microphone or music) taps **Scan QR code** on the find-main-device screen and connects without discovery or typing an IP. Both accepted codes are web-mic URLs, so scanning one with a phone's camera app opens a page that explains itself.
+
+- **Android main device** (Connect tab, next to the IP and the Wi-Fi QR): `https://saycodedevelop.github.io/FREEMIC/#app&hosts=<IPv4>[,<IPv4>…]&port=40100`, e.g. `…/FREEMIC/#app&hosts=192.168.1.20,192.168.43.1&port=40100` (75 characters with one address, 88 with two: QR version 5 or 6 at error correction M). `app` marks the form (no value); `hosts` = up to 4 LAN addresses of the main device: private or link-local IPv4 of interfaces that are up, cellular/VPN interfaces (`rmnet*`, `ccmni*`, `v4-*`, `tun*`, …) excluded, in interface order; `port` = the UDP control port (always 40100; a sender rejects other values as "not a KaraokeLink code" until it supports them). No QR is shown when the device has no LAN address. The web mic recognises `app` and shows "This QR code is for the KaraokeLink Android app…" instead of pairing.
+- **PC web mic** (unchanged): `…/#hosts=<IPv4,…>&port=<TCP pairing port>&key=<64 hex>`. A sender uses only `hosts` (up to 8) and connects on UDP 40100; the fragment `port` is the web-pairing port and the `key` is never used.
+- **Parsing** (`core/network/ConnectQr`): `http(s)://` URL of any origin (self-hosted web mics), fragment split on `&`, values URL-decoded; `hosts` must be non-empty and every entry dotted-decimal IPv4 without leading zeros, not 0/8, 127/8 or ≥ 224; duplicates dropped. The code must carry `app`, or a non-empty `key`; anything else (Wi-Fi QR, other links, malformed addresses) is "not a KaraokeLink QR code".
+- **Connecting**: the sender sends `KL1 DISCOVER` to every scanned address at once (discovery 40101 and control 40100, the same probe automatic discovery uses; Android and PC main devices answer `KL1 HOST <name>`), repeated every second for up to 6 s. The first address in QR order that answered is connected with the normal `KL1 CONNECT` path (as "Connect by IP"; a music sender asks for capture consent only then). No answer → "No main device answered at <addresses>…" (other Wi-Fi, main device closed, client isolation).
+- **Scanner** (offline, no Google Play services): a full-screen Compose screen with a CameraX preview (`camera-camera2` + `camera-lifecycle` drawing into a TextureView; no `camera-view`, which would pull AppCompat and `camera-video`) and `ImageAnalysis` frames (~1280x720, keep-latest) decoded with zxing core (`QRCodeReader` on the Y plane). The CAMERA permission is requested only when the user taps **Scan QR code**; the camera runs only while the scanner is open and frames are decoded in memory and never stored or sent. Denied → "allow camera access…"; denied for good (no rationale any more) → the same plus **Open settings**; no camera (`uses-feature android.hardware.camera` is optional) → "no camera". **Connect by IP** stays available in every case.
+
 ## Channel DSP (0.6, main device)
 
-One implementation for both main devices: `app/src/main/cpp/MixerDsp.h` (`kl::ChannelStrip`, `kl::Reverb`, `kl::LatencyProbe`), included by Android `Engine.cpp` and PC `desktop/native/mixer.cpp`. Order per channel: playout buffer → level meter (pre-DSP, pre-fader) → vocal removal → bass/treble → fader/mute → master bus, plus a post-fader send into one shared reverb whose return is added to the bus before the master gain.
+One implementation for both main devices: `app/src/main/cpp/MixerDsp.h` (`kl::ChannelStrip`, `kl::Reverb`, `kl::LatencyProbe`), `PitchShift.h` (`kl::PitchShifter`, 0.7) and `RecordTap.h` (`kl::RecordTap`, 0.7), included by Android `Engine.cpp` and PC `desktop/native/mixer.cpp`. Order per channel: playout buffer → level meter (pre-DSP, pre-fader) → pitch shift (0.7) → vocal removal → bass/treble → fader/mute → master bus, plus a post-fader send into one shared reverb whose return is added to the bus before the master gain. The final output (after master gain/mute, the Android extra delay, the latency chirp and the clamp) is what the recording tap copies.
 
 - **Bass / treble**: first-order bilinear shelving filters (Baxandall-style tone control), -12..+12 dB, default 0. The half-gain point stays at 120 Hz (bass) and 6 kHz (treble) for every setting (+12 dB bass: +6 dB at 120 Hz, ~+11.6 dB at 20 Hz, flat above ~2 kHz). Gains move by at most 1/480 per sample and the filter states never jump, so dragging a slider has no zipper noise or clicks; at 0 dB the channel is bit-exact.
 - **Reverb send**: 0..1 (0–100 %), default 0, post-fader, smoothed over 10 ms, into one shared stereo reverb on the master bus: Freeverb (8 damped combs + 4 allpasses per side, tunings scaled to 48 kHz, room feedback 0.84, damping 0.2, input gain 0.015, fixed wet return 1.0; ~108 KB of preallocated delay lines, every stored value flushed so the tail ends in exact zeros, never subnormals). At send 1.0 the wet level is roughly -4 dB below the dry signal. No master reverb control (fixed return).
@@ -48,14 +59,35 @@ One implementation for both main devices: `app/src/main/cpp/MixerDsp.h` (`kl::Ch
 - All controls are atomics written by the UI and smoothed in the audio callback: no locks, allocations or system calls in the callback.
 - CPU (48 kHz, scalar): a mono channel ~25 flops/sample (two one-pole shelves, ramps); a stereo channel ~50, plus ~45 with vocal removal (two biquads on M) → at most ~4.6 MFLOP/s per channel, ~37 MFLOP/s for 8 stereo channels with everything on; the reverb ~110 flops/sample ≈ 5.3 MFLOP/s, always running. Well under 5 % of one phone core.
 
+## Pitch shift (0.7, music channels)
+
+Changes the key of a music channel by −6..+6 whole semitones (default 0) without changing its tempo. Microphones are never shifted: the main device rejects it for them ("NOT_MUSIC|" on PC, ignored on Android), and a remembered key change is applied only when the device connects as a music sender.
+
+- **Algorithm** (`kl::PitchShifter`, time domain, WSOLA-style): the channel's input is kept in a 2048-frame history; a reader walks through it at ratio = 2^(n/12) input frames per output frame with a 16-tap Kaiser-windowed sinc interpolator (128 phases, linear between phases; cutoff 0.9 × Nyquist, lowered by the ratio when shifting up so nothing aliases: +6 → 15.3 kHz). Its delay behind the input drifts; when it leaves 560..1664 frames a second reader starts 384..1104 frames away, at the offset whose upcoming waveform best matches (normalized cross-correlation over the crossfade on (L+R)/2: every 4th frame/offset, then refined to 1 frame), and the two are crossfaded with a raised cosine over 8 ms. Pitch error < 0.01 % on a sine; level unchanged; tempo exact (the delay stays bounded).
+- **Stereo**: both sides share readers, interpolation phase, splice points and fades, so the image does not smear (a panned source stays exactly where it was). Mono channels process one side.
+- **Latency** (this channel only): 11.7..34.7 ms, ~20 ms on average shifting up and ~26 ms shifting down. Other channels and 0 semitones are not delayed.
+- **0 semitones** is a bypass: bit-exact, no delay (the history is still written so turning it on is immediate). Every change crossfades over 8 ms from the current output (dry or shifted) to the new one, so there are no clicks; a change during a crossfade is applied right after it.
+- **CPU**: ~48 ns per stereo channel-frame (x86 desktop, -O2): 8 stereo channels shifting at once ≈ 1.9 % of one desktop core, so roughly 6–10 % of one phone core in the worst case; 0 semitones costs only the history writes. Memory: 48 KB per channel + 58 KB of shared static tables. Measured by `tests/pitch_shift_test.cpp` (CI asserts < 10 % of a core for 8 channels in the optimized build).
+- All controls are atomics written by the UI; the audio callback never locks or allocates.
+
+## Recording (0.7, main device)
+
+Records exactly what goes to the speaker: the final stereo mix after the master volume/mute (music, microphones, reverb and other effects; on Android after the "extra delay"), 48 kHz stereo, AAC-LC 192 kbit/s in an MPEG-4 `.m4a`. File name `KaraokeLink-YYYYMMDD-HHMMSS.m4a` (local time; `-2`, `-3`... on PC, MediaStore's " (1)" on Android when the name exists).
+
+- **Real-time safety** (`kl::RecordTap`): the audio callback copies each output frame (clamped, PCM16, rounded) into a lock-free single-producer/single-consumer ring of 5.5 s (1 MB, allocated on the first take by the encoder thread); it never blocks or allocates. One encoder thread per take drains it. If the encoder falls more than 5.5 s behind, new frames are dropped (counted), never the callback.
+- **End of a take**: the user stops it, the host stops (the take ends normally and the file is kept), or an error: storage below 64 MB free (checked every 2 s; the take is finalized while there is room, so the file stays playable), the file cannot be created, or the encoder/writer fails. Nothing recorded → no file.
+- **Android**: `MediaCodec` AAC encoder + `MediaMuxer`. Android 10+: MediaStore `Music/KaraokeLink` (shared Music folder, no permission; pending until complete, deleted if it fails). Android 9 (API 28): the app's own external Music folder `Android/data/com.karaokelink/files/Music/KaraokeLink` (no new runtime permission; visible over USB and in file managers, removed when the app is uninstalled).
+- **PC**: Media Foundation sink writer with the AAC encoder built into Windows, to `<Music>\KaraokeLink` (the Music known folder, normally `%USERPROFILE%\Music`; created when missing). If Media Foundation is missing or fails: `RECORDING_FAILED|<step> 0x<HRESULT> <message>` (e.g. Windows N without the Media Feature Pack).
+
 ## Channel names and device memory
 
 - Senders identify themselves after ACCEPT (docs/PROTOCOL.md): Android `KL1 HELLO <sessionId> <deviceId> <base64url(utf8 name)>` (sent with ACCEPT and on the next two ticks; again after a rename), web microphone `{"type":"hello","deviceId":"…","name":"…"}` on its data channel once per session (and after a rename). Old hosts ignore both.
 - `deviceId`: a stable random id per installation/browser (Android: 128-bit hex in `SharedPreferences` `karaokelink.sender`; web: `localStorage` `karaokelink.deviceId`). Main devices never store or show it: they use `deviceKey` = first 12 hex characters of SHA-256(deviceId), shown as `deviceId` in `PeerInfo`/`Channel`.
 - Name: default on Android = the phone's user-visible device name (`Settings.Global.DEVICE_NAME`, else `Build.MODEL`); web = "Web mic " + first 4 characters of its id (uppercase), user-editable (`engine.setName`). Rules on every platform: control and bidi/zero-width characters removed, whitespace collapsed, trimmed, at most 32 characters (code points); an empty result means "no name".
 - Channel name shown = custom name given on the main device, else the sender's name, else "" (UI shows its own label, e.g. "Mic 2").
-- The main device remembers per device key: custom name, gain, bass, treble, reverb send, vocal removal flag. **Not** the mute (a muted singer who reconnects is audible again). Remembered values are written when the user changes them on the main device (debounced: PC writes `devices.json` in the app data directory at most once a second and when the host stops; Android writes `SharedPreferences` `karaokelink.devices` on its 500 ms tick). At most 64 devices, least recently used dropped first. Re-applied once per session, on its first HELLO; later HELLOs only refresh the sender's name.
-- Reset/forget: "reset channel" puts a live channel back to defaults (mute untouched, custom name cleared) and forgets its device; "forget device" removes a remembered device (a connected channel keeps its current settings for this session).
+- The main device remembers per device key: custom name, gain, bass, treble, reverb send, vocal removal flag and (0.7) key change. **Not** the mute (a muted singer who reconnects is audible again). Remembered values are written when the user changes them on the main device (debounced: PC writes `devices.json` in the app data directory at most once a second and when the host stops; Android writes `SharedPreferences` `karaokelink.devices` on its 500 ms tick). At most 64 devices, least recently used dropped first. Re-applied once per session, on its first HELLO; later HELLOs only refresh the sender's name.
+- Reset/forget: "reset channel" puts a live channel back to defaults (original key; mute untouched, custom name cleared) and forgets its device; "forget device" removes a remembered device (a connected channel keeps its current settings for this session).
+- Key change: remembered for the device and applied only when it connects as a music sender. Changes made while the same phone is connected as a microphone keep the remembered key change. Files written before 0.7 read as 0.
 
 ## Latency measurement
 
@@ -74,10 +106,11 @@ Status `peers[]` entries (`PeerInfo`, camelCase JSON):
   "address": "192.168.1.21", "level": 0.0, "bufferMs": 15,
   "gain": 1.0, "muted": false, "stereo": false,
   "name": "Phone A", "customName": false, "deviceId": "3eb1bd439947",
-  "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false }
+  "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
+  "pitch": 0 }
 ```
 
-(`slot` is 1-based as today; `stereo` is true for a music channel that negotiated stereo; `name`/`deviceId` are "" until the sender sent HELLO (0.5 senders never do), `name` is also "" for a channel without any name; `vocalRemoval` is always false for mono channels.)
+(`pitch` (0.7) is the key change in semitones, −6..6, always 0 for microphones; `slot` is 1-based as today; `stereo` is true for a music channel that negotiated stereo; `name`/`deviceId` are "" until the sender sent HELLO (0.5 senders never do), `name` is also "" for a channel without any name; `vocalRemoval` is always false for mono channels.)
 
 `host_status().latency` (null until a measurement was started; cleared when the host stops):
 
@@ -86,24 +119,41 @@ Status `peers[]` entries (`PeerInfo`, camelCase JSON):
   "confidence": 0.93, "reason": null | "notDetected" | "channelGone" | "timeout" }
 ```
 
-(`ms` rounded to 0.1 ms and `confidence` only when done.) Commands (slots 1-based; "HOST_STOPPED|" when the host is not running; values outside the ranges are rejected with an error, not clamped):
+(`ms` rounded to 0.1 ms and `confidence` only when done.)
+
+`host_status().recording` (0.7; always present, reset to idle when the host starts):
+
+```json
+{ "state": "idle" | "recording" | "error",
+  "file": "KaraokeLink-20261201-210507.m4a" | null,
+  "seconds": 83,
+  "error": null | "DISK_FULL|" | "RECORDING_FAILED|<reason>" }
+```
+
+(`file` is the current or last take's file name in the recordings folder, `null` before the first take or when nothing was saved; `seconds` whole seconds recorded; after a stop `state` is "idle" and `file`/`seconds` describe the saved take. When the host stops, the take ends normally and is saved.)
+
+Commands (slots 1-based; "HOST_STOPPED|" when the host is not running; values outside the ranges are rejected with an error, not clamped):
 
 - `set_channel_gain { slot, gain: 0..2 }`, `set_channel_muted { slot, muted }`
 - `set_channel_eq { slot, bass: -12..12, treble: -12..12 }` (dB)
 - `set_channel_reverb { slot, send: 0..1 }`
 - `set_channel_vocal_removal { slot, enabled }` ("NOT_STEREO|" when enabling on a mono channel or an empty slot)
+- `set_channel_pitch { slot, semitones: -6..6 }` (0.7, integer; "NOT_MUSIC|" for a microphone, a browser channel or an empty slot unless `semitones` is 0; changes crossfade over 8 ms)
 - `set_channel_name { slot, name: string | null }` (cleaned to ≤ 32 characters; null/blank = the sender's name; > 256 bytes rejected)
-- `reset_channel { slot }` (defaults, mute untouched, device forgotten)
-- `forget_device { deviceId } → boolean`, `remembered_devices → [{ deviceId, name, gain, bass, treble, reverb, vocalRemoval }]` (most recent first)
+- `reset_channel { slot }` (defaults incl. key 0, mute untouched, device forgotten)
+- `forget_device { deviceId } → boolean`, `remembered_devices → [{ deviceId, name, gain, bass, treble, reverb, vocalRemoval, pitch }]` (most recent first)
 - `measure_latency { slot }` (starts; "CHANNEL_EMPTY|" for an empty slot, "LATENCY_BUSY|" while one runs; poll `host_status().latency`)
+- `start_recording → string` (0.7: the file name; while recording it returns the running take's name; "HOST_STOPPED|", "DISK_FULL|" (< 64 MB free), "RECORDING_FAILED|<reason>" (folder or Media Foundation failure); poll `host_status().recording`)
+- `stop_recording` (0.7: ends and saves the take; nothing happens when not recording or when the host is stopped)
+- `open_recordings_folder` (0.7: opens `<Music>\KaraokeLink` in Explorer, creating it; "RECORDING_FAILED|<reason>" when it cannot be created, "LINK_FAILED|<reason>" when Explorer cannot start)
 
-Gain, EQ, reverb, vocal removal and name changes are remembered for the channel's device (when it sent HELLO). Existing commands stay: `host_status`, `desktop_info` (`maxMicrophones`, `micMuted`, version...), `changelog`, `open_link`, `configure_tray`, `list_outputs`, `select_output`, `start_host`, `stop_host`, `set_gain` (master), `set_low_latency`, `set_mic_muted` (master mute).
+Gain, EQ, reverb, vocal removal, key change and name changes are remembered for the channel's device (when it sent HELLO). Existing commands stay: `host_status`, `desktop_info` (`maxMicrophones`, `micMuted`, version...), `changelog`, `open_link`, `configure_tray`, `list_outputs`, `select_output`, `start_host`, `stop_host`, `set_gain` (master), `set_low_latency`, `set_mic_muted` (master mute).
 
 ## Android main device (Kotlin) API
 
-`NativeAudio`: `setPeerGain(id: Int, gain: Float)`, `setPeerMuted(id: Int, muted: Boolean)`, `setPeerEq(id, bass, treble)`, `setPeerReverb(id, send)`, `setPeerVocalRemoval(id, enabled)`, `measureLatency(id): Boolean`, `latency(): LatencyMeasurement?` (all by session id), `allowPeer(id, ip, stereo)`, `startSender(ip, session, stereo)`. The session state exposes a list of channels: `id`, `kind` (MIC/MUSIC), `address`, `level` (0..1), `bufferMs`, `gain`, `muted`, `stereo`, and (0.6) `name`, `customName`, `deviceId`, `bass`, `treble`, `reverb`, `vocalRemoval`, so the Compose mixer screen can render one strip per channel (stereo music shows a Stereo badge).
+`NativeAudio`: `setPeerGain(id: Int, gain: Float)`, `setPeerMuted(id: Int, muted: Boolean)`, `setPeerEq(id, bass, treble)`, `setPeerReverb(id, send)`, `setPeerVocalRemoval(id, enabled)`, `setPeerPitch(id, semitones)` (0.7), `measureLatency(id): Boolean`, `latency(): LatencyMeasurement?` (all by session id), `allowPeer(id, ip, stereo)`, `startSender(ip, session, stereo)`; recording tap (0.7, encoder thread only): `recordStart(): Int` (token), `recordRead(token, pcm: ByteBuffer, maxFrames): Int` (-1 when the host stopped), `recordStop(token)`, `recordDropped(token)`. The session state exposes a list of channels: `id`, `kind` (MIC/MUSIC), `address`, `level` (0..1), `bufferMs`, `gain`, `muted`, `stereo`, (0.6) `name`, `customName`, `deviceId`, `bass`, `treble`, `reverb`, `vocalRemoval`, and (0.7) `pitch` (semitones, always 0 for microphones), so the Compose mixer screen can render one strip per channel (stereo music shows a Stereo badge).
 
-`SessionRepository` (host role; unknown ids ignored, values clamped): `setChannelGain(id, gain)`, `setChannelMuted(id, muted)`, `setChannelEq(id, bass, treble)`, `setChannelReverb(id, send)`, `setChannelVocalRemoval(id, enabled)` (ignored for mono channels), `setChannelName(id, name: String?)`, `resetChannel(id)`, `forgetDevice(deviceId)`, `rememberedDevices(): List<RememberedDevice>`, `measureLatency(id)`. `SessionState.latency: LatencyMeasurement?` = `channelId`, `state` (MEASURING/DONE/FAILED), `ms`, `confidence`, `failure` (NOT_DETECTED/CHANNEL_GONE/TIMEOUT). Sender role: `setSenderName(name: String?)` (null/blank = phone name) and `SessionState.senderName`.
+`SessionRepository` (host role; unknown ids ignored, values clamped): `setChannelGain(id, gain)`, `setChannelMuted(id, muted)`, `setChannelEq(id, bass, treble)`, `setChannelReverb(id, send)`, `setChannelVocalRemoval(id, enabled)` (ignored for mono channels), `setChannelPitch(id, semitones: Int)` (0.7; −6..6, ignored for microphones), `setChannelName(id, name: String?)`, `resetChannel(id)`, `forgetDevice(deviceId)`, `rememberedDevices(): List<RememberedDevice>` (0.7: with `pitch`), `measureLatency(id)`, `startRecording()` / `stopRecording()` (0.7; start is ignored outside host mode and while recording; stop is asynchronous, the file is saved by the encoder thread). `SessionState.recording: Recording` (0.7) = `state` (IDLE/RECORDING/ERROR), `fileName` (current or last saved take, null before the first or when nothing was saved), `seconds` (updated on the 500 ms tick), `error` (NO_SPACE: storage below 64 MB, take stopped and saved; STORAGE: the file could not be created; ENCODER: MediaCodec/MediaMuxer failed). The take also ends (saved) when the host stops or restarts (e.g. output device change). `SessionState.latency: LatencyMeasurement?` = `channelId`, `state` (MEASURING/DONE/FAILED), `ms`, `confidence`, `failure` (NOT_DETECTED/CHANNEL_GONE/TIMEOUT). Sender role: `setSenderName(name: String?)` (null/blank = phone name) and `SessionState.senderName`.
 
 
 ## Music sender: silence this phone while sending

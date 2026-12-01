@@ -15,6 +15,21 @@
     <string name="ip_hint">The main device shows its IP address in its Connect tab</string>
     <string name="ip_example">e.g. 192.168.1.10</string>
     <string name="connect_this_ip">Connect to this IP</string>
+    <string name="qr_scan">Scan QR code</string>
+    <string name="qr_searching">Looking for the main device at %1$s…</string>
+    <string name="qr_not_found">No main device answered at %1$s. Check that this phone is on the same Wi-Fi as the main device and that the main device is open, then scan again.</string>
+    <string name="qr_invalid">This is not a KaraokeLink QR code. Scan the code in the main device’s Connect tab, or the web mic QR code on a PC.</string>
+    <string name="qr_failed">The camera could not start. Try again, or use Connect by IP.</string>
+    <string name="qr_camera_denied">Scanning needs the camera. Allow camera access when asked, or use Connect by IP.</string>
+    <string name="qr_camera_blocked">Camera access is turned off for KaraokeLink. Allow it in Settings › Permissions, or use Connect by IP.</string>
+    <string name="qr_open_settings">Open settings</string>
+    <string name="qr_no_camera">This device has no camera. Use Connect by IP.</string>
+    <string name="qr_scan_title">Scan the main device’s QR code</string>
+    <string name="qr_scan_hint">Point the camera at the QR code in the main device’s Connect tab, or the web mic QR code on a PC. Images stay on this phone.</string>
+    <string name="connect_qr_label">QR code for connecting senders to this main device</string>
+    <string name="connect_qr_hint">On a sender, tap Scan QR code and scan this code to connect without searching or typing the IP.</string>
+    <string name="manual_qr_title">Scan a QR code to connect</string>
+    <string name="manual_qr">1. On the main device, open the Connect tab: it shows a QR code with its address. With a PC main device, use the web mic QR code on its screen.\n2. On the sender, choose Microphone or Music &amp; instruments, tap Scan QR code and point the camera at the code. The first time, allow camera access: KaraokeLink uses the camera only while the scanner is open, and the images never leave the phone.\n3. The sender connects at once, even when automatic search is blocked. Both devices still need the same Wi-Fi (or the main device’s hotspot).\n4. Without a camera, or without camera access, use Connect by IP.</string>
     <string name="ip_invalid">Enter a complete IP address, e.g. 192.168.1.10</string>
     <string name="discovery_hint">Check that both devices are on the same Wi-Fi.\nKeep the main device open; discovery is automatic.</string>
     <string name="search_again">Search again</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">Use phone name</string>
     <string name="manual_channels_title">Channel settings, names and latency</string>
     <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): the speaker plays a short test sound for about 3 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If nothing is detected, move the phone closer and unmute it.\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.</string>
+    <string name="channel_key">Key</string>
+    <string name="channel_key_hint">Changes the song’s key without changing its speed. Adds a little delay to this channel only.</string>
+    <string name="channel_key_down">Lower the key</string>
+    <string name="channel_key_up">Raise the key</string>
+    <string name="channel_key_reset">Original key</string>
+    <string name="channel_key_badge">Key %1$s</string>
+    <string name="record_start">Record</string>
+    <string name="record_stop">Stop</string>
+    <string name="record_active">Recording %1$s</string>
+    <string name="record_saved">Saved to Music/KaraokeLink: %1$s</string>
+    <string name="record_saved_app">Saved in the app’s folder (Android/data/com.karaokelink/files/Music/KaraokeLink): %1$s</string>
+    <string name="record_error_space">Storage is almost full, so recording stopped.</string>
+    <string name="record_error_storage">Couldn’t create the recording file. Check the phone’s storage.</string>
+    <string name="record_error_encoder">Recording failed: this phone’s audio encoder stopped working.</string>
+    <string name="record_hint">Records what the speaker plays (all channels, effects and master volume) as an .m4a file.</string>
+    <string name="manual_record_title">Key change and recording</string>
+    <string name="manual_record">1. Key (music channels): in Channel settings, − and + move the song’s key up to 6 semitones down or up without changing its speed. Original key puts it back. The channel shows a Key badge and plays a little later (about 20–35 ms). The key is remembered for that phone when it sends music.\n2. Record (main device): tap Record under the master volume to record exactly what the speaker plays. A red dot shows the time; tap Stop to save. Files are named KaraokeLink-date-time.m4a in Music/KaraokeLink (Android 9: in the app’s own folder, Android/data/com.karaokelink/files/Music/KaraokeLink, removed when the app is uninstalled). Recording continues with the screen off and ends when the main device stops or the storage is almost full.</string>
 </resources>

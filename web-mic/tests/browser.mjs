@@ -210,6 +210,11 @@ try {
     await page.goto(origin + '/#hosts=127.0.0.1&port=40103&key=' + KEY);
     await page.waitForSelector('#start:not([disabled])');
     assert.equal(new URL(page.url()).hash, '');
+    // The Android main device's connect QR opened by a camera app: point to the app, never pair.
+    // (another path, so this is a new page load rather than a hash change)
+    await page.goto(origin + '/FREEMIC/#app&hosts=192.168.1.20&port=40100');
+    await page.waitForFunction((expected) => document.querySelector('#status')?.textContent === expected, messages.en.appQr);
+    assert.equal(await page.isDisabled('#start'), true);
     await noViolations(page); assert.deepEqual(errors, []);
     await page.close();
   }

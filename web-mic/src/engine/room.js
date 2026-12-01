@@ -1,5 +1,6 @@
 // Reads the pairing data the PC QR code carries in the URL fragment
 // (#hosts=<private IPv4,...>&port=<tcp>&key=<64 hex>) and removes it from the address bar.
+// It also recognises the Android main device's QR (#app&hosts=...), which only the app can use.
 // After the first load the values live only in history.state, so a reload keeps working but
 // the key never stays visible or ends up in bookmarks/screenshots of the address bar.
 
@@ -15,8 +16,11 @@ export function parseRoom(fragment, previous) {
   const hosts = (params.get('hosts') || previous.hosts || '').split(',').filter(Boolean).slice(0, 8);
   const port = Number(params.get('port') || previous.port || 40103);
   const key = params.get('key') || previous.key || '';
-  const valid = hosts.length > 0 && hosts.every(privateIPv4) && Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[0-9a-f]{64}$/.test(key);
-  return { hosts, port, key, valid };
+  // `#app&hosts=...&port=40100` is the Android main device's "scan to connect" QR (docs/MIXER.md):
+  // meant for the KaraokeLink app, never paired with here.
+  const app = params.has('app');
+  const valid = !app && hosts.length > 0 && hosts.every(privateIPv4) && Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[0-9a-f]{64}$/.test(key);
+  return { hosts, port, key, valid, app };
 }
 
 /** Parses the current location and, for a valid room, strips the fragment from the address bar. */

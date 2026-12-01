@@ -62,7 +62,10 @@ data class Channel(
     /** Send into the main device's shared reverb, 0..1 (default 0). */
     val reverb: Float = 0f,
     /** Vocal removal active (stereo channels only; always false for mono ones). */
-    val vocalRemoval: Boolean = false
+    val vocalRemoval: Boolean = false,
+    /** Key change in semitones, -6..6 (default 0 = original key). Music channels only (always 0
+     *  for microphones); a shifted channel plays 12..35 ms later. */
+    val pitch: Int = 0
 )
 /** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
 enum class LatencyState { MEASURING, DONE, FAILED }
@@ -95,7 +98,30 @@ data class RememberedDevice(
     val bass: Float = 0f,
     val treble: Float = 0f,
     val reverb: Float = 0f,
-    val vocalRemoval: Boolean = false
+    val vocalRemoval: Boolean = false,
+    /** Key change for when this device sends music (never applied to its microphone). */
+    val pitch: Int = 0
+)
+/** Recording of the main device's final mix ([SessionRepository.startRecording]). */
+enum class RecordingState { IDLE, RECORDING, ERROR }
+enum class RecordingError {
+    /** The storage is (nearly) full; the take was stopped and saved while there was room. */
+    NO_SPACE,
+    /** The recording file could not be created (storage unavailable). */
+    STORAGE,
+    /** The AAC encoder or the MP4 writer failed. */
+    ENCODER
+}
+/**
+ * [fileName]: `KaraokeLink-YYYYMMDD-HHMMSS.m4a` of the current or last take, in Music/KaraokeLink
+ * (Android 10+, shared Music folder) or the app's own Music folder (Android 9). [seconds]: whole
+ * seconds recorded. [error] when [state] is ERROR.
+ */
+data class Recording(
+    val state: RecordingState = RecordingState.IDLE,
+    val fileName: String? = null,
+    val seconds: Int = 0,
+    val error: RecordingError? = null
 )
 data class SessionState(
     val mode: Mode = Mode.HOME,
@@ -122,7 +148,9 @@ data class SessionState(
     /** Host role: the current or last latency measurement (null until one is started). */
     val latency: LatencyMeasurement? = null,
     /** Sender role: the name this phone announces to main devices (HELLO). */
-    val senderName: String = ""
+    val senderName: String = "",
+    /** Host role: recording of the final mix (idle until the first take). */
+    val recording: Recording = Recording()
 )
 data class MicEffects(
     val gain: Float = 1f, val gate: Float = 0f,
@@ -137,6 +165,9 @@ interface SessionRepository {
     suspend fun connect(ip: String)
     /** Sender role: connect to a main device as a microphone or a music/instrument channel. */
     suspend fun connect(ip: String, kind: ChannelKind) { connect(ip) }
+    /** Sender role: ask these IPv4 addresses (a scanned QR code) whether they are main devices;
+     *  the ones that answer appear in [SessionState.hosts]. */
+    suspend fun probeHosts(ips: List<String>) {}
     fun effects(value: MicEffects)
     fun lowLatency(enabled: Boolean) {}
     /** Mute or unmute the live microphone without ending the session. */
@@ -151,11 +182,14 @@ interface SessionRepository {
     fun setChannelReverb(id: Int, send: Float) {}
     /** Host role: vocal removal of a stereo channel; ignored for mono channels. Remembered. */
     fun setChannelVocalRemoval(id: Int, enabled: Boolean) {}
+    /** Host role: key change of a music channel in semitones (clamped to -6..6, tempo unchanged);
+     *  ignored for microphones (except 0). Remembered for its device. */
+    fun setChannelPitch(id: Int, semitones: Int) {}
     /** Host role: custom channel name (cleaned, max 32 characters); null/blank restores the
      *  sender's name. Remembered for its device. */
     fun setChannelName(id: Int, name: String?) {}
-    /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, sender's name; the
-     *  mute is left alone) and its device forgotten. */
+    /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, original key, sender's
+     *  name; the mute is left alone) and its device forgotten. */
     fun resetChannel(id: Int) {}
     /** Host role: forget a remembered device (see [Channel.deviceId], [rememberedDevices]). */
     fun forgetDevice(deviceId: String) {}
@@ -163,6 +197,11 @@ interface SessionRepository {
     fun rememberedDevices(): List<RememberedDevice> = emptyList()
     /** Host role: measure the round-trip latency of channel [id] (~3.5 s); see [SessionState.latency]. */
     fun measureLatency(id: Int) {}
+    /** Host role: record what the speaker plays (48 kHz stereo AAC .m4a); see [SessionState.recording].
+     *  Ignored while recording. Ends by itself when the host stops. */
+    fun startRecording() {}
+    /** Host role: end the current take and save the file. */
+    fun stopRecording() {}
     /** Sender role: the name announced to main devices; null/blank restores the phone's name. */
     fun setSenderName(name: String?) {}
 

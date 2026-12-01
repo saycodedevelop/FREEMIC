@@ -1,6 +1,8 @@
 #include "AudioCore.h"
 #include "PlayoutBuffer.h"
 #include "MixerDsp.h"
+#include "PitchShift.h"
+#include "RecordTap.h"
 #include <oboe/Oboe.h>
 #include <jni.h>
 #include <arpa/inet.h>
@@ -31,6 +33,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         PlayoutBuffer playout;
         ChannelControl control; // Per-channel fader/mute, reset when the slot gets a new session.
         ChannelStrip strip; // Vocal removal, bass/treble, reverb send; reset with the fader.
+        PitchShifter pitch; // Song key (music channels; the repository rejects microphones).
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         uint32_t playingId=0;
@@ -67,6 +70,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     // Runs the probe's FFT analysis during a measurement (not the audio callback, not the
     // network worker: a phone may need ~10 ms per repeat). Ends with the measurement.
     std::thread analyzer;
+    // Final mix copied for recording (1 MB on the first take); token of the current take.
+    RecordTap recorder;
+    int recordingToken=0;
 
     bool openAudio(int deviceId) {
         oboe::AudioStreamBuilder builder;
@@ -138,7 +144,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         const auto id=p.id.load(std::memory_order_acquire);
         if (p.playingId!=id) {
             const int layout=p.channels.load(std::memory_order_relaxed);
-            p.playingId=id; p.playout.reset(id,layout); p.control.snap(); p.strip.snap(layout==2);
+            p.playingId=id; p.playout.reset(id,layout); p.control.snap(); p.strip.snap(layout==2); p.pitch.snap(layout==2);
         }
         Block block;
         int budget=64;
@@ -186,7 +192,7 @@ public:
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
-            p.control.resetControls(); p.strip.resetControls(); p.level.store(0); p.channels.store(stereoPeer ? 2 : 1);
+            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.level.store(0); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -202,6 +208,20 @@ public:
     void peerEq(uint32_t id, float bass, float treble) { if (auto* p=find(id)) p->strip.setEq(bass,treble); }
     void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
+    void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
+    /** Host recording (docs/MIXER.md "Recording"). Called with engineLock held by the encoder
+     *  thread, which owns the tap's consumer side. Returns the take's token (0 for a sender). */
+    int recordStart(int token) {
+        if (mic) return 0;
+        recorder.start(); recordingToken=token; return token;
+    }
+    /** Frames copied (interleaved stereo PCM16), or -1 when [token] is not the current take. */
+    int recordRead(int token, int16_t* out, int maxFrames) {
+        if (mic || token==0 || token!=recordingToken) return -1;
+        return recorder.read(out,maxFrames);
+    }
+    void recordStop(int token) { if (token!=0 && token==recordingToken) { recorder.stop(); recordingToken=0; } }
+    int recordDropped(int token) const { return token!=0 && token==recordingToken ? static_cast<int>(recorder.droppedFrames()) : 0; }
     /** Host: starts measuring the channel with session [id]; false if unknown or busy. */
     bool measureLatency(uint32_t id) {
         if (mic || !probe || !id) return false;
@@ -308,6 +328,7 @@ public:
             const bool measuring=probe && probe->block([this](int slot) { return peers[static_cast<size_t>(slot)].playingId; });
             const int measured=measuring ? probe->measuredSlot() : -1;
             const int ducked=probe ? probe->duckSlot() : -1;
+            recorder.begin();
             for (int i=0;i<frames;++i) {
                 // Stereo bus: mono channels centered (same sample both sides, 0.5.0 loudness),
                 // stereo music keeps L/R. Channel level = max of L/R (pre-DSP, pre-fader).
@@ -321,6 +342,7 @@ public:
                     p.playout.read(l,r);
                     peaks[n]=std::max(peaks[n],std::max(std::abs(l),std::abs(r)));
                     if (static_cast<int>(n)==measured) probeInput=0.5f*(l+r);
+                    p.pitch.process(l,r); // bypassed (bit-exact, no delay) at 0 semitones
                     p.strip.process(l,r);
                     float g=p.control.next();
                     if (static_cast<int>(n)==ducked) g*=duck;
@@ -343,6 +365,7 @@ public:
                     left+=chirp; right+=chirp;
                 }
                 left=std::clamp(left,-1.f,1.f); right=std::clamp(right,-1.f,1.f);
+                recorder.push(left,right); // exactly what the output gets (stereo)
                 delayPos=(delayPos+1)%delayLeft.size();
                 float* frame=samples+static_cast<size_t>(i)*out;
                 if (out==1) frame[0]=0.5f*(left+right); // Mono route: downmix (L+R)/2.
@@ -352,6 +375,7 @@ public:
                 }
                 peak=std::max(peak,std::max(std::abs(left),std::abs(right)));
             }
+            recorder.end();
             for (size_t n=0;n<MaxPeers;++n) {
                 auto& p=peers[n];
                 p.bufferMs.store(p.playingId ? p.playout.targetMs() : 0,std::memory_order_relaxed);
@@ -386,6 +410,7 @@ static int savedDelay=0;
 static bool savedFast=true;
 static bool savedMuted=false;
 static uint64_t savedMicNetwork=0;
+static std::atomic<int> nextRecordingToken{0};
 static void copyEffects(Effects& to,const Effects& from) {
     to.gain.store(from.gain.load()); to.gate.store(from.gate.load()); to.echoMs.store(from.echoMs.load());
     to.feedback.store(from.feedback.load()); to.echoMix.store(from.echoMix.load()); to.reverb.store(from.reverb.load());
@@ -447,6 +472,32 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerReverb
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerVocalRemoval(JNIEnv*,jobject,jint id,jboolean on) {
     if(engine) engine->peerVocalRemoval(static_cast<uint32_t>(id),on==JNI_TRUE);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerPitch(JNIEnv*,jobject,jint id,jint semitones) {
+    if(engine) engine->peerPitch(static_cast<uint32_t>(id),semitones);
+}
+// Recording: the encoder thread calls these (engineLock keeps the engine alive meanwhile).
+JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_recordStart(JNIEnv*,jobject) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    if (!engine) return 0;
+    int token=nextRecordingToken.fetch_add(1)+1;
+    if (token<=0) { nextRecordingToken.store(1); token=1; }
+    return engine->recordStart(token);
+}
+JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_recordRead(JNIEnv* env,jobject,jint token,jobject buffer,jint maxFrames) {
+    auto* pcm=static_cast<int16_t*>(env->GetDirectBufferAddress(buffer));
+    const jlong capacity=env->GetDirectBufferCapacity(buffer);
+    if (!pcm || maxFrames<=0 || capacity<static_cast<jlong>(maxFrames)*4) return -1;
+    std::lock_guard<std::mutex> guard(engineLock);
+    return engine ? engine->recordRead(token,pcm,maxFrames) : -1;
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_recordStop(JNIEnv*,jobject,jint token) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    if (engine) engine->recordStop(token);
+}
+JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_recordDropped(JNIEnv*,jobject,jint token) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    return engine ? engine->recordDropped(token) : 0;
 }
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_measureLatency(JNIEnv*,jobject,jint id) {
     return engine && engine->measureLatency(static_cast<uint32_t>(id)) ? JNI_TRUE : JNI_FALSE;

@@ -9,13 +9,14 @@ import { helloMessage, micName, setMicName } from './identity.js';
 export const ERROR_KEYS = ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'];
 
 /**
- * @param {{ hosts: string[], port: number, key: string, valid: boolean }} room
+ * @param {{ hosts: string[], port: number, key: string, valid: boolean, app?: boolean }} room
  */
 export function createMicEngine(room) {
   const { hosts, port, key } = room;
   const validRoom = room.valid;
   let endpoint = '';
-  let status = validRoom ? 'ready' : 'scan';
+  // A camera that opened an Android main device's QR here gets told to use the app instead.
+  let status = validRoom ? 'ready' : room.app ? 'appQr' : 'scan';
   let problem = '';
   let generation = 0, active = false, muted = false, session = 0, sequence = 0, timestamp = 0, helloSession = 0;
   let media, context, processor, worker, peer, channel, interval, abort, wake, identity, relay;

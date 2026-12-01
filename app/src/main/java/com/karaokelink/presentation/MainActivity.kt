@@ -25,8 +25,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.core.content.FileProvider
 import com.karaokelink.R
+import com.karaokelink.core.network.ConnectQr
 import com.karaokelink.core.network.DeviceName
 import com.karaokelink.core.network.HotspotState
+import com.karaokelink.core.network.LanTransport
 import com.karaokelink.data.AndroidSessionRepository
 import com.karaokelink.data.SessionRuntime
 import com.karaokelink.domain.*
@@ -71,6 +73,12 @@ open class MainActivity : ComponentActivity(), AppActions {
     private var pendingSource: ChannelKind? = null
     /** Main device chosen while the audio-capture consent screen is open. */
     private var pendingCaptureIp: String? = null
+    /** Sender: "Scan QR code" progress and the search for a scanned main device. */
+    private var qrState by mutableStateOf<QrConnectState>(QrConnectState.Idle)
+    private var qrSearch: Job? = null
+    /** The camera scanner screen is open; [scannerResult] receives its one result. */
+    private var scannerOpen by mutableStateOf(false)
+    private var scannerResult: ((QrScan) -> Unit)? = null
 
     private val senderPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val kind = pendingSource ?: return@registerForActivityResult
@@ -84,6 +92,11 @@ open class MainActivity : ComponentActivity(), AppActions {
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) pickOutput(true)
     }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startScanner()
+        // Android stops showing the rationale once the user chose "Don't allow" for good: only Settings helps then.
+        else onQrScan(QrScan.PermissionDenied(permanent = !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)))
+    }
     private val captureConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         onCaptureResult(result.resultCode, result.data)
     }
@@ -95,6 +108,14 @@ open class MainActivity : ComponentActivity(), AppActions {
     protected open fun automaticWelcome(): Boolean = !preferences.getBoolean("welcomeComplete", false)
     /** Shows Android's screen/audio sharing consent; tests replace it. */
     protected open fun requestCaptureConsent(intent: Intent) = captureConsent.launch(intent)
+    /** "Scan QR code": opens [QrScanScreen] (CameraX + zxing, offline); tests replace it. */
+    internal open fun createQrScanner(): QrScanner = QrScanner { _, onResult -> scannerResult = onResult; scannerOpen = true }
+    /** (interface name, IPv4) of this device, for the main device's connect QR; tests replace it. */
+    protected open fun networkAddresses(): List<Pair<String, String>> = runCatching {
+        Collections.list(NetworkInterface.getNetworkInterfaces()).filter { it.isUp && !it.isLoopback }.flatMap { network ->
+            Collections.list(network.inetAddresses).filterIsInstance<java.net.Inet4Address>().map { network.name to (it.hostAddress ?: "") }
+        }
+    }.getOrDefault(emptyList())
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -129,12 +150,16 @@ open class MainActivity : ComponentActivity(), AppActions {
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 val ips = remember(session.mode, hotspotState) { localIps() }
+                val connectQr = remember(session.mode, hotspotState) {
+                    if (session.mode != Mode.HOST) null
+                    else ConnectQr.qrHosts(networkAddresses()).takeIf { it.isNotEmpty() }?.let { ConnectQr.payload(it) }
+                }
                 KaraokeLinkApp(AppUiState(
                     session = session, background = repository.continuesInBackground, senderKind = senderKind,
                     hotspot = hotspotState, lowLatency = lowLatencyOn, masterVolume = masterGain, delayMs = delayMs, fx = fx,
                     captureDenied = captureDenied, silencePhone = silencePhoneOn, musicSupported = MusicCaptureService.supported,
                     androidRelease = Build.VERSION.RELEASE ?: "", deviceName = DeviceName.current(), localIps = ips,
-                    deviceChoice = deviceChoice, update = update
+                    deviceChoice = deviceChoice, update = update, connectQr = connectQr, sharedMusicFolder = Build.VERSION.SDK_INT >= 29, qr = qrState, scanning = scannerOpen
                 ), this, offerGuide)
             }
         }
@@ -185,6 +210,7 @@ open class MainActivity : ComponentActivity(), AppActions {
     }
 
     override fun connect(ip: String) {
+        stopQrSearch()
         val kind = senderKind
         captureDenied = false
         if (kind == ChannelKind.MIC || MusicCaptureService.running) {
@@ -212,15 +238,59 @@ open class MainActivity : ComponentActivity(), AppActions {
         }
     }
 
-    override fun searchAgain() { ui.launch { repository.select(Mode.MIC) } }
+    override fun searchAgain() { stopQrSearch(); ui.launch { repository.select(Mode.MIC) } }
     override fun disconnect() { ui.launch { repository.select(Mode.MIC) } }
+
+    /** Camera access is asked for only here, when the user taps "Scan QR code". */
+    override fun scanQr() {
+        stopQrSearch()
+        when {
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) -> onQrScan(QrScan.NoCamera)
+            hasPermission(Manifest.permission.CAMERA) -> startScanner()
+            else -> cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    private fun startScanner() = createQrScanner().scan(this) { result -> onQrScan(result) }
+    override fun finishScan(result: QrScan) {
+        scannerOpen = false
+        val report = scannerResult
+        scannerResult = null
+        report?.invoke(result)
+    }
+    override fun openAppSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    }
+    override fun cancelQr() = stopQrSearch()
+    private fun stopQrSearch() { qrSearch?.cancel(); qrSearch = null; qrState = QrConnectState.Idle }
+
+    /** A scanned code: find which of its addresses answers, then connect like "Connect by IP". */
+    internal fun onQrScan(result: QrScan) {
+        stopQrSearch()
+        if (repository.state.value.mode != Mode.MIC) return
+        val text = when (result) {
+            is QrScan.Code -> result.text
+            QrScan.Cancelled -> return
+            is QrScan.PermissionDenied -> { qrState = QrConnectState.Failed(if (result.permanent) QrError.CAMERA_BLOCKED else QrError.CAMERA_DENIED); return }
+            QrScan.NoCamera -> { qrState = QrConnectState.Failed(QrError.NO_CAMERA); return }
+            QrScan.Failed -> { qrState = QrConnectState.Failed(QrError.FAILED); return }
+        }
+        val target = ConnectQr.parse(text)?.takeIf { it.controlPort == LanTransport.CONTROL }
+        if (target == null) { qrState = QrConnectState.Failed(QrError.INVALID); return }
+        qrState = QrConnectState.Searching(target.hosts)
+        qrSearch = ui.launch {
+            val host = findScannedHost(repository, target.hosts)
+            qrSearch = null
+            if (host == null) qrState = QrConnectState.Failed(QrError.NOT_FOUND, target.hosts)
+            else { qrState = QrConnectState.Idle; connect(host) }
+        }
+    }
     override fun toggleMute() { repository.setMicMuted(!repository.state.value.micMuted) }
     override fun setSilencePhone(enabled: Boolean) {
         // The music service listens to this preference and applies it to the live session.
         silencePhoneOn = enabled
         speakerSettings.choose(enabled)
     }
-    override fun goHome() { ui.launch { repository.select(Mode.HOME) } }
+    override fun goHome() { stopQrSearch(); if (scannerOpen) finishScan(QrScan.Cancelled); ui.launch { repository.select(Mode.HOME) } }
     override fun effects(value: MicEffects) { fx = value; SessionSettings.fx = value; repository.effects(value) }
 
     override fun pickInput() {
@@ -248,11 +318,14 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun setChannelEq(id: Int, bass: Float, treble: Float) = repository.setChannelEq(id, bass, treble)
     override fun setChannelReverb(id: Int, send: Float) = repository.setChannelReverb(id, send)
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = repository.setChannelVocalRemoval(id, enabled)
+    override fun setChannelPitch(id: Int, semitones: Int) = repository.setChannelPitch(id, semitones)
     override fun setChannelName(id: Int, name: String?) = repository.setChannelName(id, name)
     override fun resetChannel(id: Int) = repository.resetChannel(id)
     override fun forgetDevice(deviceId: String) = repository.forgetDevice(deviceId)
     override fun rememberedDevices(): List<RememberedDevice> = repository.rememberedDevices()
     override fun measureLatency(id: Int) = repository.measureLatency(id)
+    override fun startRecording() = repository.startRecording()
+    override fun stopRecording() = repository.stopRecording()
     override fun setSenderName(name: String?) = repository.setSenderName(name)
     override fun setMasterVolume(value: Float) {
         masterGain = value; SessionSettings.masterVolume = value; repository.hostMix(value, delayMs)

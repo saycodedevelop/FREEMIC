@@ -15,6 +15,21 @@
     <string name="ip_hint">L’appareil principal affiche son adresse IP dans l’onglet Connexion</string>
     <string name="ip_example">ex. 192.168.1.10</string>
     <string name="connect_this_ip">Se connecter à cette IP</string>
+    <string name="qr_scan">Scanner un QR code</string>
+    <string name="qr_searching">Recherche de l’appareil principal à %1$s…</string>
+    <string name="qr_not_found">Aucun appareil principal n’a répondu à %1$s. Vérifiez que ce téléphone est sur le même Wi-Fi que l’appareil principal et que celui-ci est ouvert, puis scannez à nouveau.</string>
+    <string name="qr_invalid">Ce n’est pas un QR code KaraokeLink. Scannez le code de l’onglet Connexion de l’appareil principal, ou le QR code du micro web sur un PC.</string>
+    <string name="qr_failed">Impossible de démarrer l’appareil photo. Réessayez ou utilisez Connexion par IP.</string>
+    <string name="qr_camera_denied">Le scan nécessite l’appareil photo. Autorisez l’accès lorsqu’il est demandé, ou utilisez Connexion par IP.</string>
+    <string name="qr_camera_blocked">L’accès à l’appareil photo est désactivé pour KaraokeLink. Autorisez-le dans Paramètres › Autorisations, ou utilisez Connexion par IP.</string>
+    <string name="qr_open_settings">Ouvrir les paramètres</string>
+    <string name="qr_no_camera">Cet appareil n’a pas d’appareil photo. Utilisez Connexion par IP.</string>
+    <string name="qr_scan_title">Scannez le QR code de l’appareil principal</string>
+    <string name="qr_scan_hint">Visez le QR code de l’onglet Connexion de l’appareil principal, ou le QR code du micro web sur un PC. Les images restent sur ce téléphone.</string>
+    <string name="connect_qr_label">QR code pour connecter des émetteurs à cet appareil principal</string>
+    <string name="connect_qr_hint">Sur un émetteur, touchez Scanner un QR code et scannez ce code pour vous connecter sans recherche ni saisie d’IP.</string>
+    <string name="manual_qr_title">Se connecter en scannant un QR code</string>
+    <string name="manual_qr">1. Sur l’appareil principal, ouvrez l’onglet Connexion : il affiche un QR code avec son adresse. Si l’appareil principal est un PC, utilisez le QR code du micro web affiché à l’écran.\n2. Sur l’émetteur, choisissez Micro ou Musique et instruments, touchez Scanner un QR code et visez le code avec l’appareil photo. La première fois, autorisez l’accès à l’appareil photo : KaraokeLink ne l’utilise que lorsque le scanner est ouvert, et les images ne quittent jamais le téléphone.\n3. L’émetteur se connecte aussitôt, même si le réseau bloque la détection automatique. Les deux appareils doivent toujours être sur le même Wi-Fi (ou le point d’accès de l’appareil principal).\n4. Sans appareil photo ou sans accès à celui-ci, utilisez Connexion par IP.</string>
     <string name="ip_invalid">Saisissez une adresse IP complète, ex. 192.168.1.10</string>
     <string name="discovery_hint">Vérifiez que les deux appareils sont sur le même Wi-Fi.\nGardez l’appareil principal ouvert ; la détection est automatique.</string>
     <string name="search_again">Rechercher à nouveau</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">Nom du téléphone</string>
     <string name="manual_channels_title">Réglages des canaux, noms et latence</string>
     <string name="manual_channels" formatted="false">1. Sur l’appareil principal, touchez un canal (ou son icône de réglages) pour ouvrir Réglages du canal.\n2. Nom : donnez un nom au canal, par exemple celui du chanteur. Les émetteurs envoient leur propre nom (le nom du téléphone par défaut ; modifiable sous Votre nom sur l’appareil principal, côté émetteur).\n3. Graves, Aigus (−12 à +12 dB) et Réverbération (0–100 %) façonnent chaque canal. Supprimer la voix apparaît pour les canaux de musique stéréo et supprime la voix principale centrée pour le karaoké.\n4. Mesurer la latence (canaux micro) : l’enceinte joue un court son de test pendant environ 3 secondes, canal coupé ; le résultat est le délai entre le chant et le moment où vous vous entendez. Si rien n’est détecté, rapprochez le téléphone et réactivez son micro.\n5. Volume, son, réverbération, suppression de la voix et nom sont mémorisés par téléphone et restaurés à la reconnexion (jamais le mode muet). Réinitialiser le canal rétablit les valeurs par défaut ; Oublier cet appareil, ou Appareils mémorisés dans Réglages, efface les réglages mémorisés.</string>
+    <string name="channel_key">Tonalité</string>
+    <string name="channel_key_hint">Change la tonalité du morceau sans changer son tempo. Ajoute un petit retard à ce canal uniquement.</string>
+    <string name="channel_key_down">Baisser la tonalité</string>
+    <string name="channel_key_up">Monter la tonalité</string>
+    <string name="channel_key_reset">Tonalité d’origine</string>
+    <string name="channel_key_badge">Tonalité %1$s</string>
+    <string name="record_start">Enregistrer</string>
+    <string name="record_stop">Arrêter</string>
+    <string name="record_active">Enregistrement %1$s</string>
+    <string name="record_saved">Enregistré dans Music/KaraokeLink : %1$s</string>
+    <string name="record_saved_app">Enregistré dans le dossier de l’app (Android/data/com.karaokelink/files/Music/KaraokeLink) : %1$s</string>
+    <string name="record_error_space">Le stockage est presque plein, l’enregistrement s’est arrêté.</string>
+    <string name="record_error_storage">Impossible de créer le fichier d’enregistrement. Vérifiez le stockage du téléphone.</string>
+    <string name="record_error_encoder">Échec de l’enregistrement : l’encodeur audio de ce téléphone a cessé de fonctionner.</string>
+    <string name="record_hint">Enregistre ce que joue le haut-parleur (tous les canaux, effets et volume général) dans un fichier .m4a.</string>
+    <string name="manual_record_title">Tonalité et enregistrement</string>
+    <string name="manual_record">1. Tonalité (canaux musique) : dans Réglages du canal, − et + baissent ou montent la tonalité du morceau jusqu’à 6 demi-tons sans changer le tempo. Tonalité d’origine la rétablit. Le canal affiche un badge Tonalité et joue un peu plus tard (environ 20–35 ms). La tonalité est mémorisée pour ce téléphone quand il envoie de la musique.\n2. Enregistrer (appareil principal) : touchez Enregistrer sous le volume général pour enregistrer exactement ce que joue le haut-parleur. Un point rouge indique la durée ; touchez Arrêter pour sauvegarder. Les fichiers s’appellent KaraokeLink-date-heure.m4a et vont dans Music/KaraokeLink (Android 9 : dans le dossier propre à l’app, Android/data/com.karaokelink/files/Music/KaraokeLink, supprimé à la désinstallation). L’enregistrement continue écran éteint et s’arrête quand l’appareil principal s’arrête ou que le stockage est presque plein.</string>
 </resources>

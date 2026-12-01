@@ -79,6 +79,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.google.oboe:oboe:1.9.3")
     implementation("com.google.zxing:core:3.5.4")
+    // "Scan QR code" on senders: CameraX preview + frame analysis, decoded offline with zxing core.
+    // No camera-view: it pulls AppCompat and camera-video; the preview is a TextureView (QrCamera.kt).
+    val camerax = "1.4.2"
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")

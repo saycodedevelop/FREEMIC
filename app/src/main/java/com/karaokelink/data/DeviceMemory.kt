@@ -6,7 +6,7 @@ import java.util.Base64
 
 /**
  * Settings the main device remembers per sender device ([Hello.deviceKey]): custom name, fader,
- * bass/treble, reverb send and vocal removal (never the mute). At most [MAX_DEVICES], most
+ * bass/treble, reverb send, vocal removal and key change (never the mute). At most [MAX_DEVICES], most
  * recently used first. Changes are kept in memory and written by [flush] (the repository calls
  * it on its 500 ms tick and when the host stops), so dragging a slider does not write a file per
  * step. Serialized as a small versioned text format (one tab-separated line per device); the
@@ -26,26 +26,28 @@ internal class DeviceMemory(
             if (listOf(device.gain, device.bass, device.treble, device.reverb).any { !it.isFinite() }) return null
             return device.copy(name = device.name?.let(Hello::cleanName), gain = device.gain.coerceIn(0f, 2f),
                 bass = device.bass.coerceIn(-12f, 12f), treble = device.treble.coerceIn(-12f, 12f),
-                reverb = device.reverb.coerceIn(0f, 1f))
+                reverb = device.reverb.coerceIn(0f, 1f), pitch = device.pitch.coerceIn(-6, 6))
         }
         fun encode(devices: List<RememberedDevice>): String = buildString {
             append(HEADER)
             for (d in devices) {
                 val name = d.name?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray(Charsets.UTF_8)) } ?: ""
-                append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name).joinToString("\t"))
+                append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name, d.pitch).joinToString("\t"))
             }
         }
-        /** Damaged lines are skipped; an unknown header reads as empty. */
+        /** Damaged lines are skipped; an unknown header reads as empty. 0.6 lines have no 8th
+         *  field (key change): they read as the original key. */
         fun decode(text: String?): List<RememberedDevice> {
             val lines = text?.split('\n') ?: return emptyList()
             if (lines.firstOrNull() != HEADER) return emptyList()
             val out = mutableListOf<RememberedDevice>()
             for (line in lines.drop(1)) {
                 val f = line.split('\t')
-                if (f.size != 7) continue
+                if (f.size != 7 && f.size != 8) continue
                 val name = if (f[6].isEmpty()) null else runCatching { String(Base64.getUrlDecoder().decode(f[6]), Charsets.UTF_8) }.getOrNull() ?: continue
+                val pitch = if (f.size == 8) f[7].toIntOrNull() ?: continue else 0
                 val device = RememberedDevice(f[0], name, f[1].toFloatOrNull() ?: continue, f[2].toFloatOrNull() ?: continue,
-                    f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1")
+                    f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1", pitch)
                 val clean = sanitize(device) ?: continue
                 if (out.none { it.deviceId == clean.deviceId } && out.size < MAX_DEVICES) out += clean
             }

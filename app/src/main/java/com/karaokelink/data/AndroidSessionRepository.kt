@@ -12,6 +12,9 @@ import com.karaokelink.core.network.HostSessions
 import com.karaokelink.core.network.SenderHandshake
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
+import com.karaokelink.data.recording.AndroidRecordingTarget
+import com.karaokelink.data.recording.MixRecorder
+import com.karaokelink.data.recording.MixSource
 import com.karaokelink.domain.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -65,8 +68,15 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         override fun eq(id: Int, bass: Float, treble: Float) = native.setPeerEq(id, bass, treble)
         override fun reverb(id: Int, send: Float) = native.setPeerReverb(id, send)
         override fun vocalRemoval(id: Int, enabled: Boolean) = native.setPeerVocalRemoval(id, enabled)
+        override fun pitch(id: Int, semitones: Int) = native.setPeerPitch(id, semitones)
     }, DeviceMemory({ devicePreferences.getString("devices", null) },
         { devicePreferences.edit().putString("devices", it).apply() }))
+    /** Main device: recording of the final mix (encoder thread per take, see MixRecorder). */
+    private val recorder = MixRecorder(object : MixSource {
+        override fun start() = native.recordStart()
+        override fun read(token: Int, pcm: java.nio.ByteBuffer, maxFrames: Int) = native.recordRead(token, pcm, maxFrames)
+        override fun stop(token: Int) = native.recordStop(token)
+    }, AndroidRecordingTarget(appContext))
     /** Sender: stable random device id + display name announced with HELLO after ACCEPT. */
     private val identity = SenderIdentity.create(appContext)
     private val hello by lazy { SenderHello(identity.deviceId) { senderName } }
@@ -143,6 +153,15 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         mutable.update { it.copy(status = "กำลังเชื่อมต่อ ${target!!.hostAddress}", rttMs = null, stereo = false) }
         sendConnect(now())
     }
+    override suspend fun probeHosts(ips: List<String>) {
+        if (state.value.mode != Mode.MIC) return
+        // A failed/ended session closed the transport; reopen it like connect() does.
+        if (timer == null) select(Mode.MIC)
+        lan.probe(ips.mapNotNull { ip ->
+            val parts = ip.split('.').mapNotNull { it.toIntOrNull()?.takeIf { value -> value in 0..255 } }
+            if (parts.size == 4) InetAddress.getByAddress(parts.map { it.toByte() }.toByteArray()) else null
+        })
+    }
     private fun sendConnect(time: Long) {
         val current = handshake ?: return
         val target = target ?: return
@@ -207,6 +226,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         val hostChannels = if (host) channels.update(peers.sessions, native.peers()) else emptyList()
         if (host) channels.flush()
         val latency = if (host) native.latency() ?: state.value.latency else null
+        val recording = if (host) recorder.snapshot else state.value.recording
         if (backgroundRequested && m[3] != 0f) {
             disconnectMic()
             mutable.update { it.copy(peers = 0, engineError = true, status = "อุปกรณ์ไมค์หยุดทำงาน กรุณาเปิดแอปแล้วเชื่อมต่อใหม่") }
@@ -215,7 +235,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 },
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
-            engineError = m[3] != 0f, channels = hostChannels, latency = latency) }
+            engineError = m[3] != 0f, channels = hostChannels, latency = latency, recording = recording) }
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
@@ -235,6 +255,9 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             SessionRuntime.stopHotspot()
         }
         stopBackgroundMicrophone()
+        // A take ends with the host: its thread drains what is left and finalizes the file (the
+        // native tap reports the end once the engine below is gone).
+        recorder.stop()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
@@ -277,6 +300,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun setChannelEq(id: Int, bass: Float, treble: Float) = channelChange { setEq(id, bass, treble) }
     override fun setChannelReverb(id: Int, send: Float) = channelChange { setReverb(id, send) }
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = channelChange { setVocalRemoval(id, enabled) }
+    override fun setChannelPitch(id: Int, semitones: Int) = channelChange { setPitch(id, semitones) }
     override fun setChannelName(id: Int, name: String?) = channelChange { setName(id, name) }
     override fun resetChannel(id: Int) = channelChange { reset(id) }
     override fun forgetDevice(deviceId: String) { channels.forget(deviceId); channels.flush() }
@@ -289,6 +313,13 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             else -> return // one is running
         }
         mutable.update { it.copy(latency = measurement) }
+    }
+    override fun startRecording() {
+        if (state.value.mode != Mode.HOST || !recorder.start()) return
+        mutable.update { it.copy(recording = recorder.snapshot) }
+    }
+    override fun stopRecording() {
+        recorder.stop() // the next tick shows the saved file (or an error)
     }
     override fun setSenderName(name: String?) {
         senderName = identity.rename(name)

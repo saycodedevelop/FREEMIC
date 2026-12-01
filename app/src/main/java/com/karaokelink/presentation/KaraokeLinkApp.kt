@@ -96,6 +96,7 @@ internal fun KaraokeLinkApp(ui: AppUiState, actions: AppActions, offerGuide: Boo
         null -> Unit
     }
     ui.deviceChoice?.let { DeviceChoiceDialog(it, actions) }
+    if (ui.scanning) QrScanScreen(actions::finishScan)
 }
 
 @Composable

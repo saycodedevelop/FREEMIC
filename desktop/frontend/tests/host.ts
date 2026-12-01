@@ -58,6 +58,12 @@ export function installHost(options: HostOptions = {}) {
     /** Error thrown by every 0.6 channel command (EQ, reverb, vocal removal, name, reset, forget, latency). */
     rejectSettings: null as string | null,
     remembered: structuredClone(options.remembered ?? []) as RememberedDevice[],
+    /** Error thrown by set_channel_pitch (besides the NOT_MUSIC rule). */
+    rejectPitch: null as string | null,
+    /** Error thrown by start_recording / open_recordings_folder. */
+    recordError: null as string | null,
+    openFolderError: null as string | null,
+    recordFile: 'KaraokeLink-20261201-210507.m4a',
   };
   const state: HostStatus = {
     running: options.running ?? true,
@@ -70,6 +76,7 @@ export function installHost(options: HostOptions = {}) {
     ],
     packets: 100,
     dropped: 0,
+    recording: { state: 'idle', file: null, seconds: 0, error: null },
     ...options.status,
   };
   const invoke = async (command: string, args?: Record<string, unknown>) => {
@@ -87,7 +94,30 @@ export function installHost(options: HostOptions = {}) {
         if (control.startError) throw control.startError;
         state.running = true; state.outputId = args!.outputId as string;
         return null;
-      case 'stop_host': state.running = false; state.peers = []; return null;
+      case 'stop_host':
+        state.running = false; state.peers = [];
+        // The take ends normally and is saved when the host stops.
+        if (state.recording?.state === 'recording') state.recording = { ...state.recording, state: 'idle' };
+        return null;
+      case 'set_channel_pitch': {
+        if (control.rejectPitch) throw control.rejectPitch;
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        const music = peer && peer.kind === 'music' && peer.transport !== 'browser';
+        if (!music && args!.semitones !== 0) throw 'NOT_MUSIC|';
+        if (peer) peer.pitch = args!.semitones as number;
+        return null;
+      }
+      case 'start_recording':
+        if (!state.running) throw 'HOST_STOPPED|';
+        if (control.recordError) throw control.recordError;
+        if (state.recording?.state !== 'recording') state.recording = { state: 'recording', file: control.recordFile, seconds: 0, error: null };
+        return state.recording.file;
+      case 'stop_recording':
+        if (state.recording?.state === 'recording') state.recording = { ...state.recording, state: 'idle' };
+        return null;
+      case 'open_recordings_folder':
+        if (control.openFolderError) throw control.openFolderError;
+        return null;
       case 'set_mic_muted': if (control.rejectMute) throw 'mixer unavailable'; return null;
       case 'set_channel_gain': {
         if (control.rejectChannel) throw control.rejectChannel;
@@ -119,7 +149,7 @@ export function installHost(options: HostOptions = {}) {
           peer.vocalRemoval = args!.enabled as boolean;
         }
         if (command === 'set_channel_name') Object.assign(peer, { name: (args!.name as string | null) ?? 'Sender name', customName: args!.name !== null });
-        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, customName: false, name: 'Sender name' });
+        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, customName: false, name: 'Sender name' });
         return null;
       }
       case 'forget_device': {

@@ -90,6 +90,8 @@ If the main device does not appear:
 
 Guest Wi-Fi, AP/client isolation, some phone hotspots and VPNs can stop devices from reaching each other.
 
+- **Scan QR code (Android):** on the sender tap **Scan QR code** and scan the QR on the Android main device's **Connect** tab or the web microphone QR in the PC app to connect at once, even when the network blocks automatic discovery.
+
 </details>
 
 <details>
@@ -157,8 +159,21 @@ Tap the settings button on a channel in the main device's mixer (Android or PC) 
 - **Bass / Treble:** ±12 dB on every channel.
 - **Reverb:** one shared reverb; each channel chooses how much it sends, 0–100%.
 - **Remove vocals:** stereo music channels only. Reduces vocals in the centre of the song while keeping the bass; works with songs whose vocals are centred.
+- **Key:** music channels only. Move the key up or down ±6 semitones without changing the tempo; that channel gets about 20–35 ms of extra delay (microphone channels are not affected).
 - **Measure latency:** microphone channels only. Put the microphone near the speaker and start the measurement. The main device plays a test sound for about 3 s (the channel is muted meanwhile) and shows the real round-trip delay in ms: speaker, air, microphone and Wi-Fi.
 - **Remembered devices:** the main device remembers name, volume, bass/treble, reverb and vocal removal for up to 64 senders and restores them on the next connection (mute is not remembered). Use **Reset channel** for defaults or **Forget this device** to delete what was remembered.
+
+</details>
+
+<details>
+<summary><b>Recording</b></summary>
+
+Tap **Record** next to master volume on the main device to save everything that goes to the speaker (microphones, music and effects) as an M4A file. A red dot and the elapsed time show while recording; tap **Stop** to save.
+
+- **PC:** `Music\KaraokeLink`, with an Open folder button
+- **Android 10+:** the Music/KaraokeLink folder
+- **Android 9:** the app's own folder (removed when the app is uninstalled)
+- When storage is nearly full, recording stops and the file is saved and still playable.
 
 </details>
 
@@ -218,6 +233,7 @@ If voices crackle or drop out, turn the mode off. To compare delay, set **Added 
 - Music & instruments uses only the audio; the screen is never recorded or sent.
 - The internet is used to load the web microphone page (hosted on GitHub Pages) and, for iPhone/Safari, for a few seconds of encrypted pairing through ntfy.sh.
 - The PC app only receives audio and does not ask for microphone permission.
+- The camera is used only to scan a connection QR code. The app asks for camera permission the first time you tap Scan; codes are read on the phone and images are never stored or sent.
 
 </details>
 

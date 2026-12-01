@@ -15,6 +15,21 @@
     <string name="ip_hint">Máy chính hiển thị địa chỉ IP trong thẻ Kết nối</string>
     <string name="ip_example">Ví dụ: 192.168.1.10</string>
     <string name="connect_this_ip">Kết nối IP này</string>
+    <string name="qr_scan">Quét mã QR</string>
+    <string name="qr_searching">Đang tìm máy chính tại %1$s…</string>
+    <string name="qr_not_found">Không có máy chính nào trả lời tại %1$s. Kiểm tra máy này dùng cùng Wi-Fi với máy chính và máy chính đang mở, rồi quét lại.</string>
+    <string name="qr_invalid">Đây không phải mã QR của KaraokeLink. Hãy quét mã trong thẻ Kết nối của máy chính, hoặc mã QR micrô web trên PC.</string>
+    <string name="qr_failed">Không mở được camera. Thử lại, hoặc dùng Kết nối bằng IP.</string>
+    <string name="qr_camera_denied">Cần camera để quét. Hãy cho phép camera khi được hỏi, hoặc dùng Kết nối bằng IP.</string>
+    <string name="qr_camera_blocked">Quyền camera của KaraokeLink đang tắt. Hãy bật trong Cài đặt › Quyền, hoặc dùng Kết nối bằng IP.</string>
+    <string name="qr_open_settings">Mở cài đặt</string>
+    <string name="qr_no_camera">Thiết bị này không có camera. Hãy dùng Kết nối bằng IP.</string>
+    <string name="qr_scan_title">Quét mã QR của máy chính</string>
+    <string name="qr_scan_hint">Hướng camera vào mã QR trong thẻ Kết nối của máy chính, hoặc mã QR micrô web trên PC. Hình ảnh chỉ ở trên điện thoại này.</string>
+    <string name="connect_qr_label">Mã QR để máy gửi kết nối với máy chính này</string>
+    <string name="connect_qr_hint">Trên máy gửi, chạm Quét mã QR và quét mã này để kết nối mà không cần tìm kiếm hay nhập IP.</string>
+    <string name="manual_qr_title">Quét mã QR để kết nối</string>
+    <string name="manual_qr">1. Trên máy chính, mở thẻ Kết nối: có mã QR chứa địa chỉ của máy. Nếu máy chính là PC, dùng mã QR micrô web trên màn hình PC.\n2. Trên máy gửi, chọn Micrô hoặc Nhạc/nhạc cụ, chạm Quét mã QR và hướng camera vào mã. Lần đầu hãy cho phép camera: KaraokeLink chỉ dùng camera khi màn hình quét đang mở và hình ảnh không rời khỏi điện thoại.\n3. Máy gửi kết nối ngay, kể cả khi mạng chặn tìm kiếm tự động. Hai thiết bị vẫn cần cùng Wi-Fi (hoặc điểm phát của máy chính).\n4. Nếu không có camera hoặc không cho phép camera, hãy dùng Kết nối bằng IP.</string>
     <string name="ip_invalid">Nhập địa chỉ IP đầy đủ, ví dụ 192.168.1.10</string>
     <string name="discovery_hint">Kiểm tra hai thiết bị dùng cùng một Wi-Fi.\nGiữ máy chính mở; ứng dụng tự động tìm kiếm.</string>
     <string name="search_again">Tìm lại</string>
@@ -314,4 +329,21 @@
     <string name="sender_name_default">Dùng tên điện thoại</string>
     <string name="manual_channels_title">Cài đặt kênh, tên và độ trễ</string>
     <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): loa phát âm thử khoảng 3 giây trong khi kênh bị tắt tiếng; kết quả là thời gian từ lúc hát đến lúc nghe lại mình trên loa. Nếu không đo được, hãy đặt điện thoại gần loa và bật tiếng micrô.\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.</string>
+    <string name="channel_key">Tông</string>
+    <string name="channel_key_hint">Đổi tông bài hát mà không đổi tốc độ. Chỉ kênh này bị trễ thêm một chút.</string>
+    <string name="channel_key_down">Hạ tông</string>
+    <string name="channel_key_up">Nâng tông</string>
+    <string name="channel_key_reset">Tông gốc</string>
+    <string name="channel_key_badge">Tông %1$s</string>
+    <string name="record_start">Ghi âm</string>
+    <string name="record_stop">Dừng</string>
+    <string name="record_active">Đang ghi %1$s</string>
+    <string name="record_saved">Đã lưu vào Music/KaraokeLink: %1$s</string>
+    <string name="record_saved_app">Đã lưu trong thư mục của ứng dụng (Android/data/com.karaokelink/files/Music/KaraokeLink): %1$s</string>
+    <string name="record_error_space">Bộ nhớ gần đầy nên đã dừng ghi âm.</string>
+    <string name="record_error_storage">Không tạo được tệp ghi âm. Hãy kiểm tra bộ nhớ của điện thoại.</string>
+    <string name="record_error_encoder">Ghi âm thất bại: bộ mã hóa âm thanh của điện thoại đã ngừng hoạt động.</string>
+    <string name="record_hint">Ghi lại những gì loa đang phát (mọi kênh, hiệu ứng và âm lượng tổng) thành tệp .m4a.</string>
+    <string name="manual_record_title">Đổi tông và ghi âm</string>
+    <string name="manual_record">1. Tông (kênh nhạc): trong Cài đặt kênh, − và + hạ hoặc nâng tông bài hát tối đa 6 nửa cung mà không đổi tốc độ. Tông gốc đưa về như cũ. Kênh hiện nhãn Tông và phát trễ hơn một chút (khoảng 20–35 ms). Tông được ghi nhớ cho điện thoại đó khi nó gửi nhạc.\n2. Ghi âm (máy chính): chạm Ghi âm dưới âm lượng tổng để ghi đúng những gì loa phát. Chấm đỏ hiện thời gian; chạm Dừng để lưu. Tệp có tên KaraokeLink-ngày-giờ.m4a trong Music/KaraokeLink (Android 9: trong thư mục riêng của ứng dụng, Android/data/com.karaokelink/files/Music/KaraokeLink, bị xóa khi gỡ ứng dụng). Vẫn ghi khi tắt màn hình và dừng khi máy chính dừng hoặc bộ nhớ gần đầy.</string>
 </resources>

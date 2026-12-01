@@ -36,6 +36,14 @@ class FakeRepository : SessionRepository {
     override suspend fun select(mode: Mode) { selections++; background = mode == Mode.HOST; state.value = SessionState(mode = mode, status = "พร้อม") }
     override suspend fun connect(ip: String) = connect(ip, ChannelKind.MIC)
     override suspend fun connect(ip: String, kind: ChannelKind) { connects += ip to kind; state.value = state.value.copy(kind = kind) }
+    val probes = mutableListOf<List<String>>()
+    /** Main devices on the simulated LAN (ip to name): a probe of one of them lists it in hosts. */
+    var answering = mapOf<String, String>()
+    override suspend fun probeHosts(ips: List<String>) {
+        probes += ips
+        val found = ips.filter { it in answering }
+        if (found.isNotEmpty()) state.value = state.value.copy(hosts = state.value.hosts.filterNot { it.ip in found } + found.map { Host(it, answering.getValue(it), 0) })
+    }
     override fun setChannelGain(id: Int, gain: Float) {
         gains += id to gain
         state.value = state.value.copy(channels = state.value.channels.map { if (it.id == id) it.copy(gain = gain) else it })
@@ -61,13 +69,31 @@ class FakeRepository : SessionRepository {
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) {
         vocalRemovals += id to enabled; channel(id) { if (it.stereo) it.copy(vocalRemoval = enabled) else it }
     }
+    val pitches = mutableListOf<Pair<Int, Int>>()
+    override fun setChannelPitch(id: Int, semitones: Int) {
+        pitches += id to semitones; channel(id) { if (it.kind == ChannelKind.MUSIC) it.copy(pitch = semitones.coerceIn(-6, 6)) else it }
+    }
+    var recordingStarts = 0
+    var recordingStops = 0
+    /** File name the next take gets. */
+    var nextRecording = "KaraokeLink-20261201-203000.m4a"
+    override fun startRecording() {
+        recordingStarts++
+        if (state.value.mode != Mode.HOST || state.value.recording.state == RecordingState.RECORDING) return
+        state.value = state.value.copy(recording = Recording(RecordingState.RECORDING, nextRecording, 0))
+    }
+    override fun stopRecording() {
+        recordingStops++
+        val take = state.value.recording
+        if (take.state == RecordingState.RECORDING) state.value = state.value.copy(recording = take.copy(state = RecordingState.IDLE))
+    }
     override fun setChannelName(id: Int, name: String?) {
         names += id to name
         channel(id) { if (name.isNullOrBlank()) it.copy(name = "", customName = false) else it.copy(name = name.trim(), customName = true) }
     }
     override fun resetChannel(id: Int) {
         resets += id
-        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, name = "", customName = false) }
+        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, name = "", customName = false) }
     }
     override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
     override fun rememberedDevices() = remembered
@@ -89,6 +115,13 @@ open class TestActivity : MainActivity() {
     override fun createRepository(): SessionRepository = fake
     override fun automaticWelcome() = false
     override fun requestCaptureConsent(intent: Intent) { consentRequests++ }
+    /** Fake "Scan QR code": every scan returns [nextScan]. */
+    var scans = 0
+    var nextScan: QrScan = QrScan.Cancelled
+    /** true: the app's own camera scanner screen (for previews); otherwise every scan returns [nextScan]. */
+    var realScanner = false
+    override fun createQrScanner() = if (realScanner) super.createQrScanner() else QrScanner { _, onResult -> scans++; onResult(nextScan) }
+    override fun networkAddresses() = listOf("rmnet_data0" to "10.71.3.9", "wlan0" to "192.168.1.20", "ap0" to "192.168.43.1")
     /** GitHub is offline unless a test scripts a release; the updater never touches the network. */
     val updateHttp by lazy { FakeHttp(null) }
     val updateVerifier by lazy { FakeVerifier() }

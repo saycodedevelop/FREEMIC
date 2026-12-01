@@ -56,6 +56,7 @@ class DeviceMemoryTest {
         override fun eq(id: Int, bass: Float, treble: Float) { calls += "eq $id $bass $treble" }
         override fun reverb(id: Int, send: Float) { calls += "reverb $id $send" }
         override fun vocalRemoval(id: Int, enabled: Boolean) { calls += "vocal $id $enabled" }
+        override fun pitch(id: Int, semitones: Int) { calls += "pitch $id $semitones" }
     }
     private val device = Hello.deviceKey("0123456789abcdef")
     private val mic = HostSessions.Session(11, ChannelKind.MIC, "192.168.1.11")
@@ -104,7 +105,7 @@ class DeviceMemoryTest {
         assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", stereo = true), channels.update(listOf(mic, again), null)[1])
         mixer.calls.clear()
         val restored = channels.update(listOf(mic, again.copy(device = device, name = "Tablet")), null)[1]
-        assertEquals(listOf("gain 33 1.5", "eq 33 4.0 -2.0", "reverb 33 0.5", "vocal 33 true"), mixer.calls)
+        assertEquals(listOf("gain 33 1.5", "eq 33 4.0 -2.0", "reverb 33 0.5", "vocal 33 true", "pitch 33 0"), mixer.calls)
         assertEquals(Channel(33, ChannelKind.MUSIC, "192.168.1.22", gain = 1.5f, stereo = true, name = "Karaoke",
             customName = true, deviceId = device, bass = 4f, treble = -2f, reverb = 0.5f, vocalRemoval = true), restored)
         assertFalse("the mute is not remembered", restored.muted)
@@ -123,6 +124,47 @@ class DeviceMemoryTest {
         // forget() on a device that is not connected.
         channels.setGain(33, 1.2f)
         assertTrue(channels.forget(device)); assertFalse(channels.forget(device))
+    }
+    @Test fun keyChangeIsForMusicChannelsAndRememberedPerDevice() {
+        val mixer = FakeMixer()
+        val channels = HostChannels(mixer, memory())
+        val named = music.copy(device = device, name = "Tablet")
+        channels.update(listOf(mic, named), null)
+        assertFalse("microphones are never transposed", channels.setPitch(11, 3))
+        assertTrue("0 is always accepted", channels.setPitch(11, 0))
+        assertTrue(channels.setPitch(22, -9))
+        assertFalse(channels.setPitch(99, 1))
+        assertEquals(listOf("pitch 22 -6"), mixer.calls)
+        assertEquals(listOf(0, -6), channels.channels.map { it.pitch })
+        channels.flush()
+        assertEquals(-6, memory().get(device)!!.pitch)
+        // The same device as a microphone: everything else applies, the key change stays remembered.
+        channels.update(listOf(mic), null)
+        val asMic = HostSessions.Session(44, ChannelKind.MIC, "192.168.1.22", device = device)
+        mixer.calls.clear()
+        val restored = channels.update(listOf(mic, asMic), null)[1]
+        assertEquals(0, restored.pitch)
+        assertTrue(mixer.calls.none { it.startsWith("pitch") })
+        channels.setGain(44, 0.7f); channels.flush()
+        assertEquals(0.7f to -6, memory().get(device)!!.let { it.gain to it.pitch })
+        // Back as music: restored; reset returns to the original key and forgets the device.
+        channels.update(listOf(mic), null)
+        val again = HostSessions.Session(55, ChannelKind.MUSIC, "192.168.1.22", stereo = true, device = device)
+        mixer.calls.clear()
+        assertEquals(-6, channels.update(listOf(mic, again), null)[1].pitch)
+        assertTrue("pitch 55 -6" in mixer.calls)
+        assertTrue(channels.reset(55))
+        assertEquals(0, channels.channels[1].pitch)
+        assertEquals("pitch 55 0", mixer.calls.last())
+    }
+    @Test fun storedKeyChangeIsVersionTolerant() {
+        val withPitch = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false, pitch = 4)
+        assertEquals(listOf(withPitch), DeviceMemory.decode(DeviceMemory.encode(listOf(withPitch))))
+        // A 0.6 line (7 fields) reads as the original key; out-of-range values are clamped.
+        val old = "KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t"
+        assertEquals(0, DeviceMemory.decode(old).single().pitch)
+        assertEquals(6, DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t0\t\t40").single().pitch)
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t0\t\tx").isEmpty())
     }
     @Test fun nativeLatencyResultsDecode() {
         assertNull(parseLatency(IntArray(5)))

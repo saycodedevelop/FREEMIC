@@ -106,6 +106,13 @@ jobs:
       - run: /tmp/audio-playout-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/mixer_dsp_test.cpp -o /tmp/mixer-dsp-test
       - run: /tmp/mixer-dsp-test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/pitch_shift_test.cpp -o /tmp/pitch-shift-test
+      - run: /tmp/pitch-shift-test
+      # Optimized: asserts the CPU budget of 8 channels shifting at once.
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iapp/src/main/cpp tests/pitch_shift_test.cpp -o /tmp/pitch-shift-test-o2
+      - run: /tmp/pitch-shift-test-o2
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp tests/record_tap_test.cpp -o /tmp/record-tap-test
+      - run: /tmp/record-tap-test
 
   desktop:
     name: Windows validation and release EXE

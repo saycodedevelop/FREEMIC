@@ -39,6 +39,17 @@ class NativeAudio {
     external fun setPeerReverb(id: Int, send: Float)
     /** Host: vocal removal (applied to stereo sessions only). */
     external fun setPeerVocalRemoval(id: Int, enabled: Boolean)
+    /** Host: key change in semitones (clamped to -6..6; 0 = bit-exact bypass). Music channels only. */
+    external fun setPeerPitch(id: Int, semitones: Int)
+    /** Host recording, encoder thread only: arms the final-mix tap and returns the take's token
+     *  (0 without a host engine). */
+    external fun recordStart(): Int
+    /** Encoder thread: copies up to [maxFrames] interleaved stereo PCM16 frames (native order) into
+     *  the direct [pcm] buffer; returns the count, or -1 when the take is over (host stopped). */
+    external fun recordRead(token: Int, pcm: java.nio.ByteBuffer, maxFrames: Int): Int
+    external fun recordStop(token: Int)
+    /** Frames the audio callback dropped because the encoder fell more than 5.5 s behind. */
+    external fun recordDropped(token: Int): Int
     /** Host: starts a latency measurement of session [id]; false if unknown or one is running. */
     external fun measureLatency(id: Int): Boolean
     /** Host: `[phase, sessionId, ms * 100, confidence * 1000, detections]`; use [latency]. */

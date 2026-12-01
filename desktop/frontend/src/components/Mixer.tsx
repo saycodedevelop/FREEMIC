@@ -1,4 +1,4 @@
-import { Globe, Headphones, Mic, Music, SlidersHorizontal, Smartphone, Timer, Volume2, VolumeX } from 'lucide-react';
+import { CircleAlert, CircleCheck, FolderOpen, Globe, Headphones, Loader2, Mic, Music, SlidersHorizontal, Smartphone, Square, Timer, Volume2, VolumeX, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -6,8 +6,9 @@ import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { Channel } from '@/tauri';
-import type { useDashboard } from '@/useDashboard';
-import { channelLabel } from './ChannelSettings';
+import { translateError } from '@/i18n';
+import { formatElapsed, type useDashboard } from '@/useDashboard';
+import { canChangeKey, channelLabel, formatKey } from './ChannelSettings';
 import { LabeledSwitch } from './LabeledSwitch';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -63,6 +64,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   const latency = d.latencyResult(slot);
   const measured = latency?.state === 'done' && latency.ms !== null ? latency.ms : null;
   const nameTitle = channel.name ? `${t('channel', { number: slot })} · ${channel.name}` : name;
+  const keyText = canChangeKey(channel) && channel.pitch !== 0 ? t('keyCard', { value: formatKey(channel.pitch) }) : '';
   return (
     <div
       data-slot="channel"
@@ -117,6 +119,17 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             {`${measured} ms`}
           </span>
         )}
+        {keyText && (
+          // ♯ / ♭ and the semitones: short enough for the 900 px card; the word is in the tooltip.
+          <span
+            className="shrink-0 rounded-sm bg-live/15 px-1 text-[11px] leading-4 font-semibold text-live tabular-nums"
+            data-slot="channel-key"
+            title={keyText}
+            aria-label={keyText}
+          >
+            {`${channel.pitch > 0 ? '♯' : '♭'}${formatKey(channel.pitch)}`}
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 items-center gap-1.5 narrow:gap-1">
         <Tooltip>
@@ -169,6 +182,80 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   );
 }
 
+function RecordControls({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const rec = d.recording();
+  const recording = rec.state === 'recording';
+  if (recording) {
+    const time = formatElapsed(rec.seconds);
+    return (
+      <div className="flex shrink-0 items-center gap-2" data-slot="recording" data-state="recording">
+        <span id="record-elapsed" role="timer" aria-label={t('recordElapsed', { time })} title={t('recordElapsed', { time })} className="flex items-center gap-1.5 text-sm font-semibold text-danger tabular-nums">
+          <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-danger" aria-hidden="true" />
+          {time}
+        </span>
+        <Button id="record-stop" type="button" size="xs" variant="outline" disabled={m.recordingBusy} onClick={() => void d.stopRecording()}>
+          {m.recordingBusy ? <Loader2 className="animate-spin" /> : <Square className="fill-current" />}
+          {t('recordStop')}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 items-center" data-slot="recording" data-state="idle">
+      <Button
+        id="record"
+        type="button"
+        size="xs"
+        variant="outline"
+        disabled={!m.running || m.recordingBusy}
+        title={m.running ? t('recordTitle') : t('errorHostStopped')}
+        onClick={() => void d.startRecording()}
+      >
+        {m.recordingBusy ? <Loader2 className="animate-spin" /> : <span className="size-2.5 shrink-0 rounded-full bg-danger" aria-hidden="true" />}
+        {t('recordStart')}
+      </Button>
+    </div>
+  );
+}
+
+/** Result of a take, shown above the master row until closed (saved notices also hide after 30 s). */
+function RecordingNotice({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  const notice = m.recordingNotice;
+  if (!notice) return null;
+  const error = notice.kind === 'error';
+  const text = error ? translateError(d.language, notice.error) : notice.kind === 'saved' ? t('recordSaved', { file: notice.file }) : t('recordEmpty');
+  const saved = error && notice.file ? t('recordSaved', { file: notice.file }) : '';
+  const Icon = error ? CircleAlert : CircleCheck;
+  return (
+    <div
+      id="recording-notice"
+      role={error ? 'alert' : 'status'}
+      data-kind={notice.kind}
+      className={cn(
+        'absolute right-0 bottom-full z-10 mb-2 flex w-max max-w-full min-w-0 items-center gap-2 rounded-lg border bg-popover px-3 py-2 shadow-lg',
+        error ? 'border-danger/50' : 'border-live/50',
+      )}
+    >
+      <Icon className={cn('size-4 shrink-0', error ? 'text-danger' : 'text-live')} aria-hidden="true" />
+      <div className="min-w-0 flex-1 text-xs leading-snug">
+        <p id="recording-notice-text" className={cn('line-clamp-2 break-words', error ? 'text-danger' : 'text-foreground')} title={text}>{text}</p>
+        {saved && <p className="truncate text-muted-foreground" title={saved}>{saved}</p>}
+      </div>
+      {notice.file && (
+        <Button id="recording-open-folder" type="button" size="xs" variant="secondary" className="shrink-0" onClick={() => void d.openRecordingsFolder()}>
+          <FolderOpen />
+          {t('recordOpenFolder')}
+        </Button>
+      )}
+      <Button id="recording-notice-close" type="button" size="icon-xs" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={t('close')} title={t('close')} onClick={() => d.dismissRecordingNotice()}>
+        <X />
+      </Button>
+    </div>
+  );
+}
+
 export function MixerCard({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   const list = d.channels();
@@ -200,18 +287,23 @@ export function MixerCard({ d }: { d: Dashboard }) {
       >
         {slots.map((slot) => <ChannelStrip key={slot} d={d} slot={slot} channel={list.find((channel) => channel.slot === slot)} />)}
       </div>
-      <div className="flex min-w-0 shrink-0 items-center gap-3 rounded-lg border bg-background/50 px-3 py-1.5" data-slot="master">
-        <label htmlFor="master-gain" className="shrink-0 text-sm font-medium" id="master-gain-label">{t('masterVolume')}</label>
-        <Slider
-          min={0}
-          max={200}
-          step={1}
-          value={[m.masterGain]}
-          onValueChange={([value]) => void d.setMasterGain(value)}
-          className="min-w-0 flex-1"
-          thumbProps={{ id: 'master-gain', 'aria-labelledby': 'master-gain-label', 'aria-valuetext': `${m.masterGain}%` }}
-        />
-        <output id="master-gain-value" className="w-11 shrink-0 text-right text-sm font-medium tabular-nums">{m.masterGain}%</output>
+      <div className="relative shrink-0">
+        <RecordingNotice d={d} />
+        <div className="flex min-w-0 shrink-0 items-center gap-3 rounded-lg border bg-background/50 px-3 py-1.5 narrow:gap-2" data-slot="master">
+          <label htmlFor="master-gain" className="shrink-0 text-sm font-medium" id="master-gain-label">{t('masterVolume')}</label>
+          <Slider
+            min={0}
+            max={200}
+            step={1}
+            value={[m.masterGain]}
+            onValueChange={([value]) => void d.setMasterGain(value)}
+            className="min-w-0 flex-1"
+            thumbProps={{ id: 'master-gain', 'aria-labelledby': 'master-gain-label', 'aria-valuetext': `${m.masterGain}%` }}
+          />
+          <output id="master-gain-value" className="w-11 shrink-0 text-right text-sm font-medium tabular-nums">{m.masterGain}%</output>
+          <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+          <RecordControls d={d} />
+        </div>
       </div>
     </Card>
   );

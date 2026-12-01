@@ -35,7 +35,8 @@ class UiPreviewTest {
 
     private fun renderAll(lang: String) {
         val app = RuntimeEnvironment.getApplication()
-        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA)
+        shadowOf(app.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY, true)
         RuntimeEnvironment.setQualifiers("$lang-w393dp-h852dp-xhdpi")
         var controller = Robolectric.buildActivity(TestActivity::class.java).setup()
         var activity = controller.get()
@@ -48,6 +49,20 @@ class UiPreviewTest {
         activity.fake.state.value = SessionState(mode = Mode.MIC, hosts = listOf(Host("192.168.1.5", "Galaxy A54", 0), Host("192.168.1.8", "KARAOKE-PC", 0)))
         rule.waitForIdle()
         save("$lang-discovery")
+        // "Scan QR code": searching for the scanned main device, then nobody answered.
+        activity.nextScan = QrScan.Code("https://saycodedevelop.github.io/FREEMIC/#app&hosts=192.168.1.20,192.168.43.1&port=40100")
+        rule.clickTag("qr-scan")
+        rule.onNodeWithTag("qr-searching").performScrollTo()
+        save("$lang-discovery-qr-searching")
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(8))
+        rule.onNodeWithTag("qr-error").performScrollTo()
+        save("$lang-discovery-qr-not-found")
+        // The camera scanner (no camera frames under Robolectric: black preview with the overlay).
+        activity.realScanner = true
+        rule.clickTag("qr-scan")
+        save("$lang-qr-scanner")
+        rule.clickTag("qr-scanner-cancel")
+        activity.realScanner = false
         activity.fake.background = true
         activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.62f, senderName = "Pixel 8")
         rule.waitForIdle()
@@ -66,14 +81,23 @@ class UiPreviewTest {
         activity.fake.background = true
         val named = eightChannels().map { channel -> when (channel.id) {
             101 -> channel.copy(name = "Ann", customName = true, deviceId = "3eb1bd439947", bass = 3f, treble = -2f, reverb = 0.3f)
-            102 -> channel.copy(name = "Galaxy Tab S9", stereo = true, vocalRemoval = true, deviceId = "a1b2c3d4e5f6")
+            102 -> channel.copy(name = "Galaxy Tab S9", stereo = true, vocalRemoval = true, pitch = 2, deviceId = "a1b2c3d4e5f6")
             103 -> channel.copy(name = "Pixel 8")
+            104 -> channel.copy(stereo = true, pitch = -3)
             else -> channel
         } }
         activity.fake.state.value = SessionState(mode = Mode.HOST, peers = 8, channels = named,
             latency = LatencyMeasurement(101, LatencyState.DONE, ms = 84.2f, confidence = 0.91f))
         rule.waitForIdle()
         save("$lang-mixer-8-channels")
+        // Recording by the master volume: running for over an hour, then saved.
+        activity.fake.state.value = activity.fake.state.value.copy(recording = Recording(RecordingState.RECORDING, "KaraokeLink-20261201-203000.m4a", 3725))
+        rule.waitForIdle()
+        save("$lang-mixer-recording")
+        activity.fake.state.value = activity.fake.state.value.copy(recording = Recording(RecordingState.ERROR, "KaraokeLink-20261201-203000.m4a", 3725, RecordingError.NO_SPACE))
+        rule.waitForIdle()
+        save("$lang-mixer-recording-saved")
+        activity.fake.state.value = activity.fake.state.value.copy(recording = Recording())
         rule.clickTag("channel-settings-101")
         save("$lang-channel-settings")
         activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.NOT_DETECTED))
@@ -82,9 +106,11 @@ class UiPreviewTest {
         rule.clickText(activity.getString(R.string.done))
         rule.clickTag("channel-settings-102")
         save("$lang-channel-settings-stereo")
+        rule.onNodeWithTag("channel-key").performScrollTo()
+        save("$lang-channel-settings-key")
         rule.clickText(activity.getString(R.string.done))
         activity.fake.remembered = listOf(RememberedDevice("3eb1bd439947", "Ann", bass = 3f, treble = -2f, reverb = 0.3f),
-            RememberedDevice("a1b2c3d4e5f6", "Galaxy Tab S9", vocalRemoval = true))
+            RememberedDevice("a1b2c3d4e5f6", "Galaxy Tab S9", vocalRemoval = true, pitch = 2))
         rule.clickText(activity.getString(R.string.tab_settings))
         save("$lang-mixer-settings")
         rule.clickText(activity.getString(R.string.tab_connect))

@@ -33,6 +33,15 @@ internal data class AppUiState(
     val deviceName: String = "",
     val localIps: String = "",
     val deviceChoice: DeviceChoice? = null,
+    /** Main device: QR text senders scan to connect (core/network/ConnectQr); null without a LAN address. */
+    val connectQr: String? = null,
+    /** Main device: recordings go to the shared Music/KaraokeLink folder (Android 10+); false on
+     *  Android 9, where they are kept in the app's own Music folder (docs/MIXER.md "Recording"). */
+    val sharedMusicFolder: Boolean = true,
+    /** Sender: "Scan QR code" progress. */
+    val qr: QrConnectState = QrConnectState.Idle,
+    /** Sender: the camera QR scanner is open (full screen). */
+    val scanning: Boolean = false,
     /** In-app APK update (shown on the start screen and in About only). */
     val update: UpdateState = UpdateState.Idle
 ) {
@@ -47,6 +56,13 @@ internal interface AppActions {
     fun chooseSource(kind: ChannelKind)
     fun connect(ip: String)
     fun searchAgain()
+    /** Sender: scan a main device's QR code (or a PC's web-mic QR) and connect to it. */
+    fun scanQr()
+    fun cancelQr()
+    /** The scanner screen closed with [result]. */
+    fun finishScan(result: QrScan)
+    /** Android's settings page for this app (camera access turned off for good). */
+    fun openAppSettings()
     fun disconnect()
     fun toggleMute()
     fun setSilencePhone(enabled: Boolean)
@@ -61,12 +77,17 @@ internal interface AppActions {
     fun setChannelEq(id: Int, bass: Float, treble: Float)
     fun setChannelReverb(id: Int, send: Float)
     fun setChannelVocalRemoval(id: Int, enabled: Boolean)
+    /** Music channels: key change in semitones (-6..6). */
+    fun setChannelPitch(id: Int, semitones: Int)
     /** null restores the sender's own name. */
     fun setChannelName(id: Int, name: String?)
     fun resetChannel(id: Int)
     fun forgetDevice(deviceId: String)
     fun rememberedDevices(): List<RememberedDevice>
     fun measureLatency(id: Int)
+    /** Main device: record the final mix ([SessionState.recording]). */
+    fun startRecording()
+    fun stopRecording()
     /** Sender role: the name shown on main devices; null restores the phone's name. */
     fun setSenderName(name: String?)
     fun setMasterVolume(value: Float)

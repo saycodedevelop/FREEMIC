@@ -1,7 +1,11 @@
 package com.karaokelink.presentation
 
 import android.os.SystemClock
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -12,9 +16,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.karaokelink.R
 import com.karaokelink.core.network.Hello
@@ -31,6 +37,16 @@ internal const val SLIDER_THROTTLE_MS = 50L
 internal fun decibels(value: Float): String {
     val db = value.roundToInt()
     return if (db == 0) "0 dB" else "%+d dB".format(db)
+}
+
+/** Key change limits in semitones (docs/MIXER.md "Pitch shift"). */
+internal const val MAX_KEY = 6
+
+/** Key change as shown: "0", "+2", "−3" (true minus sign). */
+internal fun keyLabel(semitones: Int): String = when {
+    semitones > 0 -> "+$semitones"
+    semitones < 0 -> "−${-semitones}"
+    else -> "0"
 }
 
 /** Name shown for a channel: its custom or sender name, else "Channel N". */
@@ -150,6 +166,8 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
         if (channel.stereo) KlSwitchRow(stringResource(R.string.vocal_removal), channel.vocalRemoval, { actions.setChannelVocalRemoval(id, it) },
             Modifier.padding(top = 12.dp).testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
 
+        if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
+
         if (channel.kind == ChannelKind.MIC) {
             SectionTitle(stringResource(R.string.latency_title), Modifier.padding(top = 20.dp), stringResource(R.string.latency_measure_hint))
             val busy = latency?.state == LatencyState.MEASURING
@@ -171,6 +189,32 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
         onConfirm = { confirmForget = false; actions.forgetDevice(channel.deviceId) }, onDismiss = { confirmForget = false })
 }
 
+/** Music channels: key change in whole semitones with − / + and a reset to the original key. */
+@Composable
+private fun KeyControl(pitch: Int, set: (Int) -> Unit) {
+    SectionTitle(stringResource(R.string.channel_key), Modifier.padding(top = 20.dp), stringResource(R.string.channel_key_hint))
+    val down = stringResource(R.string.channel_key_down)
+    val up = stringResource(R.string.channel_key_up)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("channel-key")) {
+        KeyStep("−", down, pitch > -MAX_KEY, "channel-key-down") { set(pitch - 1) }
+        Text(keyLabel(pitch), style = MaterialTheme.typography.titleLarge, color = Kl.foreground, textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(min = 64.dp).testTag("channel-key-value").semantics { liveRegion = LiveRegionMode.Polite })
+        KeyStep("+", up, pitch < MAX_KEY, "channel-key-up") { set(pitch + 1) }
+        Spacer(Modifier.weight(1f))
+        if (pitch != 0) KlButton(stringResource(R.string.channel_key_reset), { set(0) }, Modifier.testTag("channel-key-reset"), ButtonVariant.GHOST)
+    }
+}
+
+/** Outlined − / + button with a large sign (labelLarge would make it tiny). */
+@Composable
+private fun KeyStep(sign: String, description: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    OutlinedButton(onClick, Modifier.size(56.dp, 48.dp).semantics { contentDescription = description }.testTag(tag), enabled = enabled,
+        shape = RoundedCornerShape(Kl.radiusSmall), border = BorderStroke(1.dp, Kl.border), contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Kl.foreground, disabledContentColor = Kl.subtle)) {
+        Text(sign, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
 @Composable
 private fun LatencyStatus(measurement: LatencyMeasurement) {
     val (text, color) = latencyMessage(measurement)
@@ -189,7 +233,7 @@ internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> 
 @Composable
 internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
     var refresh by remember { mutableIntStateOf(0) }
-    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval) }
+    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch) }
     val devices = remember(key, refresh) { actions.rememberedDevices() }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     KlCard(Modifier.testTag("remembered-devices")) {
@@ -200,7 +244,9 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
                 Column(Modifier.weight(1f)) {
                     Text(deviceName(device), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
                     Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
-                        if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "")
+                        (if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "") +
+                        if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "",
+                        Modifier.testTag("remembered-summary-${device.deviceId}"))
                 }
                 KlButton(stringResource(R.string.forget), { forgetting = device.deviceId }, Modifier.testTag("forget-${device.deviceId}"),
                     ButtonVariant.GHOST, contentColor = Kl.danger)

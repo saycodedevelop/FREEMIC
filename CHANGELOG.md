@@ -4,6 +4,38 @@
 
 ### [th] ไทย
 
+- เปลี่ยนคีย์เพลง: ช่องเพลงบนเครื่องหลัก (Android และ PC) ปรับคีย์ขึ้น/ลงได้ ±6 ครึ่งเสียงในหน้า ตั้งค่าช่อง โดยความเร็วเพลงไม่เปลี่ยน ช่องที่เปลี่ยนคีย์ช้าลงราว 20–35 ms ส่วนช่องไมค์ไม่ได้รับผลกระทบ เครื่องหลักจำคีย์ของแต่ละเครื่องไว้
+- อัดเสียง: ปุ่ม อัดเสียง ข้างความดังรวมบนเครื่องหลัก บันทึกเสียงที่ออกลำโพงทั้งหมดเป็นไฟล์ M4A แสดงเวลาที่อัด PC เก็บใน Music\KaraokeLink (มีปุ่มเปิดโฟลเดอร์) Android 10 ขึ้นไปเก็บใน Music/KaraokeLink ส่วน Android 9 เก็บในโฟลเดอร์ของแอป ถ้าพื้นที่ใกล้เต็มจะหยุดและบันทึกไฟล์ให้เอง
+- Android: สแกน QR เพื่อเชื่อมต่อ เครื่องส่งเสียงกด สแกน QR แล้วสแกน QR ในแท็บ เชื่อมต่อ ของเครื่องหลัก Android หรือ QR เว็บไมค์บน PC ก็เชื่อมต่อได้ทันที ขอสิทธิ์กล้องเฉพาะตอนสแกน อ่าน QR ในเครื่อง ไม่ส่งภาพออกไปไหน
+
+### [en] English
+
+- Key change: music channels on the main device (Android and PC) can be moved up or down ±6 semitones in Channel settings without changing the tempo. A shifted channel gets about 20–35 ms of extra delay; microphone channels are not affected. The key is remembered per device.
+- Recording: a Record button next to master volume on the main device saves everything that goes to the speaker as an M4A file and shows the elapsed time. The PC saves to Music\KaraokeLink (with Open folder), Android 10+ to Music/KaraokeLink and Android 9 to the app's own folder. It stops and saves by itself when storage is nearly full.
+- Android: scan a QR code to connect. A sender taps Scan QR code and scans the QR on the Android main device's Connect tab or the PC's web microphone QR, and connects at once. The camera permission is asked only when scanning; codes are read on the phone and images never leave it.
+
+### [zh-CN] 简体中文
+
+- 变调：主设备（Android 和电脑）上的音乐声道可在“声道设置”中升降 ±6 个半音，速度不变。变调的声道会多出约 20–35 ms 延迟，麦克风声道不受影响。每台设备的音调会被记住。
+- 录音：主设备的总音量旁新增“录音”按钮，把扬声器播放的全部声音保存为 M4A 文件并显示录音时长。电脑保存在 Music\KaraokeLink（可打开文件夹），Android 10 及以上保存在 Music/KaraokeLink，Android 9 保存在应用自己的文件夹。存储空间快满时会自动停止并保存。
+- Android：扫码连接。发送设备点按“扫描二维码”，扫描 Android 主设备“连接”页中的二维码或电脑上的网页麦克风二维码，即可立即连接。仅在扫描时请求相机权限，二维码在手机上识别，图像不会离开手机。
+
+### [vi] Tiếng Việt
+
+- Đổi tông: kênh nhạc trên thiết bị chính (Android và PC) có thể nâng/hạ ±6 nửa cung trong Cài đặt kênh mà không đổi tốc độ. Kênh đổi tông trễ thêm khoảng 20–35 ms; kênh micro không bị ảnh hưởng. Tông được nhớ theo từng thiết bị.
+- Ghi âm: nút Ghi âm cạnh âm lượng tổng trên thiết bị chính lưu toàn bộ âm thanh ra loa thành tệp M4A và hiển thị thời gian. PC lưu vào Music\KaraokeLink (có nút mở thư mục), Android 10+ vào Music/KaraokeLink, Android 9 vào thư mục riêng của ứng dụng. Tự dừng và lưu khi bộ nhớ gần đầy.
+- Android: quét mã QR để kết nối. Thiết bị gửi nhấn Quét mã QR rồi quét mã QR ở thẻ Kết nối của thiết bị chính Android hoặc mã QR micro web trên PC là kết nối ngay. Chỉ xin quyền máy ảnh khi quét; mã được đọc trên điện thoại và hình ảnh không rời khỏi máy.
+
+### [id] Bahasa Indonesia
+
+- Ganti kunci nada: saluran musik di perangkat utama (Android dan PC) bisa dinaikkan/diturunkan ±6 semitone di Pengaturan saluran tanpa mengubah tempo. Saluran yang digeser mendapat tambahan jeda sekitar 20–35 ms; saluran mikrofon tidak terpengaruh. Kunci nada diingat per perangkat.
+- Rekam: tombol Rekam di samping volume utama pada perangkat utama menyimpan semua suara ke speaker sebagai file M4A dan menampilkan durasinya. PC menyimpan ke Music\KaraokeLink (dengan Buka folder), Android 10+ ke Music/KaraokeLink, dan Android 9 ke folder aplikasi sendiri. Berhenti dan menyimpan sendiri saat penyimpanan hampir penuh.
+- Android: pindai kode QR untuk terhubung. Pengirim mengetuk Pindai kode QR lalu memindai QR di tab Hubungkan perangkat utama Android atau QR mikrofon web di PC, dan langsung terhubung. Izin kamera hanya diminta saat memindai; kode dibaca di ponsel dan gambar tidak pernah keluar dari ponsel.
+
+## [0.6.3]
+
+### [th] ไทย
+
 - ปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับ เปิดหน้า สนับสนุน KaraokeLink ที่มีช่องทางบริจาค USDT (BEP20, TRC20) แทน Ko-fi KaraokeLink ยังใช้ฟรีเหมือนเดิม
 
 ### [en] English

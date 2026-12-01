@@ -8,6 +8,7 @@ mod discovery;
 mod host;
 mod mixer;
 mod protocol;
+mod recording;
 mod relay;
 mod update;
 mod web_mic;
@@ -219,6 +220,12 @@ fn check_send(send: f32) -> Result<(), String> {
     }
     Ok(())
 }
+fn check_pitch(semitones: i32) -> Result<(), String> {
+    if !(-mixer::MAX_PITCH..=mixer::MAX_PITCH).contains(&semitones) {
+        return Err("Pitch must be between -6 and 6 semitones".into());
+    }
+    Ok(())
+}
 /// Longest `set_channel_name` argument accepted before cleaning (the result keeps 32 chars).
 const MAX_NAME_INPUT: usize = 256;
 fn check_name(name: Option<&str>) -> Result<(), String> {
@@ -293,6 +300,103 @@ fn set_channel_vocal_removal(
         Ok(())
     })
 }
+/// Key change of a music channel in semitones (-6..6, 0 = original key; tempo unchanged). A
+/// shifted channel plays 12..35 ms later. "NOT_MUSIC|" for microphones and empty slots (except
+/// 0, which always succeeds). Remembered for the device.
+#[tauri::command]
+fn set_channel_pitch(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    semitones: i32,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_pitch(semitones)?;
+    with_channel(&state, slot, |runtime, index| {
+        let music =
+            runtime.mixer.channel_live(index) && runtime.channels.lock().unwrap().is_music(index);
+        if semitones != 0 && !music {
+            return Err("NOT_MUSIC|".into());
+        }
+        runtime.mixer.set_channel_pitch(index, semitones);
+        Ok(())
+    })
+}
+/// `<Music>\KaraokeLink`: the user's Music known folder (normally %USERPROFILE%\Music).
+fn recordings_folder(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let music = app
+        .path()
+        .audio_dir()
+        .ok()
+        .or_else(|| {
+            std::env::var_os("USERPROFILE").map(|home| std::path::Path::new(&home).join("Music"))
+        })
+        .ok_or("RECORDING_FAILED|No Music folder")?;
+    Ok(recording::folder(&music))
+}
+/// Starts recording the final mix (what the speaker plays) to
+/// `<Music>\KaraokeLink\KaraokeLink-YYYYMMDD-HHMMSS.m4a` and returns the file name (the running
+/// take's name when already recording). Progress in `host_status().recording`. Errors:
+/// "HOST_STOPPED|", "DISK_FULL|", "RECORDING_FAILED|<reason>".
+#[tauri::command]
+async fn start_recording(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<String, String> {
+    dashboard(&window)?;
+    let folder = recordings_folder(&app)?;
+    let runtime = state.runtime.lock().unwrap();
+    let runtime = runtime.as_ref().ok_or("HOST_STOPPED|")?;
+    let mut recorder = runtime.recorder.lock().unwrap();
+    let result = recorder.start(
+        runtime.mixer.clone(),
+        &folder,
+        recording::local_time(),
+        recording::platform_sink(),
+    );
+    state.status.lock().unwrap().recording = recorder.info();
+    result
+}
+/// Ends the current take and finalizes its file (nothing happens when not recording).
+#[tauri::command]
+async fn stop_recording(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let runtime = state.runtime.lock().unwrap();
+    if let Some(runtime) = runtime.as_ref() {
+        let mut recorder = runtime.recorder.lock().unwrap();
+        recorder.stop();
+        state.status.lock().unwrap().recording = recorder.info();
+    }
+    Ok(())
+}
+/// Opens the recordings folder in Explorer (created when missing).
+#[tauri::command]
+fn open_recordings_folder(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let folder = recordings_folder(&app)?;
+    std::fs::create_dir_all(&folder).map_err(|e| format!("RECORDING_FAILED|{e}"))?;
+    let program = if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    };
+    let mut child = std::process::Command::new(program)
+        .arg(&folder)
+        .spawn()
+        .map_err(|e| format!("LINK_FAILED|{e}"))?;
+    // Explorer exits with a non-zero code even on success, so only reap the process.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
 /// Custom channel name (cleaned, at most 32 characters); `null` or blank restores the name
 /// the sender announced. Remembered for the device.
 #[tauri::command]
@@ -313,8 +417,8 @@ fn set_channel_name(
         Ok(())
     })
 }
-/// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, sender's name;
-/// mute unchanged) and its device forgotten.
+/// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, original key,
+/// sender's name; mute unchanged) and its device forgotten.
 #[tauri::command]
 fn reset_channel(
     window: tauri::WebviewWindow,
@@ -456,11 +560,15 @@ fn main() {
             set_channel_eq,
             set_channel_reverb,
             set_channel_vocal_removal,
+            set_channel_pitch,
             set_channel_name,
             reset_channel,
             forget_device,
             remembered_devices,
             measure_latency,
+            start_recording,
+            stop_recording,
+            open_recordings_folder,
             check_update,
             install_update
         ])
@@ -508,6 +616,8 @@ mod tests {
         for send in [-0.01, 1.01, f32::NAN] {
             assert!(check_send(send).is_err());
         }
+        assert!(check_pitch(-6).is_ok() && check_pitch(0).is_ok() && check_pitch(6).is_ok());
+        assert!(check_pitch(7).is_err() && check_pitch(-7).is_err());
         assert!(check_name(None).is_ok() && check_name(Some("ก".repeat(85).as_str())).is_ok());
         assert!(check_name(Some("x".repeat(257).as_str())).is_err());
     }

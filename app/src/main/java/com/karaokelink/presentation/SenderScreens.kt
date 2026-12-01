@@ -1,6 +1,7 @@
 package com.karaokelink.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -162,6 +163,7 @@ private fun Discovery(ui: AppUiState, actions: AppActions, music: Boolean, onHel
         SectionTitle(stringResource(R.string.select_main), Modifier.padding(top = 8.dp), stringResource(R.string.open_main_first))
         if (ui.session.hosts.isEmpty()) EmptyHosts(actions, onHelp)
         ui.session.hosts.forEach { host -> HostRow(host) { actions.connect(host.ip) } }
+        QrConnect(ui.qr, actions)
         if (music) Text(stringResource(R.string.capture_consent_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
             modifier = Modifier.padding(top = 8.dp))
         KlButton((if (manual) "− " else "+ ") + stringResource(R.string.connect_ip), { manual = !manual },
@@ -173,6 +175,39 @@ private fun Discovery(ui: AppUiState, actions: AppActions, music: Boolean, onHel
                 error = if (ipError) stringResource(R.string.ip_invalid) else null, onDone = connect)
             KlButton(stringResource(R.string.connect_this_ip), connect, Modifier.fillMaxWidth().padding(top = 8.dp))
         }
+    }
+}
+
+/** "Scan QR code": the button, then the search for the scanned main device or what went wrong. */
+@Composable
+private fun QrConnect(state: QrConnectState, actions: AppActions) {
+    if (state is QrConnectState.Searching) {
+        KlCard(Modifier.padding(top = 8.dp).testTag("qr-searching"), raised = true, padding = 12.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), color = Kl.foreground, trackColor = Kl.border, strokeWidth = 2.dp)
+                Text(stringResource(R.string.qr_searching, state.hosts.joinToString(", ")), style = MaterialTheme.typography.bodyMedium,
+                    color = Kl.foreground, modifier = Modifier.padding(start = 12.dp).weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            KlButton(stringResource(R.string.cancel), actions::cancelQr, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("qr-cancel"), ButtonVariant.GHOST)
+        }
+        return
+    }
+    KlButton(stringResource(R.string.qr_scan), actions::scanQr, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("qr-scan"),
+        ButtonVariant.OUTLINE, icon = R.drawable.ic_qr)
+    if (state is QrConnectState.Failed) {
+        val text = when (state.error) {
+            QrError.INVALID -> stringResource(R.string.qr_invalid)
+            QrError.NOT_FOUND -> stringResource(R.string.qr_not_found, state.hosts.joinToString(", "))
+            QrError.CAMERA_DENIED -> stringResource(R.string.qr_camera_denied)
+            QrError.CAMERA_BLOCKED -> stringResource(R.string.qr_camera_blocked)
+            QrError.NO_CAMERA -> stringResource(R.string.qr_no_camera)
+            QrError.FAILED -> stringResource(R.string.qr_failed)
+        }
+        Box(Modifier.padding(top = 8.dp)) {
+            Notice(text, if (state.error == QrError.CAMERA_DENIED) Kl.warning else Kl.danger, "qr-error")
+        }
+        if (state.error == QrError.CAMERA_BLOCKED) KlButton(stringResource(R.string.qr_open_settings), actions::openAppSettings,
+            Modifier.fillMaxWidth().padding(top = 4.dp).testTag("qr-settings"), ButtonVariant.GHOST)
     }
 }
 

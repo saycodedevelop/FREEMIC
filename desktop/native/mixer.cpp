@@ -1,5 +1,7 @@
 #include "PlayoutBuffer.h"
 #include "MixerDsp.h"
+#include "PitchShift.h"
+#include "RecordTap.h"
 #include <new>
 namespace {
 struct Peer {
@@ -10,12 +12,14 @@ struct Peer {
     std::atomic<int> bufferMs{0}; // written by the audio callback, read for status
     kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
     kl::ChannelStrip strip; // vocal removal, bass/treble, reverb send; reset with the fader
+    kl::PitchShifter pitch; // song key (music channels; the host rejects microphones)
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
 // so 8 peers stay ~2.5 MB with or without stereo music (blocks hold PCM16, see AudioCore.h);
 // the callback only reads peers with a live session. The shared reverb adds ~108 KB, the
-// latency probe 640 KB on its first use.
+// latency probe 640 KB on its first use, the recording tap 1 MB on the first recording; each
+// peer's pitch shifter keeps 48 KB of history.
 constexpr unsigned MaxPeers = 8;
 struct Mixer {
     std::array<Peer, MaxPeers> peers;
@@ -28,6 +32,7 @@ struct Mixer {
     std::atomic<uint32_t> callbackFrames{0};
     kl::Reverb reverb; // one shared stereo reverb fed by every channel's send (audio callback only)
     kl::LatencyProbe probe; // measure_latency (docs/MIXER.md)
+    kl::RecordTap recorder; // final mix for start_recording (1 MB on the first take)
 };
 }
 extern "C" {
@@ -45,6 +50,7 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     // the release store below makes the defaults visible to the callback with the new id.
     peer.control.resetControls();
     peer.strip.resetControls();
+    peer.pitch.resetControls();
     peer.desired.store(id, std::memory_order_release);
 }
 void kl_desktop_channel_gain(void* p, unsigned slot, float gain) {
@@ -70,6 +76,22 @@ void kl_desktop_channel_reverb(void* p, unsigned slot, float send) {
 void kl_desktop_channel_vocal(void* p, unsigned slot, bool enabled) {
     if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].strip.setVocalRemoval(enabled);
 }
+// Song key in semitones (-6..+6, clamped). 0 = bit-exact bypass without delay.
+void kl_desktop_channel_pitch(void* p, unsigned slot, int semitones) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].pitch.setSemitones(semitones);
+}
+int kl_desktop_channel_pitch_value(void* p, unsigned slot) {
+    return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].pitch.semitonesValue() : 0;
+}
+// Recording tap (docs/MIXER.md "Recording"): only the recorder thread calls start/read/stop.
+void kl_desktop_record_start(void* p) { static_cast<Mixer*>(p)->recorder.start(); }
+void kl_desktop_record_stop(void* p) { static_cast<Mixer*>(p)->recorder.stop(); }
+// Copies up to max_frames interleaved stereo PCM16 frames; returns the count.
+size_t kl_desktop_record_read(void* p, int16_t* out, size_t max_frames) {
+    const int frames = static_cast<int>(std::min<size_t>(max_frames, 1u << 20));
+    return static_cast<size_t>(static_cast<Mixer*>(p)->recorder.read(out, frames));
+}
+unsigned kl_desktop_record_dropped(void* p) { return static_cast<Mixer*>(p)->recorder.droppedFrames(); }
 // 2 for a slot holding a stereo session, 1 for a mono one, 0 when empty (host worker view).
 unsigned kl_desktop_channel_layout(void* p, unsigned slot) {
     if (slot >= MaxPeers) return 0;
@@ -129,7 +151,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
         if (peer.current != id) {
             const int layout = peer.channels.load(std::memory_order_relaxed);
             peer.playout.reset(id, layout);
-            peer.current = id; peer.control.snap(); peer.strip.snap(layout == 2);
+            peer.current = id; peer.control.snap(); peer.strip.snap(layout == 2); peer.pitch.snap(layout == 2);
         }
         peer.playout.reserveForCallback(static_cast<int>(frames));
         kl::Block block;
@@ -143,6 +165,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     const int measured = measuring ? probe.measuredSlot() : -1;
     const int ducked = probe.duckSlot();
     const float gain = mixer.muted.load(std::memory_order_relaxed) ? 0.f : mixer.gain.load(std::memory_order_relaxed);
+    mixer.recorder.begin();
     for (size_t frame = 0; frame < frames; ++frame) {
         // Stereo bus: a mono channel is centered (the same sample on both sides, as loud as
         // in 0.5.0); a stereo music channel keeps its left and right. Per channel: vocal
@@ -155,6 +178,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             float l = 0.f, r = 0.f;
             peer.playout.read(l, r);
             if (n == measured) probeInput = 0.5f * (l + r); // decoded, pre-fader
+            peer.pitch.process(l, r); // bypassed (bit-exact, no delay) at 0 semitones
             peer.strip.process(l, r);
             float g = peer.control.next();
             if (n == ducked) g *= duck;
@@ -173,6 +197,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
         }
         left = std::clamp(left, -1.f, 1.f);
         right = std::clamp(right, -1.f, 1.f);
+        mixer.recorder.push(left, right); // exactly what the device gets (its L/R pair)
         float* out = output + frame * channels;
         if (channels == 1) { out[0] = 0.5f * (left + right); continue; } // mono device: downmix
         out[0] = left; out[1] = right;
@@ -181,5 +206,6 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
         const float center = 0.5f * (left + right);
         for (size_t channel = 2; channel < channels; ++channel) out[channel] = center;
     }
+    mixer.recorder.end();
 }
 }

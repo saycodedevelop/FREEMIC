@@ -90,6 +90,8 @@ Jika perangkat utama tidak muncul:
 
 Wi-Fi tamu, isolasi AP/klien, sebagian hotspot ponsel, dan VPN dapat membuat perangkat tidak bisa saling terhubung.
 
+- **Pindai kode QR (Android):** di pengirim ketuk **Pindai kode QR** lalu pindai QR di tab **Hubungkan** perangkat utama Android atau QR mikrofon web di aplikasi PC untuk langsung terhubung, bahkan saat jaringan memblokir penemuan otomatis.
+
 </details>
 
 <details>
@@ -157,8 +159,21 @@ Ketuk tombol pengaturan pada saluran di mixer perangkat utama (Android atau PC) 
 - **Bass / Treble:** ±12 dB di setiap saluran.
 - **Reverb:** satu reverb bersama; tiap saluran memilih seberapa banyak yang dikirim, 0–100%.
 - **Hapus vokal:** hanya saluran musik stereo. Mengurangi vokal di tengah lagu sambil menjaga bass; efektif untuk lagu dengan vokal di tengah.
+- **Kunci nada:** hanya saluran musik. Naikkan/turunkan ±6 semitone tanpa mengubah tempo; saluran itu mendapat tambahan jeda sekitar 20–35 ms (saluran mikrofon tidak terpengaruh).
 - **Ukur latensi:** hanya saluran mikrofon. Letakkan mikrofon dekat speaker lalu mulai mengukur. Perangkat utama memutar suara uji sekitar 3 detik (saluran dibisukan selama itu) dan menampilkan jeda pulang-pergi sebenarnya dalam ms: speaker, udara, mikrofon, dan Wi-Fi.
 - **Perangkat yang diingat:** perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 pengirim dan memulihkannya saat terhubung lagi (status bisu tidak diingat). Gunakan **Reset saluran** untuk bawaan atau **Lupakan perangkat ini** untuk menghapus yang diingat.
+
+</details>
+
+<details>
+<summary><b>Rekam</b></summary>
+
+Ketuk **Rekam** di samping volume utama pada perangkat utama untuk menyimpan semua suara ke speaker (mikrofon, musik, dan efek) sebagai file M4A. Titik merah dan durasi tampil saat merekam; ketuk **Berhenti** untuk menyimpan.
+
+- **PC:** `Music\KaraokeLink`, dengan tombol Buka folder
+- **Android 10+:** folder Music/KaraokeLink
+- **Android 9:** folder aplikasi sendiri (terhapus saat aplikasi dicopot)
+- Saat penyimpanan hampir penuh, perekaman berhenti dan file tetap tersimpan serta bisa diputar.
 
 </details>
 
@@ -218,6 +233,7 @@ Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, a
 - Musik/instrumen hanya memakai audio; layar tidak pernah direkam atau dikirim.
 - Internet dipakai untuk memuat halaman mikrofon web (di-host di GitHub Pages) dan, untuk iPhone/Safari, beberapa detik pemasangan terenkripsi lewat ntfy.sh.
 - Aplikasi PC hanya menerima audio dan tidak meminta izin mikrofon.
+- Kamera hanya dipakai untuk memindai kode QR koneksi. Aplikasi meminta izin kamera saat Anda pertama kali mengetuk Pindai; kode dibaca di ponsel dan gambar tidak disimpan atau dikirim.
 
 </details>
 
