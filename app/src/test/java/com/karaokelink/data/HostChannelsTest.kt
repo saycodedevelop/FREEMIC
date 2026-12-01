@@ -3,6 +3,8 @@ package com.karaokelink.data
 import com.karaokelink.core.audio.PeerStats
 import com.karaokelink.core.audio.parsePeerStats
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.SharedChanges
+import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import org.junit.Assert.*
@@ -64,5 +66,52 @@ class HostChannelsTest {
         val raw = intArrayOf(0, 0, 0, 42, 0.75f.toRawBits(), 15, 0, 0, 0, 7, 0f.toRawBits(), 30)
         assertEquals(listOf(PeerStats(42, 0.75f, 15), PeerStats(7, 0f, 30)), parsePeerStats(raw))
         assertTrue(parsePeerStats(IntArray(24)).isEmpty())
+    }
+    @Test fun senderRequestsApplyHereAndHostChangesGoBackAsState() {
+        val applied = mutableListOf<String>()
+        val memory = DeviceMemory()
+        val shared = HostChannels(object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) { applied += "gain $id $gain" }
+            override fun muted(id: Int, muted: Boolean) { applied += "muted $id $muted" }
+            override fun eq(id: Int, bass: Float, treble: Float) { applied += "eq $id $bass $treble" }
+            override fun reverb(id: Int, send: Float) { applied += "reverb $id $send" }
+        }, memory)
+        shared.update(listOf(mic.copy(device = "abcdef012345"), music), null)
+        assertFalse(shared.channels[0].synced)
+        assertTrue(shared.syncMessages(0).isEmpty()) // an older phone never hears STATE
+        // The phone announces itself, then mutes itself and raises its volume and bass.
+        assertTrue(shared.request(SyncMessage.Set(11, 0, SharedChanges())))
+        assertTrue(shared.channels[0].synced)
+        assertEquals(listOf(11 to "KL1 STATE 11 1 0 muted=0 gain=1.00 bass=0.0 treble=0.0 reverb=0.00"), shared.syncMessages(0))
+        shared.request(SyncMessage.Set(11, 1, SharedChanges(muted = true, gain = 1.5f, bass = 6f)))
+        assertEquals(listOf("muted 11 true", "gain 11 1.5", "eq 11 6.0 0.0"), applied)
+        val c = shared.channels[0]
+        assertTrue(c.muted && c.mutedBySender && c.gain == 1.5f && c.bass == 6f)
+        assertEquals(1.5f, memory.get("abcdef012345")!!.gain) // remembered like a change made here
+        assertTrue(shared.syncWaiting()) // 100 ms limit
+        assertEquals(listOf(11 to "KL1 STATE 11 2 1 muted=1 gain=1.50 bass=6.0 treble=0.0 reverb=0.00"), shared.syncMessages(100))
+        // A repeat of the same request changes nothing but is confirmed again.
+        applied.clear()
+        shared.request(SyncMessage.Set(11, 1, SharedChanges(muted = true, gain = 1.5f, bass = 6f)))
+        assertTrue(applied.isEmpty())
+        assertEquals(1, shared.syncMessages(200).size)
+        // Unmuted and reverb changed on this device: one STATE, the mute is no longer the phone's.
+        shared.setMuted(11, false); shared.setReverb(11, 0.4f)
+        assertEquals(listOf(11 to "KL1 STATE 11 3 1 muted=0 gain=1.50 bass=6.0 treble=0.0 reverb=0.40"), shared.syncMessages(400))
+        shared.setMuted(11, true)
+        assertFalse(shared.channels[0].mutedBySender)
+        // A new session for the slot starts unmuted and not shared (the mute is never remembered).
+        shared.update(listOf(music), null)
+        shared.update(listOf(mic.copy(id = 12), music), null)
+        assertFalse(shared.channels[0].muted || shared.channels[0].synced)
+    }
+    @Test fun olderSendersAndMusicKeepLocalControls() {
+        channels.update(listOf(mic, music), null)
+        assertTrue(channels.setMuted(11, true))
+        assertTrue(channels.setMuted(22, true))
+        assertEquals(listOf(11 to true, 22 to true), mutes)
+        assertTrue(channels.channels.all { it.muted && !it.mutedBySender && !it.synced })
+        assertFalse(channels.request(SyncMessage.Set(99, 1, SharedChanges(muted = true)))) // unknown session
+        assertTrue(channels.syncMessages(0).isEmpty())
     }
 }

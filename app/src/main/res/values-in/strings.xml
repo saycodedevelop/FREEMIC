@@ -54,9 +54,9 @@
     <string name="mic_permission">Izinkan akses mikrofon untuk mengirim audio</string>
     <string name="mic_level">Level mikrofon</string>
     <string name="your_voice">Suara Anda</string>
-    <string name="balance_hint">Seimbangkan suara dengan musik</string>
+    <string name="own_channel_hint">Saluran Anda di perangkat utama: diproses di sana, tanpa tambahan jeda.</string>
+    <string name="adjust_on_main">Atur volume dan suara Anda di perangkat utama.</string>
     <string name="mic_gain">Volume mikrofon</string>
-    <string name="echo">Gema</string>
     <string name="reverb">Reverb</string>
     <string name="mic_devices">Pengaturan mikrofon dan perangkat</string>
     <string name="feedback_hint">Jauhkan mikrofon dari speaker untuk menghindari dengung</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">Pilih perangkat sebelum terhubung ke perangkat utama</string>
     <string name="advanced_voice">Pengaturan suara lanjutan</string>
     <string name="noise_gate">Noise gate (0 = mati)</string>
-    <string name="echo_delay">Jeda gema (ms)</string>
-    <string name="echo_feedback">Pengulangan gema</string>
     <string name="bass">Bas</string>
-    <string name="mid">Nada tengah</string>
     <string name="treble">Trebel</string>
     <string name="mic_settings">Pengaturan mikrofon</string>
     <string name="mic_settings_hint">Pilih perangkat dan atur karakter suara</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">Buka pengaturan hotspot sistem</string>
     <string name="low_latency">Mode latensi rendah</string>
     <string name="low_latency_hint">Mengurangi waktu tunggu audio. Matikan jika suara berderak atau terputus. Jeda nyata tetap bergantung pada ponsel dan jaringan.</string>
-    <string name="latency_tips">Untuk jeda terendah: jeda tambahan 0, matikan gema/reverb mikrofon, gunakan Wi-Fi terdekat yang tidak padat (5 GHz jika ada) atau hotspot perangkat utama.</string>
+    <string name="latency_tips">Untuk jeda terendah: jeda tambahan 0, gunakan Wi-Fi terdekat yang tidak padat (5 GHz jika ada) atau hotspot perangkat utama.</string>
     <string name="hotspot_qr_label">Pindai untuk terhubung ke Wi-Fi perangkat utama</string>
     <string name="hotspot_qr_hint">Di setiap pengirim, buka pengaturan Wi-Fi dan pindai kode ini, lalu kembali ke KaraokeLink dan pilih perangkat utama ini. Jika ditanya, tetap terhubung tanpa Internet.</string>
     <string name="player_notification_channel">Perangkat utama</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">Sebelum mulai</string>
     <string name="manual_before">• Hubungkan semua perangkat ke Wi-Fi yang sama, atau biarkan perangkat utama membuat Wi-Fi (tab Hubungkan).\n• Hubungkan speaker ke perangkat utama. Audio kabel atau USB memiliki jeda paling kecil.</string>
     <string name="manual_mic_title">Pengirim: Mikrofon</string>
-    <string name="manual_mic">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim mikrofon, dan izinkan akses mikrofon serta notifikasi.\n2. Pilih perangkat utama dari daftar, atau pilih Hubungkan dengan IP dan ketik IP yang tampil di perangkat utama.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan. Bisukan mik membuat Anda senyap tetapi tetap terhubung. Putuskan, atau Hentikan mik di notifikasi, mengakhiri sesi.\n4. Hingga %1$d pengirim dapat terhubung ke satu perangkat utama bersamaan.</string>
+    <string name="manual_mic">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim mikrofon, dan izinkan akses mikrofon serta notifikasi.\n2. Pilih perangkat utama dari daftar, atau pilih Hubungkan dengan IP dan ketik IP yang tampil di perangkat utama.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan. Bisukan mik membuat Anda senyap tetapi tetap terhubung. Putuskan, atau Hentikan mik di notifikasi, mengakhiri sesi. Suara Anda mengatur saluran Anda di perangkat utama (volume, bass, treble, gema): perangkat utama yang memprosesnya, dan perubahan di sana juga tampil di sini. Jika perangkat utama membisukan Anda, ponsel menampilkan Dibisukan oleh perangkat utama, dan Bunyikan mikrofon membunyikan keduanya.\n4. Hingga %1$d pengirim dapat terhubung ke satu perangkat utama bersamaan.</string>
     <string name="manual_tips_title">Tips untuk banyak mikrofon</string>
     <string name="manual_tips">Setiap kanal menambah lalu lintas Wi-Fi. Dengan banyak pengirim, tetap dekat router, utamakan Wi-Fi 5 GHz dan hindari jaringan tamu yang ramai. Jika audio pecah atau putus, matikan mode Latensi rendah di perangkat utama. Jika hanya satu saluran yang putus-putus, atur Buffer saluran itu ke Stabil di Setelan saluran.</string>
     <string name="manual_more_title">Host PC dan mikrofon web</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">Pilih perangkat utama dari daftar dan izinkan permintaannya</string>
     <string name="setup_sender_screen_off">Tetap berjalan saat layar mati. Hentikan dari notifikasi</string>
     <string name="manual_main_title">Perangkat utama (terhubung ke speaker)</string>
-    <string name="manual_main">1. Ketuk Gunakan sebagai perangkat utama.\n2. Biarkan aplikasi terbuka; mixer tetap berjalan saat layar mati. Hingga %1$d kanal dapat terhubung.\n3. Setiap kanal punya meter level, slider volume (0–200%%) dan Bisukan. Volume utama dan mode Latensi rendah ada di atas daftar kanal.\n4. Tab Hubungkan menampilkan alamat IP, hotspot Wi-Fi dan kode QR-nya. Tab Pengaturan memilih output speaker.\n5. Hentikan perangkat utama memutus semua koneksi.</string>
+    <string name="manual_main">1. Ketuk Gunakan sebagai perangkat utama.\n2. Biarkan aplikasi terbuka; mixer tetap berjalan saat layar mati. Hingga %1$d kanal dapat terhubung.\n3. Setiap kanal punya meter level, slider volume (0–200%%) dan Bisukan. Volume utama dan mode Latensi rendah ada di atas daftar kanal. Ponsel dengan aplikasi terbaru menampilkan bisu, volume, bass, treble, dan gema salurannya dan juga dapat mengubahnya; perangkat ini yang menerapkannya. Mik mati berarti ponsel membisukan dirinya sendiri, dan membunyikan dari sisi mana pun membunyikan keduanya. Ponsel dengan aplikasi lama hanya diatur di sini.\n4. Tab Hubungkan menampilkan alamat IP, hotspot Wi-Fi dan kode QR-nya. Tab Pengaturan memilih output speaker.\n5. Hentikan perangkat utama memutus semua koneksi.</string>
     <string name="manual_music_title">Pengirim: Musik/instrumen (Android 10+)</string>
     <string name="manual_music">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim musik/instrumen.\n2. Pilih perangkat utama, lalu izinkan Android berbagi layar (Mulai sekarang). Hanya audio yang dipakai, dan Android bertanya lagi setiap kali terhubung.\n3. Putar musik di aplikasi apa saja: pemutar musik, aplikasi piano atau drum. Perangkat utama menerimanya dalam stereo di kanal tersendiri.\n4. Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media ponsel ini ke 0 dan mengembalikannya saat Anda berhenti. Aplikasi memeriksa dulu bahwa musik tetap sampai ke perangkat utama; pada ponsel yang ikut membisukan audio yang direkam, volume dikembalikan dan disarankan memakai earphone. Matikan lalu nyalakan pengaturan ini untuk memeriksa lagi.\n5. Batasan: beberapa aplikasi (sering aplikasi streaming dan DRM) memblokir perekaman dan tetap senyap; panggilan suara tidak pernah direkam; perangkat utama lama (0.5.0) menerima mono; perangkat utama harus memakai KaraokeLink 0.5 atau lebih baru.</string>
     <string name="speaker_toggle">Senyapkan ponsel ini saat mengirim</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">Terlalu banyak suara lain. Jeda musik, jaga ruangan tetap tenang, lalu coba lagi.</string>
     <string name="latency_silent">Ponsel tidak mengirim suara. Nyalakan mikrofonnya (dan turunkan noise gate-nya), lalu coba lagi.</string>
     <string name="latency_sender_hint">Perangkat utama sedang mengukur latensi: dekatkan ponsel ini ke speaker dan tahan tetap diam.</string>
+    <string name="mic_muted_by_main">Dibisukan oleh perangkat utama</string>
+    <string name="channel_mic_off">Mik mati</string>
+    <string name="channel_muted_here_only">Dibisukan di sini saja: aplikasi di ponsel versi lama</string>
     <string name="latency_channel_gone">Kanal terputus selama pengukuran.</string>
     <string name="latency_timeout">Output audio berhenti. Periksa output speaker lalu coba lagi.</string>
     <string name="latency_badge">Latensi ≈%1$d ms</string>

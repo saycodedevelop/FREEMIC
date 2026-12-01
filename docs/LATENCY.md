@@ -31,7 +31,7 @@ The RTT and queue values on the sender screen are network statistics, not mouth-
 1. On an Android main device, open the **Connect** tab and tap **Create main device Wi-Fi**. Allow nearby devices (older Android: precise location, with Location turned on).
 2. On each sender, scan the Wi-Fi QR code in the phone's Wi-Fi settings (or type the name and password shown). Stay connected if the phone says there is no Internet.
 3. Back in KaraokeLink, pick the main device from the list, scan its connect QR code, or use **Connect by IP**.
-4. For a fair comparison: phone speaker or wired output, **Added mic delay** 0, echo and reverb off on the sender, same voice, distance and volume. Compare with your normal Wi-Fi, with Low latency on and off.
+4. For a fair comparison: phone speaker or wired output, **Added mic delay** 0, reverb 0 on the channel (since 0.7.5 the sender has no echo/reverb of its own), same voice, distance and volume. Compare with your normal Wi-Fi, with Low latency on and off.
 
 Notes:
 
@@ -41,7 +41,7 @@ Notes:
 
 ## If it still sounds late
 
-- Turn off echo/reverb on the sender and check Added mic delay first; effects can sound like delay.
+- Turn the channel's reverb down and check Added mic delay first; effects can sound like delay (0.7.4 and older senders: also their own echo/reverb).
 - Use uncongested Wi-Fi, keep devices close, try 5 GHz.
 - Test wired/USB output separately from Bluetooth.
 - Compare with battery saver off on both phones.

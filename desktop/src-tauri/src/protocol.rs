@@ -39,6 +39,9 @@ pub struct Sessions {
     pub peers: [Option<Peer>; MAX_MICS],
     /// `KL1 HELLO` received since the last [`Sessions::take_hellos`]: slot, session, hello.
     hellos: Vec<(usize, u32, Hello)>,
+    /// `KL1 SET` from microphone senders since the last [`Sessions::take_set_requests`]:
+    /// slot, session, request id, changes (docs/PROTOCOL.md "STATE / SET").
+    set_requests: Vec<(usize, u32, u32, crate::sync::Changes)>,
 }
 impl Sessions {
     pub fn expire(&mut self, now: Instant) {
@@ -123,6 +126,16 @@ impl Sessions {
         if parts[1] == "PING" && parts.len() == 4 && parts[3].len() < 24 {
             self.peers[slot].as_mut()?.seen = now;
             Some(format!("KL1 PONG {id} {}", parts[3]))
+        } else if parts[1] == "SET" {
+            // Shared channel settings (0.7.5+ microphones; 0.7.4 hosts drop it below: neither
+            // PING nor BYE).
+            let music = self.peers[slot].as_ref()?.kind == Kind::Music;
+            if let Some((_, request, changes)) = crate::sync::parse_set(&parts) {
+                if !music && self.set_requests.len() < 4 * MAX_MICS {
+                    self.set_requests.push((slot, id, request, changes));
+                }
+            }
+            None
         } else {
             if parts[1] == "BYE" && parts.len() == 3 {
                 self.peers[slot] = None;
@@ -133,6 +146,10 @@ impl Sessions {
     /// Hellos received since the previous call (the host worker applies them).
     pub fn take_hellos(&mut self) -> Vec<(usize, u32, Hello)> {
         std::mem::take(&mut self.hellos)
+    }
+    /// MUTED reports received since the previous call, oldest first.
+    pub fn take_set_requests(&mut self) -> Vec<(usize, u32, u32, crate::sync::Changes)> {
+        std::mem::take(&mut self.set_requests)
     }
     /// Slot of a live session for an audio packet from `source`: 504 bytes for mono sessions,
     /// 984 bytes only for sessions that negotiated stereo.
@@ -175,6 +192,47 @@ mod tests {
     }
     fn address(port: u16) -> SocketAddr {
         SocketAddr::from(([127, 0, 0, 1], port))
+    }
+    #[test]
+    fn set_is_taken_only_from_the_microphones_own_address() {
+        use crate::sync::Changes;
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        s.receive("KL1 CONNECT m", address(1), now);
+        s.receive("KL1 CONNECT s MUSIC", address(2), now);
+        let mic = s.peers[0].as_ref().unwrap().id;
+        let music = s.peers[1].as_ref().unwrap().id;
+        for (message, source) in [
+            (format!("KL1 SET {mic} 1 muted=1"), address(1)),
+            (format!("KL1 SET {mic} 1 muted=1"), address(9)), // spoofed
+            (format!("KL1 SET {music} 1 gain=1.00"), address(2)), // music does not share
+            (format!("KL1 SET {mic} 2 muted=on"), address(1)),
+            (format!("KL1 SET {mic} 3 gain=0.50"), address(1)),
+        ] {
+            assert_eq!(s.receive(&message, source, now), None, "{message}");
+        }
+        let muted = Changes {
+            muted: Some(true),
+            ..Changes::default()
+        };
+        let gain = Changes {
+            gain: Some(0.5),
+            ..Changes::default()
+        };
+        assert_eq!(
+            s.take_set_requests(),
+            vec![(0, mic, 1, muted), (0, mic, 3, gain)]
+        );
+        assert!(s.take_set_requests().is_empty());
+        assert_eq!(s.peers.iter().flatten().count(), 2);
+        // A STATE echoed to a host is not a session command either.
+        let state = crate::sync::state_message(mic, 1, 0, crate::sync::SharedState::default());
+        assert_eq!(s.receive(&state, address(1), now), None);
+        // Bounded while nobody drains it.
+        for _ in 0..100 {
+            s.receive(&format!("KL1 SET {mic} 0"), address(1), now);
+        }
+        assert_eq!(s.take_set_requests().len(), 4 * MAX_MICS);
     }
     #[test]
     fn retry_capacity_bye_and_timeout_match_android() {
@@ -426,6 +484,12 @@ mod tests {
                 "KL1 HELLO 7 0123456789abcdef U29tY2hhaQ",
                 address(1)
             ),
+            None
+        );
+        assert_eq!(peers.len(), 1);
+        // The same parser (unchanged up to 0.7.4) on a shared-settings request: no reply.
+        assert_eq!(
+            old_receive(&mut peers, "KL1 SET 7 1 muted=1 gain=1.50", address(1)),
             None
         );
         assert_eq!(peers.len(), 1);

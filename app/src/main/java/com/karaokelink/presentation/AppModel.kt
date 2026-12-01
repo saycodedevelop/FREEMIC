@@ -72,6 +72,8 @@ internal interface AppActions {
     fun openAppSettings()
     fun disconnect()
     fun toggleMute()
+    /** Sender: this phone's channel on the main device (null = unchanged). */
+    fun setOwnChannel(gain: Float? = null, bass: Float? = null, treble: Float? = null, reverb: Float? = null)
     fun setSilencePhone(enabled: Boolean)
     fun goHome()
     fun effects(value: MicEffects)

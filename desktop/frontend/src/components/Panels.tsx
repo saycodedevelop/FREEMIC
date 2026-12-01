@@ -151,7 +151,7 @@ export function WebMicCard({ d }: { d: Dashboard }) {
   return (
     <Card className="min-h-0 flex-1 gap-2 overflow-hidden px-3.5 py-3 short:gap-1.5 short:px-3 short:py-2.5" data-section="web-mic">
       <div className="flex min-w-0 items-center justify-between gap-2" data-slot="section-heading">
-        <h2 className="truncate text-base font-semibold short:text-sm">{t('webTitle')}</h2>
+        <h2 className="min-w-0 text-base leading-tight font-semibold text-balance break-words short:text-sm">{t('webTitle')}</h2>
         <StatusBadge id="web-status" live={m.running && status.webState === 'ready'}>{t(webKey)}</StatusBadge>
       </div>
       <div className="grid min-h-20 flex-1 place-items-center [container-type:size]" data-slot="qr-frame">
@@ -168,12 +168,12 @@ export function WebMicCard({ d }: { d: Dashboard }) {
           </div>
         )}
       </div>
-      <p className="text-center text-sm leading-snug short:text-xs">{t('webHint')}</p>
+      <p id="web-hint" className="text-center text-xs leading-tight text-balance">{t('webHint')}</p>
       <Button id="copy-web" variant="secondary" size="sm" className="w-full" disabled={!m.running || !status.webUrl} onClick={() => void d.copyWebLink()}>
         <Copy />
         {t('webCopy')}
       </Button>
-      <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground short:line-clamp-1" title={t('webInternet')}>{t('webInternet')}</p>
+      <p className="line-clamp-1 text-[11px] leading-snug text-muted-foreground" title={t('webInternet')}>{t('webInternet')}</p>
       {note && <p id="web-error" role="status" className="line-clamp-2 text-xs leading-snug text-warn" title={note}>{note}</p>}
     </Card>
   );

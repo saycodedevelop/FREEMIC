@@ -19,13 +19,14 @@ const languages = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-
 function mockTauri(changelogText) {
   const peers = [
     // 0.6 fields: named and unnamed (0.5 senders send no HELLO), custom names, stereo and mono, DSP values.
-    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
+    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, synced: true, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
     { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false },
     { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 80, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferMode: 'auto' },
     { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
     { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1 },
     { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6, bufferMode: 'stable' },
-    { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 15, gain: 0, muted: false, bufferMode: 'low' },
+    // Shared mute: slot 7 muted itself on the phone ("Mic off"); slot 4 is an older phone muted on this PC only.
+    { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 15, gain: 0, muted: true, mutedBySender: true, synced: true, bufferMode: 'low' },
     { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true },
   ];
   const remembered = [
@@ -83,7 +84,7 @@ function mockTauri(changelogText) {
       case 'set_gain': qa.gain.push(args.gain); return null;
       case 'set_low_latency': qa.lowLatency.push(args.enabled); return null;
       case 'set_channel_gain': qa.channelGain.push([args.slot, args.gain]); peers.find((p) => p.slot === args.slot).gain = args.gain; return null;
-      case 'set_channel_muted': qa.channelMuted.push([args.slot, args.muted]); peers.find((p) => p.slot === args.slot).muted = args.muted; return null;
+      case 'set_channel_muted': qa.channelMuted.push([args.slot, args.muted]); Object.assign(peers.find((p) => p.slot === args.slot), { muted: args.muted, mutedBySender: false }); return null;
       case 'set_channel_eq': qa.eq.push([args.slot, args.bass, args.treble]); Object.assign(peer(args.slot), { bass: args.bass, treble: args.treble }); return null;
       case 'set_channel_reverb': qa.reverb.push([args.slot, args.send]); peer(args.slot).reverb = args.send; return null;
       case 'set_channel_vocal_removal':
@@ -149,7 +150,7 @@ function layoutFailures() {
     if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
   }
   // Texts that must never be cut off in any language.
-  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
+  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
   full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], #record, #record-stop, #record-elapsed, #hotspot-open'));
   // Record controls stay inside the master row; the master slider keeps a usable width.
@@ -553,6 +554,17 @@ async function closeDialog(page) {
     await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-gain-value]').textContent === '82%');
     await page.focus('#master-gain'); await page.keyboard.press('ArrowLeft');
     assert.deepEqual(await page.evaluate(() => window.qa.channelMuted), [[1, true]]);
+    // Shared mute states on the cards: the phone's own mute, this PC's mute of a sharing phone,
+    // and an older phone muted here only (with the explanation as a tooltip).
+    assert.equal(await page.getAttribute('#channel-7', 'data-muted-by'), 'sender');
+    assert.ok(Boolean(await page.$('#channel-7 [data-slot=channel-mic-off]')));
+    assert.equal(await page.getAttribute('#channel-1', 'data-muted-by'), 'main');
+    assert.ok(Boolean(await page.$('#channel-4 [data-slot=channel-muted][data-local=true][title]')));
+    assert.ok(await page.$('#channel-1 [data-slot=channel-muted]') && !(await page.$('#channel-1 [data-slot=channel-muted][data-local=true]')), 'a sharing phone muted here is not "here only"');
+    // The same button lifts the phone's own mute.
+    await page.click('#channel-7 [data-slot=channel-mute]');
+    await page.waitForSelector('#channel-7:not([data-muted])');
+    assert.deepEqual(await page.evaluate(() => window.qa.channelMuted), [[1, true], [7, false]]);
     assert.deepEqual(await page.evaluate(() => window.qa.channelGain), [[3, 0.81], [3, 0.82]]);
     await page.waitForFunction(() => window.qa.gain.length === 1);
     assert.deepEqual(await page.evaluate(() => window.qa.gain), [0.99]);

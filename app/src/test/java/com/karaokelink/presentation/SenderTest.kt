@@ -1,6 +1,7 @@
 package com.karaokelink.presentation
 
 import android.Manifest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -54,6 +55,54 @@ class SenderTest {
         rule.onNodeWithTag("level-label").assertTextEquals("ระดับเสียงจากไมค์")
         assertTrue(meterLevel() > 0f)
         assertEquals(2, fake.mutes)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun muteFromTheMainDeviceIsShownAndThePhoneCanUnmute() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.5f, micMuted = true, micMutedByHost = true)
+        rule.waitForIdle()
+        rule.onNodeWithTag("muted-by-main").assertTextEquals(
+            RuntimeEnvironment.getApplication().getString(com.karaokelink.R.string.mic_muted_by_main))
+        rule.onNodeWithTag("level-label").assertTextEquals("ระดับเสียงจากไมค์ • ปิดเสียงอยู่")
+        rule.clickText("เปิดเสียงไมค์")
+        assertFalse(fake.state.value.micMuted)
+        rule.onNodeWithTag("muted-by-main").assertDoesNotExist()
+        // Muted on the phone itself: no "by the main device".
+        fake.state.value = fake.state.value.copy(micMuted = true, micMutedByHost = false)
+        rule.waitForIdle()
+        rule.onNodeWithTag("muted-by-main").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun yourVoiceShowsTheChannelOnTheMainDeviceOrAHint() {
+        val app = RuntimeEnvironment.getApplication()
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        // An older main device: no sliders, just where to adjust.
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.5f)
+        rule.waitForIdle()
+        rule.onNodeWithTag("mic-controls").performScrollTo()
+        rule.onNodeWithText(app.getString(com.karaokelink.R.string.adjust_on_main)).assertExists()
+        rule.onNodeWithTag("own-gain").assertDoesNotExist()
+        // A main device that shares the channel: its values, changed from here.
+        fake.state.value = fake.state.value.copy(ownChannel = ChannelMix(gain = 1.5f, bass = 3f, treble = -2f, reverb = 0.25f))
+        rule.waitForIdle()
+        rule.onNodeWithText(app.getString(com.karaokelink.R.string.own_channel_hint)).assertExists()
+        rule.onNodeWithText("150%").assertExists()
+        rule.onNodeWithText("25%").assertExists()
+        val slider = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag("own-reverb")))
+        slider.performScrollTo()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0.6f) }
+        rule.waitForIdle()
+        assertEquals(listOf(null, null, null, 0.6f), fake.ownChannel.last().map { it?.let { v -> Math.round(v * 100) / 100f } })
+        // The main device moved the volume: the slider follows.
+        fake.state.value = fake.state.value.copy(ownChannel = fake.state.value.ownChannel!!.copy(gain = 0.5f))
+        rule.waitForIdle()
+        rule.onNodeWithText("50%").assertExists()
         controller.pause().stop().destroy()
     }
 

@@ -73,7 +73,7 @@ _Chạm vào một chủ đề bên dưới để mở rộng._
 - **Máy gửi âm thanh** gửi một kênh tới máy chính: **Micrô** (APK hoặc micro web) hoặc **Nhạc/nhạc cụ** (APK trên Android 10+).
 - Mỗi kênh trong bộ trộn hiển thị loại (micrô hoặc nhạc), IP, đồng hồ mức và bộ đệm ước tính (≈ ms). Chỉnh âm lượng từ 0 đến 200% và chạm **Tắt tiếng** để tắt kênh đó mà không ngắt kết nối. Máy gửi mới vào một kênh bắt đầu ở 100% và không tắt tiếng.
 - **Âm lượng tổng** phía trên các kênh chỉnh toàn bộ bản trộn.
-- Echo, reverb và tinh chỉnh giọng được đặt trên từng máy gửi micrô.
+- Mọi âm thanh được xử lý trên máy chính. Âm lượng, trầm/cao, vang và tắt tiếng của mỗi kênh là một bộ cài đặt chung, chỉnh được trên máy chính và trên chính điện thoại làm micro (chỉnh bên nào bên kia đổi theo; máy chính quyết định). Điện thoại luôn gửi âm thanh micro gốc.
 
 </details>
 
@@ -112,7 +112,7 @@ Máy gửi **Nhạc/nhạc cụ** gửi âm thanh mà các ứng dụng khác tr
 <details>
 <summary><b>Micro web (iPhone và Android)</b></summary>
 
-Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Đây là máy gửi **Micrô** chỉ dùng được **với máy chính PC Windows** (không dùng với máy chính Android). Mở trang bằng cách quét mã QR trong ứng dụng PC; mã chứa địa chỉ LAN của PC và một khóa dùng một lần. Trang có nút bắt đầu, tắt tiếng, dừng, thanh âm lượng micro, đồng hồ mức, mục **Chẩn đoán** và 13 ngôn ngữ.
+Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Đây là máy gửi **Micrô** chỉ dùng được **với máy chính PC Windows** (không dùng với máy chính Android). Mở trang bằng cách quét mã QR trong ứng dụng PC; mã chứa địa chỉ LAN của PC và một khóa dùng một lần. Trang có nút bắt đầu, tắt tiếng, dừng, thanh âm lượng, trầm, cao và vang của kênh mình (đồng bộ với PC), đồng hồ mức, mục **Chẩn đoán** và 13 ngôn ngữ.
 
 - **Android (Chrome):** trang kết nối thẳng tới PC trong LAN và đọc giọng trực tiếp từ micro để giảm độ trễ. Lần đầu, Chrome hỏi quyền **Mạng cục bộ (Local Network)**; hãy cho phép cùng với micro.
 - **iPhone (Safari):** Safari không cho trang web liên lạc trực tiếp với PC trong LAN, nên việc ghép đôi đi qua relay công cộng [ntfy.sh](https://ntfy.sh). Tin nhắn ghép đôi được mã hóa đầu cuối (AES-256-GCM) bằng khóa trong mã QR, nên relay chỉ thấy dữ liệu không đọc được. Cả điện thoại và PC cần Internet trong vài giây đó.
@@ -207,14 +207,14 @@ Trên mỗi máy gửi, mở cài đặt Wi-Fi, chạm nút quét QR, quét mã 
 
 Máy chính PC có **Chế độ độ trễ thấp** trong **Cài đặt ứng dụng** (bật sẵn) cho bộ đệm PC ngắn nhất. Tắt đi (chế độ ổn định) nếu tiếng bị rè.
 
-Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để so sánh độ trễ, đặt **Thêm độ trễ micrô** trên máy chính Android về 0 và tắt echo/reverb trên các máy gửi micrô. Xem [Kiểm tra độ trễ (tiếng Anh)](docs/LATENCY.md).
+Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để so sánh độ trễ, đặt **Thêm độ trễ micrô** trên máy chính Android về 0, hoặc dùng **Đo độ trễ** trong Cài đặt kênh. Xem [Kiểm tra độ trễ (tiếng Anh)](docs/LATENCY.md).
 
 </details>
 
 <details>
 <summary><b>Ghi chú âm thanh, mạng và giới hạn</b></summary>
 
-- Trên máy gửi micrô: âm lượng, echo/reverb và **Cài đặt giọng hát nâng cao** (noise gate, tắt mặc định; độ trễ và phản hồi echo; trầm/trung/cao). Chọn micro trong máy, có dây hoặc USB tại **Cài đặt micrô và thiết bị** trước khi kết nối.
+- Trên máy gửi micrô: thanh **Âm lượng, Trầm, Cao, Vang** của kênh mình trên máy chính và nút tắt micro (dùng chung với máy chính). Noise gate (mặc định tắt) nằm trong **Cài đặt micro và thiết bị**, nơi bạn cũng chọn micro trong máy, có dây hoặc USB trước khi kết nối.
 - Trên máy chính Android: thẻ **Cài đặt** chọn đầu ra có dây/USB hoặc Bluetooth và chứa cài đặt nâng cao, thông tin kết nối. Hãy chọn cùng loa đó trong đầu ra media của Android.
 - Hát trực tiếp nên dùng loa có dây hoặc USB. **Bluetooth có độ trễ** tùy thiết bị và không thể loại bỏ; **Thêm độ trễ micrô** chỉ có thể thêm độ trễ.
 - Máy chính giảm ảnh hưởng của mạng chập chờn (sắp xếp lại gói, bộ đệm thích ứng, che lỗi ngắn, bù lệch đồng hồ), nhưng Wi-Fi đông vẫn có thể gây ngắt tiếng.

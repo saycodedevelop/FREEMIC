@@ -169,7 +169,7 @@ export function installHost(options: HostOptions = {}) {
       case 'set_channel_muted': {
         if (control.rejectChannel) throw control.rejectChannel;
         const peer = state.peers!.find((value) => value.slot === args!.slot);
-        if (peer) peer.muted = args!.muted as boolean;
+        if (peer) Object.assign(peer, { muted: args!.muted as boolean, mutedBySender: false });
         return null;
       }
       case 'cancel_latency':

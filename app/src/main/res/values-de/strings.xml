@@ -54,9 +54,9 @@
     <string name="mic_permission">Erlaube den Mikrofonzugriff, um Audio zu senden</string>
     <string name="mic_level">Mikrofonpegel</string>
     <string name="your_voice">Deine Stimme</string>
-    <string name="balance_hint">Stimme und Musik ausbalancieren</string>
+    <string name="own_channel_hint">Dein Kanal auf dem Hauptgerät: dort verarbeitet, ohne zusätzliche Verzögerung.</string>
+    <string name="adjust_on_main">Lautstärke und Klang stellst du am Hauptgerät ein.</string>
     <string name="mic_gain">Mikrofonlautstärke</string>
-    <string name="echo">Echo</string>
     <string name="reverb">Hall</string>
     <string name="mic_devices">Mikrofon und Geräte</string>
     <string name="feedback_hint">Halte das Mikrofon von Lautsprechern fern, um Rückkopplungen zu vermeiden</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">Wähle ein Gerät, bevor du dich mit dem Hauptgerät verbindest</string>
     <string name="advanced_voice">Erweiterte Stimmeinstellungen</string>
     <string name="noise_gate">Noise Gate (0 = aus)</string>
-    <string name="echo_delay">Echo-Verzögerung (ms)</string>
-    <string name="echo_feedback">Echo-Rückkopplung</string>
     <string name="bass">Bass</string>
-    <string name="mid">Mitten</string>
     <string name="treble">Höhen</string>
     <string name="mic_settings">Mikrofoneinstellungen</string>
     <string name="mic_settings_hint">Gerät wählen und Stimme anpassen</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">System-Hotspot öffnen</string>
     <string name="low_latency">Niedrige Latenz</string>
     <string name="low_latency_hint">Verkürzt die Audio-Wartezeit. Schalte es aus, wenn es knackt oder aussetzt. Die tatsächliche Verzögerung hängt weiter von Handys und Netzwerk ab.</string>
-    <string name="latency_tips">Für minimale Verzögerung: zusätzliche Verzögerung 0, Mikrofon-Echo/-Hall aus, ein nahes, wenig genutztes Wi-Fi (möglichst 5 GHz) oder der Hotspot des Hauptgeräts.</string>
+    <string name="latency_tips">Für minimale Verzögerung: zusätzliche Verzögerung 0, ein nahes, wenig genutztes Wi-Fi (möglichst 5 GHz) oder der Hotspot des Hauptgeräts.</string>
     <string name="hotspot_qr_label">Scannen, um sich mit dem Wi-Fi des Hauptgeräts zu verbinden</string>
     <string name="hotspot_qr_hint">Öffne auf jedem Sender die Wi-Fi-Einstellungen und scanne diesen Code, kehre dann zu KaraokeLink zurück und wähle dieses Hauptgerät. Falls gefragt, bleib ohne Internet verbunden.</string>
     <string name="player_notification_channel">Hauptgerät</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">Bevor es losgeht</string>
     <string name="manual_before">• Bring alle Geräte ins selbe Wi-Fi oder lass das Hauptgerät ein Wi-Fi erstellen (Tab „Verbinden“).\n• Schließe einen Lautsprecher ans Hauptgerät an. Kabel- oder USB-Audio hat die geringste Verzögerung.</string>
     <string name="manual_mic_title">Sender: Mikrofon</string>
-    <string name="manual_mic">1. Tippe auf „Als Sender nutzen“, dann „Mikrofon senden“, und erlaube Mikrofon- und Benachrichtigungszugriff.\n2. Wähle das Hauptgerät aus der Liste oder tippe auf „Per IP verbinden“ und gib die IP ein, die das Hauptgerät zeigt.\n3. Warte auf „Mikrofon bereit“ und sing los. Der Bildschirm darf aus sein. „Mikro stumm“ schaltet dich stumm und hält die Verbindung. „Trennen“ oder „Mikro stoppen“ in der Benachrichtigung beendet die Sitzung.\n4. Bis zu %1$d Sender können sich gleichzeitig mit einem Hauptgerät verbinden.</string>
+    <string name="manual_mic">1. Tippe auf „Als Sender nutzen“, dann „Mikrofon senden“, und erlaube Mikrofon- und Benachrichtigungszugriff.\n2. Wähle das Hauptgerät aus der Liste oder tippe auf „Per IP verbinden“ und gib die IP ein, die das Hauptgerät zeigt.\n3. Warte auf „Mikrofon bereit“ und sing los. Der Bildschirm darf aus sein. „Mikro stumm“ schaltet dich stumm und hält die Verbindung. „Trennen“ oder „Mikro stoppen“ in der Benachrichtigung beendet die Sitzung. Deine Stimme stellt deinen Kanal auf dem Hauptgerät ein (Lautstärke, Bass, Höhen, Hall): Das Hauptgerät verarbeitet ihn, und Änderungen dort erscheinen hier. Schaltet es dich stumm, zeigt das Handy Vom Hauptgerät stummgeschaltet, und Mikro an schaltet beide wieder ein.\n4. Bis zu %1$d Sender können sich gleichzeitig mit einem Hauptgerät verbinden.</string>
     <string name="manual_tips_title">Tipps für viele Mikrofone</string>
     <string name="manual_tips">Jeder Kanal belastet das Wi-Fi. Bei vielen Sendern bleib nah am Router, nutze bevorzugt 5-GHz-Wi-Fi und meide volle Gastnetze. Knackt oder stockt das Audio, schalte am Hauptgerät „Niedrige Latenz“ aus. Setzt nur ein Kanal aus, stelle seinen Puffer in den Kanaleinstellungen auf Stabil.</string>
     <string name="manual_more_title">PC-Host und Web-Mikrofon</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">Wähle das Hauptgerät aus der Liste und erlaube die Anfragen</string>
     <string name="setup_sender_screen_off">Weiter bei ausgeschaltetem Bildschirm. Stoppen über die Benachrichtigung</string>
     <string name="manual_main_title">Hauptgerät (am Lautsprecher)</string>
-    <string name="manual_main">1. Tippe auf „Als Hauptgerät nutzen“.\n2. Lass die App geöffnet; sie mischt auch bei ausgeschaltetem Bildschirm weiter. Bis zu %1$d Kanäle können sich verbinden.\n3. Jeder Kanal hat eine Pegelanzeige, einen Lautstärkeregler (0–200%%) und „Stumm“. Gesamtlautstärke und „Niedrige Latenz“ stehen über den Kanälen.\n4. Der Tab „Verbinden“ zeigt IP-Adresse, Wi-Fi-Hotspot und dessen QR-Code. Unter „Einstellungen“ wählst du den Lautsprecherausgang.\n5. „Hauptgerät stoppen“ beendet alle Verbindungen.</string>
+    <string name="manual_main">1. Tippe auf „Als Hauptgerät nutzen“.\n2. Lass die App geöffnet; sie mischt auch bei ausgeschaltetem Bildschirm weiter. Bis zu %1$d Kanäle können sich verbinden.\n3. Jeder Kanal hat eine Pegelanzeige, einen Lautstärkeregler (0–200%%) und „Stumm“. Gesamtlautstärke und „Niedrige Latenz“ stehen über den Kanälen. Ein Handy mit aktueller App zeigt Stummschaltung, Lautstärke, Bass, Höhen und Hall seines Kanals und kann sie auch ändern; dieses Gerät wendet sie an. Mikro aus heißt, das Handy hat sich selbst stummgeschaltet, und Einschalten auf einer Seite schaltet beide wieder ein. Ein Handy mit älterer App wird nur hier eingestellt.\n4. Der Tab „Verbinden“ zeigt IP-Adresse, Wi-Fi-Hotspot und dessen QR-Code. Unter „Einstellungen“ wählst du den Lautsprecherausgang.\n5. „Hauptgerät stoppen“ beendet alle Verbindungen.</string>
     <string name="manual_music_title">Sender: Musik &amp; Instrumente (Android 10+)</string>
     <string name="manual_music">1. Tippe auf „Als Sender nutzen“, dann „Musik &amp; Instrumente senden“.\n2. Wähle das Hauptgerät und erlaube Android die Bildschirmfreigabe („Jetzt starten“). Nur das Audio wird genutzt, und Android fragt bei jeder Verbindung erneut.\n3. Spiel Musik in einer beliebigen App ab: Musik-Player, Klavier- oder Schlagzeug-App. Das Hauptgerät empfängt sie in Stereo auf einem eigenen Kanal.\n4. „Handy beim Senden stumm“ (standardmäßig an) setzt die Medienlautstärke dieses Handys auf 0 und stellt sie beim Stoppen wieder her. KaraokeLink prüft zuerst, ob die Musik weiter beim Hauptgerät ankommt; bei Handys, die dabei auch das erfasste Audio stummschalten, wird die Lautstärke zurückgesetzt und Kopfhörer werden empfohlen. Schalte die Option aus und wieder an, um erneut zu prüfen.\n5. Grenzen: manche Apps (oft Streaming- und DRM-Apps) blockieren die Aufnahme und bleiben stumm; Telefonate werden nie erfasst; ältere Hauptgeräte (0.5.0) empfangen Mono; auf dem Hauptgerät muss KaraokeLink 0.5 oder neuer laufen.</string>
     <string name="speaker_toggle">Handy beim Senden stumm</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">Zu viele andere Geräusche. Musik pausieren, für Ruhe sorgen und erneut versuchen.</string>
     <string name="latency_silent">Das Handy hat keinen Ton gesendet. Mikrofon einschalten (und das Noise Gate senken), dann erneut versuchen.</string>
     <string name="latency_sender_hint">Das Hauptgerät misst die Latenz: Dieses Handy an den Lautsprecher halten und nicht bewegen.</string>
+    <string name="mic_muted_by_main">Vom Hauptgerät stummgeschaltet</string>
+    <string name="channel_mic_off">Mikro aus</string>
+    <string name="channel_muted_here_only">Nur hier stumm: Die App auf dem Handy ist älter</string>
     <string name="latency_channel_gone">Der Kanal wurde während der Messung getrennt.</string>
     <string name="latency_timeout">Die Audioausgabe ist stehen geblieben. Prüfe den Lautsprecherausgang und versuche es erneut.</string>
     <string name="latency_badge">Latenz ≈%1$d ms</string>

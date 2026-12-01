@@ -115,7 +115,8 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
     KlCard(Modifier.testTag("channel-${channel.id}"), padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.clickable(onClickLabel = settingsLabel, role = Role.Button, onClick = onSettings).testTag("channel-header-${channel.id}")) {
-            IconTile(if (music) R.drawable.ic_music else R.drawable.ic_mic, size = 36.dp, tint = if (channel.muted) Kl.warning else Kl.foreground)
+            IconTile(when { music -> R.drawable.ic_music; channel.muted -> R.drawable.ic_mic_off; else -> R.drawable.ic_mic },
+                size = 36.dp, tint = if (channel.muted) Kl.warning else Kl.foreground)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, color = Kl.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("channel-name-${channel.id}"))
@@ -125,7 +126,10 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             KlIconButton(R.drawable.ic_settings, settingsLabel, onSettings, Modifier.testTag("channel-settings-${channel.id}"))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
-            if (channel.muted) KlBadge(stringResource(R.string.channel_muted), color = Kl.warning, filled = true)
+            // One shared mute: "Mic off" when the phone muted itself, "Muted" when this device did.
+            if (channel.muted) KlBadge(stringResource(if (channel.mutedBySender) R.string.channel_mic_off else R.string.channel_muted),
+                Modifier.testTag(if (channel.mutedBySender) "channel-mic-off-${channel.id}" else "channel-muted-${channel.id}"),
+                color = Kl.warning, filled = true)
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
             if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, keyLabel(channel.pitch)), Modifier.testTag("channel-key-${channel.id}"))
@@ -134,6 +138,10 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
                 KlBadge(text, Modifier.testTag("channel-latency-${channel.id}"), color = color, filled = true)
             }
         }
+        // An older sender cannot be muted from here: only this device's speaker is silent.
+        if (channel.muted && !channel.synced && !music) Text(stringResource(R.string.channel_muted_here_only),
+            style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+            modifier = Modifier.padding(top = 4.dp).testTag("channel-muted-here-${channel.id}"))
         LevelMeter(if (channel.muted) 0f else channel.level, Modifier.padding(top = 10.dp),
             color = if (channel.muted) Kl.subtle else Kl.live, description = stringResource(R.string.channel_level, number))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {

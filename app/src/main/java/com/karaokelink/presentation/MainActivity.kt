@@ -321,6 +321,8 @@ open class MainActivity : ComponentActivity(), AppActions {
         }
     }
     override fun toggleMute() { repository.setMicMuted(!repository.state.value.micMuted) }
+    override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?) =
+        repository.setOwnChannel(gain, bass, treble, reverb)
     override fun setSilencePhone(enabled: Boolean) {
         // The music service listens to this preference and applies it to the live session.
         silencePhoneOn = enabled

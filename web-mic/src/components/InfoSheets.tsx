@@ -71,6 +71,7 @@ export function ManualSheet() {
       </ol>
       <p>{t('manualLimit')}</p>
       <p>{t('manualName')}</p>
+      <p>{t('manualMute')}</p>
       <p>{t('manualSound')}</p>
       <p>{t('manualIphone')}</p>
       <h3 className="text-foreground mt-2 text-base font-semibold">{t('troubleTitle')}</h3>

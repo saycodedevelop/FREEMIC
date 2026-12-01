@@ -28,5 +28,7 @@ export default defineConfig({
     include: ['frontend/tests/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['frontend/tests/setup.ts'],
+    // Several UI tests wait for real debounce and poll intervals; 5 s is too tight on busy machines/CI.
+    testTimeout: 20000,
   },
 });

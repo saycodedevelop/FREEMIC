@@ -12,6 +12,11 @@ import com.karaokelink.core.network.HostSessions
 import com.karaokelink.core.network.MeasureMessage
 import com.karaokelink.core.network.MeasureSignal
 import com.karaokelink.core.network.SenderMeasure
+import com.karaokelink.core.network.ChannelSync
+import com.karaokelink.core.network.SenderSync
+import com.karaokelink.core.network.SharedChanges
+import com.karaokelink.core.network.SharedState
+import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.core.network.SenderHandshake
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
@@ -70,6 +75,10 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         native.setMicMeasure(on)
         if (state.value.measuring != on) mutable.update { it.copy(measuring = on) }
     }
+    /** Sender: the shared mute (KL1 MUTE from the main device, KL1 MUTED reports). */
+    private val senderSync = SenderSync()
+    /** A held-back STATE (host) or SET (sender) goes out when the 100 ms limit has passed. */
+    private var syncLater: Job? = null
     /** Main device: settings remembered per sender device (SharedPreferences, debounced). */
     private val devicePreferences = appContext.getSharedPreferences("karaokelink.devices", Context.MODE_PRIVATE)
     private val channels = HostChannels(object : ChannelMixer {
@@ -187,7 +196,10 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (p.size < 3 || p[0] != "KL1") return
         if (state.value.mode == Mode.HOST) {
             peers.receive(p, ip, port)
-            mutable.update { it.copy(peers = peers.size, channels = channels.update(peers.sessions, null)) }
+            channels.update(peers.sessions, null)
+            for (set in peers.takeSetRequests()) channels.request(set)
+            mutable.update { it.copy(peers = peers.size, channels = channels.channels) }
+            pushSync()
         } else if (state.value.mode == Mode.MIC && ip == target && port == LanTransport.CONTROL) {
             when (p[1]) {
                 "ACCEPT" -> {
@@ -206,6 +218,13 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         // Who this sender is (0.6+ main devices name the channel and restore its
                         // settings; older ones ignore it). Repeated on the next ticks.
                         lan.command(hello.accepted(id), ip)
+                        // Shared mute: the main device shows this phone's mute (and can change it).
+                        // Shared channel settings: announce (KL1 SET), with this phone's mute.
+                        senderSync.reset()
+                        if (kind == ChannelKind.MIC) {
+                            if (state.value.micMuted) senderSync.request(SharedChanges(muted = true))
+                            sendSync()
+                        }
                         // A player change keeps the current mute choice (native restores it on start).
                         mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1, stereo = accepted.stereo) }
                     } else {
@@ -216,6 +235,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 }
                 "FULL" -> if (session == 0 && handshake?.owns(p[2]) == true) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
                 "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
+                "STATE" -> if (kind == ChannelKind.MIC) SyncMessage.parseState(p, session)?.let(::applyHostState)
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }
@@ -232,13 +252,15 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             } else if (session != 0) {
                 senderMeasure.tick(time)
                 pendingPing = time.toString(); lan.command("KL1 PING $session $pendingPing", target!!)
+                // Unconfirmed requests (or the announcement) again; nothing once confirmed.
+                if (kind == ChannelKind.MIC) senderSync.outgoing(session, time, repeat = true)?.let { lan.command(it, target!!) }
                 hello.tick()?.let { lan.command(it, target!!) }
             } else if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
         }
         val m = native.metrics()
         val host = state.value.mode == Mode.HOST
         val hostChannels = if (host) channels.update(peers.sessions, native.peers()) else emptyList()
-        if (host) channels.flush()
+        if (host) { pushSync(); channels.flush() }
         val latency = if (host) native.latency() ?: state.value.latency?.takeIf { it.state == LatencyState.DONE || it.state == LatencyState.FAILED } else null
         if (host) measureSignal.tick(latency != null && latency.state != LatencyState.DONE && latency.state != LatencyState.FAILED)
         val recording = if (host) recorder.snapshot else state.value.recording
@@ -254,7 +276,9 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        senderMeasure.reset()
+        senderMeasure.reset(); senderSync.reset()
+        // The mute itself carries over to the next main device; "by the main device" does not.
+        if (state.value.micMutedByHost || state.value.ownChannel != null) mutable.update { it.copy(micMutedByHost = false, ownChannel = null) }
         native.stop(); target = null; session = 0; handshake = null; hello.reset()
         if (stopService) {
             clearMute()
@@ -276,7 +300,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         recorder.stop()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        senderMeasure.reset(); measureSignal.clear()
+        senderMeasure.reset(); senderSync.reset(); measureSignal.clear(); syncLater?.cancel()
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
         hello.reset()
         kind = ChannelKind.MIC
@@ -285,12 +309,50 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     }
     private fun clearMute() {
         native.setMicMuted(false)
-        if (state.value.micMuted) mutable.update { it.copy(micMuted = false) }
+        if (state.value.micMuted || state.value.micMutedByHost) mutable.update { it.copy(micMuted = false, micMutedByHost = false) }
     }
+    /** The phone's own mute button: silent here at once (privacy, and less traffic), and a
+     *  request to the main device, which mutes the channel and confirms with STATE. */
     override fun setMicMuted(muted: Boolean) {
         if (state.value.mode != Mode.MIC) return
         native.setMicMuted(muted)
-        mutable.update { it.copy(micMuted = muted, vu = if (muted) 0f else it.vu) }
+        mutable.update { it.copy(micMuted = muted, micMutedByHost = false, vu = if (muted) 0f else it.vu) }
+        if (session != 0 && kind == ChannelKind.MIC) { senderSync.request(SharedChanges(muted = muted)); sendSync() }
+    }
+    /** Sender: the volume/bass/treble/reverb sliders for this phone's channel on the main device. */
+    override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?) {
+        if (state.value.mode != Mode.MIC || session == 0 || kind != ChannelKind.MIC || !senderSync.supported) return
+        val current = senderSync.state
+        val wanted = SharedState(current.muted, gain ?: current.gain, bass ?: current.bass, treble ?: current.treble, reverb ?: current.reverb)
+        senderSync.request(SharedChanges.between(current, wanted))
+        mutable.update { it.copy(ownChannel = senderSync.state.mix()) }
+        sendSync()
+    }
+    private fun SharedState.mix() = ChannelMix(gain, bass, treble, reverb)
+    /** Sender: sends the SET now, or once the 100 ms limit has passed (a slider drag sends at
+     *  most 10 per second, and always its final value). */
+    private fun sendSync() {
+        val address = target ?: return
+        if (session == 0) return
+        senderSync.outgoing(session, now())?.let { lan.command(it, address) }
+        if (senderSync.waiting && syncLater?.isActive != true) syncLater = scope.launch { delay(SenderSync.MIN_GAP_MS); syncLater = null; sendSync() }
+    }
+    /** Host: STATE messages due now; a held-back change follows after the 100 ms limit. */
+    private fun pushSync() {
+        if (state.value.mode != Mode.HOST) return
+        for ((id, message) in channels.syncMessages(now())) peers.sendTo(id, message)
+        if (channels.syncWaiting() && syncLater?.isActive != true) syncLater = scope.launch { delay(ChannelSync.MIN_GAP_MS); syncLater = null; pushSync() }
+    }
+    /** KL1 STATE from the chosen main device: what it applies to this phone's channel. */
+    private fun applyHostState(message: SyncMessage.State) {
+        senderSync.receive(message)
+        val shown = senderSync.state
+        val old = state.value
+        // A mute the main device changed: follow it here (stop or resume sending sound).
+        if (shown.muted != old.micMuted) native.setMicMuted(shown.muted)
+        val byHost = if (shown.muted != old.micMuted) shown.muted else old.micMutedByHost && shown.muted
+        mutable.update { it.copy(micMuted = shown.muted, micMutedByHost = byHost, ownChannel = shown.mix(),
+            vu = if (shown.muted) 0f else it.vu) }
     }
     override suspend fun captureEnded(issue: CaptureIssue) {
         if (state.value.mode != Mode.MIC) return
@@ -301,18 +363,14 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun reportSpeaker(value: SpeakerSilence) {
         if (state.value.speaker != value) mutable.update { it.copy(speaker = value) }
     }
-    override fun setChannelGain(id: Int, gain: Float) {
-        if (state.value.mode != Mode.HOST || !channels.setGain(id, gain)) return
-        mutable.update { it.copy(channels = channels.channels) }
-    }
-    override fun setChannelMuted(id: Int, muted: Boolean) {
-        if (state.value.mode != Mode.HOST || !channels.setMuted(id, muted)) return
-        mutable.update { it.copy(channels = channels.channels) }
-    }
-    /** Host role: runs a HostChannels change and publishes the list when it applied. */
+    override fun setChannelGain(id: Int, gain: Float) = channelChange { setGain(id, gain) }
+    override fun setChannelMuted(id: Int, muted: Boolean) = channelChange { setMuted(id, muted) }
+    /** Host role: runs a HostChannels change, publishes the list when it applied and tells a
+     *  sharing sender (KL1 STATE). */
     private fun channelChange(action: HostChannels.() -> Boolean) {
         if (state.value.mode != Mode.HOST || !channels.action()) return
         mutable.update { it.copy(channels = channels.channels) }
+        pushSync()
     }
     override fun setChannelEq(id: Int, bass: Float, treble: Float) = channelChange { setEq(id, bass, treble) }
     override fun setChannelReverb(id: Int, send: Float) = channelChange { setReverb(id, send) }

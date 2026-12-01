@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.karaokelink.R
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.Host
-import com.karaokelink.domain.MicEffects
+import com.karaokelink.domain.SessionState
 import com.karaokelink.domain.SpeakerSilence
 import com.karaokelink.presentation.ui.*
 import kotlinx.coroutines.delay
@@ -53,7 +53,7 @@ internal fun SenderScreen(ui: AppUiState, actions: AppActions, onSettings: () ->
         if (music && ui.captureDenied && !live && !ui.background) Notice(stringResource(R.string.capture_denied), Kl.danger, "capture-denied")
         if (!live || discoveryExpanded) Discovery(ui, actions, music, onHelp, onChangeSource)
         SenderNameCard(session.senderName.ifBlank { ui.deviceName }, actions)
-        if (live && !music) VoiceCard(ui.fx, actions)
+        if (live && !music) VoiceCard(ui.session, actions)
         if (music) Text(stringResource(R.string.music_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
         if (!music) {
             KlButton(stringResource(R.string.mic_devices), onSettings, Modifier.fillMaxWidth().testTag("mic-settings"), ButtonVariant.OUTLINE, icon = R.drawable.ic_settings)
@@ -108,6 +108,8 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
         Text(levelLabel, style = MaterialTheme.typography.labelMedium, color = Kl.muted,
             modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).testTag("level-label"))
         LevelMeter(if (silenced) 0f else session.vu, Modifier.testTag("level-meter"), color = if (silenced) Kl.subtle else Kl.live, description = levelLabel)
+        if (silenced && !music && session.micMutedByHost) Text(stringResource(R.string.mic_muted_by_main), style = MaterialTheme.typography.bodySmall,
+            color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("muted-by-main").semantics { liveRegion = LiveRegionMode.Polite })
         if (live && !music && session.measuring) Text(stringResource(R.string.latency_sender_hint), style = MaterialTheme.typography.bodySmall,
             color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("latency-sender-hint").semantics { liveRegion = LiveRegionMode.Polite })
         if (silentTooLong) Text(stringResource(R.string.music_silent), style = MaterialTheme.typography.bodySmall, color = Kl.warning,
@@ -242,13 +244,19 @@ private fun HostRow(host: Host, onConnect: () -> Unit) {
     }
 }
 
+/** "Your voice": this phone's channel on the main device (volume, bass, treble, reverb), set
+ *  there with no added delay; hidden behind a hint when the main device does not share it. */
 @Composable
-private fun VoiceCard(fx: MicEffects, actions: AppActions) {
+private fun VoiceCard(session: SessionState, actions: AppActions) {
+    val mix = session.ownChannel
     KlCard(Modifier.testTag("mic-controls")) {
-        SectionTitle(stringResource(R.string.your_voice), detail = stringResource(R.string.balance_hint))
-        KlSlider(stringResource(R.string.mic_gain), fx.gain, { actions.effects(fx.copy(gain = it)) }, 0f..4f, ::percent)
-        KlSlider(stringResource(R.string.echo), fx.echoMix, { actions.effects(fx.copy(echoMix = it)) }, 0f..1f, ::percent)
-        KlSlider(stringResource(R.string.reverb), fx.reverb, { actions.effects(fx.copy(reverb = it)) }, 0f..1f, ::percent)
+        SectionTitle(stringResource(R.string.your_voice), detail = stringResource(if (mix != null) R.string.own_channel_hint else R.string.adjust_on_main))
+        if (mix != null) {
+            LiveSlider(stringResource(R.string.mic_gain), mix.gain, { actions.setOwnChannel(gain = it) }, 0f..2f, ::percent, Modifier.testTag("own-gain"))
+            LiveSlider(stringResource(R.string.bass), mix.bass, { actions.setOwnChannel(bass = it) }, -12f..12f, ::decibels, Modifier.testTag("own-bass"))
+            LiveSlider(stringResource(R.string.treble), mix.treble, { actions.setOwnChannel(treble = it) }, -12f..12f, ::decibels, Modifier.testTag("own-treble"))
+            LiveSlider(stringResource(R.string.reverb), mix.reverb, { actions.setOwnChannel(reverb = it) }, 0f..1f, ::percent, Modifier.testTag("own-reverb"))
+        }
     }
 }
 
@@ -264,11 +272,6 @@ internal fun MicSettingsSheet(ui: AppUiState, actions: AppActions, onDismiss: ()
         if (advanced) {
             KlSlider(stringResource(R.string.noise_gate), fx.gate, { actions.effects(fx.copy(gate = it)) }, 0f..0.08f,
                 { if (it <= 0f) off else "%.3f".format(it) })
-            KlSlider(stringResource(R.string.echo_delay), fx.echoMs, { actions.effects(fx.copy(echoMs = it)) }, 5f..700f, { "${it.roundToInt()} ms" })
-            KlSlider(stringResource(R.string.echo_feedback), fx.feedback, { actions.effects(fx.copy(feedback = it)) }, 0f..0.85f, ::percent)
-            KlSlider(stringResource(R.string.bass), fx.low, { actions.effects(fx.copy(low = it)) }, 0f..2f, ::percent)
-            KlSlider(stringResource(R.string.mid), fx.mid, { actions.effects(fx.copy(mid = it)) }, 0f..2f, ::percent)
-            KlSlider(stringResource(R.string.treble), fx.high, { actions.effects(fx.copy(high = it)) }, 0f..2f, ::percent)
         }
     }
 }

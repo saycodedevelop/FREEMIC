@@ -23,13 +23,21 @@ function tone(state: MicState) {
   if (state.status === 'offline') return 'danger';
   return 'idle';
 }
+// The shared channel controls (docs/PROTOCOL.md "STATE / SET"); values as the PC applies them.
+const percent = (value: number) => Math.round(value * 100) + '%';
+const decibels = (value: number) => (value > 0 ? '+' : '') + (Math.round(value * 10) / 10) + ' dB';
+const CONTROLS = [
+  { key: 'gain', min: 0, max: 2, step: 0.01, format: percent },
+  { key: 'bass', min: -12, max: 12, step: 0.5, format: decibels },
+  { key: 'treble', min: -12, max: 12, step: 0.5, format: decibels },
+  { key: 'reverb', min: 0, max: 1, step: 0.01, format: percent },
+] as const;
 const DOT = { live: 'bg-live', warning: 'bg-warning', danger: 'bg-danger', idle: 'bg-muted-foreground' } as const;
 const RING = { live: 'border-live', warning: 'border-warning', danger: 'border-danger', idle: 'border-border' } as const;
 
 export function App({ engine }: { engine: MicEngine }) {
   const state = useSyncExternalStore(engine.subscribe, engine.getState);
   const { t, language, setLanguage } = useI18n();
-  const [gain, setGain] = useState(100);
   const [build, setBuild] = useState<Build>({ version: 'dev', commit: '' });
   useEffect(() => { loadBuild().then(setBuild).catch(() => {}); }, []);
   const status = state.muted && state.status === 'live' ? 'muted' : state.status;
@@ -77,6 +85,12 @@ export function App({ engine }: { engine: MicEngine }) {
 
             <LevelMeter engine={engine} label={t('level')} />
 
+            {state.mutedByHost && state.status === 'live' ? (
+              <p id="muted-by-host" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+                {t('mutedByHost')}
+              </p>
+            ) : null}
+
             {state.measuring && state.status === 'live' ? (
               <p id="measuring" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
                 {t('measuring')}
@@ -101,14 +115,22 @@ export function App({ engine }: { engine: MicEngine }) {
               </Button>
             )}
 
-            <div className="grid w-full gap-3 pt-1">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground" id="gain-label">{t('gain')}</span>
-                <output id="gain-value" className="tabular-nums">{gain + '%'}</output>
+            {state.status === 'live' ? (
+              // This channel's settings on the PC (processed there): shown and changed here.
+              <div id="channel" className="grid w-full gap-3 pt-1">
+                <p id="channel-hint" className="text-muted-foreground text-left text-xs leading-relaxed">{t(state.channel ? 'channelHint' : 'adjustOnMain')}</p>
+                {state.channel ? CONTROLS.map(({ key, min, max, step, format }) => (
+                  <div key={key} className="grid gap-2">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground" id={key + '-label'}>{t(key)}</span>
+                      <output id={key + '-value'} className="tabular-nums">{format(state.channel![key])}</output>
+                    </div>
+                    <Slider id={key} min={min} max={max} step={step} value={[state.channel![key]]} aria-label={t(key)}
+                      onValueChange={([value]) => engine.setChannel({ [key]: value })} />
+                  </div>
+                )) : null}
               </div>
-              <Slider id="gain" min={0} max={200} step={1} value={[gain]} aria-label={t('gain')}
-                onValueChange={([value]) => { setGain(value); engine.setGain(value); }} />
-            </div>
+            ) : null}
 
             <p id="message" role="status" aria-live="polite" className={cn('w-full text-sm leading-relaxed break-words', state.problem ? 'border-danger/40 bg-danger/10 text-foreground rounded-lg border p-3 text-left' : 'sr-only')}>
               {state.problem ? t(state.problem) : ''}

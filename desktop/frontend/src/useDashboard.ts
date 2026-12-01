@@ -332,6 +332,8 @@ function createController(update: () => void) {
       ...channel,
       gain: override.gain ?? channel.gain,
       muted: override.muted ?? channel.muted,
+      // Just pressed here: whatever the PC reports next, it is this PC's choice.
+      mutedBySender: override.muted === undefined && channel.mutedBySender,
       bass: override.bass ?? channel.bass,
       treble: override.treble ?? channel.treble,
       reverb: override.reverb ?? channel.reverb,

@@ -54,9 +54,9 @@
     <string name="mic_permission">Permite el acceso al micrófono para enviar audio</string>
     <string name="mic_level">Nivel del micrófono</string>
     <string name="your_voice">Tu voz</string>
-    <string name="balance_hint">Equilibra tu voz con la música</string>
+    <string name="own_channel_hint">Tu canal en el dispositivo principal: se procesa allí, sin retardo añadido.</string>
+    <string name="adjust_on_main">Ajusta tu volumen y sonido en el dispositivo principal.</string>
     <string name="mic_gain">Volumen del micrófono</string>
-    <string name="echo">Eco</string>
     <string name="reverb">Reverberación</string>
     <string name="mic_devices">Ajustes de micrófono y dispositivo</string>
     <string name="feedback_hint">Aleja el micrófono de los altavoces para evitar acoples</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">Elige un dispositivo antes de conectarte al dispositivo principal</string>
     <string name="advanced_voice">Ajustes de voz avanzados</string>
     <string name="noise_gate">Puerta de ruido (0 = apagada)</string>
-    <string name="echo_delay">Retardo del eco (ms)</string>
-    <string name="echo_feedback">Realimentación del eco</string>
     <string name="bass">Graves</string>
-    <string name="mid">Medios</string>
     <string name="treble">Agudos</string>
     <string name="mic_settings">Ajustes del micrófono</string>
     <string name="mic_settings_hint">Elige un dispositivo y ajusta tu voz</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">Abrir ajustes de punto de acceso</string>
     <string name="low_latency">Modo de baja latencia</string>
     <string name="low_latency_hint">Reduce el tiempo de espera del audio. Desactívalo si oyes chasquidos o cortes. El retraso real depende de los teléfonos y la red.</string>
-    <string name="latency_tips">Para el menor retraso: retraso añadido 0, eco/reverberación del micro apagados, una Wi-Fi cercana y poco congestionada (5 GHz si es posible) o el punto de acceso del dispositivo principal.</string>
+    <string name="latency_tips">Para el menor retraso: retraso añadido 0, una Wi-Fi cercana y poco congestionada (5 GHz si es posible) o el punto de acceso del dispositivo principal.</string>
     <string name="hotspot_qr_label">Escanea para conectarte a la Wi-Fi del dispositivo principal</string>
     <string name="hotspot_qr_hint">En cada emisor, abre los ajustes de Wi-Fi y escanea este código; luego vuelve a KaraokeLink y elige este dispositivo principal. Si te lo pregunta, mantente conectado sin Internet.</string>
     <string name="player_notification_channel">Dispositivo principal</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">Antes de empezar</string>
     <string name="manual_before">• Conecta todos los dispositivos a la misma Wi-Fi, o deja que el dispositivo principal cree una Wi-Fi (pestaña Conectar).\n• Conecta un altavoz al dispositivo principal. El audio con cable o USB tiene el menor retraso.</string>
     <string name="manual_mic_title">Emisor: Micrófono</string>
-    <string name="manual_mic">1. Toca Usar como emisor y luego Enviar micrófono, y permite el acceso al micrófono y a las notificaciones.\n2. Elige el dispositivo principal en la lista, o elige Conectar por IP y escribe la IP que muestra el dispositivo principal.\n3. Espera a Micrófono listo y canta. Puedes apagar la pantalla. Silenciar micro te silencia y mantiene la conexión. Desconectar, o Detener micro en la notificación, termina la sesión.\n4. Hasta %1$d emisores pueden conectarse a la vez a un dispositivo principal.</string>
+    <string name="manual_mic">1. Toca Usar como emisor y luego Enviar micrófono, y permite el acceso al micrófono y a las notificaciones.\n2. Elige el dispositivo principal en la lista, o elige Conectar por IP y escribe la IP que muestra el dispositivo principal.\n3. Espera a Micrófono listo y canta. Puedes apagar la pantalla. Silenciar micro te silencia y mantiene la conexión. Desconectar, o Detener micro en la notificación, termina la sesión. Tu voz ajusta tu canal en el dispositivo principal (volumen, graves, agudos, reverberación): lo procesa el dispositivo principal, y los cambios hechos allí se ven aquí. Si te silencia, el teléfono muestra Silenciado por el dispositivo principal, y Activar micro lo activa en ambos.\n4. Hasta %1$d emisores pueden conectarse a la vez a un dispositivo principal.</string>
     <string name="manual_tips_title">Consejos para muchos micrófonos</string>
     <string name="manual_tips">Cada canal añade tráfico a la Wi-Fi. Con muchos emisores, quédate cerca del router, usa Wi-Fi de 5 GHz si puedes y evita redes de invitados saturadas. Si el audio chasquea o se corta, desactiva el Modo de baja latencia en el dispositivo principal. Si solo se corta un canal, pon su Búfer en Estable en los ajustes del canal.</string>
     <string name="manual_more_title">PC como principal y micrófono web</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">Elige el dispositivo principal en la lista y acepta las solicitudes</string>
     <string name="setup_sender_screen_off">Sigue con la pantalla apagada. Detén desde la notificación</string>
     <string name="manual_main_title">Dispositivo principal (conectado al altavoz)</string>
-    <string name="manual_main">1. Toca Usar como dispositivo principal.\n2. Mantén la app abierta; sigue mezclando con la pantalla apagada. Pueden conectarse hasta %1$d canales.\n3. Cada canal tiene un medidor de nivel, un control de volumen (0–200%%) y Silenciar. El volumen general y el Modo de baja latencia están encima de los canales.\n4. La pestaña Conectar muestra la dirección IP, el punto de acceso Wi-Fi y su código QR. En Ajustes se elige la salida al altavoz.\n5. Detener dispositivo principal termina todas las conexiones.</string>
+    <string name="manual_main">1. Toca Usar como dispositivo principal.\n2. Mantén la app abierta; sigue mezclando con la pantalla apagada. Pueden conectarse hasta %1$d canales.\n3. Cada canal tiene un medidor de nivel, un control de volumen (0–200%%) y Silenciar. El volumen general y el Modo de baja latencia están encima de los canales. Un teléfono con la app actual muestra el silencio, volumen, graves, agudos y reverberación de su canal y también puede cambiarlos; este dispositivo los aplica. Micro apagado significa que el teléfono se silenció solo, y activarlo desde cualquier lado lo activa en ambos. Un teléfono con una app antigua solo se ajusta aquí.\n4. La pestaña Conectar muestra la dirección IP, el punto de acceso Wi-Fi y su código QR. En Ajustes se elige la salida al altavoz.\n5. Detener dispositivo principal termina todas las conexiones.</string>
     <string name="manual_music_title">Emisor: Música e instrumentos (Android 10+)</string>
     <string name="manual_music">1. Toca Usar como emisor y luego Enviar música e instrumentos.\n2. Elige el dispositivo principal y permite que Android comparta la pantalla (Iniciar ahora). Solo se usa el audio, y Android vuelve a preguntar en cada conexión.\n3. Reproduce música en cualquier app: un reproductor de música, una app de piano o de batería. El dispositivo principal la recibe en estéreo en su propio canal.\n4. Silenciar este teléfono al enviar (activado por defecto) pone a 0 el volumen multimedia de este teléfono y lo restaura al detener. KaraokeLink comprueba primero que la música sigue llegando al dispositivo principal; en teléfonos que también silencian el audio capturado, restaura el volumen y sugiere usar auriculares. Desactiva y activa el ajuste para volver a comprobarlo.\n5. Límites: algunas apps (a menudo de streaming y con DRM) bloquean la captura y quedan en silencio; las llamadas de voz nunca se capturan; los dispositivos principales antiguos (0.5.0) reciben mono; el dispositivo principal debe usar KaraokeLink 0.5 o posterior.</string>
     <string name="speaker_toggle">Silenciar este teléfono al enviar</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">Hay demasiado ruido. Pausa la música, mantén la sala en silencio y vuelve a intentarlo.</string>
     <string name="latency_silent">El teléfono no envió sonido. Activa su micrófono (y baja su puerta de ruido) y vuelve a intentarlo.</string>
     <string name="latency_sender_hint">El dispositivo principal está midiendo la latencia: mantén este teléfono cerca del altavoz y quieto.</string>
+    <string name="mic_muted_by_main">Silenciado por el dispositivo principal</string>
+    <string name="channel_mic_off">Micro apagado</string>
+    <string name="channel_muted_here_only">Silenciado solo aquí: la app del teléfono es antigua</string>
     <string name="latency_channel_gone">El canal se desconectó durante la medición.</string>
     <string name="latency_timeout">La salida de audio se detuvo. Revisa la salida del altavoz e inténtalo de nuevo.</string>
     <string name="latency_badge">Latencia ≈%1$d ms</string>

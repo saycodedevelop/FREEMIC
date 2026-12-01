@@ -73,7 +73,7 @@ _Ketuk topik di bawah untuk membukanya._
 - **Pengirim suara** mengirim satu kanal ke perangkat utama: **Mikrofon** (APK atau mikrofon web) atau **Musik/instrumen** (APK di Android 10+).
 - Setiap kanal mixer menampilkan jenisnya (mikrofon atau musik), IP, meter level, dan perkiraan buffer (≈ ms). Atur volumenya dari 0 sampai 200% dan ketuk **Bisukan** untuk membisukan kanal itu tanpa memutus koneksi. Pengirim baru di suatu kanal mulai dari 100% dan tidak dibisukan.
 - **Volume utama** di atas kanal mengatur seluruh campuran.
-- Echo, reverb, dan penyesuaian suara diatur di masing-masing pengirim mikrofon.
+- Semua suara diproses di perangkat utama. Volume, bass/treble, reverb, dan bisu tiap saluran adalah satu pengaturan bersama, bisa diatur di perangkat utama maupun di ponsel mikrofon itu sendiri (salah satu diubah, yang lain ikut; perangkat utama yang menentukan). Ponsel selalu mengirim suara mikrofon asli.
 
 </details>
 
@@ -112,7 +112,7 @@ Pengirim **Musik/instrumen** mengirim suara yang sedang diputar aplikasi lain di
 <details>
 <summary><b>Mikrofon web (iPhone dan Android)</b></summary>
 
-Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ini adalah pengirim **Mikrofon** yang **hanya bekerja dengan perangkat utama PC Windows** (tidak dengan perangkat utama Android). Buka dengan memindai kode QR di aplikasi PC; kode itu berisi alamat LAN PC dan kunci sekali pakai. Halaman ini punya tombol mulai, bisukan, berhenti, slider volume mikrofon, meter level, bagian **Diagnostik**, dan 13 bahasa.
+Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ini adalah pengirim **Mikrofon** yang **hanya bekerja dengan perangkat utama PC Windows** (tidak dengan perangkat utama Android). Buka dengan memindai kode QR di aplikasi PC; kode itu berisi alamat LAN PC dan kunci sekali pakai. Halaman ini punya tombol mulai, bisukan, berhenti, slider volume, bass, treble, dan reverb salurannya (tersinkron dengan PC), meter level, bagian **Diagnostik**, dan 13 bahasa.
 
 - **Android (Chrome):** halaman terhubung langsung ke PC di LAN dan membaca suara langsung dari mikrofon agar jeda lebih kecil. Pertama kali, Chrome meminta akses **Jaringan Lokal (Local Network)**; izinkan bersama mikrofon.
 - **iPhone (Safari):** Safari tidak mengizinkan halaman web menghubungi PC di LAN secara langsung, jadi pemasangan lewat relay publik [ntfy.sh](https://ntfy.sh). Pesan pemasangan dienkripsi ujung ke ujung (AES-256-GCM) dengan kunci di kode QR, sehingga relay hanya melihat data yang tidak terbaca. Ponsel dan PC perlu internet selama beberapa detik itu.
@@ -207,14 +207,14 @@ Di setiap pengirim, buka pengaturan Wi-Fi, ketuk tombol pindai QR, pindai kodeny
 
 Perangkat utama PC punya **Mode latensi rendah** di **Pengaturan desktop** (aktif secara bawaan) untuk buffer PC terpendek. Matikan (mode stabil) jika suara pecah.
 
-Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, atur **Tambahan jeda mikrofon** di perangkat utama Android ke 0 dan matikan echo/reverb di pengirim mikrofon. Lihat [Uji latensi (bahasa Inggris)](docs/LATENCY.md).
+Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, atur **Tambahan jeda mikrofon** di perangkat utama Android ke 0, atau gunakan **Ukur latensi** di Pengaturan saluran. Lihat [Uji latensi (bahasa Inggris)](docs/LATENCY.md).
 
 </details>
 
 <details>
 <summary><b>Catatan suara, jaringan, dan batasan</b></summary>
 
-- Di pengirim mikrofon: volume, echo/reverb, dan **Pengaturan suara lanjutan** (noise gate, mati secara bawaan; jeda dan feedback echo; bass/tengah/treble). Pilih mikrofon bawaan, kabel, atau USB di **Pengaturan mikrofon dan perangkat** sebelum terhubung.
+- Di pengirim mikrofon: slider **Volume, Bass, Treble, dan Reverb** untuk salurannya sendiri di perangkat utama, dan tombol bisu mikrofon (bersama perangkat utama). Noise gate (mati bawaan) ada di **Pengaturan mikrofon dan perangkat**, tempat Anda juga memilih mikrofon bawaan, kabel, atau USB sebelum terhubung.
 - Di perangkat utama Android: tab **Pengaturan** memilih output kabel/USB atau Bluetooth dan berisi pengaturan lanjutan serta info koneksi. Pilih juga speaker yang sama di output media Android.
 - Untuk bernyanyi langsung, gunakan speaker kabel atau USB. **Bluetooth menambah jeda** yang bergantung pada perangkat dan tidak bisa dihilangkan; **Tambahan jeda mikrofon** hanya bisa menambah jeda.
 - Perangkat utama meredam gangguan jaringan (pengurutan ulang paket, buffer adaptif, penyamaran kehilangan singkat, koreksi selisih jam), tetapi Wi-Fi yang padat tetap bisa membuat suara putus.

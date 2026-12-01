@@ -320,3 +320,61 @@ describe('remembered devices', () => {
     expect(await screen.findByText(messages.vi.rememberedEmpty)).toBeInTheDocument();
   });
 });
+
+describe('shared microphone mute', () => {
+  const mutePeers = () => [
+    // The phone muted itself / muted here and shared / an older phone muted here only / music muted here.
+    { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.3, bufferMs: 15, gain: 1, muted: true, mutedBySender: true, synced: true },
+    { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.3, bufferMs: 15, gain: 1, muted: true, mutedBySender: false, synced: true },
+    { slot: 3, kind: 'mic', transport: 'android', address: '192.168.1.23', level: 0.3, bufferMs: 15, gain: 1, muted: true },
+    { slot: 4, kind: 'music', transport: 'android', address: '192.168.1.24', level: 0.3, bufferMs: 15, gain: 1, muted: true },
+  ];
+
+  test('channels() keeps "muted by the sender" only while muted', () => {
+    const list = channels({ running: true, peers: [
+      { slot: 1, kind: 'mic', muted: true, mutedBySender: true, synced: true },
+      { slot: 2, kind: 'mic', muted: false, mutedBySender: true, synced: true },
+      { slot: 3, kind: 'mic', muted: true },
+    ] });
+    expect(list.map((c) => [c.muted, c.mutedBySender, c.synced])).toEqual([[true, true, true], [false, false, true], [true, false, false]]);
+  });
+
+  test.each(['en', 'th', 'de'])('cards tell "Mic off" from a mute on this PC (%s)', async (language) => {
+    await boot(language, { peers: mutePeers() });
+    const t = messages[language as keyof typeof messages];
+    expect(strip(1)).toHaveAttribute('data-muted-by', 'sender');
+    expect(strip(1).querySelector('[data-slot=channel-mic-off]')).toHaveTextContent(t.channelMicOff);
+    expect(strip(1).querySelector('[data-slot=channel-muted]')).toBeNull();
+    expect(strip(2)).toHaveAttribute('data-muted-by', 'main');
+    expect(strip(2).querySelector('[data-slot=channel-muted]')).toHaveTextContent(t.channelMuted);
+    expect(strip(2).querySelector('[data-slot=channel-muted]')).not.toHaveAttribute('title');
+    // An older phone: muted on this PC only, explained in the tooltip. Music never shares.
+    expect(strip(3).querySelector('[data-slot=channel-muted]')).toHaveAttribute('title', t.channelMutedHere);
+    expect(strip(4).querySelector('[data-slot=channel-muted]')).not.toHaveAttribute('title');
+    expect(within(strip(1)).getByRole('button', { name: translate(language as never, 'unmuteChannel', { number: 1 }) })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the channel button unmutes the phone mute at once', async () => {
+    const { host, user } = await boot('en', { peers: mutePeers() });
+    await user.click(within(strip(1)).getByRole('button', { name: 'Unmute channel 1' }));
+    expect(host.commands('set_channel_muted').at(-1)!.args).toEqual({ slot: 1, muted: false });
+    expect(strip(1)).not.toHaveAttribute('data-muted');
+    expect(strip(1).querySelector('[data-slot=channel-mic-off]')).toBeNull();
+    // Muting again is this PC's mute ("Muted"), not "Mic off".
+    await user.click(within(strip(1)).getByRole('button', { name: 'Mute channel 1' }));
+    expect(strip(1)).toHaveAttribute('data-muted-by', 'main');
+    await act(() => sleep(POLL));
+    expect(strip(1)).toHaveAttribute('data-muted-by', 'main');
+  });
+
+  test('the QR panel is for connecting, the web mic help says so', async () => {
+    await boot('th');
+    expect(document.querySelector('[data-section=web-mic] h2')).toHaveTextContent('สแกนเพื่อเชื่อมต่อ');
+    expect(byId('web-hint')).toHaveTextContent(messages.th.webHint);
+    for (const [language, t] of Object.entries(messages)) {
+      expect(t.webInternet.startsWith(t.linkWebMic), language).toBe(true);
+      expect(t.webHint, language).toContain('KaraokeLink');
+    }
+    expect(messages.en.webTitle).toBe('Scan to connect');
+  });
+});

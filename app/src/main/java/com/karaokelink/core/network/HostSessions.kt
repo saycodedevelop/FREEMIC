@@ -32,6 +32,8 @@ internal class HostSessions(
                        val device: String? = null, val name: String? = null)
     private val peers = mutableListOf<Peer>()
     private val random = SecureRandom()
+    /** `KL1 SET` from microphone senders ([SyncMessage]), oldest first. */
+    private val setRequests = mutableListOf<SyncMessage.Set>()
     val size get() = peers.size
     /** Live channels in connection order. */
     val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo, it.device, it.name) }
@@ -77,8 +79,14 @@ internal class HostSessions(
             if (parts[1] == "PING" && parts.size == 4 && parts[3].length < 24) {
                 peer.seen = now(); send("KL1 PONG $id ${parts[3]}", ip, port)
             } else if (parts[1] == "BYE" && parts.size == 3) { remove(id); peers.remove(peer) }
+            else if (parts[1] == "SET" && peer.kind == ChannelKind.MIC && setRequests.size < 4 * MAX_MICROPHONES) {
+                // Shared channel settings (0.7.5+ microphones). Older hosts drop it here: neither PING nor BYE.
+                SyncMessage.parseSet(parts)?.let { setRequests += it }
+            }
         }
     }
+    /** SET requests received since the previous call, oldest first. */
+    fun takeSetRequests(): List<SyncMessage.Set> = setRequests.toList().also { setRequests.clear() }
     /** Sends [message] to the control address of session [id] (e.g. KL1 MEASURE); false if unknown. */
     fun sendTo(id: Int, message: String): Boolean {
         val peer = peers.find { it.id == id } ?: return false
@@ -88,5 +96,5 @@ internal class HostSessions(
         val time = now()
         peers.filter { time - it.seen > TIMEOUT_MS }.toList().forEach { remove(it.id); peers.remove(it) }
     }
-    fun clear() { peers.clear() }
+    fun clear() { peers.clear(); setRequests.clear() }
 }

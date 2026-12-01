@@ -72,8 +72,9 @@ class NativeAudio {
     external fun peerStats(): IntArray
     /** Host: occupied mixer slots with their pre-fader peak since the previous call. */
     fun peers(): List<PeerStats> = parsePeerStats(peerStats())
-    fun effects(e: MicEffects) = setEffects(e.gain, e.gate, e.echoMs, e.feedback,
-        e.echoMix, e.reverb, e.low, e.mid, e.high)
+    /** The sender's processing is the noise gate only (0.7.5): unity gain, echo and reverb off,
+     *  flat EQ. Volume, tone and reverb are applied on the main device (KL1 SET / STATE). */
+    fun effects(e: MicEffects) = setEffects(1f, e.gate, 140f, 0f, 0f, 0f, 1f, 1f, 1f)
 }
 /** Decodes [NativeAudio.latencyResult] (kl::LatencyProbe::Phase in LatencyProbe.h). */
 fun parseLatency(raw: IntArray): LatencyMeasurement? {

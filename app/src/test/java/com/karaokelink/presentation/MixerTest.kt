@@ -107,6 +107,28 @@ class MixerTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun sharedMuteShowsMicOffAndAnOlderPhoneIsMutedHereOnly() {
+        val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21", muted = true, mutedBySender = true, synced = true),
+            Channel(2, ChannelKind.MIC, "192.168.1.22", muted = true, synced = true),
+            Channel(3, ChannelKind.MIC, "192.168.1.23", muted = true),
+            Channel(4, ChannelKind.MUSIC, "192.168.1.24", muted = true))
+        val controller = mixer(channels)
+        val fake = controller.get().fake
+        rule.onNode(hasText(s(R.string.channel_mic_off)) and hasAnyAncestor(hasTestTag("channel-mic-off-1")), useUnmergedTree = true).assertExists()
+        rule.onNode(hasText(s(R.string.channel_muted)) and hasAnyAncestor(hasTestTag("channel-muted-2")), useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("channel-mic-off-2").assertDoesNotExist()
+        rule.onNodeWithTag("channel-muted-here-1").assertDoesNotExist()
+        rule.onNodeWithTag("channel-muted-here-2").assertDoesNotExist()
+        rule.onNodeWithTag("channel-muted-here-3").performScrollTo().assertTextEquals(s(R.string.channel_muted_here_only))
+        rule.onNodeWithTag("channel-muted-here-4").assertDoesNotExist()
+        // The same button unmutes the phone's own mute.
+        rule.onNodeWithTag("channel-mute-1").performScrollTo().assertTextContains(s(R.string.channel_unmute))
+        rule.clickTag("channel-mute-1")
+        assertEquals(1 to false, fake.channelMutes.last())
+        rule.onNodeWithTag("channel-mic-off-1").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
     @Test fun masterVolumeAndLowLatencyDoNotRestartTheMainDevice() {
         val controller = mixer()
         val fake = controller.get().fake

@@ -9,17 +9,13 @@ test('pongs switch the plain-microphone mode on and off', () => {
   let now = 1000;
   const measure = createMeasure(() => now);
   assert.equal(measure.active(), false);
-  assert.equal(measure.gain(0.4), 0.4, 'the user gain applies normally');
   assert.equal(measure.pong({ type: 'pong', t: 1 }), false, 'older hosts never send the field');
   assert.equal(measure.pong({ type: 'pong', t: 1, measure: true }), true);
   assert.equal(measure.active(), true);
-  assert.equal(measure.gain(0.4), 1, 'unity gain while measuring');
-  assert.equal(measure.gain(0), 1, 'even at 0 %');
   now += 1000;
   assert.equal(measure.pong({ type: 'pong', t: 2, measure: true }), false, 'repeats change nothing');
   assert.equal(measure.pong({ type: 'pong', t: 3 }), true, 'a pong without the field ends it');
   assert.equal(measure.active(), false);
-  assert.equal(measure.gain(0.4), 0.4);
   for (const value of [{ measure: 'true' }, { measure: 1 }, null, undefined, {}]) {
     measure.pong(value);
     assert.equal(measure.active(), false, JSON.stringify(value));

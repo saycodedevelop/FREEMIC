@@ -4,6 +4,43 @@
 
 ### [th] ไทย
 
+- ตัวคุมชุดเดียว: ความดัง ทุ้ม/แหลม เสียงก้อง และปิดไมค์ของช่องไมค์เป็นค่าชุดเดียวกัน ปรับได้ทั้งบนเครื่องหลักและบนมือถือ/เว็บไมค์ของคนร้อง ปรับฝั่งไหนอีกฝั่งขยับตาม เครื่องหลักเป็นตัวตัดสินและประมวลผลเสียงทั้งหมด มือถือส่งแค่คำสั่งตั้งค่า (ราว 36 ไบต์ต่อวินาทีตอนไม่ได้ปรับ) ไม่กระทบการส่งเสียง
+- ปิดไมค์บนมือถือแล้วช่องบนเครื่องหลักขึ้น ไมค์ปิด และปิดจากเครื่องหลักแล้วมือถือขึ้น ปิดโดยเครื่องหลัก กดเปิดฝั่งไหนก็เปิดทั้งสองฝั่ง ถ้าเป็นแอปรุ่นเก่าอีกฝั่งจะปิดเฉพาะฝั่งตัวเองเหมือนเดิม
+- Android: เอาเสียงก้อง เสียงสะท้อน อีควอไลเซอร์ และความดังบนเครื่องส่งเสียงออก มือถือส่งเสียงไมค์ดิบ (ยังมี noise gate) เพื่อไม่เพิ่มดีเลย์และภาระเครื่อง
+- PC: หัวข้อ QR เปลี่ยนเป็น สแกนเพื่อเชื่อมต่อ เพราะสแกนได้ทั้งจากแอป KaraokeLink และกล้องมือถือสำหรับเว็บไมค์
+
+### [en] English
+
+- One set of controls: a microphone channel's volume, bass/treble, reverb and mute are one shared setting, adjustable on the main device and on the singer's phone or web microphone; changing either side moves the other. The main device decides and does all the processing; the phone only sends setting requests (about 36 bytes per second when idle), without affecting the audio stream.
+- Muting on the phone shows Mic off on the main device's channel; muting the channel on the main device mutes the phone, which shows Muted by the main device. Unmuting on either side unmutes both. With an older app on the other side, mute stays local as before.
+- Android: the sender's own echo, reverb, equalizer and volume are removed; phones send their plain microphone (the noise gate stays) so nothing adds delay or load.
+- PC: the QR panel is now called Scan to connect, since both the KaraokeLink app and a phone camera (for the web microphone) can scan it.
+
+### [zh-CN] 简体中文
+
+- 一套控制：麦克风声道的音量、低音/高音、混响和静音是一组共享设置，可在主设备以及演唱者的手机或网页麦克风上调节，任一方调整另一方随之变化。由主设备决定并完成全部处理，手机只发送设置请求（空闲时约每秒 36 字节），不影响音频传输。
+- 在手机上静音时，主设备的该声道显示“麦克风已关”；在主设备上静音该声道时，手机会静音并显示“被主设备静音”。任一方取消静音即双方都取消。另一方为旧版应用时，静音仍只在本地生效。
+- Android：移除发送设备自身的回声、混响、均衡器和音量，手机发送原始麦克风声音（保留噪声门），不增加延迟和负担。
+- 电脑：二维码面板改名为“扫码连接”，因为 KaraokeLink 应用和手机相机（网页麦克风）都可以扫描。
+
+### [vi] Tiếng Việt
+
+- Một bộ điều khiển: âm lượng, trầm/cao, vang và tắt tiếng của kênh micro là một bộ cài đặt chung, chỉnh được trên máy chính và trên điện thoại hoặc micro web của người hát; chỉnh bên nào bên kia đổi theo. Máy chính quyết định và xử lý toàn bộ âm thanh; điện thoại chỉ gửi yêu cầu cài đặt (khoảng 36 byte/giây khi không chỉnh), không ảnh hưởng luồng âm thanh.
+- Tắt micro trên điện thoại thì kênh trên máy chính hiện Micro tắt; tắt kênh trên máy chính thì điện thoại tắt tiếng và hiện Bị máy chính tắt tiếng. Bật lại ở bên nào cũng bật cả hai. Nếu bên kia dùng bản cũ, tắt tiếng vẫn chỉ ở phía mình như trước.
+- Android: bỏ tiếng vang, vang phòng, bộ chỉnh âm và âm lượng riêng trên máy gửi; điện thoại gửi âm thanh micro gốc (vẫn có noise gate) để không thêm độ trễ hay tải.
+- PC: khung QR đổi tên thành Quét để kết nối, vì cả ứng dụng KaraokeLink và máy ảnh điện thoại (cho micro web) đều quét được.
+
+### [id] Bahasa Indonesia
+
+- Satu set kontrol: volume, bass/treble, reverb, dan bisu saluran mikrofon adalah satu pengaturan bersama, bisa diatur di perangkat utama dan di ponsel atau mikrofon web penyanyi; mengubah satu sisi menggerakkan sisi lain. Perangkat utama yang menentukan dan memproses semua suara; ponsel hanya mengirim permintaan pengaturan (sekitar 36 byte per detik saat diam), tanpa memengaruhi aliran audio.
+- Membisukan di ponsel menampilkan Mikrofon mati di saluran perangkat utama; membisukan saluran di perangkat utama membisukan ponsel yang menampilkan Dibisukan oleh perangkat utama. Menyalakan di sisi mana pun menyalakan keduanya. Jika sisi lain masih versi lama, bisu tetap lokal seperti sebelumnya.
+- Android: gema, reverb, ekualiser, dan volume milik pengirim dihapus; ponsel mengirim suara mikrofon asli (noise gate tetap ada) agar tidak menambah jeda atau beban.
+- PC: panel QR kini bernama Pindai untuk terhubung, karena aplikasi KaraokeLink maupun kamera ponsel (untuk mikrofon web) bisa memindainya.
+
+## [0.7.5]
+
+### [th] ไทย
+
 - วัดดีเลย์แบบใหม่ ใช้งานได้จริง: กดแล้วมีเวลา 5 วินาทีให้ถือมือถือไว้ใกล้ลำโพง (ยกเลิกได้) ใช้เสียงกวาดความถี่ที่ยาวและดังขึ้น 8 ครั้ง วัดได้ถึง 1 วินาที (รองรับลำโพง Bluetooth) เครื่องส่งเสียง Android และเว็บไมค์ปิดตัวตัดเสียงและเอฟเฟกต์ชั่วคราวระหว่างวัด ถ้าวัดไม่ได้บอกสาเหตุ (ไม่มีเสียง เบาเกินไป เสียงดังเกินไป) ตัววัดเดิมใช้เวลาแค่ราว 3 วินาที และเสียงทดสอบสั้นจนถูกตัดทิ้ง จึงแทบไม่เคยวัดได้
 
 ### [en] English

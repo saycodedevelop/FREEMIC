@@ -12,6 +12,11 @@ export interface PeerInfo {
   bufferMs?: number;
   gain?: number;
   muted?: boolean;
+  /** `muted` because the phone or web mic muted itself ("Mic off"). */
+  mutedBySender?: boolean;
+  /** The sender shows and changes this channel's mute, volume, bass/treble and reverb (STATE / SET);
+   *  false for older senders and music: the controls stay on this PC only. */
+  synced?: boolean;
   /** Music channel that negotiated stereo (984-byte packets). */
   stereo?: boolean;
   /** Custom name (set_channel_name), else the name the sender announced, else "". */
@@ -135,6 +140,11 @@ export function invoke<T = unknown>(command: string, args?: Record<string, unkno
 /** A normalized mixer channel. */
 export interface Channel {
   slot: number; kind: 'mic' | 'music'; transport: 'android' | 'browser'; address: string; level: number; bufferMs: number; gain: number; muted: boolean; stereo: boolean;
+  /** Settings shared with the sender (docs/PROTOCOL.md "STATE / SET"): `muted` came from the
+   *  phone/web mic's own mute button ("Mic off"). Always false when not muted. */
+  mutedBySender: boolean;
+  /** The sender shows and changes this channel's settings; false for older senders and music. */
+  synced: boolean;
   /** Custom name, else the sender's name, else "" (the UI shows "Channel N"). */
   name: string;
   customName: boolean;
@@ -173,6 +183,8 @@ export function channels(status: HostStatus): Channel[] {
       bufferMs: Number(peer.bufferMs) || 0,
       gain: Number.isFinite(peer.gain) ? Math.max(0, Math.min(2, Number(peer.gain))) : 1,
       muted: peer.muted === true,
+      mutedBySender: peer.muted === true && peer.mutedBySender === true,
+      synced: peer.synced === true,
       stereo,
       name,
       customName: peer.customName === true && name !== '',

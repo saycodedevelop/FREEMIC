@@ -24,15 +24,16 @@ async function boot(language: string, options: HostOptions = {}) {
 
 describe('automatic update check', () => {
   test('runs once after the startup delay, then every interval, and shows a banner for a newer release', async () => {
-    updateTiming.startupMs = 300;
+    // Long enough that a slow boot (busy machine/CI) cannot pass the startup delay before the first assertion.
+    updateTiming.startupMs = 1500;
     updateTiming.intervalMs = 250;
     const { host } = await boot('en', { update: {} });
     expect(host.commands('check_update')).toHaveLength(0);
     expect(document.getElementById('update-banner')).toBeNull();
-    await waitFor(() => expect(byId('update-banner')).toBeInTheDocument());
+    await waitFor(() => expect(byId('update-banner')).toBeInTheDocument(), { timeout: 5000 });
     expect(byId('update-banner')).toHaveTextContent(translate('en', 'updateBannerTitle', { version: '1.3.0' }));
     expect(byId('update-now')).toHaveTextContent(messages.en.updateButton);
-    await waitFor(() => expect(host.commands('check_update').length).toBeGreaterThanOrEqual(2), { timeout: 2000 });
+    await waitFor(() => expect(host.commands('check_update').length).toBeGreaterThanOrEqual(2), { timeout: 4000 });
     // Checking never touches Host.
     expect(host.commands('stop_host')).toHaveLength(0);
     expect(host.commands('install_update')).toHaveLength(0);

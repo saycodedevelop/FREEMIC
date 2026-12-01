@@ -1,6 +1,7 @@
 // Latency measurement requested by the PC (docs/PROTOCOL.md "MEASURE"): while the PC measures
 // this channel it adds "measure": true to its pong replies (one per second). Meanwhile the page
-// sends the plain microphone (gain 100 %, mute still applies) and shows a notice. A pong without
+// shows a notice (it always sends the plain microphone; volume and tone are applied on the PC,
+// and mute still applies). A pong without
 // the field ends it at once; a lost connection or a silent host ends it after TIMEOUT_MS.
 export const MEASURE_TIMEOUT_MS = 20000;
 
@@ -15,8 +16,6 @@ export function createMeasure(now = () => performance.now()) {
       return before !== this.active();
     },
     active() { return until > 0 && now() < until; },
-    /** Gain to apply to the microphone: the user's, or 1 while measuring. */
-    gain(user) { return this.active() ? 1 : user; },
     reset() { const before = this.active(); until = 0; return before; },
   };
 }

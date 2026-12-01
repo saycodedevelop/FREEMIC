@@ -6,6 +6,7 @@
 import { KaraokeRelay } from './relay.js';
 import { helloMessage, micName, setMicName } from './identity.js';
 import { createMeasure } from './measure.js';
+import { createChannelSync } from './channel-sync.js';
 
 export const ERROR_KEYS = ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'];
 
@@ -30,10 +31,33 @@ export function createMicEngine(room) {
   let snapshot = null;
   function emit() { snapshot = null; for (const listener of listeners) listener(); }
   function getState() {
-    return snapshot ||= { status, problem, active, muted, validRoom, path: diag.path, name: micName(), measuring };
+    return snapshot ||= { status, problem, active, muted, mutedByHost: muted && mutedByHost, channel: channelMix(), validRoom, path: diag.path, name: micName(), measuring };
+  }
+  // This channel's settings on the PC (see channel-sync.js): the PC applies them; the page only
+  // asks (in its pings) and shows what the PC reports. null while the PC does not share them.
+  const sync = createChannelSync();
+  let mutedByHost = false, pingTimer = 0;
+  function channelMix() {
+    if (!sync.supported()) return null;
+    const { gain, bass, treble, reverb } = sync.state();
+    return { gain, bass, treble, reverb };
+  }
+  function ping() {
+    clearTimeout(pingTimer); pingTimer = 0;
+    try {
+      if (channel?.readyState !== 'open') return;
+      const set = session ? sync.set() : null;
+      channel.send(JSON.stringify({ type: 'ping', t: performance.now(), ...(set ? { set } : {}) }));
+    } catch {}
+  }
+  // A new request goes out at once, or after the 100 ms limit (slider drags).
+  function pingSoon() {
+    const wait = sync.wait();
+    if (wait === null || pingTimer) return;
+    if (wait === 0) ping(); else pingTimer = setTimeout(ping, wait);
   }
   // Level meter: gain is cached and the meter sink runs at most once per animation frame.
-  let userGain = 1, levelPeak = 0, levelFrame = 0, meter = null;
+  let levelPeak = 0, levelFrame = 0, meter = null;
   // The PC is measuring this channel's latency: plain microphone (see measure.js).
   const measure = createMeasure();
   function drawLevel() { levelFrame = 0; meter?.(muted ? 0 : Math.min(levelPeak, 1)); levelPeak = 0; }
@@ -105,7 +129,7 @@ export function createMicEngine(room) {
     else if (oldIdentity?.created && oldIdentity.viaRelay) { KaraokeRelay.send(key, { type: 'bye', id: oldIdentity.id, secret: oldIdentity.secret }).catch(() => {}); }
     const oldContext = context; context = null; if (oldContext) { try { await oldContext.close(); } catch {} }
     if (wake) { try { await wake.release(); } catch {} wake = null; }
-    measure.reset(); measuring = false;
+    measure.reset(); measuring = false; sync.reset(); mutedByHost = false; clearTimeout(pingTimer); pingTimer = 0;
     status = reason ? 'offline' : 'stopped'; problem = reason; muted = false; clearLevel(); emit();
   }
   // Per-second snapshot of the counters encode() keeps, taken by the ping timer.
@@ -121,7 +145,8 @@ export function createMicEngine(room) {
   // performance.now() timeline (from AudioData.timestamp), or undefined/NaN when unknown.
   function encode(samples, time) {
     let peak = 0;
-    const gain = measure.gain(userGain);
+    // The microphone as it is: volume, tone and reverb are applied on the PC.
+    const gain = 1;
     for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
     showLevel(muted ? 0 : peak);
     const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
@@ -191,7 +216,7 @@ export function createMicEngine(room) {
   async function start() {
     if (active || !validRoom) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { problem = 'https'; emit(); return; }
-    active = true; muted = false; problem = ''; status = 'connecting'; emit();
+    active = true; muted = false; sync.reset(); mutedByHost = false; problem = ''; status = 'connecting'; emit();
     const epoch = ++generation;
     abort = new AbortController(); identity = { id: crypto.randomUUID(), secret: token(), created: false };
     resetDiag();
@@ -239,14 +264,21 @@ export function createMicEngine(room) {
           const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); }
           // "measure": true while the PC measures this channel's latency (older hosts never send it).
           if (measure.pong(value)) { measuring = measure.active(); emit(); }
+          // "muted"/"muteSeq": the PC muted or unmuted this channel; confirm at once.
+          // "state": what the PC applies to this channel (a mute set there is followed here).
+          if (sync.pong(value.state)) {
+            const shown = sync.state();
+            if (shown.muted !== muted) { muted = shown.muted; mutedByHost = shown.muted; }
+            emit();
+          }
           return;
         }
         if (value.error) { stop(value.error === 'full' ? 'full' : 'connection'); return; }
         if (Number.isInteger(value.session) && value.session > 0 && value.session <= 2147483647) {
-          session = value.session; status = 'live'; emit(); awake(); sendHello();
+          session = value.session; status = 'live'; emit(); awake(); sendHello(); ping();
         }
       };
-      channel.onopen = () => { interval = setInterval(() => { rollDiag(); if (channel.readyState === 'open') channel.send(JSON.stringify({ type: 'ping', t: performance.now() })); }, 1000); };
+      channel.onopen = () => { interval = setInterval(() => { rollDiag(); ping(); }, 1000); };
       channel.onclose = () => { if (epoch === generation) stop('connection'); };
       peer.onconnectionstatechange = () => { if (epoch === generation && peer.connectionState === 'failed') stop('connection'); };
       await peer.setLocalDescription(await peer.createOffer()); await gather(peer);
@@ -289,12 +321,13 @@ export function createMicEngine(room) {
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     start,
     stop: () => stop(),
-    toggleMute() { if (status !== 'live') return; muted = !muted; emit(); },
+    /** The page's mute button; the PC follows at once (an extra ping), whoever muted it. */
+    toggleMute() { if (status !== 'live') return; muted = !muted; mutedByHost = false; sync.request({ muted }); emit(); pingSoon(); },
     /** Display name sent to the main device; blank restores the default. Returns the name. */
     setName(name) { const result = setMicName(name); sendHello(true); emit(); return result; },
-    /** percent: 0..200 */
 
-    setGain(percent) { userGain = Number(percent) / 100; },
+    /** Ask the PC to change this channel: { gain 0..2, bass/treble -12..12 dB, reverb 0..1 }. */
+    setChannel(changes) { if (status !== 'live' || !sync.supported()) return; sync.request(changes); emit(); pingSoon(); },
     /** fn(level 0..1) is called at most once per animation frame; null detaches. */
     setMeter(fn) { meter = fn; meter?.(0); },
   };

@@ -73,7 +73,7 @@ _Tap a topic below to expand it._
 - A **sender** sends one channel to the main device: **Microphone** (the APK or the web microphone) or **Music & instruments** (the APK on Android 10+).
 - Each mixer channel shows its kind (microphone or music), IP address, a level meter and the approximate buffer (≈ ms). Set its volume from 0 to 200% and tap **Mute** to silence it without disconnecting. A new sender in a slot starts at 100% and unmuted.
 - **Master volume** above the channels sets the whole mix.
-- Echo, reverb and voice tuning are set on each microphone sender.
+- All sound is processed on the main device. Each channel's volume, bass/treble, reverb and mute are one shared setting, adjustable on the main device and on the microphone phone itself (either side moves the other; the main device decides). Phones always send their plain microphone.
 
 </details>
 
@@ -112,7 +112,7 @@ A **Music & instruments** sender sends what other apps on the phone are playing 
 <details>
 <summary><b>Web microphone (iPhone and Android)</b></summary>
 
-The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, a microphone volume slider, a level meter, a **Diagnostics** section and 13 languages.
+The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, volume, bass, treble and reverb sliders for its channel (synced with the PC), a level meter, a **Diagnostics** section and 13 languages.
 
 - **Android (Chrome):** the page connects straight to the PC on the LAN and reads the voice directly from the microphone for less delay. The first time, Chrome asks for **Local Network** access; allow it together with the microphone.
 - **iPhone (Safari):** Safari does not let web pages reach a PC on the LAN directly, so pairing goes through the public [ntfy.sh](https://ntfy.sh) relay instead. Pairing messages are end-to-end encrypted (AES-256-GCM) with the key in the QR code, so the relay only sees unreadable data. Both the phone and the PC need internet for those few seconds.
@@ -207,14 +207,14 @@ On each sender, open Wi-Fi settings, tap the QR scan button, scan the code and c
 
 The PC main device has **Low-latency mode** under **Desktop settings** (on by default) for the shortest PC buffer. Turn it off (stable mode) if sound crackles.
 
-If voices crackle or drop out, turn the mode off. To compare delay, set **Added mic delay** on the Android main device to 0 and turn off echo/reverb on the microphone senders. See [Latency testing](docs/LATENCY.md).
+If voices crackle or drop out, turn the mode off. To compare delay, set **Added mic delay** on the Android main device to 0, or use **Measure latency** in Channel settings. See [Latency testing](docs/LATENCY.md).
 
 </details>
 
 <details>
 <summary><b>Sound and network notes, limitations</b></summary>
 
-- On a microphone sender: volume, echo/reverb and **Advanced voice settings** (noise gate, off by default; echo delay and feedback; bass/midrange/treble). Choose the built-in, wired or USB mic under **Mic and device settings** before connecting.
+- On a microphone sender: **Volume, Bass, Treble and Reverb** sliders for its own channel on the main device, and the mic mute (shared with the main device). The noise gate (off by default) is in **Mic and device settings**, where you also choose the built-in, wired or USB mic before connecting.
 - On an Android main device: the **Settings** tab selects a wired/USB or Bluetooth output and holds advanced settings and connection info. Also select the matching speaker in Android's media output.
 - For live singing, use a wired or USB speaker. **Bluetooth adds delay** that depends on the device and cannot be removed; **Added mic delay** can only add delay.
 - The main device smooths over network hiccups (packet reordering, adaptive buffer, short concealment, clock drift correction), but a crowded Wi-Fi can still cause dropouts.

@@ -70,6 +70,18 @@ class UiPreviewTest {
         activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.62f, senderName = "Pixel 8")
         rule.waitForIdle()
         save("$lang-mic-live")
+        // 0.7.5: "Your voice" = this phone's channel on the main device, then muted from there.
+        activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.62f, senderName = "Pixel 8",
+            ownChannel = ChannelMix(gain = 1.2f, bass = 3f, treble = -2f, reverb = 0.25f))
+        rule.onNodeWithTag("mic-controls").performScrollTo()
+        save("$lang-mic-channel")
+        activity.fake.state.value = activity.fake.state.value.copy(micMuted = true, micMutedByHost = true)
+        rule.waitForIdle()
+        rule.onNodeWithTag("muted-by-main").performScrollTo()
+        save("$lang-mic-muted-by-main")
+        activity.fake.state.value = SessionState(mode = Mode.MIC, peers = 1, vu = 0.62f, senderName = "Pixel 8")
+        rule.onNodeWithTag("mic-controls").performScrollTo()
+        save("$lang-mic-older-main")
         activity.fake.state.value = SessionState(mode = Mode.MIC, kind = ChannelKind.MUSIC, peers = 1, vu = 0.48f)
         rule.waitForIdle()
         save("$lang-music-live")
@@ -85,7 +97,7 @@ class UiPreviewTest {
         val named = eightChannels().map { channel -> when (channel.id) {
             101 -> channel.copy(name = "Ann", customName = true, deviceId = "3eb1bd439947", bass = 3f, treble = -2f, reverb = 0.3f)
             102 -> channel.copy(name = "Galaxy Tab S9", stereo = true, vocalRemoval = true, pitch = 2, deviceId = "a1b2c3d4e5f6")
-            103 -> channel.copy(name = "Pixel 8")
+            103 -> channel.copy(name = "Pixel 8", muted = true, mutedBySender = true, synced = true)
             104 -> channel.copy(stereo = true, pitch = -3, bufferMode = BufferMode.LOW)
             else -> channel
         } }

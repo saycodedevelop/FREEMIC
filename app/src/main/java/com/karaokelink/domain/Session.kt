@@ -64,8 +64,14 @@ data class Channel(
     val bufferMs: Int = 0,
     /** Channel fader 0..2, default 1. Reset for every new session. */
     val gain: Float = 1f,
-    /** Channel mute, default off; the sender stays connected. */
+    /** Channel mute, default off; the sender stays connected. With [synced] the phone shows it
+     *  and can change it (docs/PROTOCOL.md "STATE / SET"). */
     val muted: Boolean = false,
+    /** [muted] because the phone asked for it with its own mute button (shown as "Mic off"). */
+    val mutedBySender: Boolean = false,
+    /** The sender shows and changes this channel's mute, fader, bass/treble and reverb (0.7.5+
+     *  microphones). False for older senders and music: the controls stay on this device only. */
+    val synced: Boolean = false,
     /** Music channel that negotiated stereo (L/R kept on the main device's output). */
     val stereo: Boolean = false,
     /** Custom name given on this main device, else the name the sender announced, else "". */
@@ -201,14 +207,28 @@ data class SessionState(
     val recording: Recording = Recording(),
     /** Sender role: the main device is measuring latency (KL1 MEASURE ON): the raw microphone is
      *  sent, without this phone's gain, gate and effects, until it ends (or after 20 s). */
-    val measuring: Boolean = false
+    val measuring: Boolean = false,
+    /** Sender role: [micMuted] was set by the main device (KL1 MUTE); the phone's own unmute
+     *  button still works and unmutes the channel there too. */
+    val micMutedByHost: Boolean = false,
+    /** Sender role (microphone): this phone's channel on the main device, as the main device
+     *  reports it (with this phone's unconfirmed requests on top); null while the main device
+     *  does not share it (older main devices): the controls are then hidden. */
+    val ownChannel: ChannelMix? = null
 )
-data class MicEffects(
-    val gain: Float = 1f, val gate: Float = 0f,
-    val echoMs: Float = 140f, val feedback: Float = 0.2f,
-    val echoMix: Float = 0f, val reverb: Float = 0f,
-    val low: Float = 1f, val mid: Float = 1f, val high: Float = 1f
+/** A sender's channel settings on the main device (processed there, not on the phone). */
+data class ChannelMix(
+    /** Fader 0..2. */
+    val gain: Float = 1f,
+    /** dB, -12..12. */
+    val bass: Float = 0f,
+    val treble: Float = 0f,
+    /** Reverb send 0..1. */
+    val reverb: Float = 0f
 )
+/** The sender's own processing: only the noise gate (0.7.5). Volume, tone and reverb are the
+ *  main device's ([ChannelMix]); the old echo/reverb/EQ/gain effects were removed. */
+data class MicEffects(val gate: Float = 0f)
 interface SessionRepository {
     val state: StateFlow<SessionState>
     val continuesInBackground: Boolean get() = false
@@ -221,11 +241,16 @@ interface SessionRepository {
     suspend fun probeHosts(ips: List<String>) {}
     fun effects(value: MicEffects)
     fun lowLatency(enabled: Boolean) {}
-    /** Mute or unmute the live microphone without ending the session. */
+    /** Mute or unmute the live microphone without ending the session (and ask the main device to
+     *  show it: KL1 SET). */
     fun setMicMuted(muted: Boolean) {}
+    /** Sender role: ask the main device to change this phone's channel ([SessionState.ownChannel]);
+     *  null values stay as they are. */
+    fun setOwnChannel(gain: Float? = null, bass: Float? = null, treble: Float? = null, reverb: Float? = null) {}
     /** Host role: fader (0..2) of the channel with session [id]; unknown ids are ignored. */
     fun setChannelGain(id: Int, gain: Float) {}
-    /** Host role: mute the channel with session [id] without disconnecting it. */
+    /** Host role: mute the channel with session [id] without disconnecting it. A sender that
+     *  shares its mute ([Channel.muteShared]) is muted/unmuted too. */
     fun setChannelMuted(id: Int, muted: Boolean) {}
     /** Host role: bass and treble of channel [id] in dB (clamped to -12..12). Remembered for its device. */
     fun setChannelEq(id: Int, bass: Float, treble: Float) {}

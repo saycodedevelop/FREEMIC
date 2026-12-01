@@ -11,6 +11,7 @@ mod mixer;
 mod protocol;
 mod recording;
 mod relay;
+mod sync;
 mod update;
 mod web_mic;
 use std::sync::{Arc, Mutex};
@@ -540,7 +541,8 @@ fn cancel_latency(
     Ok(())
 }
 /// Mute of one channel (1-based `slot`); the sender stays connected. Resets to unmuted
-/// when the slot is taken by a new session. Independent of the master mute.
+/// when the slot is taken by a new session. Independent of the master mute. Shared with a
+/// sender that supports it (docs/PROTOCOL.md "MUTE / MUTED"): muting here mutes the phone too.
 #[tauri::command]
 fn set_channel_muted(
     window: tauri::WebviewWindow,
@@ -554,7 +556,6 @@ fn set_channel_muted(
     runtime
         .as_ref()
         .ok_or("HOST_STOPPED|")?
-        .mixer
         .set_channel_muted(index, muted);
     Ok(())
 }

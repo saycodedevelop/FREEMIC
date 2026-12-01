@@ -1,8 +1,11 @@
 package com.karaokelink.data
 
 import com.karaokelink.core.audio.PeerStats
+import com.karaokelink.core.network.ChannelSync
 import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.SharedState
+import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
@@ -29,6 +32,9 @@ internal interface ChannelMixer {
  * original key, auto buffer (stable for music), pop & wind filter on (microphones only), no custom name. When the session's sender identifies itself (HELLO, see
  * [HostSessions.Session.device]) the settings [memory] holds for that device are applied once (the
  * key change only to a music channel); every later change (not the mute) is remembered for it.
+ * Mute, fader, bass/treble and reverb are shared with senders that send `KL1 SET`
+ * ([ChannelSync]): their requests are applied like changes made here, and [syncMessages] returns
+ * the `KL1 STATE` messages for them.
  */
 internal class HostChannels(
     private val mixer: ChannelMixer,
@@ -54,6 +60,8 @@ internal class HostChannels(
         val popFilter: Boolean = true
     )
     private val controls = mutableMapOf<Int, Controls>()
+    /** Shared settings per live session (KL1 STATE / SET). */
+    private val syncs = mutableMapOf<Int, ChannelSync>()
     private var sessions = emptyMap<Int, HostSessions.Session>()
     var channels: List<Channel> = emptyList()
         private set
@@ -63,10 +71,12 @@ internal class HostChannels(
     fun update(sessions: List<HostSessions.Session>, stats: List<PeerStats>?): List<Channel> {
         val live = sessions.map { it.id }.toSet()
         controls.keys.retainAll(live)
+        syncs.keys.retainAll(live)
         this.sessions = sessions.associateBy { it.id }
         // A new session: the native slot follows the Low latency switch; auto music is stable.
         for (session in sessions) if (session.id !in controls) {
             controls[session.id] = Controls()
+            syncs[session.id] = ChannelSync()
             mixer.bufferMode(session.id, BufferMode.AUTO.request(session.kind))
             mixer.popFilter(session.id, session.kind == ChannelKind.MIC)
         }
@@ -82,9 +92,10 @@ internal class HostChannels(
         }
         return channels
     }
-    private fun channel(session: HostSessions.Session, c: Controls) = Channel(
+    private fun channel(session: HostSessions.Session, c: Controls, sync: ChannelSync? = syncs[session.id]) = Channel(
         id = session.id, kind = session.kind, address = session.address,
-        gain = c.gain, muted = c.muted, stereo = session.stereo,
+        gain = c.gain, muted = c.muted, mutedBySender = c.muted && sync?.mutedBySender == true,
+        synced = sync?.synced == true, stereo = session.stereo,
         name = c.customName ?: session.name ?: "", customName = c.customName != null,
         deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb,
         vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
@@ -138,10 +149,35 @@ internal class HostChannels(
         mixer.gain(id, value)
         return change(id) { it.copy(gain = value) }
     }
+    /** The main device's mute button (a sharing sender follows through [syncMessages]). */
     fun setMuted(id: Int, muted: Boolean): Boolean {
         if (channels.none { it.id == id }) return false
         mixer.muted(id, muted)
+        syncs[id]?.hostMuted()
         return change(id, remember = false) { it.copy(muted = muted) }
+    }
+    /** A sender's `KL1 SET` for its own channel, applied like a change made here (and
+     *  remembered for its device). True when the channel list changed. */
+    fun request(set: SyncMessage.Set): Boolean {
+        val sync = syncs[set.session] ?: return false
+        val wasSynced = sync.synced
+        val c = sync.receive(set.id, set.changes) ?: return !wasSynced && change(set.session, remember = false) { it }
+        val current = controls[set.session] ?: Controls()
+        c.muted?.let { muted -> mixer.muted(set.session, muted); change(set.session, remember = false) { it.copy(muted = muted) } }
+        c.gain?.let { setGain(set.session, it) }
+        if (c.bass != null || c.treble != null) setEq(set.session, c.bass ?: current.bass, c.treble ?: current.treble)
+        c.reverb?.let { setReverb(set.session, it) }
+        return change(set.session, remember = false) { it }
+    }
+    /** The KL1 STATE messages due now (session id, message): on a change, at most every 100 ms,
+     *  and a snapshot every 3 s, for senders that take part. */
+    fun syncMessages(now: Long): List<Pair<Int, String>> = syncs.mapNotNull { (id, sync) ->
+        val c = controls[id] ?: return@mapNotNull null
+        sync.outgoing(id, SharedState(c.muted, c.gain, c.bass, c.treble, c.reverb), now)?.let { id to it }
+    }
+    /** A STATE change is held back by the 100 ms limit. */
+    fun syncWaiting(): Boolean = syncs.any { (id, sync) ->
+        val c = controls[id]; c != null && sync.waiting(SharedState(c.muted, c.gain, c.bass, c.treble, c.reverb))
     }
     fun setEq(id: Int, bass: Float, treble: Float): Boolean {
         if (!bass.isFinite() || !treble.isFinite() || channels.none { it.id == id }) return false
@@ -203,5 +239,5 @@ internal class HostChannels(
     fun forget(device: String): Boolean = memory.forget(device)
     /** Writes remembered settings changed since the last call. */
     fun flush() = memory.flush()
-    fun clear() { controls.clear(); sessions = emptyMap(); channels = emptyList(); memory.flush() }
+    fun clear() { controls.clear(); syncs.clear(); sessions = emptyMap(); channels = emptyList(); memory.flush() }
 }

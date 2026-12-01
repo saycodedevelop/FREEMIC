@@ -1,5 +1,5 @@
 use crate::{
-    browser_audio::{self, Event, Peer},
+    browser_audio::{self, BrowserShared, Event, Peer},
     host::Status,
     protocol::MAX_MICS,
 };
@@ -16,7 +16,7 @@ use std::{
     collections::HashMap,
     convert::Infallible,
     net::Ipv4Addr,
-    sync::{atomic::AtomicU32, mpsc::SyncSender, Arc, Mutex},
+    sync::{mpsc::SyncSender, Arc, Mutex},
     thread,
     time::Duration,
 };
@@ -35,9 +35,9 @@ pub(crate) struct Active {
 pub(crate) struct Server {
     pub(crate) token: String,
     pub(crate) events: SyncSender<Event>,
-    /// Session id of the browser channel whose latency is being measured (0 = none); the
-    /// page learns it from its pongs (`"measure": true`, docs/PROTOCOL.md).
-    pub(crate) measuring: Arc<AtomicU32>,
+    /// Measured session and shared mutes, told to pages in their pongs (`"measure"`,
+    /// `"muted"`/`"muteSeq"`, docs/PROTOCOL.md); kept current by the host worker.
+    pub(crate) shared: Arc<BrowserShared>,
     pub(crate) peers: AsyncMutex<HashMap<String, Active>>,
 }
 pub struct WebMic {
@@ -169,7 +169,7 @@ pub(crate) async fn connect(server: &Server, data: Connect) -> Result<String, Re
         data.offer,
         data.id.clone(),
         server.events.clone(),
-        server.measuring.clone(),
+        server.shared.clone(),
     )
     .await
     {
@@ -348,7 +348,7 @@ fn refresh_invite(status: &Mutex<Status>, token: &str) {
 async fn run(
     status: Arc<Mutex<Status>>,
     events: SyncSender<Event>,
-    measuring: Arc<AtomicU32>,
+    shared: Arc<BrowserShared>,
     mut stop: watch::Receiver<bool>,
 ) {
     let mut random = [0u8; 32];
@@ -378,7 +378,7 @@ async fn run(
     let server = Arc::new(Server {
         token: token.clone(),
         events,
-        measuring,
+        shared,
         peers: AsyncMutex::new(HashMap::new()),
     });
     // The relay runs beside the LAN server and never blocks it: it only reports a soft
@@ -433,11 +433,11 @@ async fn run(
     current.web_relay = "off".into();
     current.web_error = None;
 }
-/// `measuring`: session id of the browser channel being measured (0 = none), set by the host.
+/// `shared`: measured session and shared mutes for the pages' pongs, set by the host worker.
 pub fn start(
     status: Arc<Mutex<Status>>,
     events: SyncSender<Event>,
-    measuring: Arc<AtomicU32>,
+    shared: Arc<BrowserShared>,
 ) -> WebMic {
     let (stop, receiver) = watch::channel(false);
     let worker = thread::spawn(move || {
@@ -447,7 +447,7 @@ pub fn start(
             .build()
         {
             Ok(runtime) => {
-                runtime.block_on(run(status, events, measuring, receiver));
+                runtime.block_on(run(status, events, shared, receiver));
                 runtime.shutdown_timeout(Duration::from_secs(2));
             }
             Err(error) => update(
@@ -470,7 +470,7 @@ mod tests {
         Arc::new(Server {
             token: "a".repeat(64),
             events,
-            measuring: Arc::default(),
+            shared: Arc::default(),
             peers: AsyncMutex::new(HashMap::new()),
         })
     }
@@ -565,7 +565,7 @@ mod tests {
         let server = Arc::new(Server {
             token: "a".repeat(64),
             events,
-            measuring: Arc::default(),
+            shared: Arc::default(),
             peers: AsyncMutex::new(HashMap::new()),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

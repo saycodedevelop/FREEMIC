@@ -54,9 +54,9 @@
     <string name="mic_permission">Allow microphone access to send audio</string>
     <string name="mic_level">Microphone level</string>
     <string name="your_voice">Your voice</string>
-    <string name="balance_hint">Balance your voice with the music</string>
+    <string name="own_channel_hint">Your channel on the main device: processed there, with no added delay.</string>
+    <string name="adjust_on_main">Adjust your volume and sound on the main device.</string>
     <string name="mic_gain">Microphone volume</string>
-    <string name="echo">Echo</string>
     <string name="reverb">Reverb</string>
     <string name="mic_devices">Mic and device settings</string>
     <string name="feedback_hint">Keep the microphone away from speakers to avoid feedback</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">Choose a device before connecting to the main device</string>
     <string name="advanced_voice">Advanced voice settings</string>
     <string name="noise_gate">Noise gate (0 = off)</string>
-    <string name="echo_delay">Echo delay (ms)</string>
-    <string name="echo_feedback">Echo feedback</string>
     <string name="bass">Bass</string>
-    <string name="mid">Midrange</string>
     <string name="treble">Treble</string>
     <string name="mic_settings">Microphone settings</string>
     <string name="mic_settings_hint">Choose a device and adjust your voice</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">Open system hotspot settings</string>
     <string name="low_latency">Low latency mode</string>
     <string name="low_latency_hint">Reduces audio waiting time. Turn this off if you hear crackling or dropouts. Actual delay still depends on the phones and network.</string>
-    <string name="latency_tips">For the lowest delay: added delay 0, microphone echo/reverb off, a nearby uncongested Wi-Fi (5 GHz if possible) or the main device hotspot.</string>
+    <string name="latency_tips">For the lowest delay: added delay 0, a nearby uncongested Wi-Fi (5 GHz if possible) or the main device hotspot.</string>
     <string name="hotspot_qr_label">Scan to connect to the main device Wi-Fi</string>
     <string name="hotspot_qr_hint">On each sender, open Wi-Fi settings and scan this code, then return to KaraokeLink and choose this main device. If asked, stay connected without Internet.</string>
     <string name="player_notification_channel">Main device</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">Before you start</string>
     <string name="manual_before">• Put every device on the same Wi-Fi, or let the main device create Wi-Fi (Connect tab).\n• Connect a speaker to the main device. Wired or USB audio has the least delay.</string>
     <string name="manual_mic_title">Sender: Microphone</string>
-    <string name="manual_mic">1. Tap Use as sender, then Send microphone, and allow microphone and notification access.\n2. Pick the main device from the list, or choose Connect by IP and type the IP shown on the main device.\n3. Wait for Microphone ready, then sing. You can turn the screen off. Mute mic silences you and keeps the connection. Disconnect, or Stop mic in the notification, ends the session.\n4. Up to %1$d senders can connect to one main device at the same time.</string>
+    <string name="manual_mic">1. Tap Use as sender, then Send microphone, and allow microphone and notification access.\n2. Pick the main device from the list, or choose Connect by IP and type the IP shown on the main device.\n3. Wait for Microphone ready, then sing. You can turn the screen off. Mute mic silences you and keeps the connection. Disconnect, or Stop mic in the notification, ends the session. Your voice sets your channel on the main device (volume, bass, treble, reverb): the main device processes it, and changes made there show here. If the main device mutes you, this phone shows Muted by the main device, and Unmute mic unmutes both.\n4. Up to %1$d senders can connect to one main device at the same time.</string>
     <string name="manual_tips_title">Tips for many microphones</string>
     <string name="manual_tips">Every channel adds traffic to the Wi-Fi. With many senders, stay close to the router, prefer 5 GHz Wi-Fi and avoid busy guest networks. If audio crackles or drops out, turn off Low latency mode on the main device. If only one channel drops out, set its Buffer to Stable in Channel settings.</string>
     <string name="manual_more_title">PC host and web microphone</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">Pick the main device from the list and allow the requests</string>
     <string name="setup_sender_screen_off">Keep going with the screen off. Stop from the notification</string>
     <string name="manual_main_title">Main device (connected to the speaker)</string>
-    <string name="manual_main">1. Tap Use as main device.\n2. Keep the app open; it keeps mixing with the screen off. Up to %1$d channels can connect.\n3. Each channel has a level meter, a volume slider (0–200%%) and Mute. The master volume and Low latency mode are above the channels.\n4. The Connect tab shows the IP address, the Wi-Fi hotspot and its QR code. Settings selects the speaker output.\n5. Stop main device ends every connection.</string>
+    <string name="manual_main">1. Tap Use as main device.\n2. Keep the app open; it keeps mixing with the screen off. Up to %1$d channels can connect.\n3. Each channel has a level meter, a volume slider (0–200%%) and Mute. The master volume and Low latency mode are above the channels. A phone with the current app shows its channel\'s mute, volume, bass, treble and reverb and can change them too; this device applies them. Mic off means the phone muted itself, and unmuting on either side unmutes both. A phone with an older app is set here only.\n4. The Connect tab shows the IP address, the Wi-Fi hotspot and its QR code. Settings selects the speaker output.\n5. Stop main device ends every connection.</string>
     <string name="manual_music_title">Sender: Music &amp; instruments (Android 10+)</string>
     <string name="manual_music">1. Tap Use as sender, then Send music &amp; instruments.\n2. Pick the main device, then allow Android to share the screen (Start now). Only the audio is used, and Android asks again for every connection.\n3. Play music in any app: a music player, a piano or drum app. The main device receives it in stereo on its own channel.\n4. Silence this phone while sending (on by default) sets this phone’s media volume to 0 and restores it when you stop. KaraokeLink first checks that the music still reaches the main device; on phones that mute the captured audio too, it puts the volume back and suggests earphones. Switch the setting off and on to check again.\n5. Limits: some apps (often streaming and DRM apps) block capture and stay silent; voice calls are never captured; older main devices (0.5.0) receive mono; the main device must run KaraokeLink 0.5 or newer.</string>
     <string name="speaker_toggle">Silence this phone while sending</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">Too much other sound. Pause the music, keep the room quiet and try again.</string>
     <string name="latency_silent">The phone sent no sound. Unmute its microphone (and turn its noise gate down), then try again.</string>
     <string name="latency_sender_hint">The main device is measuring latency: hold this phone near the speaker and keep still.</string>
+    <string name="mic_muted_by_main">Muted by the main device</string>
+    <string name="channel_mic_off">Mic off</string>
+    <string name="channel_muted_here_only">Muted here only: the phone\'s app is older</string>
     <string name="latency_channel_gone">The channel disconnected during the measurement.</string>
     <string name="latency_timeout">The audio output stopped. Check the speaker output and try again.</string>
     <string name="latency_badge">Latency ≈%1$d ms</string>

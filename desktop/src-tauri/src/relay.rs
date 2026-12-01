@@ -589,7 +589,7 @@ mod tests {
             Arc::new(Server {
                 token: token.into(),
                 events,
-                measuring: Arc::default(),
+                shared: Arc::default(),
                 peers: AsyncMutex::new(HashMap::new()),
             }),
             input,

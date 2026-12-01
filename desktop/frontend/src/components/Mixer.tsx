@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, FolderOpen, Globe, Headphones, Loader2, Mic, Music, SlidersHorizontal, Smartphone, Square, Timer, Volume2, VolumeX, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, FolderOpen, Globe, Headphones, Loader2, Mic, MicOff, Music, SlidersHorizontal, Smartphone, Square, Timer, Volume2, VolumeX, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -53,7 +53,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   }
   const muted = channel.muted || d.model.micMuted;
   const percent = Math.round(channel.gain * 100);
-  const KindIcon = channel.kind === 'music' ? Music : Mic;
+  const KindIcon = channel.kind === 'music' ? Music : channel.mutedBySender ? MicOff : Mic;
   const TransportIcon = channel.transport === 'browser' ? Globe : Smartphone;
   const kind = t(channel.kind === 'music' ? 'kindMusic' : 'kindMic');
   const transport = t(channel.transport === 'browser' ? 'transportBrowser' : 'transportAndroid');
@@ -72,6 +72,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       data-kind={channel.kind}
       data-transport={channel.transport}
       data-muted={channel.muted || undefined}
+      data-muted-by={channel.muted ? (channel.mutedBySender ? 'sender' : 'main') : undefined}
       id={`channel-${slot}`}
       className={cn(
         'flex min-h-0 min-w-0 flex-col justify-between gap-1 overflow-hidden rounded-lg border bg-secondary/40 px-2.5 py-2 short:py-1.5 narrow:px-2',
@@ -79,7 +80,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       )}
     >
       <div className="flex min-w-0 items-center gap-1">
-        <KindIcon className="size-3.5 shrink-0 narrow:hidden" aria-hidden="true" />
+        <KindIcon className={cn('size-3.5 shrink-0 narrow:hidden', channel.mutedBySender && 'text-warn')} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]" data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
         {/* Icon-only transport badge: the channel name gets the room; the word stays for screen readers and as a tooltip. */}
         <Badge variant="outline" className="h-5 shrink-0 px-1 text-muted-foreground" data-slot="channel-transport" data-transport={channel.transport} title={transport}>
@@ -88,7 +89,10 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
         </Badge>
       </div>
       <div className="flex min-w-0 items-center justify-between gap-1 text-xs narrow:gap-0.5" title={kind}>
-        <span className="truncate text-foreground/85" data-slot="channel-kind">{channel.kind === 'music' ? t('kindMusicCard') : kind}</span>
+        {/* One shared mute: when the phone muted itself the kind reads "Mic off" (it is a microphone). */}
+        <span className={cn('truncate', channel.mutedBySender ? 'font-medium text-warn' : 'text-foreground/85')} data-slot="channel-kind">
+          {channel.mutedBySender ? <span data-slot="channel-mic-off">{t('channelMicOff')}</span> : channel.kind === 'music' ? t('kindMusicCard') : kind}
+        </span>
         {channel.stereo && (
           // Narrow windows show an icon: the kind label ("Music & instruments") keeps its full width.
           <span className="flex shrink-0 items-center text-muted-foreground" data-slot="channel-stereo" title={t('channelStereo')}>
@@ -96,7 +100,11 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             <span className="narrow:sr-only">{t('channelStereo')}</span>
           </span>
         )}
-        {channel.muted && <span className="shrink-0 font-medium text-warn" data-slot="channel-muted">{t('channelMuted')}</span>}
+        {/* Muted on this PC ("Muted"); an older phone is muted here only, explained in the tooltip. */}
+        {channel.muted && !channel.mutedBySender && (
+          <span className="shrink-0 font-medium text-warn" data-slot="channel-muted" data-local={(!channel.synced && channel.kind === 'mic') || undefined}
+            title={!channel.synced && channel.kind === 'mic' ? t('channelMutedHere') : undefined}>{t('channelMuted')}</span>
+        )}
       </div>
       <p
         className={cn('min-w-0 truncate text-xs text-muted-foreground', channel.address && 'font-mono narrow:text-[11px]')}

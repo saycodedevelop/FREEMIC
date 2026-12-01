@@ -120,7 +120,14 @@ const lanHost = () => {
           if (typeof event.data === 'string') {
             // Like the PC host: echo the page's ping time so it can show the round trip.
             let value; try { value = JSON.parse(event.data); } catch { return; }
-            if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t, ...(qa.measure ? { measure: true } : {}) })); }
+            // Shared settings like the PC (qa.pc null = an older PC): apply each new "set" once,
+            // answer with "state".
+            if (value?.type === 'ping' && value.set) {
+              qa.sets = (qa.sets || 0) + 1; qa.lastSet = value.set;
+              if (qa.pc && value.set.id > qa.pc.ack) { const { id, ...changes } = value.set; qa.pc = { ...qa.pc, ...changes, ack: id, v: qa.pc.v + 1 }; }
+            }
+            const state = qa.pc ? { state: { ...qa.pc } } : {};
+            if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t, ...(qa.measure ? { measure: true } : {}), ...state })); }
             if (value?.type === 'bye') qa.byes = (qa.byes || 0) + 1;
             if (value?.type === 'hello') (qa.hellos ||= []).push(value);
             return;
@@ -170,13 +177,11 @@ async function lanRun(page, pathLabel) {
   await page.waitForFunction(() => qa.pings > 0 && /\d ms \(min/.test(document.getElementById('diagnostics-body').textContent), null, { timeout: 10000 });
   const liveDiagnostics = await text(page, '#diagnostics-body');
   if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-live.png'), fullPage: true });
-  // Gain 0% sends silence; back to 200% sends audio again.
-  await page.focus('#gain [role=slider]'); await page.keyboard.press('Home');
-  assert.equal(await text(page, '#gain-value'), '0%');
-  let before = await page.evaluate(() => qa.silent);
-  await page.waitForFunction(before => qa.silent > before + 10, before);
-  // The PC measures this channel (pong "measure": true): a notice appears and the plain
-  // microphone goes out even at 0 %; a pong without it restores the slider's gain.
+  // An older PC (no "state" in pongs): no channel controls, a hint where to adjust instead.
+  assert.equal(await text(page, '#channel-hint'), messages.en.adjustOnMain);
+  assert.equal(await page.$('#gain'), null);
+  // The PC measures this channel (pong "measure": true): a notice; the page always sends the
+  // plain microphone.
   assert.equal(await page.$('#measuring'), null);
   await page.evaluate(() => { qa.measure = true; });
   await page.waitForFunction(notice => document.getElementById('measuring')?.textContent === notice, messages.en.measuring, { timeout: 5000 });
@@ -184,20 +189,60 @@ async function lanRun(page, pathLabel) {
   await page.waitForFunction(before => qa.audible > before + 10, heard);
   await page.evaluate(() => { qa.measure = false; });
   await page.waitForFunction(() => !document.getElementById('measuring'), null, { timeout: 5000 });
-  before = await page.evaluate(() => qa.silent);
-  await page.waitForFunction(before => qa.silent > before + 10, before);
-  await page.keyboard.press('End'); assert.equal(await text(page, '#gain-value'), '200%');
-  let audible = await page.evaluate(() => qa.audible);
-  await page.waitForFunction(before => qa.audible > before + 10, audible);
   await page.click('#mute');
   assert.equal(await text(page, '#status'), messages.en.muted);
   assert.equal(await text(page, '#mute'), messages.en.unmute);
   if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-muted.png') });
-  before = await page.evaluate(() => qa.silent);
+  let before = await page.evaluate(() => qa.silent);
   await page.waitForFunction(before => qa.silent > before + 10, before);
   await page.waitForFunction(() => document.getElementById('level').getAttribute('aria-valuenow') === '0');
-  await page.click('#mute'); audible = await page.evaluate(() => qa.audible);
+  await page.click('#mute'); let audible = await page.evaluate(() => qa.audible);
   await page.waitForFunction(before => qa.audible > before + 10, audible);
+  // A PC that shares the channel: its values appear as Volume / Bass / Treble / Reverb.
+  await page.evaluate(() => { qa.pc = { v: 1, ack: 0, muted: false, gain: 1.5, bass: 0, treble: -3, reverb: 0.2 }; });
+  await page.waitForFunction(() => document.getElementById('gain-value')?.textContent === '150%', null, { timeout: 5000 });
+  assert.equal(await text(page, '#channel-hint'), messages.en.channelHint);
+  assert.equal(await text(page, '#treble-value'), '-3 dB');
+  assert.equal(await text(page, '#reverb-value'), '20%');
+  if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-channel.png'), fullPage: true });
+  // The page's slider asks the PC (shown at once, applied there); the sound sent stays raw.
+  await page.focus('#gain [role=slider]'); await page.keyboard.press('End');
+  assert.equal(await text(page, '#gain-value'), '200%');
+  await page.waitForFunction(() => qa.pc.gain === 2, null, { timeout: 3000 });
+  audible = await page.evaluate(() => qa.audible);
+  await page.waitForFunction(before => qa.audible > before + 10, audible);
+  // A drag of 20 key presses sends a handful of requests, not 20.
+  const setsBefore = await page.evaluate(() => qa.sets);
+  await page.focus('#bass [role=slider]');
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => qa.pc.bass === 10, null, { timeout: 3000 });
+  const sets = await page.evaluate(before => qa.sets - before, setsBefore);
+  assert.ok(sets <= 12, 'requests while dragging: ' + sets);
+  // The PC changes the treble: the page follows; nothing is sent back for it.
+  await page.evaluate(() => { qa.pc = { ...qa.pc, treble: 6, v: qa.pc.v + 1 }; });
+  await page.waitForFunction(() => document.getElementById('treble-value').textContent === '+6 dB', null, { timeout: 3000 });
+  assert.equal(await page.evaluate(() => 'treble' in qa.lastSet), false);
+  // Mute on the page: silent here at once, the PC applies it; no "by the PC" notice.
+  await page.click('#mute');
+  await page.waitForFunction(() => qa.pc.muted === true, null, { timeout: 900 });
+  assert.equal(await page.$('#muted-by-host'), null, 'muted on the page itself');
+  await page.click('#mute');
+  await page.waitForFunction(() => qa.pc.muted === false, null, { timeout: 900 });
+  // The PC mutes the channel: the page follows and says so.
+  await page.evaluate(() => { qa.pc = { ...qa.pc, muted: true, v: qa.pc.v + 1 }; });
+  await page.waitForFunction(notice => document.getElementById('muted-by-host')?.textContent === notice, messages.en.mutedByHost, { timeout: 5000 });
+  assert.equal(await text(page, '#status'), messages.en.muted);
+  before = await page.evaluate(() => qa.silent);
+  await page.waitForFunction(before => qa.silent > before + 10, before);
+  if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-muted-by-pc.png'), fullPage: true });
+  // Unmute on the page unmutes everywhere; later pongs keep it unmuted.
+  await page.click('#mute');
+  await page.waitForFunction(() => !document.getElementById('muted-by-host') && qa.pc.muted === false, null, { timeout: 3000 });
+  await page.waitForTimeout(2200);
+  assert.equal(await text(page, '#status'), messages.en.live);
+  audible = await page.evaluate(() => qa.audible);
+  await page.waitForFunction(before => qa.audible > before + 10, audible);
+  await page.evaluate(() => { qa.pc = null; });
   await page.click('#stop');
   await page.waitForFunction(() => qa.tracks.every(track => track.readyState === 'ended'));
   await page.waitForFunction(() => qa.deleted === 1 && qa.byes === 1, null, { timeout: 5000 });
@@ -351,7 +396,7 @@ try {
   await mic.selectOption('#language', 'th');
   await mic.click('#manual-open'); await mic.waitForSelector('#manual[data-state=open]');
   assert.ok((await text(mic, '#manual')).includes(manual), 'manual explains the main device');
-  for (const key of ['manualName', 'manualSound']) assert.ok((await text(mic, '#manual')).includes(messages.th[key]), 'manual: ' + key);
+  for (const key of ['manualName', 'manualMute', 'manualSound']) assert.ok((await text(mic, '#manual')).includes(messages.th[key]), 'manual: ' + key);
   await mic.keyboard.press('Escape'); await mic.waitForSelector('#manual', { state: 'detached' });
   assert.equal(relayState.posts.length, 0, 'a reachable LAN host never uses the relay');
 

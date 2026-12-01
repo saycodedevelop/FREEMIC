@@ -54,9 +54,9 @@
     <string name="mic_permission">Autorisez l’accès au micro pour envoyer le son</string>
     <string name="mic_level">Niveau du micro</string>
     <string name="your_voice">Votre voix</string>
-    <string name="balance_hint">Équilibrez votre voix avec la musique</string>
+    <string name="own_channel_hint">Votre canal sur l\'appareil principal : traité là-bas, sans délai ajouté.</string>
+    <string name="adjust_on_main">Réglez votre volume et votre son sur l\'appareil principal.</string>
     <string name="mic_gain">Volume du micro</string>
-    <string name="echo">Écho</string>
     <string name="reverb">Réverbération</string>
     <string name="mic_devices">Micro et appareils</string>
     <string name="feedback_hint">Éloignez le micro des enceintes pour éviter le larsen</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">Choisissez un appareil avant de vous connecter à l’appareil principal</string>
     <string name="advanced_voice">Réglages avancés de la voix</string>
     <string name="noise_gate">Noise gate (0 = désactivé)</string>
-    <string name="echo_delay">Délai d’écho (ms)</string>
-    <string name="echo_feedback">Réinjection de l’écho</string>
     <string name="bass">Graves</string>
-    <string name="mid">Médiums</string>
     <string name="treble">Aigus</string>
     <string name="mic_settings">Réglages du micro</string>
     <string name="mic_settings_hint">Choisissez un appareil et réglez votre voix</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">Réglages du point d’accès système</string>
     <string name="low_latency">Mode faible latence</string>
     <string name="low_latency_hint">Réduit l’attente audio. Désactivez-le si vous entendez des craquements ou des coupures. Le retard réel dépend toujours des téléphones et du réseau.</string>
-    <string name="latency_tips">Pour un retard minimal : délai ajouté 0, écho/réverbération du micro désactivés, un Wi-Fi proche et peu chargé (5 GHz si possible) ou le point d’accès de l’appareil principal.</string>
+    <string name="latency_tips">Pour un retard minimal : délai ajouté 0, un Wi-Fi proche et peu chargé (5 GHz si possible) ou le point d’accès de l’appareil principal.</string>
     <string name="hotspot_qr_label">Scannez pour rejoindre le Wi-Fi de l’appareil principal</string>
     <string name="hotspot_qr_hint">Sur chaque émetteur, ouvrez les réglages Wi-Fi et scannez ce code, puis revenez dans KaraokeLink et choisissez cet appareil principal. Si on vous le demande, restez connecté sans Internet.</string>
     <string name="player_notification_channel">Appareil principal</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">Avant de commencer</string>
     <string name="manual_before">• Mettez tous les appareils sur le même Wi-Fi, ou laissez l’appareil principal créer un Wi-Fi (onglet Connexion).\n• Reliez une enceinte à l’appareil principal. L’audio filaire ou USB a le moins de retard.</string>
     <string name="manual_mic_title">Émetteur : Micro</string>
-    <string name="manual_mic">1. Touchez Utiliser comme émetteur, puis Envoyer le micro, et autorisez le micro et les notifications.\n2. Choisissez l’appareil principal dans la liste, ou Connexion par IP et saisissez l’IP affichée sur l’appareil principal.\n3. Attendez Micro prêt, puis chantez. Vous pouvez éteindre l’écran. Couper le micro vous rend muet sans couper la connexion. Déconnecter, ou Arrêter le micro dans la notification, met fin à la session.\n4. Jusqu’à %1$d émetteurs peuvent se connecter en même temps à un appareil principal.</string>
+    <string name="manual_mic">1. Touchez Utiliser comme émetteur, puis Envoyer le micro, et autorisez le micro et les notifications.\n2. Choisissez l’appareil principal dans la liste, ou Connexion par IP et saisissez l’IP affichée sur l’appareil principal.\n3. Attendez Micro prêt, puis chantez. Vous pouvez éteindre l’écran. Couper le micro vous rend muet sans couper la connexion. Déconnecter, ou Arrêter le micro dans la notification, met fin à la session. Votre voix règle votre canal sur l’appareil principal (volume, graves, aigus, réverbération) : il est traité là-bas, et les changements faits là-bas s’affichent ici. Si l’appareil principal vous coupe, le téléphone affiche Coupé par l’appareil principal, et Réactiver le micro réactive les deux.\n4. Jusqu’à %1$d émetteurs peuvent se connecter en même temps à un appareil principal.</string>
     <string name="manual_tips_title">Conseils pour plusieurs micros</string>
     <string name="manual_tips">Chaque canal ajoute du trafic sur le Wi-Fi. Avec beaucoup d’émetteurs, restez près du routeur, préférez le Wi-Fi 5 GHz et évitez les réseaux invités chargés. Si le son craque ou se coupe, désactivez le Mode faible latence sur l’appareil principal. Si un seul canal coupe, réglez son Tampon sur Stable dans Réglages du canal.</string>
     <string name="manual_more_title">PC principal et micro web</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">Choisissez l’appareil principal dans la liste et acceptez les demandes</string>
     <string name="setup_sender_screen_off">Continuez écran éteint. Arrêtez depuis la notification</string>
     <string name="manual_main_title">Appareil principal (relié à l’enceinte)</string>
-    <string name="manual_main">1. Touchez Utiliser comme appareil principal.\n2. Gardez l’app ouverte ; le mixage continue écran éteint. Jusqu’à %1$d canaux peuvent se connecter.\n3. Chaque canal a un vumètre, un curseur de volume (0–200 %%) et Muet. Le volume général et le Mode faible latence sont au-dessus des canaux.\n4. L’onglet Connexion affiche l’adresse IP, le point d’accès Wi-Fi et son QR code. Réglages permet de choisir la sortie enceinte.\n5. Arrêter l’appareil principal met fin à toutes les connexions.</string>
+    <string name="manual_main">1. Touchez Utiliser comme appareil principal.\n2. Gardez l’app ouverte ; le mixage continue écran éteint. Jusqu’à %1$d canaux peuvent se connecter.\n3. Chaque canal a un vumètre, un curseur de volume (0–200 %%) et Muet. Le volume général et le Mode faible latence sont au-dessus des canaux. Un téléphone avec l’app actuelle affiche la coupure, le volume, les graves, les aigus et la réverbération de son canal et peut aussi les changer ; cet appareil les applique. Micro coupé signifie que le téléphone s’est coupé lui-même, et réactiver d’un côté réactive les deux. Un téléphone avec une ancienne app ne se règle qu’ici.\n4. L’onglet Connexion affiche l’adresse IP, le point d’accès Wi-Fi et son QR code. Réglages permet de choisir la sortie enceinte.\n5. Arrêter l’appareil principal met fin à toutes les connexions.</string>
     <string name="manual_music_title">Émetteur : Musique et instruments (Android 10+)</string>
     <string name="manual_music">1. Touchez Utiliser comme émetteur, puis Envoyer musique et instruments.\n2. Choisissez l’appareil principal, puis autorisez Android à partager l’écran (Commencer). Seul le son est utilisé, et Android redemande à chaque connexion.\n3. Lancez la musique dans n’importe quelle app : lecteur de musique, app de piano ou de batterie. L’appareil principal la reçoit en stéréo sur son propre canal.\n4. Rendre ce téléphone silencieux pendant l’envoi (activé par défaut) met le volume média de ce téléphone à 0 et le rétablit à l’arrêt. KaraokeLink vérifie d’abord que la musique arrive toujours à l’appareil principal ; sur les téléphones qui coupent aussi le son capté, il remet le volume et suggère des écouteurs. Désactivez puis réactivez l’option pour vérifier à nouveau.\n5. Limites : certaines apps (souvent de streaming ou avec DRM) bloquent la capture et restent muettes ; les appels ne sont jamais captés ; les anciens appareils principaux (0.5.0) reçoivent en mono ; l’appareil principal doit avoir KaraokeLink 0.5 ou plus récent.</string>
     <string name="speaker_toggle">Rendre ce téléphone silencieux pendant l’envoi</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">Trop de bruit autour. Mettez la musique en pause, faites le silence et réessayez.</string>
     <string name="latency_silent">Le téléphone n\'a envoyé aucun son. Réactivez son micro (et baissez son noise gate), puis réessayez.</string>
     <string name="latency_sender_hint">L\'appareil principal mesure la latence : tenez ce téléphone près de l\'enceinte sans bouger.</string>
+    <string name="mic_muted_by_main">Coupé par l\'appareil principal</string>
+    <string name="channel_mic_off">Micro coupé</string>
+    <string name="channel_muted_here_only">Coupé ici seulement : l\'app du téléphone est ancienne</string>
     <string name="latency_channel_gone">Le canal s’est déconnecté pendant la mesure.</string>
     <string name="latency_timeout">La sortie audio s’est arrêtée. Vérifiez la sortie enceinte et réessayez.</string>
     <string name="latency_badge">Latence ≈%1$d ms</string>

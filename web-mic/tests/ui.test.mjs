@@ -22,6 +22,7 @@ const DYNAMIC = {
   manual: ['step1', 'step2', 'step3', 'step4', 'step5', 'step6'],
   changelog: ['changelogMissing', 'changelogLoading', 'latest'],
   mute: ['mute', 'unmute'],
+  channel: ['gain', 'bass', 'treble', 'reverb', 'channelHint', 'adjustOnMain'],
 };
 
 test('languages are the 13 supported ones in a fixed order with native names', () => {
@@ -44,7 +45,7 @@ test('the browser language list picks the first supported language', () => {
 test('every key the components use is translated in all 13 languages', () => {
   const literal = new Set();
   for (const [, code] of ui) for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9]+)'\s*\)/g)) literal.add(match[1]);
-  for (const key of ['title', 'subtitle', 'start', 'stop', 'gain', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualSound']) assert.ok(literal.has(key), 'component uses ' + key);
+  for (const key of ['title', 'subtitle', 'start', 'stop', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualMute', 'manualSound', 'mutedByHost']) assert.ok(literal.has(key), 'component uses ' + key);
   const used = [...literal, ...Object.values(DYNAMIC).flat()];
   for (const language of CODES) for (const key of used) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
 });

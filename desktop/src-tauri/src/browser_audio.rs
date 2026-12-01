@@ -1,4 +1,5 @@
 use crate::devices::{self, Hello};
+use std::collections::HashMap;
 use std::sync::{
     atomic::{AtomicU32, Ordering},
     mpsc::SyncSender,
@@ -20,7 +21,12 @@ pub enum Event {
         nonce: String,
         reply: oneshot::Sender<Result<u32, String>>,
     },
-    Ping(u32),
+    /// A page ping; `set`: its shared-settings request `"set": {"id", ...}` (docs/PROTOCOL.md
+    /// "STATE / SET"), absent from pages that predate it.
+    Ping {
+        session: u32,
+        set: Option<(u32, crate::sync::Changes)>,
+    },
     Packet {
         session: u32,
         bytes: Box<[u8; 504]>,
@@ -53,22 +59,35 @@ impl Peer {
         let _ = tokio::time::timeout(Duration::from_secs(2), self.connection.close()).await;
     }
 }
-/// Reply to a timed ping: echoes the page's clock (round-trip time) and, while this session's
-/// latency is being measured, `"measure": true` so the page sends its raw microphone (pages
-/// that predate it ignore the field; docs/PROTOCOL.md).
-pub fn pong(t: f64, measuring: bool) -> String {
-    if measuring {
-        serde_json::json!({ "type": "pong", "t": t, "measure": true }).to_string()
-    } else {
-        serde_json::json!({ "type": "pong", "t": t }).to_string()
-    }
+/// What the host worker tells browser pages through their pongs (docs/PROTOCOL.md).
+#[derive(Default)]
+pub struct BrowserShared {
+    /// Session id whose latency is being measured (0 = none).
+    pub measuring: AtomicU32,
+    /// Shared settings per browser session: (emission counter, the `"state"` object). A pong
+    /// carries the state when the counter moved since that page's last pong with it.
+    pub states: Mutex<HashMap<u32, (u64, serde_json::Value)>>,
 }
-/// `measuring`: session id whose latency the host is measuring (0 = none).
+/// Reply to a timed ping: echoes the page's clock (round-trip time); while this session's
+/// latency is being measured, `"measure": true` so the page sends its raw microphone; and, when
+/// there is something new, the channel's shared settings as `"state"`. Pages that predate a field
+/// ignore it (docs/PROTOCOL.md).
+pub fn pong(t: f64, measuring: bool, state: Option<serde_json::Value>) -> String {
+    let mut value = serde_json::json!({ "type": "pong", "t": t });
+    if measuring {
+        value["measure"] = true.into();
+    }
+    if let Some(state) = state {
+        value["state"] = state;
+    }
+    value.to_string()
+}
+/// `shared`: measured session and shared settings, kept current by the host worker.
 pub async fn accept(
     offer: String,
     client_id: String,
     events: SyncSender<Event>,
-    measuring: Arc<AtomicU32>,
+    shared: Arc<BrowserShared>,
 ) -> Result<Peer, String> {
     let mut settings = SettingEngine::default();
     settings.set_ice_multicast_dns_mode(MulticastDnsMode::QueryOnly);
@@ -103,7 +122,7 @@ pub async fn accept(
         let session = dc_session.clone();
         let activity = dc_activity.clone();
         let events = events.clone();
-        let measuring = measuring.clone();
+        let shared = shared.clone();
         let nonce: String = client_id
             .chars()
             .filter(|ch| ch.is_ascii_hexdigit())
@@ -156,9 +175,15 @@ pub async fn accept(
             }));
             // Weak: the handler is owned by the channel, so a strong reference would leak it.
             let pong_channel = Arc::downgrade(&channel);
+            // The shared state emission this page last got in a pong.
+            let (mut last_session, mut last_emission) = (0u32, 0u64);
             channel.on_message(Box::new(move |message: DataChannelMessage| {
                 let id = session.load(Ordering::Acquire);
                 let mut pong = None;
+                if id != last_session {
+                    last_session = id;
+                    last_emission = 0;
+                }
                 if id != 0 && message.data.len() <= 504 {
                     *activity.lock().unwrap() = Instant::now();
                     if !message.is_string && message.data.len() == 504 {
@@ -174,13 +199,26 @@ pub async fn accept(
                         {
                             match value["type"].as_str() {
                                 Some("ping") => {
-                                    let _ = events.try_send(Event::Ping(id));
+                                    let _ = events.try_send(Event::Ping {
+                                        session: id,
+                                        set: crate::sync::parse_page_set(&value["set"]),
+                                    });
                                     // Echo the page's clock so it can show the round-trip
                                     // time; pages without "t" (older ones) get no reply.
                                     if let Some(t) = value["t"].as_f64().filter(|t| t.is_finite()) {
+                                        let state = match shared.states.lock().unwrap().get(&id) {
+                                            Some((emission, state))
+                                                if *emission != last_emission =>
+                                            {
+                                                last_emission = *emission;
+                                                Some(state.clone())
+                                            }
+                                            _ => None,
+                                        };
                                         pong = Some(self::pong(
                                             t,
-                                            measuring.load(Ordering::Acquire) == id,
+                                            shared.measuring.load(Ordering::Acquire) == id,
+                                            state,
                                         ));
                                     }
                                 }
@@ -244,12 +282,22 @@ mod tests {
     use super::*;
     #[test]
     fn pong_says_measure_only_while_measuring() {
-        let plain: serde_json::Value = serde_json::from_str(&pong(12.5, false)).unwrap();
+        let plain: serde_json::Value = serde_json::from_str(&pong(12.5, false, None)).unwrap();
         assert_eq!(plain, serde_json::json!({ "type": "pong", "t": 12.5 }));
-        let measuring: serde_json::Value = serde_json::from_str(&pong(12.5, true)).unwrap();
+        let measuring: serde_json::Value = serde_json::from_str(&pong(12.5, true, None)).unwrap();
         assert_eq!(
             measuring,
             serde_json::json!({ "type": "pong", "t": 12.5, "measure": true })
+        );
+    }
+    #[test]
+    fn pong_carries_the_shared_state_only_when_given() {
+        let state = crate::sync::page_state(4, 2, crate::sync::SharedState::default());
+        let value: serde_json::Value =
+            serde_json::from_str(&pong(3.0, false, Some(state.clone()))).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({ "type": "pong", "t": 3.0, "state": state })
         );
     }
     use crate::mixer::Mixer;
@@ -265,6 +313,7 @@ mod tests {
         let stopped = Arc::new(AtomicBool::new(false));
         let worker_stopped = stopped.clone();
         let (hello_sender, hello_received) = oneshot::channel();
+        let (mute_sender, mute_reports) = std::sync::mpsc::channel();
         let worker = std::thread::spawn(move || {
             let mut hello_sender = Some(hello_sender);
             let mut done = Some(done);
@@ -292,7 +341,13 @@ mod tests {
                             let _ = sender.send(hello);
                         }
                     }
-                    Ok(Event::Ping(_)) | Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Ok(Event::Ping { session, set }) => {
+                        assert_eq!(session, 42);
+                        if let Some(set) = set {
+                            let _ = mute_sender.send(set);
+                        }
+                    }
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                     Err(_) => break,
                 }
             }
@@ -321,12 +376,16 @@ mod tests {
         let (ready, session_received) = oneshot::channel();
         let ready = Arc::new(Mutex::new(Some(ready)));
         let (pong_sender, mut pongs) = tokio::sync::mpsc::unbounded_channel();
-        let measuring = Arc::new(AtomicU32::new(0));
+        let shared = Arc::new(BrowserShared::default());
+        let (mute_pong_sender, mut mute_pongs) = tokio::sync::mpsc::unbounded_channel();
         channel.on_message(Box::new(move |message| {
             if message.is_string {
                 let value: serde_json::Value = serde_json::from_slice(&message.data).unwrap();
                 if value["type"] == "pong" {
                     let _ = pong_sender.send((value["t"].as_f64(), value["measure"] == true));
+                    if value["state"].is_object() {
+                        let _ = mute_pong_sender.send(value["state"].clone());
+                    }
                 }
                 if let Some(session) = value["session"].as_u64() {
                     if let Some(ready) = ready.lock().unwrap().take() {
@@ -345,7 +404,7 @@ mod tests {
             offer.sdp,
             "00000000-0000-4000-8000-000000000001".into(),
             events.clone(),
-            measuring.clone(),
+            shared.clone(),
         )
         .await
         .unwrap();
@@ -401,7 +460,7 @@ mod tests {
         }
         assert_eq!(echoed, Some((Some(1234.5), false)));
         // While the host measures this session's latency, pongs carry "measure": true.
-        measuring.store(42, Ordering::Release);
+        shared.measuring.store(42, Ordering::Release);
         channel
             .send_text("{\"type\":\"ping\",\"t\":7.0}".to_owned())
             .await
@@ -410,7 +469,49 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(measured, Some((Some(7.0), true)));
-        measuring.store(0, Ordering::Release);
+        shared.measuring.store(0, Ordering::Release);
+        // Shared settings: the page's request reaches the worker; the PC's state rides on a
+        // pong once per emission (not on every pong).
+        let state = crate::sync::page_state(3, 2, crate::sync::SharedState::default());
+        shared.states.lock().unwrap().insert(42, (1, state.clone()));
+        let mut pc_state = None;
+        let mut page_set = None;
+        for _ in 0..10 {
+            channel
+                .send_text(
+                    "{\"type\":\"ping\",\"t\":8.0,\"set\":{\"id\":2,\"muted\":true}}".to_owned(),
+                )
+                .await
+                .unwrap();
+            if let Ok(Some(state)) =
+                tokio::time::timeout(Duration::from_millis(500), mute_pongs.recv()).await
+            {
+                pc_state = Some(state);
+                page_set = mute_reports.recv_timeout(Duration::from_secs(2)).ok();
+                break;
+            }
+        }
+        assert_eq!(pc_state, Some(state));
+        assert_eq!(
+            page_set,
+            Some((
+                2,
+                crate::sync::Changes {
+                    muted: Some(true),
+                    ..crate::sync::Changes::default()
+                }
+            ))
+        );
+        // The same emission is not repeated in the next pongs.
+        channel
+            .send_text("{\"type\":\"ping\",\"t\":9.0}".to_owned())
+            .await
+            .unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(700), mute_pongs.recv())
+                .await
+                .is_err()
+        );
         // The page's hello reaches the host worker validated; a bad device id never does.
         channel
             .send_text("{\"type\":\"hello\",\"deviceId\":\"bad id\",\"name\":\"x\"}".to_owned())

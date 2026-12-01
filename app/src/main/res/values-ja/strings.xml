@@ -54,9 +54,9 @@
     <string name="mic_permission">音声を送るにはマイクへのアクセスを許可してください</string>
     <string name="mic_level">マイクレベル</string>
     <string name="your_voice">あなたの声</string>
-    <string name="balance_hint">声と音楽のバランスを調整</string>
+    <string name="own_channel_hint">メインデバイス上のあなたのチャンネル：メインデバイスで処理され、遅延は増えません。</string>
+    <string name="adjust_on_main">音量と音質はメインデバイスで調整してください。</string>
     <string name="mic_gain">マイク音量</string>
-    <string name="echo">エコー</string>
     <string name="reverb">リバーブ</string>
     <string name="mic_devices">マイクとデバイスの設定</string>
     <string name="feedback_hint">ハウリングを防ぐため、マイクをスピーカーから離してください</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">メインデバイスに接続する前にデバイスを選んでください</string>
     <string name="advanced_voice">詳細な音声設定</string>
     <string name="noise_gate">ノイズゲート（0 = オフ）</string>
-    <string name="echo_delay">エコーの遅延（ms）</string>
-    <string name="echo_feedback">エコーのフィードバック</string>
     <string name="bass">低音</string>
-    <string name="mid">中音</string>
     <string name="treble">高音</string>
     <string name="mic_settings">マイク設定</string>
     <string name="mic_settings_hint">デバイスを選んで声を調整</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">システムのホットスポット設定を開く</string>
     <string name="low_latency">低遅延モード</string>
     <string name="low_latency_hint">音声の待ち時間を短くします。音割れや途切れがある場合はオフにしてください。実際の遅延はスマホとネットワークにも左右されます。</string>
-    <string name="latency_tips">遅延を最小にするには: 追加遅延 0、マイクのエコー/リバーブをオフ、近くの混雑していない Wi-Fi（できれば 5 GHz）またはメインデバイスのホットスポットを使います。</string>
+    <string name="latency_tips">遅延を最小にするには: 追加遅延 0、近くの混雑していない Wi-Fi（できれば 5 GHz）またはメインデバイスのホットスポットを使います。</string>
     <string name="hotspot_qr_label">スキャンしてメインデバイスの Wi-Fi に接続</string>
     <string name="hotspot_qr_hint">各送信デバイスで Wi-Fi 設定を開いてこのコードをスキャンし、KaraokeLink に戻ってこのメインデバイスを選びます。確認された場合はインターネットなしで接続を維持してください。</string>
     <string name="player_notification_channel">メインデバイス</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">始める前に</string>
     <string name="manual_before">• すべてのデバイスを同じ Wi-Fi に接続するか、メインデバイスで Wi-Fi を作成します（「接続」タブ）。\n• メインデバイスにスピーカーを接続します。有線または USB オーディオが最も遅延が少なくなります。</string>
     <string name="manual_mic_title">送信デバイス: マイク</string>
-    <string name="manual_mic">1. 「送信デバイスとして使う」→「マイクを送信」をタップし、マイクと通知へのアクセスを許可します。\n2. 一覧からメインデバイスを選ぶか、「IP で接続」を選んでメインデバイスに表示された IP を入力します。\n3. 「マイクの準備完了」と表示されたら歌えます。画面を消しても大丈夫です。「マイクをミュート」は接続を保ったまま音を消します。「切断」または通知の「マイクを停止」で終了します。\n4. 1台のメインデバイスに同時に最大 %1$d 台の送信デバイスを接続できます。</string>
+    <string name="manual_mic">1. 「送信デバイスとして使う」→「マイクを送信」をタップし、マイクと通知へのアクセスを許可します。\n2. 一覧からメインデバイスを選ぶか、「IP で接続」を選んでメインデバイスに表示された IP を入力します。\n3. 「マイクの準備完了」と表示されたら歌えます。画面を消しても大丈夫です。「マイクをミュート」は接続を保ったまま音を消します。「切断」または通知の「マイクを停止」で終了します。「あなたの声」ではメインデバイス上のあなたのチャンネル（音量・低音・高音・リバーブ）を設定します。処理はメインデバイスが行い、そちらでの変更もここに表示されます。メインデバイスがミュートすると、スマートフォンに「メインデバイスによりミュート中」と表示され、ミュート解除で両方が解除されます。\n4. 1台のメインデバイスに同時に最大 %1$d 台の送信デバイスを接続できます。</string>
     <string name="manual_tips_title">マイクが多いときのコツ</string>
     <string name="manual_tips">チャンネルが増えるほど Wi-Fi の通信量が増えます。送信デバイスが多い場合はルーターの近くで使い、5 GHz の Wi-Fi を選び、混雑したゲストネットワークは避けてください。音割れや途切れがある場合は、メインデバイスの低遅延モードをオフにしてください。特定のチャンネルだけ途切れる場合は、「チャンネル設定」でそのバッファーを「安定」にしてください。</string>
     <string name="manual_more_title">PC ホストと Webマイク</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">一覧からメインデバイスを選び、要求を許可します</string>
     <string name="setup_sender_screen_off">画面を消しても続けられます。停止は通知から</string>
     <string name="manual_main_title">メインデバイス（スピーカーに接続）</string>
-    <string name="manual_main">1. 「メインデバイスとして使う」をタップします。\n2. アプリを開いたままにします。画面を消してもミックスを続けます。最大 %1$d チャンネルを接続できます。\n3. 各チャンネルにはレベルメーター、音量スライダー（0〜200%%）、ミュートがあります。マスター音量と低遅延モードはチャンネルの上にあります。\n4. 「接続」タブには IP アドレス、Wi-Fi ホットスポットとその QR コードが表示されます。「設定」でスピーカー出力を選びます。\n5. 「メインデバイスを停止」ですべての接続を終了します。</string>
+    <string name="manual_main">1. 「メインデバイスとして使う」をタップします。\n2. アプリを開いたままにします。画面を消してもミックスを続けます。最大 %1$d チャンネルを接続できます。\n3. 各チャンネルにはレベルメーター、音量スライダー（0〜200%%）、ミュートがあります。マスター音量と低遅延モードはチャンネルの上にあります。最新アプリのスマートフォンは自分のチャンネルのミュート・音量・低音・高音・リバーブを表示し、変更もできます。適用するのはこのデバイスです。「マイクオフ」はスマートフォン側でミュートしたことを示し、どちらで解除しても両方が解除されます。古いアプリのスマートフォンはここでのみ設定できます。\n4. 「接続」タブには IP アドレス、Wi-Fi ホットスポットとその QR コードが表示されます。「設定」でスピーカー出力を選びます。\n5. 「メインデバイスを停止」ですべての接続を終了します。</string>
     <string name="manual_music_title">送信デバイス: 音楽・楽器（Android 10 以降）</string>
     <string name="manual_music">1. 「送信デバイスとして使う」→「音楽・楽器を送信」をタップします。\n2. メインデバイスを選び、Android の画面共有を許可します（今すぐ開始）。使われるのは音声のみで、接続のたびに Android が確認します。\n3. 好きなアプリで音楽を再生します（音楽プレーヤー、ピアノやドラムのアプリなど）。メインデバイスは専用のチャンネルでステレオで受信します。\n4. 「送信中はこのスマホを消音」（デフォルトでオン）は、このスマホのメディア音量を 0 にし、停止すると元に戻します。KaraokeLink はまず音楽がメインデバイスに届いているかを確認します。取り込んだ音声まで消音されるスマホでは、音量を戻してイヤホンの使用を提案します。再確認するには設定をオフにしてからオンにしてください。\n5. 制限: 一部のアプリ（主にストリーミングや DRM アプリ）はキャプチャをブロックし無音になります。通話音声は取り込まれません。古いメインデバイス（0.5.0）はモノラルで受信します。メインデバイスには KaraokeLink 0.5 以降が必要です。</string>
     <string name="speaker_toggle">送信中はこのスマホを消音</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">ほかの音が大きすぎます。音楽を止め、静かな状態でやり直してください。</string>
     <string name="latency_silent">スマートフォンから音が届いていません。マイクのミュートを解除し（ノイズゲートも下げて）、やり直してください。</string>
     <string name="latency_sender_hint">メインデバイスが遅延を測定中です。このスマートフォンをスピーカーの近くで動かさずに持っていてください。</string>
+    <string name="mic_muted_by_main">メインデバイスによりミュート中</string>
+    <string name="channel_mic_off">マイクオフ</string>
+    <string name="channel_muted_here_only">ここだけミュート：スマートフォンのアプリが古い版です</string>
     <string name="latency_channel_gone">測定中にチャンネルが切断されました。</string>
     <string name="latency_timeout">音声出力が停止しました。スピーカー出力を確認してもう一度お試しください。</string>
     <string name="latency_badge">遅延 ≈%1$d ms</string>

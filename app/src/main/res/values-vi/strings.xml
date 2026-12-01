@@ -54,9 +54,9 @@
     <string name="mic_permission">Cho phép truy cập micrô để truyền âm thanh</string>
     <string name="mic_level">Mức âm micrô</string>
     <string name="your_voice">Giọng hát của bạn</string>
-    <string name="balance_hint">Cân bằng giọng hát với nhạc</string>
+    <string name="own_channel_hint">Kênh của bạn trên thiết bị chính: xử lý ở đó, không thêm độ trễ.</string>
+    <string name="adjust_on_main">Hãy chỉnh âm lượng và âm thanh của bạn trên thiết bị chính.</string>
     <string name="mic_gain">Âm lượng micrô</string>
-    <string name="echo">Tiếng vang</string>
     <string name="reverb">Độ vang phòng</string>
     <string name="mic_devices">Cài đặt micrô và thiết bị</string>
     <string name="feedback_hint">Giữ micrô xa loa để tránh hú</string>
@@ -67,10 +67,7 @@
     <string name="input_hint">Chọn thiết bị trước khi kết nối máy chính</string>
     <string name="advanced_voice">Cài đặt giọng hát nâng cao</string>
     <string name="noise_gate">Cổng nhiễu (0 = tắt)</string>
-    <string name="echo_delay">Độ trễ tiếng vang (ms)</string>
-    <string name="echo_feedback">Độ lặp tiếng vang</string>
     <string name="bass">Âm trầm</string>
-    <string name="mid">Âm trung</string>
     <string name="treble">Âm cao</string>
     <string name="mic_settings">Cài đặt micrô</string>
     <string name="mic_settings_hint">Chọn thiết bị và điều chỉnh giọng hát</string>
@@ -137,7 +134,7 @@
     <string name="hotspot_system">Mở cài đặt điểm phát hệ thống</string>
     <string name="low_latency">Chế độ độ trễ thấp</string>
     <string name="low_latency_hint">Giảm thời gian chờ âm thanh. Tắt nếu có tiếng rè hoặc ngắt âm. Độ trễ thực tế vẫn tùy điện thoại và mạng.</string>
-    <string name="latency_tips">Để độ trễ thấp nhất: độ trễ thêm 0, tắt vang/dội của micrô, dùng Wi-Fi gần và ít nghẽn (5 GHz nếu có) hoặc điểm phát của máy chính.</string>
+    <string name="latency_tips">Để độ trễ thấp nhất: độ trễ thêm 0, dùng Wi-Fi gần và ít nghẽn (5 GHz nếu có) hoặc điểm phát của máy chính.</string>
     <string name="hotspot_qr_label">Quét để kết nối Wi-Fi máy chính</string>
     <string name="hotspot_qr_hint">Trên mỗi máy gửi, mở cài đặt Wi-Fi và quét mã này, rồi quay lại KaraokeLink và chọn máy chính này. Nếu được hỏi, hãy giữ kết nối dù không có Internet.</string>
     <string name="player_notification_channel">Máy chính</string>
@@ -161,7 +158,7 @@
     <string name="manual_before_title">Trước khi bắt đầu</string>
     <string name="manual_before">• Kết nối mọi thiết bị vào cùng một Wi-Fi, hoặc để máy chính tạo Wi-Fi (thẻ Kết nối).\n• Nối loa với máy chính. Âm thanh qua dây hoặc USB có độ trễ thấp nhất.</string>
     <string name="manual_mic_title">Máy gửi: Micrô</string>
-    <string name="manual_mic">1. Chạm Dùng làm máy gửi âm thanh, rồi Gửi micrô, và cho phép micrô cùng thông báo.\n2. Chọn máy chính trong danh sách, hoặc chọn Kết nối bằng IP và nhập IP hiển thị trên máy chính.\n3. Chờ Micrô sẵn sàng rồi hát. Có thể tắt màn hình. Tắt tiếng micrô làm bạn im lặng nhưng vẫn giữ kết nối. Ngắt kết nối, hoặc Dừng micrô trong thông báo, sẽ kết thúc phiên.\n4. Tối đa %1$d máy gửi có thể kết nối với một máy chính cùng lúc.</string>
+    <string name="manual_mic">1. Chạm Dùng làm máy gửi âm thanh, rồi Gửi micrô, và cho phép micrô cùng thông báo.\n2. Chọn máy chính trong danh sách, hoặc chọn Kết nối bằng IP và nhập IP hiển thị trên máy chính.\n3. Chờ Micrô sẵn sàng rồi hát. Có thể tắt màn hình. Tắt tiếng micrô làm bạn im lặng nhưng vẫn giữ kết nối. Ngắt kết nối, hoặc Dừng micrô trong thông báo, sẽ kết thúc phiên. Giọng của bạn chỉnh kênh của bạn trên thiết bị chính (âm lượng, âm trầm, âm cao, độ vang): thiết bị chính xử lý, và thay đổi ở đó cũng hiện ở đây. Nếu thiết bị chính tắt tiếng bạn, điện thoại hiện Thiết bị chính đã tắt tiếng, và Bật tiếng micrô sẽ bật lại cả hai.\n4. Tối đa %1$d máy gửi có thể kết nối với một máy chính cùng lúc.</string>
     <string name="manual_tips_title">Mẹo khi dùng nhiều micrô</string>
     <string name="manual_tips">Mỗi kênh tăng lưu lượng Wi-Fi. Khi có nhiều máy gửi, hãy ở gần bộ định tuyến, ưu tiên Wi-Fi 5 GHz và tránh mạng khách đông người. Nếu âm thanh rè hoặc ngắt quãng, hãy tắt Chế độ độ trễ thấp trên máy chính. Nếu chỉ một kênh bị ngắt quãng, hãy đặt Bộ đệm của kênh đó thành Ổn định trong Cài đặt kênh.</string>
     <string name="manual_more_title">Máy chủ PC và micrô web</string>
@@ -264,7 +261,7 @@
     <string name="setup_sender_connect">Chọn máy chính trong danh sách và cho phép các yêu cầu</string>
     <string name="setup_sender_screen_off">Có thể tắt màn hình. Dừng từ thông báo</string>
     <string name="manual_main_title">Máy chính (nối với loa)</string>
-    <string name="manual_main">1. Chạm Dùng làm máy chính.\n2. Giữ ứng dụng mở; vẫn trộn âm khi tắt màn hình. Tối đa %1$d kênh có thể kết nối.\n3. Mỗi kênh có đồng hồ mức, thanh âm lượng (0–200%%) và nút Tắt tiếng. Âm lượng tổng và Chế độ độ trễ thấp nằm phía trên các kênh.\n4. Thẻ Kết nối hiển thị địa chỉ IP, điểm phát Wi-Fi và mã QR. Thẻ Cài đặt chọn đầu ra loa.\n5. Dừng máy chính sẽ ngắt mọi kết nối.</string>
+    <string name="manual_main">1. Chạm Dùng làm máy chính.\n2. Giữ ứng dụng mở; vẫn trộn âm khi tắt màn hình. Tối đa %1$d kênh có thể kết nối.\n3. Mỗi kênh có đồng hồ mức, thanh âm lượng (0–200%%) và nút Tắt tiếng. Âm lượng tổng và Chế độ độ trễ thấp nằm phía trên các kênh. Điện thoại dùng ứng dụng hiện tại hiển thị tắt tiếng, âm lượng, âm trầm, âm cao và độ vang của kênh mình và cũng chỉnh được; thiết bị này xử lý. Micrô tắt nghĩa là điện thoại tự tắt tiếng, và bật tiếng ở bên nào cũng bật lại cả hai. Điện thoại dùng ứng dụng cũ chỉ chỉnh được ở đây.\n4. Thẻ Kết nối hiển thị địa chỉ IP, điểm phát Wi-Fi và mã QR. Thẻ Cài đặt chọn đầu ra loa.\n5. Dừng máy chính sẽ ngắt mọi kết nối.</string>
     <string name="manual_music_title">Máy gửi: Nhạc/nhạc cụ (Android 10+)</string>
     <string name="manual_music">1. Chạm Dùng làm máy gửi âm thanh, rồi Gửi nhạc/nhạc cụ.\n2. Chọn máy chính, rồi cho phép Android chia sẻ màn hình (Bắt đầu ngay). Chỉ âm thanh được dùng, và Android hỏi lại mỗi lần kết nối.\n3. Phát nhạc trong bất kỳ ứng dụng nào: trình phát nhạc, ứng dụng piano hoặc trống. Máy chính nhận dạng stereo trên kênh riêng.\n4. Tắt tiếng máy này khi gửi (bật sẵn) đặt âm lượng phương tiện của máy này về 0 và trả lại khi bạn dừng. Ứng dụng kiểm tra trước rằng nhạc vẫn đến máy chính; trên máy tắt tiếng cả âm thanh được thu, ứng dụng trả lại âm lượng và gợi ý dùng tai nghe. Tắt rồi bật lại tùy chọn để kiểm tra lại.\n5. Giới hạn: một số ứng dụng (thường là ứng dụng phát trực tuyến và DRM) chặn thu và sẽ im lặng; cuộc gọi không bao giờ bị thu; máy chính cũ (0.5.0) nhận mono; máy chính phải chạy KaraokeLink 0.5 trở lên.</string>
     <string name="speaker_toggle">Tắt tiếng máy này khi gửi</string>
@@ -321,6 +318,9 @@
     <string name="latency_noisy">Có quá nhiều âm thanh khác. Tạm dừng nhạc, giữ phòng yên tĩnh rồi thử lại.</string>
     <string name="latency_silent">Điện thoại không gửi âm thanh. Bật tiếng micrô (và giảm cổng chặn tiếng ồn) rồi thử lại.</string>
     <string name="latency_sender_hint">Thiết bị chính đang đo độ trễ: giữ điện thoại này gần loa và đứng yên.</string>
+    <string name="mic_muted_by_main">Thiết bị chính đã tắt tiếng</string>
+    <string name="channel_mic_off">Micrô tắt</string>
+    <string name="channel_muted_here_only">Chỉ tắt tiếng ở đây: ứng dụng trên điện thoại là bản cũ</string>
     <string name="latency_channel_gone">Kênh đã ngắt kết nối trong lúc đo.</string>
     <string name="latency_timeout">Đầu ra âm thanh đã dừng. Kiểm tra loa đầu ra rồi thử lại.</string>
     <string name="latency_badge">Trễ ≈%1$d ms</string>
