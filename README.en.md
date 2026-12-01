@@ -10,7 +10,7 @@ One Android phone or Windows PC is the **main device**: it is connected to the s
 Other phones are **senders**: each sends its **Microphone** or **Music & instruments** from apps on the phone over the same Wi-Fi.
 No account and no server of our own: the audio stays on your local network.
 
-Developed by **saycode development** · ☕ [Support the developer](https://ko-fi.com/saycodedev)
+Developed by **saycode development** · 💵 [Support the developer](docs/SUPPORT.md)
 
 License [MIT](LICENSE) · [Code signing policy](CODE_SIGNING_POLICY.md) · If Windows shows "Windows protected your PC", choose **More info → Run anyway** (the files are not certificate-signed yet; this is in progress)
 
@@ -258,7 +258,6 @@ All three read the version history from [CHANGELOG.md](CHANGELOG.md) and show it
 
 KaraokeLink is free and open source. If it helps you, you can support development here.
 
-- ☕ **Ko-fi:** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
 - 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
 - 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
 

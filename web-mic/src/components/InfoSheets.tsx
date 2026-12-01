@@ -11,7 +11,7 @@ export type Build = { version: string; commit: string };
 type Release = { version: string; unreleased: boolean; title: string; sections: { heading: string; language: string | null; items: string[] }[] };
 
 const REPOSITORY = 'https://github.com/saycodedevelop/FREEMIC';
-const SUPPORT = 'https://ko-fi.com/saycodedev';
+const SUPPORT = 'https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md';
 
 function InfoSheet({ id, label, title, icon, onOpen, children, description }: { id: string; label: string; title: string; icon: ReactNode; onOpen?: () => void; children: ReactNode; description?: ReactNode }) {
   const { t } = useI18n();

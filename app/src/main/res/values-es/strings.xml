@@ -127,7 +127,7 @@
     <string name="about_privacy">Privacidad: el audio se queda en tu Wi-Fi local. No se necesita cuenta ni servidor. La captura de música usa solo el audio, nunca la pantalla. La búsqueda de actualizaciones solo contacta con GitHub.</string>
     <string name="about_developer">Desarrollado por saycode development</string>
     <string name="about_support">Apoyar al desarrollador</string>
-    <string name="about_support_hint">KaraokeLink es gratuito y de código abierto. Si te resulta útil, puedes apoyar su desarrollo en Ko-fi.</string>
+    <string name="about_support_hint">KaraokeLink es gratuito y de código abierto. Si te resulta útil, puedes apoyar su desarrollo.</string>
     <string name="about_project">Página del proyecto (GitHub)</string>
     <string name="about_downloads">Descargas (APK y PC)</string>
     <string name="about_web_mic">Micrófono web</string>

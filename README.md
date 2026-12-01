@@ -10,7 +10,7 @@
 มือถือเครื่องอื่นเป็น **เครื่องส่งเสียง** ส่ง **ไมค์** หรือ **เพลง/เครื่องดนตรี** จากแอปในเครื่องผ่าน Wi-Fi เดียวกัน
 ไม่ต้องสมัครบัญชี ไม่มีเซิร์ฟเวอร์ของเราเอง เสียงอยู่ในวง LAN ของคุณ
 
-พัฒนาโดย **saycode development** · ☕ [สนับสนุนผู้พัฒนา](https://ko-fi.com/saycodedev)
+พัฒนาโดย **saycode development** · 💵 [สนับสนุนผู้พัฒนา](docs/SUPPORT.md)
 
 ไลเซนส์ [MIT](LICENSE) · [นโยบายการเซ็นโค้ด](CODE_SIGNING_POLICY.md) · ถ้า Windows ขึ้น "Windows protected your PC" ให้กด **More info → Run anyway** (ไฟล์ยังไม่ได้เซ็นด้วยใบรับรอง กำลังดำเนินการ)
 
@@ -258,7 +258,6 @@ Wi-Fi สำหรับแขก, AP/client isolation, hotspot มือถื�
 
 KaraokeLink ใช้ฟรีและเปิดซอร์ส ถ้าช่วยงานของคุณได้ สนับสนุนการพัฒนาได้ที่นี่
 
-- ☕ **Ko-fi:** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
 - 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
 - 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
 

@@ -10,7 +10,7 @@
 其他手机作为 **发送设备**：通过同一 Wi-Fi 发送 **麦克风** 或手机上其他应用播放的 **音乐/乐器**。
 无需账号，也没有我们自己的服务器，音频始终留在你的局域网内。
 
-开发者：**saycode development** · ☕ [支持开发者](https://ko-fi.com/saycodedev)
+开发者：**saycode development** · 💵 [支持开发者](docs/SUPPORT.md)
 
 许可证 [MIT](LICENSE) · [代码签名政策](CODE_SIGNING_POLICY.md) · 如果 Windows 显示 "Windows protected your PC"，请点 **More info → Run anyway**（文件尚未使用证书签名，正在办理中）
 
@@ -258,7 +258,6 @@ Android 应用、电脑程序和网页麦克风支持 13 种语言：泰语、�
 
 KaraokeLink 免费且开源。如果它对你有帮助，可以在这里支持开发。
 
-- ☕ **Ko-fi：** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
 - 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
 - 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
 

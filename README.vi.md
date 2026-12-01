@@ -10,7 +10,7 @@ Một điện thoại Android hoặc PC Windows là **Máy chính**: nối với
 Các điện thoại khác là **Máy gửi âm thanh**: mỗi máy gửi **Micrô** hoặc **Nhạc/nhạc cụ** từ ứng dụng trên máy qua cùng một Wi-Fi.
 Không cần tài khoản, không có máy chủ riêng của chúng tôi: âm thanh luôn ở trong mạng nội bộ của bạn.
 
-Phát triển bởi **saycode development** · ☕ [Ủng hộ nhà phát triển](https://ko-fi.com/saycodedev)
+Phát triển bởi **saycode development** · 💵 [Ủng hộ nhà phát triển](docs/SUPPORT.md)
 
 Giấy phép [MIT](LICENSE) · [Chính sách ký mã](CODE_SIGNING_POLICY.md) · Nếu Windows hiện "Windows protected your PC", chọn **More info → Run anyway** (tệp chưa được ký bằng chứng chỉ, đang được xử lý)
 
@@ -258,7 +258,6 @@ Cả ba nơi đều đọc lịch sử phiên bản từ [CHANGELOG.md](CHANGELO
 
 KaraokeLink miễn phí và mã nguồn mở. Nếu ứng dụng giúp ích cho bạn, bạn có thể ủng hộ việc phát triển tại đây.
 
-- ☕ **Ko-fi:** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
 - 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
 - 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
 

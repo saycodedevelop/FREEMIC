@@ -127,7 +127,7 @@
     <string name="about_privacy">ความเป็นส่วนตัว: เสียงอยู่ใน Wi-Fi ของคุณเท่านั้น ไม่ต้องมีบัญชีและไม่ใช้เซิร์ฟเวอร์ การส่งเพลงใช้เฉพาะเสียง ไม่บันทึกหน้าจอ การตรวจหาอัปเดตติดต่อเฉพาะ GitHub</string>
     <string name="about_developer">พัฒนาโดย saycode development</string>
     <string name="about_support">สนับสนุนผู้พัฒนา</string>
-    <string name="about_support_hint">KaraokeLink ใช้ฟรีและเป็นโอเพนซอร์ส หากแอปมีประโยชน์กับคุณ สามารถสนับสนุนการพัฒนาได้ทาง Ko-fi</string>
+    <string name="about_support_hint">KaraokeLink ใช้ฟรีและเป็นโอเพนซอร์ส หากมีประโยชน์กับคุณ สามารถสนับสนุนการพัฒนาได้</string>
     <string name="about_project">หน้าโปรเจกต์ (GitHub)</string>
     <string name="about_downloads">ดาวน์โหลด (APK และ PC)</string>
     <string name="about_web_mic">เว็บไมค์</string>

@@ -94,14 +94,14 @@ test('every message key exists and is non-empty in all 13 languages', () => {
     assert.match(messages[language].developer, /saycode development/, language + '.developer');
     assert.equal(messages[language].aboutTitle, messages.en.aboutTitle, language + '.aboutTitle');
     for (const key of ['support', 'supportHint']) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
-    assert.match(messages[language].supportHint, /Ko-fi/, language + '.supportHint names Ko-fi');
+    assert.doesNotMatch(messages[language].supportHint, /ko-?fi/i, language + '.supportHint does not name Ko-fi');
   }
 });
 
 
-test('the About sheet links to Ko-fi in a new tab without referrer or opener', () => {
+test('the About sheet links to the support page in a new tab without referrer or opener', () => {
   const sheet = read('../src/components/InfoSheets.tsx');
-  assert.match(sheet, /const SUPPORT = 'https:\/\/ko-fi\.com\/saycodedev';/);
+  assert.match(sheet, /const SUPPORT = 'https:\/\/github\.com\/saycodedevelop\/FREEMIC\/blob\/main\/docs\/SUPPORT\.md';/);
   assert.match(sheet, /<a id="about-support" href=\{SUPPORT\} target="_blank" rel="noopener noreferrer"/);
   assert.match(sheet, /\{t\('developer'\)\}[\s\S]*id="about-support"/, 'support link sits under the developer credit');
 });

@@ -127,7 +127,7 @@
     <string name="about_privacy">गोपनीयता: आवाज़ आपके लोकल Wi-Fi पर ही रहती है। न अकाउंट चाहिए, न सर्वर। संगीत कैप्चर सिर्फ़ ऑडियो लेता है, स्क्रीन कभी नहीं। अपडेट जाँच सिर्फ़ GitHub से संपर्क करती है।</string>
     <string name="about_developer">saycode development द्वारा विकसित</string>
     <string name="about_support">डेवलपर का समर्थन करें</string>
-    <string name="about_support_hint">KaraokeLink मुफ़्त और ओपन सोर्स है। अगर यह आपके काम आता है, तो आप Ko-fi पर इसके विकास में सहयोग कर सकते हैं।</string>
+    <string name="about_support_hint">KaraokeLink मुफ़्त और ओपन सोर्स है। अगर यह आपके काम आता है, तो आप इसके विकास में सहयोग कर सकते हैं।</string>
     <string name="about_project">प्रोजेक्ट पेज (GitHub)</string>
     <string name="about_downloads">डाउनलोड (APK और PC)</string>
     <string name="about_web_mic">वेब माइक</string>

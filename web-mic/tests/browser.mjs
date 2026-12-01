@@ -318,7 +318,7 @@ try {
       if (sheet === 'about') assert.match(await text(mic, '#about-version'), /^(dev|v?[\w.+-]+)( \([0-9a-f]{7}\))?$/);
       if (sheet === 'about') {
         const support = await mic.$eval('#about-support', a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent, clipped: a.scrollWidth > a.clientWidth + 1 }));
-        assert.deepEqual(support, { href: 'https://ko-fi.com/saycodedev', target: '_blank', rel: 'noopener noreferrer', text: messages[language].support, clipped: false }, language + ': support link');
+        assert.deepEqual(support, { href: 'https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md', target: '_blank', rel: 'noopener noreferrer', text: messages[language].support, clipped: false }, language + ': support link');
         assert.equal(await text(mic, '#about-support-hint'), messages[language].supportHint);
         assert.ok((await text(mic, '#about')).includes(messages[language].developer), language + ': developer credit');
       }
@@ -414,7 +414,7 @@ try {
   await noViolations(mic);
   assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
   await mic.close(); await host.close();
-  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; name editor, sheets (About with the Ko-fi support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

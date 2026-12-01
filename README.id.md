@@ -10,7 +10,7 @@ Satu ponsel Android atau PC Windows menjadi **Perangkat utama**: terhubung ke sp
 Ponsel lain menjadi **Pengirim suara**: masing-masing mengirim **Mikrofon** atau **Musik/instrumen** dari aplikasi di ponsel lewat Wi-Fi yang sama.
 Tanpa akun dan tanpa server milik kami: audio tetap di jaringan lokal Anda.
 
-Dikembangkan oleh **saycode development** · ☕ [Dukung pengembang](https://ko-fi.com/saycodedev)
+Dikembangkan oleh **saycode development** · 💵 [Dukung pengembang](docs/SUPPORT.md)
 
 Lisensi [MIT](LICENSE) · [Kebijakan penandatanganan kode](CODE_SIGNING_POLICY.md) · Jika Windows menampilkan "Windows protected your PC", pilih **More info → Run anyway** (file belum ditandatangani dengan sertifikat; sedang diproses)
 
@@ -258,7 +258,6 @@ Ketiganya membaca riwayat versi dari [CHANGELOG.md](CHANGELOG.md) dan menampilka
 
 KaraokeLink gratis dan open source. Jika bermanfaat bagi Anda, Anda bisa mendukung pengembangannya di sini.
 
-- ☕ **Ko-fi:** [ko-fi.com/saycodedev](https://ko-fi.com/saycodedev)
 - 💵 **USDT · BEP20 (BNB Smart Chain):** `0x8993da4718C78DCF237c219A8EF5EC8cBc48Bd38`
 - 💵 **USDT · TRC20 (Tron):** `TNZcck1BLEaGZZi5wCrKqzuv3snpYbmRVK`
 

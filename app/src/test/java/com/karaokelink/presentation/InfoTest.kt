@@ -62,7 +62,7 @@ class InfoTest {
         controller.pause().stop().destroy()
     }
 
-    @Test fun aboutOffersSupportButtonThatOpensKoFi() {
+    @Test fun aboutOffersSupportButtonThatOpensSupportPage() {
         val controller = launch()
         val activity = controller.get()
         rule.clickTag("about")
@@ -72,7 +72,7 @@ class InfoTest {
         rule.clickTag("about-support")
         val intent = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertEquals("https://ko-fi.com/saycodedev", intent.dataString)
+        assertEquals("https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md", intent.dataString)
         controller.pause().stop().destroy()
     }
 

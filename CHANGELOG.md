@@ -4,6 +4,28 @@
 
 ### [th] ไทย
 
+- ปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับ เปิดหน้า สนับสนุน KaraokeLink ที่มีช่องทางบริจาค USDT (BEP20, TRC20) แทน Ko-fi KaraokeLink ยังใช้ฟรีเหมือนเดิม
+
+### [en] English
+
+- Support the developer in About now opens the Support KaraokeLink page with USDT (BEP20, TRC20) instead of Ko-fi. KaraokeLink stays free.
+
+### [zh-CN] 简体中文
+
+- “关于”中的“支持开发者”现在打开 支持 KaraokeLink 页面（USDT：BEP20、TRC20），不再使用 Ko-fi。KaraokeLink 仍然免费。
+
+### [vi] Tiếng Việt
+
+- Nút Ủng hộ nhà phát triển trong Giới thiệu nay mở trang Ủng hộ KaraokeLink với USDT (BEP20, TRC20) thay cho Ko-fi. KaraokeLink vẫn miễn phí.
+
+### [id] Bahasa Indonesia
+
+- Dukung pengembang di Tentang kini membuka halaman Dukung KaraokeLink dengan USDT (BEP20, TRC20), bukan Ko-fi. KaraokeLink tetap gratis.
+
+## [0.6.2]
+
+### [th] ไทย
+
 - เพิ่มปุ่ม สนับสนุนผู้พัฒนา ในหน้าเกี่ยวกับของแอป Android โปรแกรม PC และเว็บไมค์ เปิดหน้า Ko-fi ของผู้พัฒนา (README มีช่องทาง USDT ด้วย) KaraokeLink ยังใช้ฟรีเหมือนเดิม
 
 ### [en] English

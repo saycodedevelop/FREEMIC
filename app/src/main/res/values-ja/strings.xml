@@ -127,7 +127,7 @@
     <string name="about_privacy">プライバシー: 音声はローカル Wi-Fi 内にとどまります。アカウントもサーバーも不要です。音楽のキャプチャは音声のみで、画面は記録しません。アップデート確認は GitHub にのみ接続します。</string>
     <string name="about_developer">開発: saycode development</string>
     <string name="about_support">開発者を支援</string>
-    <string name="about_support_hint">KaraokeLink は無料のオープンソースです。役に立ったら、Ko-fi で開発を支援できます。</string>
+    <string name="about_support_hint">KaraokeLink は無料のオープンソースです。役に立ったら、開発を支援していただけます。</string>
     <string name="about_project">プロジェクトページ（GitHub）</string>
     <string name="about_downloads">ダウンロード（APK と PC 版）</string>
     <string name="about_web_mic">Webマイク</string>

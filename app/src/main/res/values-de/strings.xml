@@ -127,7 +127,7 @@
     <string name="about_privacy">Datenschutz: Audio bleibt in deinem lokalen Wi-Fi. Kein Konto und kein Server nötig. Die Musikaufnahme nutzt nur Audio, nie den Bildschirm. Die Update-Prüfung kontaktiert nur GitHub.</string>
     <string name="about_developer">Entwickelt von saycode development</string>
     <string name="about_support">Entwickler unterstützen</string>
-    <string name="about_support_hint">KaraokeLink ist kostenlos und Open Source. Wenn es dir hilft, kannst du die Entwicklung auf Ko-fi unterstützen.</string>
+    <string name="about_support_hint">KaraokeLink ist kostenlos und Open Source. Wenn es dir hilft, kannst du die Entwicklung unterstützen.</string>
     <string name="about_project">Projektseite (GitHub)</string>
     <string name="about_downloads">Downloads (APK und PC)</string>
     <string name="about_web_mic">Web-Mikrofon</string>

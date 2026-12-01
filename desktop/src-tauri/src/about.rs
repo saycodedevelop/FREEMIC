@@ -13,7 +13,10 @@ const LINKS: [(&str, &str); 5] = [
         "latestRelease",
         "https://github.com/saycodedevelop/FREEMIC/releases/latest",
     ),
-    ("support", "https://ko-fi.com/saycodedev"),
+    (
+        "support",
+        "https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md",
+    ),
 ];
 pub fn link(key: &str) -> Option<&'static str> {
     LINKS
@@ -56,7 +59,10 @@ mod tests {
             link("latestRelease"),
             Some("https://github.com/saycodedevelop/FREEMIC/releases/latest")
         );
-        assert_eq!(link("support"), Some("https://ko-fi.com/saycodedev"));
+        assert_eq!(
+            link("support"),
+            Some("https://github.com/saycodedevelop/FREEMIC/blob/main/docs/SUPPORT.md")
+        );
         assert_eq!(link("https://example.com"), None);
         assert_eq!(open("evil"), Err("URL_INVALID|".into()));
         assert!(LINKS.iter().all(|(_, url)| url.starts_with("https://")));
