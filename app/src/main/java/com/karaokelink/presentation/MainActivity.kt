@@ -319,6 +319,7 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun setChannelReverb(id: Int, send: Float) = repository.setChannelReverb(id, send)
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = repository.setChannelVocalRemoval(id, enabled)
     override fun setChannelPitch(id: Int, semitones: Int) = repository.setChannelPitch(id, semitones)
+    override fun setChannelBufferMode(id: Int, mode: BufferMode) = repository.setChannelBufferMode(id, mode)
     override fun setChannelName(id: Int, name: String?) = repository.setChannelName(id, name)
     override fun resetChannel(id: Int) = repository.resetChannel(id)
     override fun forgetDevice(deviceId: String) = repository.forgetDevice(deviceId)

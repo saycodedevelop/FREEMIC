@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, EQ_DB, invoke, PITCH_MAX, recording, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, EQ_DB, invoke, PITCH_MAX, recording, type BufferMode, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
@@ -18,7 +18,7 @@ export const DEBOUNCE_MS = 80;
 /** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
 export const NAME_MAX = 32;
 
-type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; until: number };
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; until: number };
 /** Message after a take: saved (with its file), nothing recorded, or an error (a file when part of the take was kept). */
 export interface RecordingNotice { kind: 'saved' | 'empty' | 'error'; file: string; error: string }
 /** A saved/empty notice hides itself after this long; errors stay until closed. */
@@ -296,6 +296,7 @@ function createController(update: () => void) {
       reverb: override.reverb ?? channel.reverb,
       vocalRemoval: channel.stereo && (override.vocalRemoval ?? channel.vocalRemoval),
       pitch: override.pitch ?? channel.pitch,
+      bufferMode: override.bufferMode ?? channel.bufferMode,
     };
   }
 
@@ -493,6 +494,12 @@ function createController(update: () => void) {
         catch (error) { dropOverride(slot, ['pitch']); channelFailure(error); await refresh(); }
       });
     },
+    /** Playout buffer mode of a channel; shown at once, rolled back when the PC rejects it. */
+    async setChannelBuffer(slot: number, mode: BufferMode) {
+      setOverride(slot, { bufferMode: mode });
+      try { await invoke('set_channel_buffer', { slot, mode }); }
+      catch (error) { dropOverride(slot, ['bufferMode']); channelFailure(error); await refresh(); }
+    },
     /** A blank name restores the sender's own name. */
     async renameChannel(slot: number, name: string | null) {
       const clean = (name ?? '').replace(/\s+/g, ' ').trim();
@@ -507,7 +514,7 @@ function createController(update: () => void) {
       cancelDebounce(slot);
       try {
         await invoke('reset_channel', { slot });
-        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch']);
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch', 'bufferMode']);
         channelDone('channelResetDone', { number: slot });
       } catch (error) { channelFailure(error); }
       await refresh();

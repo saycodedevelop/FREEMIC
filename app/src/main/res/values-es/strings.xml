@@ -153,7 +153,7 @@
     <string name="manual_mic_title">Emisor: Micrófono</string>
     <string name="manual_mic">1. Toca Usar como emisor y luego Enviar micrófono, y permite el acceso al micrófono y a las notificaciones.\n2. Elige el dispositivo principal en la lista, o elige Conectar por IP y escribe la IP que muestra el dispositivo principal.\n3. Espera a Micrófono listo y canta. Puedes apagar la pantalla. Silenciar micro te silencia y mantiene la conexión. Desconectar, o Detener micro en la notificación, termina la sesión.\n4. Hasta %1$d emisores pueden conectarse a la vez a un dispositivo principal.</string>
     <string name="manual_tips_title">Consejos para muchos micrófonos</string>
-    <string name="manual_tips">Cada canal añade tráfico a la Wi-Fi. Con muchos emisores, quédate cerca del router, usa Wi-Fi de 5 GHz si puedes y evita redes de invitados saturadas. Si el audio chasquea o se corta, desactiva el Modo de baja latencia en el dispositivo principal.</string>
+    <string name="manual_tips">Cada canal añade tráfico a la Wi-Fi. Con muchos emisores, quédate cerca del router, usa Wi-Fi de 5 GHz si puedes y evita redes de invitados saturadas. Si el audio chasquea o se corta, desactiva el Modo de baja latencia en el dispositivo principal. Si solo se corta un canal, pon su Búfer en Estable en los ajustes del canal.</string>
     <string name="manual_more_title">PC como principal y micrófono web</string>
     <string name="manual_more">Un PC con Windows también puede ser el dispositivo principal (KaraokeLink para PC, en la página de descargas). Los invitados pueden unirse a un PC sin instalar ninguna app: escanea el código QR de la pantalla del PC para abrir el micrófono web en un navegador.</string>
     <string name="changelog_subtitle">Qué cambió en cada versión</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">Se muestra en el mezclador del dispositivo principal. Hasta %1$d caracteres.</string>
     <string name="sender_name_default">Usar nombre del teléfono</string>
     <string name="manual_channels_title">Ajustes de canal, nombres y latencia</string>
-    <string name="manual_channels" formatted="false">1. En el dispositivo principal, toca un canal (o su icono de ajustes) para abrir Ajustes del canal.\n2. Nombre: ponle un nombre al canal, como el del cantante. Los emisores envían su propio nombre (por defecto, el del teléfono; cámbialo en Tu nombre en el dispositivo principal, en el emisor).\n3. Graves, Agudos (−12 a +12 dB) y Reverberación (0–100%) dan forma a cada canal. Quitar voz aparece en los canales de música estéreo y cancela la voz principal centrada para karaoke.\n4. Medir latencia (canales de micrófono): el altavoz reproduce un sonido de prueba corto durante unos 3 segundos mientras el canal está silenciado; el resultado es el retraso entre cantar y oírte. Si no se detecta nada, acerca el teléfono y activa su micrófono.\n5. El volumen, el sonido, la reverberación, la eliminación de voz y el nombre se recuerdan por teléfono y se restauran al reconectarse (nunca el silencio). Restablecer canal vuelve a los valores predeterminados; Olvidar este dispositivo, o Dispositivos recordados en Ajustes, borra los ajustes guardados.</string>
+    <string name="manual_channels" formatted="false">1. En el dispositivo principal, toca un canal (o su icono de ajustes) para abrir Ajustes del canal.\n2. Nombre: ponle un nombre al canal, como el del cantante. Los emisores envían su propio nombre (por defecto, el del teléfono; cámbialo en Tu nombre en el dispositivo principal, en el emisor).\n3. Graves, Agudos (−12 a +12 dB) y Reverberación (0–100%) dan forma a cada canal. Quitar voz aparece en los canales de música estéreo y cancela la voz principal centrada para karaoke.\n4. Medir latencia (canales de micrófono): el altavoz reproduce un sonido de prueba corto durante unos 3 segundos mientras el canal está silenciado; el resultado es el retraso entre cantar y oírte. Si no se detecta nada, acerca el teléfono y activa su micrófono.\n5. El volumen, el sonido, la reverberación, la eliminación de voz y el nombre se recuerdan por teléfono y se restauran al reconectarse (nunca el silencio). Restablecer canal vuelve a los valores predeterminados; Olvidar este dispositivo, o Dispositivos recordados en Ajustes, borra los ajustes guardados.\n6. Búfer: Automático (los micrófonos siguen el modo de baja latencia, la música usa Estable), Baja latencia (lo más rápido, puede cortarse con Wi-Fi débil) o Estable (unos 80 ms, sin cortes: ideal para música). Se recuerda por teléfono; la etiqueta ≈ms del canal muestra el búfer actual.</string>
     <string name="channel_key">Tono</string>
     <string name="channel_key_hint">Cambia el tono de la canción sin cambiar su velocidad. Solo añade un poco de retardo a este canal.</string>
     <string name="channel_key_down">Bajar el tono</string>
     <string name="channel_key_up">Subir el tono</string>
     <string name="channel_key_reset">Tono original</string>
     <string name="channel_key_badge">Tono %1$s</string>
+    <string name="buffer_title">Búfer</string>
+    <string name="buffer_detail">Cuánto espera este canal el audio que llega tarde por Wi-Fi.</string>
+    <string name="buffer_auto">Automático</string>
+    <string name="buffer_low">Baja latencia</string>
+    <string name="buffer_stable">Estable</string>
+    <string name="buffer_auto_hint">Los micrófonos siguen el modo de baja latencia; la música usa Estable.</string>
+    <string name="buffer_low_hint">Lo más rápido; puede cortarse con Wi-Fi débil.</string>
+    <string name="buffer_stable_hint">Un poco más de retardo, sin cortes: ideal para música.</string>
+    <string name="buffer_badge">Búfer: %1$s</string>
     <string name="record_start">Grabar</string>
     <string name="record_stop">Detener</string>
     <string name="record_active">Grabando %1$s</string>

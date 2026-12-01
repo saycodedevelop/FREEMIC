@@ -153,7 +153,7 @@
     <string name="manual_mic_title">송신 기기: 마이크</string>
     <string name="manual_mic">1. 송신 기기로 사용 → 마이크 보내기를 누르고 마이크와 알림 권한을 허용하세요.\n2. 목록에서 메인 기기를 고르거나, IP로 연결을 선택해 메인 기기에 표시된 IP를 입력하세요.\n3. 마이크 준비 완료가 표시되면 노래하세요. 화면을 꺼도 됩니다. 마이크 음소거는 연결을 유지한 채 소리만 끕니다. 연결 끊기 또는 알림의 마이크 중지로 세션을 끝냅니다.\n4. 메인 기기 하나에 송신 기기를 동시에 최대 %1$d대까지 연결할 수 있습니다.</string>
     <string name="manual_tips_title">마이크가 많을 때 팁</string>
-    <string name="manual_tips">채널이 늘수록 Wi-Fi 트래픽도 늘어납니다. 송신 기기가 많으면 공유기 가까이에서 5 GHz Wi-Fi를 쓰고 붐비는 게스트 네트워크는 피하세요. 소리가 지직거리거나 끊기면 메인 기기의 저지연 모드를 끄세요.</string>
+    <string name="manual_tips">채널이 늘수록 Wi-Fi 트래픽도 늘어납니다. 송신 기기가 많으면 공유기 가까이에서 5 GHz Wi-Fi를 쓰고 붐비는 게스트 네트워크는 피하세요. 소리가 지직거리거나 끊기면 메인 기기의 저지연 모드를 끄세요. 한 채널만 끊긴다면 채널 설정에서 그 채널의 버퍼를 안정으로 바꾸세요.</string>
     <string name="manual_more_title">PC 호스트와 웹 마이크</string>
     <string name="manual_more">Windows PC도 메인 기기가 될 수 있습니다(다운로드 페이지의 KaraokeLink for PC). 게스트는 앱을 설치하지 않고 PC에 참여할 수 있습니다. PC 화면의 QR 코드를 스캔하면 브라우저에서 웹 마이크가 열립니다.</string>
     <string name="changelog_subtitle">버전별 변경 사항</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">메인 기기의 믹서에 표시됩니다. 최대 %1$d자.</string>
     <string name="sender_name_default">휴대폰 이름 사용</string>
     <string name="manual_channels_title">채널 설정, 이름, 지연</string>
-    <string name="manual_channels" formatted="false">1. 메인 기기에서 채널(또는 설정 아이콘)을 누르면 채널 설정이 열립니다.\n2. 이름: 가수 이름처럼 채널에 이름을 붙이세요. 송신 기기는 자기 이름을 보냅니다(기본값은 휴대폰 이름이며, 송신 기기의 메인 기기에 표시될 내 이름에서 바꿀 수 있습니다).\n3. 저음, 고음(−12~+12 dB)과 리버브(0–100%)로 채널마다 소리를 조절합니다. 보컬 제거는 스테레오 음악 채널에 표시되며 가운데 메인 보컬을 지워 노래방용으로 만듭니다.\n4. 지연 측정(마이크 채널): 채널을 음소거한 상태에서 스피커가 약 3초 동안 짧은 테스트음을 재생합니다. 결과는 노래한 뒤 내 목소리가 들리기까지의 지연입니다. 감지되지 않으면 휴대폰을 더 가까이 두고 음소거를 해제하세요.\n5. 볼륨, 사운드, 리버브, 보컬 제거, 이름은 휴대폰별로 기억되어 다시 연결할 때 복원됩니다(음소거 제외). 채널 초기화는 기본값으로 되돌리고, 이 기기 삭제 또는 설정의 기억된 기기에서 저장된 설정을 지울 수 있습니다.</string>
+    <string name="manual_channels" formatted="false">1. 메인 기기에서 채널(또는 설정 아이콘)을 누르면 채널 설정이 열립니다.\n2. 이름: 가수 이름처럼 채널에 이름을 붙이세요. 송신 기기는 자기 이름을 보냅니다(기본값은 휴대폰 이름이며, 송신 기기의 메인 기기에 표시될 내 이름에서 바꿀 수 있습니다).\n3. 저음, 고음(−12~+12 dB)과 리버브(0–100%)로 채널마다 소리를 조절합니다. 보컬 제거는 스테레오 음악 채널에 표시되며 가운데 메인 보컬을 지워 노래방용으로 만듭니다.\n4. 지연 측정(마이크 채널): 채널을 음소거한 상태에서 스피커가 약 3초 동안 짧은 테스트음을 재생합니다. 결과는 노래한 뒤 내 목소리가 들리기까지의 지연입니다. 감지되지 않으면 휴대폰을 더 가까이 두고 음소거를 해제하세요.\n5. 볼륨, 사운드, 리버브, 보컬 제거, 이름은 휴대폰별로 기억되어 다시 연결할 때 복원됩니다(음소거 제외). 채널 초기화는 기본값으로 되돌리고, 이 기기 삭제 또는 설정의 기억된 기기에서 저장된 설정을 지울 수 있습니다.\n6. 버퍼: 자동(마이크는 저지연 모드를 따르고 음악은 안정), 저지연(가장 빠르지만 Wi-Fi가 약하면 끊길 수 있음), 안정(약 80 ms, 끊김 없음 — 음악에 가장 좋음). 휴대폰별로 기억되며, 채널의 ≈ms 표시가 현재 버퍼입니다.</string>
     <string name="channel_key">키</string>
     <string name="channel_key_hint">속도는 그대로 두고 곡의 키를 바꿉니다. 이 채널만 약간 지연됩니다.</string>
     <string name="channel_key_down">키 내리기</string>
     <string name="channel_key_up">키 올리기</string>
     <string name="channel_key_reset">원래 키</string>
     <string name="channel_key_badge">키 %1$s</string>
+    <string name="buffer_title">버퍼</string>
+    <string name="buffer_detail">이 채널이 Wi-Fi로 늦게 도착한 소리를 기다리는 시간입니다.</string>
+    <string name="buffer_auto">자동</string>
+    <string name="buffer_low">저지연</string>
+    <string name="buffer_stable">안정</string>
+    <string name="buffer_auto_hint">마이크는 저지연 모드를 따르고, 음악은 안정을 사용합니다.</string>
+    <string name="buffer_low_hint">가장 빠르지만 Wi-Fi가 약하면 끊길 수 있습니다.</string>
+    <string name="buffer_stable_hint">지연이 조금 늘지만 끊기지 않습니다. 음악에 가장 좋습니다.</string>
+    <string name="buffer_badge">버퍼: %1$s</string>
     <string name="record_start">녹음</string>
     <string name="record_stop">중지</string>
     <string name="record_active">녹음 중 %1$s</string>

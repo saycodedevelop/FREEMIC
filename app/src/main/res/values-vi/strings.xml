@@ -153,7 +153,7 @@
     <string name="manual_mic_title">Máy gửi: Micrô</string>
     <string name="manual_mic">1. Chạm Dùng làm máy gửi âm thanh, rồi Gửi micrô, và cho phép micrô cùng thông báo.\n2. Chọn máy chính trong danh sách, hoặc chọn Kết nối bằng IP và nhập IP hiển thị trên máy chính.\n3. Chờ Micrô sẵn sàng rồi hát. Có thể tắt màn hình. Tắt tiếng micrô làm bạn im lặng nhưng vẫn giữ kết nối. Ngắt kết nối, hoặc Dừng micrô trong thông báo, sẽ kết thúc phiên.\n4. Tối đa %1$d máy gửi có thể kết nối với một máy chính cùng lúc.</string>
     <string name="manual_tips_title">Mẹo khi dùng nhiều micrô</string>
-    <string name="manual_tips">Mỗi kênh tăng lưu lượng Wi-Fi. Khi có nhiều máy gửi, hãy ở gần bộ định tuyến, ưu tiên Wi-Fi 5 GHz và tránh mạng khách đông người. Nếu âm thanh rè hoặc ngắt quãng, hãy tắt Chế độ độ trễ thấp trên máy chính.</string>
+    <string name="manual_tips">Mỗi kênh tăng lưu lượng Wi-Fi. Khi có nhiều máy gửi, hãy ở gần bộ định tuyến, ưu tiên Wi-Fi 5 GHz và tránh mạng khách đông người. Nếu âm thanh rè hoặc ngắt quãng, hãy tắt Chế độ độ trễ thấp trên máy chính. Nếu chỉ một kênh bị ngắt quãng, hãy đặt Bộ đệm của kênh đó thành Ổn định trong Cài đặt kênh.</string>
     <string name="manual_more_title">Máy chủ PC và micrô web</string>
     <string name="manual_more">PC Windows cũng có thể làm máy chính (KaraokeLink cho PC, từ trang tải xuống). Khách có thể tham gia PC mà không cần cài ứng dụng: quét mã QR trên màn hình PC để mở micrô web trong trình duyệt.</string>
     <string name="changelog_subtitle">Những thay đổi trong từng phiên bản</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">Hiển thị trên bàn trộn của máy chính. Tối đa %1$d ký tự.</string>
     <string name="sender_name_default">Dùng tên điện thoại</string>
     <string name="manual_channels_title">Cài đặt kênh, tên và độ trễ</string>
-    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): loa phát âm thử khoảng 3 giây trong khi kênh bị tắt tiếng; kết quả là thời gian từ lúc hát đến lúc nghe lại mình trên loa. Nếu không đo được, hãy đặt điện thoại gần loa và bật tiếng micrô.\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.</string>
+    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): loa phát âm thử khoảng 3 giây trong khi kênh bị tắt tiếng; kết quả là thời gian từ lúc hát đến lúc nghe lại mình trên loa. Nếu không đo được, hãy đặt điện thoại gần loa và bật tiếng micrô.\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.</string>
     <string name="channel_key">Tông</string>
     <string name="channel_key_hint">Đổi tông bài hát mà không đổi tốc độ. Chỉ kênh này bị trễ thêm một chút.</string>
     <string name="channel_key_down">Hạ tông</string>
     <string name="channel_key_up">Nâng tông</string>
     <string name="channel_key_reset">Tông gốc</string>
     <string name="channel_key_badge">Tông %1$s</string>
+    <string name="buffer_title">Bộ đệm</string>
+    <string name="buffer_detail">Thời gian kênh này chờ âm thanh đến trễ qua Wi-Fi.</string>
+    <string name="buffer_auto">Tự động</string>
+    <string name="buffer_low">Độ trễ thấp</string>
+    <string name="buffer_stable">Ổn định</string>
+    <string name="buffer_auto_hint">Micrô theo chế độ độ trễ thấp; nhạc dùng Ổn định.</string>
+    <string name="buffer_low_hint">Nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu.</string>
+    <string name="buffer_stable_hint">Trễ hơn một chút, không ngắt quãng — tốt nhất cho nhạc.</string>
+    <string name="buffer_badge">Bộ đệm: %1$s</string>
     <string name="record_start">Ghi âm</string>
     <string name="record_stop">Dừng</string>
     <string name="record_active">Đang ghi %1$s</string>

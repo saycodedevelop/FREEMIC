@@ -3,7 +3,7 @@ use crate::{
     browser_audio::Event,
     devices::{ChannelTable, DeviceMemory},
     discovery,
-    mixer::{LatencyPhase, Mixer},
+    mixer::{BufferMode, LatencyPhase, Mixer},
     protocol::{Kind, Sessions, MAX_MICS, MONO_PACKET, STEREO_PACKET},
     recording::{Recorder, RecordingInfo},
     web_mic,
@@ -121,6 +121,9 @@ pub struct PeerInfo {
     pub vocal_removal: bool,
     /// Key change in semitones, -6..6 (default 0; music channels only, always 0 for mics).
     pub pitch: i32,
+    /// Playout buffer mode: "auto" (default; microphones follow the Low latency switch, music
+    /// is stable), "low" or "stable". `buffer_ms` shows the effect.
+    pub buffer_mode: BufferMode,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -166,6 +169,7 @@ fn peer_infos(
                 reverb: dsp.reverb,
                 vocal_removal: stereo && dsp.vocal_removal,
                 pitch: if music { dsp.pitch } else { 0 },
+                buffer_mode: meta.map_or(BufferMode::Auto, |m| m.buffer_mode),
             })
         })
         .collect()
@@ -497,7 +501,9 @@ pub fn start(
                                 p.kind == Kind::Music && !browser_sessions.contains(&p.id)
                             });
                             worker_mixer.session(slot, id, stereo);
-                            table.sync(slot, id, music);
+                            if table.sync(slot, id, music) {
+                                table.apply_buffer_mode(slot, &worker_mixer);
+                            }
                         }
                         let hellos = sessions.take_hellos();
                         if !hellos.is_empty() {
@@ -693,7 +699,7 @@ mod tests {
                 "gain": 1.5, "muted": false, "stereo": false,
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
-                "pitch": 0
+                "pitch": 0, "bufferMode": "auto"
             })
         );
         // The slot's next session starts at the defaults again.
@@ -787,12 +793,27 @@ mod tests {
                 "name": "Phone A", "customName": false, "deviceId": device.device,
                 "bass": 3.5, "treble": -6.0, "reverb": 0.25,
                 // Requested but a microphone is mono: not active.
-                "vocalRemoval": false, "pitch": 0
+                "vocalRemoval": false, "pitch": 0, "bufferMode": "auto"
             })
         );
         mixer.set_channel_pitch(1, -4);
+        // Buffer mode: the music channel in auto is stable; a mic set to stable reports it.
+        assert_eq!(mixer.channel_buffer_request(1), 0); // only the host worker applies auto
+        table.apply_buffer_mode(1, &mixer);
+        assert_eq!(mixer.channel_buffer_request(1), 2);
+        table.set_buffer_mode(0, BufferMode::Stable, &mixer);
+        assert_eq!(mixer.channel_buffer_request(0), 2);
+        table.remember(0, &mixer, &mut memory);
+        assert_eq!(
+            memory
+                .get(&device.device)
+                .map(|s| (s.buffer_mode_mic, s.buffer_mode_music)),
+            Some((BufferMode::Stable, BufferMode::Auto))
+        );
         let peers = peer_infos(&sessions, &HashSet::new(), &[0.0; MAX_MICS], &mixer, &table);
         assert_eq!(peers[1].pitch, -4);
+        assert_eq!(peers[0].buffer_mode, BufferMode::Stable);
+        assert_eq!(peers[1].buffer_mode, BufferMode::Auto);
         assert_eq!(peers[1].name, "Backing track");
         assert!(peers[1].custom_name);
         assert!(peers[1].vocal_removal && peers[1].stereo);

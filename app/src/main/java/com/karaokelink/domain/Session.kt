@@ -7,6 +7,25 @@ data class Host(val ip: String, val name: String, val seenAt: Long)
 /** What a sender channel carries (docs/MIXER.md). MIC connects with the 0.4-compatible
  *  `KL1 CONNECT <nonce>`; MUSIC with `KL1 CONNECT <nonce> MUSIC`. */
 enum class ChannelKind { MIC, MUSIC }
+/**
+ * Playout buffer of one channel on the main device (docs/MIXER.md "Buffer mode"). [AUTO]: a
+ * microphone follows the Low latency switch, a music channel is [STABLE]. [LOW]: 15 ms minimum
+ * reserve (fastest, may drop out on weak Wi-Fi). [STABLE]: 80 ms minimum, up to 160 ms after
+ * losses, slow decay (no dropouts). [key] is the stored/wire word.
+ */
+enum class BufferMode(val key: String) {
+    AUTO("auto"), LOW("low"), STABLE("stable");
+    /** kl::BufferRequest for the native mixer: 0 follow the switch, 1 low latency, 2 stable. */
+    fun request(kind: ChannelKind): Int = when (this) {
+        AUTO -> if (kind == ChannelKind.MUSIC) 2 else 0
+        LOW -> 1
+        STABLE -> 2
+    }
+    companion object {
+        /** Unknown or missing words read as [AUTO]. */
+        fun parse(key: String?): BufferMode = entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}
 /** Why a music sender's playback capture ended without the user stopping it. */
 enum class CaptureIssue {
     /** The system or the user ended screen/audio sharing (MediaProjection stopped). */
@@ -65,7 +84,9 @@ data class Channel(
     val vocalRemoval: Boolean = false,
     /** Key change in semitones, -6..6 (default 0 = original key). Music channels only (always 0
      *  for microphones); a shifted channel plays 12..35 ms later. */
-    val pitch: Int = 0
+    val pitch: Int = 0,
+    /** Playout buffer mode (default [BufferMode.AUTO]); [bufferMs] shows its effect. */
+    val bufferMode: BufferMode = BufferMode.AUTO
 )
 /** Round-trip latency measurement of one channel ([SessionRepository.measureLatency]). */
 enum class LatencyState { MEASURING, DONE, FAILED }
@@ -100,8 +121,15 @@ data class RememberedDevice(
     val reverb: Float = 0f,
     val vocalRemoval: Boolean = false,
     /** Key change for when this device sends music (never applied to its microphone). */
-    val pitch: Int = 0
-)
+    val pitch: Int = 0,
+    /** Buffer mode for when this device connects as a microphone. */
+    val bufferModeMic: BufferMode = BufferMode.AUTO,
+    /** Buffer mode for when this device sends music. */
+    val bufferModeMusic: BufferMode = BufferMode.AUTO
+) {
+    /** The remembered buffer mode for this device as [kind]. */
+    fun bufferMode(kind: ChannelKind) = if (kind == ChannelKind.MUSIC) bufferModeMusic else bufferModeMic
+}
 /** Recording of the main device's final mix ([SessionRepository.startRecording]). */
 enum class RecordingState { IDLE, RECORDING, ERROR }
 enum class RecordingError {
@@ -185,11 +213,13 @@ interface SessionRepository {
     /** Host role: key change of a music channel in semitones (clamped to -6..6, tempo unchanged);
      *  ignored for microphones (except 0). Remembered for its device. */
     fun setChannelPitch(id: Int, semitones: Int) {}
+    /** Host role: buffer mode of channel [id] (applied live without a gap). Remembered for its device. */
+    fun setChannelBufferMode(id: Int, mode: BufferMode) {}
     /** Host role: custom channel name (cleaned, max 32 characters); null/blank restores the
      *  sender's name. Remembered for its device. */
     fun setChannelName(id: Int, name: String?) {}
-    /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, original key, sender's
-     *  name; the mute is left alone) and its device forgotten. */
+    /** Host role: channel back to defaults (fader 1, flat, dry, vocals kept, original key, auto
+     *  buffer, sender's name; the mute is left alone) and its device forgotten. */
     fun resetChannel(id: Int) {}
     /** Host role: forget a remembered device (see [Channel.deviceId], [rememberedDevices]). */
     fun forgetDevice(deviceId: String) {}

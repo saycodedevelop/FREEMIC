@@ -29,6 +29,16 @@ export interface PeerInfo {
   vocalRemoval?: boolean;
   /** Key change in semitones, -6..6 (music channels only; set_channel_pitch). */
   pitch?: number;
+  /** Playout buffer mode (set_channel_buffer); bufferMs shows its effect. */
+  bufferMode?: BufferMode | string;
+}
+
+/** Per-channel playout buffer: auto (microphones follow Low-latency mode, music is stable), low, stable. */
+export type BufferMode = 'auto' | 'low' | 'stable';
+export const BUFFER_MODES: readonly BufferMode[] = ['auto', 'low', 'stable'];
+/** Unknown or missing values read as auto (older PCs, damaged data). */
+export function bufferMode(value: unknown): BufferMode {
+  return value === 'low' || value === 'stable' ? value : 'auto';
 }
 
 /** `host_status().latency` (measure_latency, docs/MIXER.md). */
@@ -43,7 +53,9 @@ export interface LatencyStatus {
 }
 
 /** One entry of `remembered_devices`. */
-export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean; pitch?: number }
+export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean; pitch?: number;
+  /** Buffer mode for when the device connects as a microphone / as music (absent = auto). */
+  bufferModeMic?: BufferMode | string; bufferModeMusic?: BufferMode | string }
 
 /** `host_status().recording` (start_recording, docs/MIXER.md). */
 export interface RecordingStatus {
@@ -126,6 +138,7 @@ export interface Channel {
   vocalRemoval: boolean;
   /** Key change in whole semitones, -6..6; always 0 for microphones and browser channels. */
   pitch: number;
+  bufferMode: BufferMode;
 }
 
 export const EQ_DB = 12;
@@ -156,6 +169,7 @@ export function channels(status: HostStatus): Channel[] {
       reverb: finite(peer.reverb, 0, 0, 1),
       vocalRemoval: stereo && peer.vocalRemoval === true,
       pitch: peer.kind === 'music' && peer.transport !== 'browser' ? Math.round(finite(peer.pitch, 0, -PITCH_MAX, PITCH_MAX)) : 0,
+      bufferMode: bufferMode(peer.bufferMode),
     };
   });
 }

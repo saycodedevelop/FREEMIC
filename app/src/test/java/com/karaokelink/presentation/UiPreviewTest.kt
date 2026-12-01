@@ -83,7 +83,7 @@ class UiPreviewTest {
             101 -> channel.copy(name = "Ann", customName = true, deviceId = "3eb1bd439947", bass = 3f, treble = -2f, reverb = 0.3f)
             102 -> channel.copy(name = "Galaxy Tab S9", stereo = true, vocalRemoval = true, pitch = 2, deviceId = "a1b2c3d4e5f6")
             103 -> channel.copy(name = "Pixel 8")
-            104 -> channel.copy(stereo = true, pitch = -3)
+            104 -> channel.copy(stereo = true, pitch = -3, bufferMode = BufferMode.LOW)
             else -> channel
         } }
         activity.fake.state.value = SessionState(mode = Mode.HOST, peers = 8, channels = named,
@@ -108,9 +108,14 @@ class UiPreviewTest {
         save("$lang-channel-settings-stereo")
         rule.onNodeWithTag("channel-key").performScrollTo()
         save("$lang-channel-settings-key")
+        rule.onNodeWithTag("channel-buffer-hint").performScrollTo()
+        save("$lang-channel-settings-buffer")
+        rule.clickTag("channel-buffer-stable")
+        rule.onNodeWithTag("channel-buffer-hint").performScrollTo()
+        save("$lang-channel-settings-buffer-stable")
         rule.clickText(activity.getString(R.string.done))
         activity.fake.remembered = listOf(RememberedDevice("3eb1bd439947", "Ann", bass = 3f, treble = -2f, reverb = 0.3f),
-            RememberedDevice("a1b2c3d4e5f6", "Galaxy Tab S9", vocalRemoval = true, pitch = 2))
+            RememberedDevice("a1b2c3d4e5f6", "Galaxy Tab S9", vocalRemoval = true, pitch = 2, bufferModeMusic = BufferMode.STABLE))
         rule.clickText(activity.getString(R.string.tab_settings))
         save("$lang-mixer-settings")
         rule.clickText(activity.getString(R.string.tab_connect))

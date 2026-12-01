@@ -153,7 +153,7 @@
     <string name="manual_mic_title">Émetteur : Micro</string>
     <string name="manual_mic">1. Touchez Utiliser comme émetteur, puis Envoyer le micro, et autorisez le micro et les notifications.\n2. Choisissez l’appareil principal dans la liste, ou Connexion par IP et saisissez l’IP affichée sur l’appareil principal.\n3. Attendez Micro prêt, puis chantez. Vous pouvez éteindre l’écran. Couper le micro vous rend muet sans couper la connexion. Déconnecter, ou Arrêter le micro dans la notification, met fin à la session.\n4. Jusqu’à %1$d émetteurs peuvent se connecter en même temps à un appareil principal.</string>
     <string name="manual_tips_title">Conseils pour plusieurs micros</string>
-    <string name="manual_tips">Chaque canal ajoute du trafic sur le Wi-Fi. Avec beaucoup d’émetteurs, restez près du routeur, préférez le Wi-Fi 5 GHz et évitez les réseaux invités chargés. Si le son craque ou se coupe, désactivez le Mode faible latence sur l’appareil principal.</string>
+    <string name="manual_tips">Chaque canal ajoute du trafic sur le Wi-Fi. Avec beaucoup d’émetteurs, restez près du routeur, préférez le Wi-Fi 5 GHz et évitez les réseaux invités chargés. Si le son craque ou se coupe, désactivez le Mode faible latence sur l’appareil principal. Si un seul canal coupe, réglez son Tampon sur Stable dans Réglages du canal.</string>
     <string name="manual_more_title">PC principal et micro web</string>
     <string name="manual_more">Un PC Windows peut aussi être l’appareil principal (KaraokeLink pour PC, sur la page de téléchargements). Les invités rejoignent un PC sans installer d’app : scannez le QR code affiché sur le PC pour ouvrir le micro web dans un navigateur.</string>
     <string name="changelog_subtitle">Les nouveautés de chaque version</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">Affiché sur le mixeur de l’appareil principal. %1$d caractères max.</string>
     <string name="sender_name_default">Nom du téléphone</string>
     <string name="manual_channels_title">Réglages des canaux, noms et latence</string>
-    <string name="manual_channels" formatted="false">1. Sur l’appareil principal, touchez un canal (ou son icône de réglages) pour ouvrir Réglages du canal.\n2. Nom : donnez un nom au canal, par exemple celui du chanteur. Les émetteurs envoient leur propre nom (le nom du téléphone par défaut ; modifiable sous Votre nom sur l’appareil principal, côté émetteur).\n3. Graves, Aigus (−12 à +12 dB) et Réverbération (0–100 %) façonnent chaque canal. Supprimer la voix apparaît pour les canaux de musique stéréo et supprime la voix principale centrée pour le karaoké.\n4. Mesurer la latence (canaux micro) : l’enceinte joue un court son de test pendant environ 3 secondes, canal coupé ; le résultat est le délai entre le chant et le moment où vous vous entendez. Si rien n’est détecté, rapprochez le téléphone et réactivez son micro.\n5. Volume, son, réverbération, suppression de la voix et nom sont mémorisés par téléphone et restaurés à la reconnexion (jamais le mode muet). Réinitialiser le canal rétablit les valeurs par défaut ; Oublier cet appareil, ou Appareils mémorisés dans Réglages, efface les réglages mémorisés.</string>
+    <string name="manual_channels" formatted="false">1. Sur l’appareil principal, touchez un canal (ou son icône de réglages) pour ouvrir Réglages du canal.\n2. Nom : donnez un nom au canal, par exemple celui du chanteur. Les émetteurs envoient leur propre nom (le nom du téléphone par défaut ; modifiable sous Votre nom sur l’appareil principal, côté émetteur).\n3. Graves, Aigus (−12 à +12 dB) et Réverbération (0–100 %) façonnent chaque canal. Supprimer la voix apparaît pour les canaux de musique stéréo et supprime la voix principale centrée pour le karaoké.\n4. Mesurer la latence (canaux micro) : l’enceinte joue un court son de test pendant environ 3 secondes, canal coupé ; le résultat est le délai entre le chant et le moment où vous vous entendez. Si rien n’est détecté, rapprochez le téléphone et réactivez son micro.\n5. Volume, son, réverbération, suppression de la voix et nom sont mémorisés par téléphone et restaurés à la reconnexion (jamais le mode muet). Réinitialiser le canal rétablit les valeurs par défaut ; Oublier cet appareil, ou Appareils mémorisés dans Réglages, efface les réglages mémorisés.\n6. Tampon : Auto (les micros suivent le mode faible latence, la musique utilise Stable), Faible latence (le plus rapide, peut couper si le Wi-Fi est faible) ou Stable (environ 80 ms, sans coupures — idéal pour la musique). Il est mémorisé par téléphone ; le badge ≈ms du canal indique le tampon actuel.</string>
     <string name="channel_key">Tonalité</string>
     <string name="channel_key_hint">Change la tonalité du morceau sans changer son tempo. Ajoute un petit retard à ce canal uniquement.</string>
     <string name="channel_key_down">Baisser la tonalité</string>
     <string name="channel_key_up">Monter la tonalité</string>
     <string name="channel_key_reset">Tonalité d’origine</string>
     <string name="channel_key_badge">Tonalité %1$s</string>
+    <string name="buffer_title">Tampon</string>
+    <string name="buffer_detail">Durée pendant laquelle ce canal attend l\'audio arrivé en retard par Wi-Fi.</string>
+    <string name="buffer_auto">Auto</string>
+    <string name="buffer_low">Faible latence</string>
+    <string name="buffer_stable">Stable</string>
+    <string name="buffer_auto_hint">Les micros suivent le mode faible latence ; la musique utilise Stable.</string>
+    <string name="buffer_low_hint">Le plus rapide, peut couper si le Wi-Fi est faible.</string>
+    <string name="buffer_stable_hint">Un peu plus de délai, sans coupures — idéal pour la musique.</string>
+    <string name="buffer_badge">Tampon : %1$s</string>
     <string name="record_start">Enregistrer</string>
     <string name="record_stop">Arrêter</string>
     <string name="record_active">Enregistrement %1$s</string>

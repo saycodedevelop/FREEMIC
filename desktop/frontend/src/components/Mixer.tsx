@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { Channel } from '@/tauri';
 import { translateError } from '@/i18n';
 import { formatElapsed, type useDashboard } from '@/useDashboard';
-import { canChangeKey, channelLabel, formatKey } from './ChannelSettings';
+import { bufferLabel, canChangeKey, channelLabel, formatKey } from './ChannelSettings';
 import { LabeledSwitch } from './LabeledSwitch';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -107,7 +107,16 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       </p>
       <div className="flex min-w-0 items-center gap-2">
         <Meter level={channel.level} muted={muted} className="min-w-0 flex-1" />
-        {buffer && <span className="shrink-0 text-[11px] leading-none text-muted-foreground tabular-nums" data-slot="channel-buffer">{buffer}</span>}
+        {buffer && (
+          <span
+            className={cn('shrink-0 text-[11px] leading-none tabular-nums', channel.bufferMode === 'auto' ? 'text-muted-foreground' : 'text-foreground/80')}
+            data-slot="channel-buffer"
+            data-mode={channel.bufferMode}
+            title={channel.bufferMode === 'auto' ? t('micBufferTitle', { ms: channel.bufferMs }) : `${t('micBufferTitle', { ms: channel.bufferMs })} · ${t('bufferCard', { mode: bufferLabel(d, channel.bufferMode) })}`}
+          >
+            {buffer}
+          </span>
+        )}
         {measured !== null && (
           <span
             className="flex shrink-0 items-center gap-0.5 text-[11px] leading-none text-live tabular-nums"

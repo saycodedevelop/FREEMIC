@@ -4,6 +4,28 @@
 
 ### [th] ไทย
 
+- โหมดบัฟเฟอร์รายช่อง: ในหน้า ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC) เลือก บัฟเฟอร์ ได้ อัตโนมัติ / หน่วงต่ำ / เสถียร แบบอัตโนมัติให้ช่องเพลงใช้ เสถียร (บัฟเฟอร์ขั้นต่ำ 80 ms) เพลงจึงไม่ขาดตอนเมื่อ Wi-Fi กระตุก ส่วนช่องไมค์ยังทำตามสวิตช์โหมดหน่วงต่ำเหมือนเดิม เครื่องหลักจำโหมดของแต่ละเครื่องแยกตอนเป็นไมค์และตอนเป็นเพลง
+
+### [en] English
+
+- Per-channel buffer mode: Channel settings on the main device (Android and PC) offer Buffer: Auto / Low latency / Stable. Auto gives music channels Stable (80 ms minimum), so music no longer drops out when Wi-Fi hiccups, while microphone channels keep following the Low latency switch. The mode is remembered per device, separately for microphone and music.
+
+### [zh-CN] 简体中文
+
+- 按声道的缓冲模式：主设备（Android 和电脑）的“声道设置”中可选择“缓冲：自动 / 低延迟 / 稳定”。自动模式下音乐声道使用“稳定”（最少 80 ms），Wi-Fi 波动时音乐不再断续；麦克风声道仍跟随低延迟开关。每台设备的模式会被记住，麦克风和音乐分开保存。
+
+### [vi] Tiếng Việt
+
+- Chế độ bộ đệm theo kênh: Cài đặt kênh trên thiết bị chính (Android và PC) có Bộ đệm: Tự động / Độ trễ thấp / Ổn định. Tự động cho kênh nhạc dùng Ổn định (tối thiểu 80 ms) nên nhạc không còn bị ngắt khi Wi-Fi chập chờn; kênh micro vẫn theo công tắc Độ trễ thấp. Chế độ được nhớ theo từng thiết bị, riêng cho micro và nhạc.
+
+### [id] Bahasa Indonesia
+
+- Mode buffer per saluran: Pengaturan saluran di perangkat utama (Android dan PC) menyediakan Buffer: Otomatis / Latensi rendah / Stabil. Otomatis memberi saluran musik mode Stabil (minimum 80 ms) sehingga musik tidak lagi terputus saat Wi-Fi tersendat, sementara saluran mikrofon tetap mengikuti sakelar Latensi rendah. Mode diingat per perangkat, terpisah untuk mikrofon dan musik.
+
+## [0.7.0]
+
+### [th] ไทย
+
 - เปลี่ยนคีย์เพลง: ช่องเพลงบนเครื่องหลัก (Android และ PC) ปรับคีย์ขึ้น/ลงได้ ±6 ครึ่งเสียงในหน้า ตั้งค่าช่อง โดยความเร็วเพลงไม่เปลี่ยน ช่องที่เปลี่ยนคีย์ช้าลงราว 20–35 ms ส่วนช่องไมค์ไม่ได้รับผลกระทบ เครื่องหลักจำคีย์ของแต่ละเครื่องไว้
 - อัดเสียง: ปุ่ม อัดเสียง ข้างความดังรวมบนเครื่องหลัก บันทึกเสียงที่ออกลำโพงทั้งหมดเป็นไฟล์ M4A แสดงเวลาที่อัด PC เก็บใน Music\KaraokeLink (มีปุ่มเปิดโฟลเดอร์) Android 10 ขึ้นไปเก็บใน Music/KaraokeLink ส่วน Android 9 เก็บในโฟลเดอร์ของแอป ถ้าพื้นที่ใกล้เต็มจะหยุดและบันทึกไฟล์ให้เอง
 - Android: สแกน QR เพื่อเชื่อมต่อ เครื่องส่งเสียงกด สแกน QR แล้วสแกน QR ในแท็บ เชื่อมต่อ ของเครื่องหลัก Android หรือ QR เว็บไมค์บน PC ก็เชื่อมต่อได้ทันที ขอสิทธิ์กล้องเฉพาะตอนสแกน อ่าน QR ในเครื่อง ไม่ส่งภาพออกไปไหน

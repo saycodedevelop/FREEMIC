@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -26,9 +27,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -233,6 +236,31 @@ fun KlTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier:
             ) {
                 Text(title, style = MaterialTheme.typography.labelLarge, color = if (active) Kl.foreground else Kl.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp))
+            }
+        }
+    }
+}
+
+/** Segmented control (a single choice, like [KlTabs] but radio buttons). Labels wrap to two
+ *  lines instead of being cut, so long translations stay readable. [tags]: one test tag per option. */
+@Composable
+fun KlSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, tags: List<String> = emptyList()) {
+    Row(
+        modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(Kl.radius)).background(Kl.raised).padding(4.dp)
+            .selectableGroup()
+    ) {
+        options.forEachIndexed { index, title ->
+            val active = index == selected
+            Box(
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(RoundedCornerShape(Kl.radiusSmall))
+                    .background(if (active) Kl.background else Color.Transparent)
+                    .then(if (active) Modifier.border(1.dp, Kl.border, RoundedCornerShape(Kl.radiusSmall)) else Modifier)
+                    .selectable(selected = active, role = Role.RadioButton, onClick = { onSelect(index) })
+                    .then(tags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = if (active) Kl.foreground else Kl.muted,
+                    maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
             }
         }
     }

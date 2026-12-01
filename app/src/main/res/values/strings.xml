@@ -153,7 +153,7 @@
     <string name="manual_mic_title">Sender: Microphone</string>
     <string name="manual_mic">1. Tap Use as sender, then Send microphone, and allow microphone and notification access.\n2. Pick the main device from the list, or choose Connect by IP and type the IP shown on the main device.\n3. Wait for Microphone ready, then sing. You can turn the screen off. Mute mic silences you and keeps the connection. Disconnect, or Stop mic in the notification, ends the session.\n4. Up to %1$d senders can connect to one main device at the same time.</string>
     <string name="manual_tips_title">Tips for many microphones</string>
-    <string name="manual_tips">Every channel adds traffic to the Wi-Fi. With many senders, stay close to the router, prefer 5 GHz Wi-Fi and avoid busy guest networks. If audio crackles or drops out, turn off Low latency mode on the main device.</string>
+    <string name="manual_tips">Every channel adds traffic to the Wi-Fi. With many senders, stay close to the router, prefer 5 GHz Wi-Fi and avoid busy guest networks. If audio crackles or drops out, turn off Low latency mode on the main device. If only one channel drops out, set its Buffer to Stable in Channel settings.</string>
     <string name="manual_more_title">PC host and web microphone</string>
     <string name="manual_more">A Windows PC can also be the main device (KaraokeLink for PC, from the downloads page). Guests can join a PC without installing an app: scan the QR code on the PC screen to open the web microphone in a browser.</string>
     <string name="changelog_subtitle">What changed in each version</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">Shown on the main device’s mixer. Up to %1$d characters.</string>
     <string name="sender_name_default">Use phone name</string>
     <string name="manual_channels_title">Channel settings, names and latency</string>
-    <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): the speaker plays a short test sound for about 3 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If nothing is detected, move the phone closer and unmute it.\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.</string>
+    <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): the speaker plays a short test sound for about 3 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If nothing is detected, move the phone closer and unmute it.\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.\n6. Buffer: Auto (microphones follow Low latency mode, music is Stable), Low latency (fastest, may drop out on weak Wi-Fi) or Stable (about 80 ms, no dropouts — best for music). It is remembered per phone; the ≈ms badge on the channel shows the current buffer.</string>
     <string name="channel_key">Key</string>
     <string name="channel_key_hint">Changes the song’s key without changing its speed. Adds a little delay to this channel only.</string>
     <string name="channel_key_down">Lower the key</string>
     <string name="channel_key_up">Raise the key</string>
     <string name="channel_key_reset">Original key</string>
     <string name="channel_key_badge">Key %1$s</string>
+    <string name="buffer_title">Buffer</string>
+    <string name="buffer_detail">How long this channel waits for audio that arrives late over Wi-Fi.</string>
+    <string name="buffer_auto">Auto</string>
+    <string name="buffer_low">Low latency</string>
+    <string name="buffer_stable">Stable</string>
+    <string name="buffer_auto_hint">Microphones follow Low latency mode; music uses Stable.</string>
+    <string name="buffer_low_hint">Fastest, may drop out on weak Wi-Fi.</string>
+    <string name="buffer_stable_hint">A little more delay, no dropouts — best for music.</string>
+    <string name="buffer_badge">Buffer: %1$s</string>
     <string name="record_start">Record</string>
     <string name="record_stop">Stop</string>
     <string name="record_active">Recording %1$s</string>

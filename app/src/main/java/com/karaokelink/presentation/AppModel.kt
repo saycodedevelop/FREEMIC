@@ -1,6 +1,7 @@
 package com.karaokelink.presentation
 
 import com.karaokelink.core.network.HotspotState
+import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.MicEffects
 import com.karaokelink.domain.RememberedDevice
@@ -79,6 +80,7 @@ internal interface AppActions {
     fun setChannelVocalRemoval(id: Int, enabled: Boolean)
     /** Music channels: key change in semitones (-6..6). */
     fun setChannelPitch(id: Int, semitones: Int)
+    fun setChannelBufferMode(id: Int, mode: BufferMode)
     /** null restores the sender's own name. */
     fun setChannelName(id: Int, name: String?)
     fun resetChannel(id: Int)

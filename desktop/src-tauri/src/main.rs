@@ -322,6 +322,30 @@ fn set_channel_pitch(
         Ok(())
     })
 }
+/// Playout buffer mode of one channel: "auto" (microphones follow the Low latency switch, music
+/// is stable), "low" (15 ms minimum) or "stable" (80 ms minimum, no dropouts on weak Wi-Fi).
+/// Applied live without a gap; remembered for the device (as a microphone and as a music sender).
+#[tauri::command]
+fn set_channel_buffer(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    mode: String,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let mode = check_buffer_mode(&mode)?;
+    with_channel(&state, slot, |runtime, index| {
+        runtime
+            .channels
+            .lock()
+            .unwrap()
+            .set_buffer_mode(index, mode, &runtime.mixer);
+        Ok(())
+    })
+}
+fn check_buffer_mode(mode: &str) -> Result<mixer::BufferMode, String> {
+    mixer::BufferMode::parse(mode).ok_or_else(|| "Buffer mode must be auto, low or stable".into())
+}
 /// `<Music>\KaraokeLink`: the user's Music known folder (normally %USERPROFILE%\Music).
 fn recordings_folder(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     let music = app
@@ -417,8 +441,8 @@ fn set_channel_name(
         Ok(())
     })
 }
-/// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, original key,
-/// sender's name; mute unchanged) and its device forgotten.
+/// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, original key, auto
+/// buffer, sender's name; mute unchanged) and its device forgotten.
 #[tauri::command]
 fn reset_channel(
     window: tauri::WebviewWindow,
@@ -561,6 +585,7 @@ fn main() {
             set_channel_reverb,
             set_channel_vocal_removal,
             set_channel_pitch,
+            set_channel_buffer,
             set_channel_name,
             reset_channel,
             forget_device,
@@ -618,6 +643,9 @@ mod tests {
         }
         assert!(check_pitch(-6).is_ok() && check_pitch(0).is_ok() && check_pitch(6).is_ok());
         assert!(check_pitch(7).is_err() && check_pitch(-7).is_err());
+        assert_eq!(check_buffer_mode("stable"), Ok(mixer::BufferMode::Stable));
+        assert_eq!(check_buffer_mode("auto"), Ok(mixer::BufferMode::Auto));
+        assert!(check_buffer_mode("Stable").is_err() && check_buffer_mode("").is_err());
         assert!(check_name(None).is_ok() && check_name(Some("ก".repeat(85).as_str())).is_ok());
         assert!(check_name(Some("x".repeat(257).as_str())).is_err());
     }

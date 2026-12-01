@@ -21,21 +21,21 @@ function mockTauri(changelogText) {
     // 0.6 fields: named and unnamed (0.5 senders send no HELLO), custom names, stereo and mono, DSP values.
     { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
     { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false },
-    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 20, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2 },
+    { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 80, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferMode: 'auto' },
     { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
     { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1 },
-    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6 },
-    { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 30, gain: 0, muted: false },
+    { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0.9, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6, bufferMode: 'stable' },
+    { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 15, gain: 0, muted: false, bufferMode: 'low' },
     { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true },
   ];
   const remembered = [
-    { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2 },
+    { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferModeMusic: 'low' },
     { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
-    { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false },
+    { deviceId: 'f6a1b2c3d4e5', name: null, gain: 1.5, bass: -3, treble: 6, reverb: 0.6, vocalRemoval: false, bufferModeMic: 'stable', bufferModeMusic: 'low' },
   ];
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
     eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200,
-    pitch: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null } };
+    pitch: [], buffer: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null } };
   const peer = (slot) => peers.find((p) => p.slot === slot);
   const MB = 1048576;
   // Every case runs with a newer release announced, so layouts are checked with the update banner.
@@ -61,6 +61,13 @@ function mockTauri(changelogText) {
         if (args.semitones !== 0 && (!p || p.kind !== 'music' || p.transport === 'browser')) throw 'NOT_MUSIC|';
         qa.pitch.push([args.slot, args.semitones]); p.pitch = args.semitones; return null;
       }
+      case 'set_channel_buffer': {
+        const p = peer(args.slot);
+        if (!p || !['auto', 'low', 'stable'].includes(args.mode)) throw 'Buffer mode must be auto, low or stable';
+        qa.buffer.push([args.slot, args.mode]);
+        Object.assign(p, { bufferMode: args.mode, bufferMs: args.mode === 'stable' || (args.mode === 'auto' && p.kind === 'music') ? 80 : 15 });
+        return null;
+      }
       case 'start_recording':
         if (!qa.running) throw 'HOST_STOPPED|';
         qa.recordStarts++;
@@ -79,7 +86,7 @@ function mockTauri(changelogText) {
         if (!peer(args.slot) || !peer(args.slot).stereo) throw 'NOT_STEREO|';
         qa.vocal.push([args.slot, args.enabled]); peer(args.slot).vocalRemoval = args.enabled; return null;
       case 'set_channel_name': qa.names.push([args.slot, args.name]); Object.assign(peer(args.slot), { name: args.name || 'Phone', customName: Boolean(args.name) }); return null;
-      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, customName: false }); return null;
+      case 'reset_channel': qa.resets.push(args.slot); Object.assign(peer(args.slot), { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false }); return null;
       case 'forget_device': qa.forgotten.push(args.deviceId); remembered.splice(remembered.findIndex((d) => d.deviceId === args.deviceId) >>> 0, 1); return true;
       case 'remembered_devices': return JSON.parse(JSON.stringify(remembered));
       case 'measure_latency':
@@ -387,6 +394,10 @@ async function closeDialog(page) {
           assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
           assert.equal(Boolean(await page.$('#channel-key-up')), slot === 3, name + ' key only for music channels');
           if (slot === 3) assert.equal(await page.textContent('#channel-key-value'), '+2');
+          // Buffer mode on every channel: three radios, the current one checked, its hint shown.
+          assert.equal(await page.$$eval('#channel-buffer [role=radio]', (radios) => radios.length), 3, name + ' buffer radios');
+          assert.equal(await page.getAttribute('#channel-buffer-auto', 'aria-checked'), 'true', name + ' buffer auto');
+          assert.ok((await page.textContent('#channel-buffer-help')).trim().length > 0, name + ' buffer hint');
           if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 (ms|мс)/);
           await page.mouse.move(0, 0);
           await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}.png`) });
@@ -447,6 +458,19 @@ async function closeDialog(page) {
     await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-key]').textContent === '♯+4');
     await page.mouse.move(0, 0); await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-key.png') });
+    // Buffer: Low latency on the music channel; the card's ≈ms follows on the next poll.
+    await page.click('#channel-buffer-low');
+    await page.waitForFunction(() => window.qa.buffer.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.qa.buffer), [[3, 'low']]);
+    assert.equal(await page.getAttribute('#channel-buffer-low', 'aria-checked'), 'true');
+    await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-buffer]').dataset.mode === 'low');
+    await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-buffer]').textContent === '≈15 ms');
+    await page.focus('#channel-buffer-low'); await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => window.qa.buffer.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.qa.buffer.at(-1)), [3, 'stable']);
+    await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-buffer]').textContent === '≈80 ms');
+    await page.mouse.move(0, 0); await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-buffer.png') });
     await page.click('#channel-key-reset');
     await page.waitForFunction(() => window.qa.pitch.at(-1)[1] === 0);
     await page.waitForSelector('#channel-3 [data-slot=channel-key]', { state: 'detached' });

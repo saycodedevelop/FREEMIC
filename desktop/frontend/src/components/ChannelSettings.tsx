@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { Loader2, Mic, Minus, Music, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { EQ_DB, PITCH_MAX, type Channel, type RememberedDevice } from '@/tauri';
+import { BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
 import { channelKey, NAME_MAX, type LatencyResult, type useDashboard } from '@/useDashboard';
 
 type Dashboard = ReturnType<typeof useDashboard>;
@@ -199,6 +199,63 @@ function KeySection({ d, slot, channel }: { d: Dashboard; slot: number; channel:
   );
 }
 
+const bufferKeys: Record<BufferMode, { label: MessageKey; help: MessageKey }> = {
+  auto: { label: 'bufferAuto', help: 'bufferAutoHelp' },
+  low: { label: 'bufferLow', help: 'bufferLowHelp' },
+  stable: { label: 'bufferStable', help: 'bufferStableHelp' },
+};
+export function bufferLabel(d: Dashboard, mode: BufferMode) { return d.t(bufferKeys[mode].label); }
+
+/** Auto / Low latency / Stable as a segmented radio group (arrow keys move the choice). */
+function BufferSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  const choose = (mode: BufferMode) => { if (mode !== channel.bufferMode) void d.setChannelBuffer(slot, mode); };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = BUFFER_MODES[(BUFFER_MODES.indexOf(channel.bufferMode) + step + BUFFER_MODES.length) % BUFFER_MODES.length];
+    choose(next);
+    document.getElementById(`channel-buffer-${next}`)?.focus();
+  };
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-buffer-section">
+      <h3 id="channel-buffer-label" className="text-sm font-medium" title={t('bufferHelp')}>{t('bufferTitle')}</h3>
+      <div
+        id="channel-buffer"
+        role="radiogroup"
+        aria-labelledby="channel-buffer-label"
+        aria-describedby="channel-buffer-help"
+        className="grid min-w-0 grid-cols-3 gap-0.5 rounded-lg bg-muted p-[3px]"
+        onKeyDown={onKeyDown}
+      >
+        {BUFFER_MODES.map((mode) => {
+          const active = channel.bufferMode === mode;
+          return (
+            <button
+              key={mode}
+              id={`channel-buffer-${mode}`}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              tabIndex={active ? 0 : -1}
+              data-state={active ? 'on' : 'off'}
+              className={cn(
+                'min-w-0 rounded-md px-1.5 py-1 text-center text-xs leading-tight font-medium break-words transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+              onClick={() => choose(mode)}
+            >
+              {bufferLabel(d, mode)}
+            </button>
+          );
+        })}
+      </div>
+      <p id="channel-buffer-help" aria-live="polite" className="text-[11px] leading-snug text-muted-foreground">{t(bufferKeys[channel.bufferMode].help)}</p>
+    </section>
+  );
+}
+
 function DeviceActions({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
   const { t } = d;
   const [confirming, setConfirming] = useState(false);
@@ -274,6 +331,8 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
               <Separator />
             </>
           )}
+          <BufferSection d={d} slot={slot} channel={channel} />
+          <Separator />
           <DeviceActions key={channelKey(channel)} d={d} slot={slot} channel={channel} />
         </div>
       </div>
@@ -338,7 +397,13 @@ function deviceSummary(d: Dashboard, device: RememberedDevice) {
     reverb: Math.round(number(device.reverb, 0) * 100),
   });
   const pitch = Math.round(Math.max(-PITCH_MAX, Math.min(PITCH_MAX, number(device.pitch, 0))));
-  return pitch ? `${summary} · ${d.t('keyCard', { value: formatKey(pitch) })}` : summary;
+  // Remembered per kind: "Buffer: Stable (Music & instruments)" for each non-auto mode.
+  const buffer = (value: unknown, kind: MessageKey) => {
+    const mode = bufferMode(value);
+    return mode === 'auto' ? '' : d.t('bufferCard', { mode: `${bufferLabel(d, mode)} (${d.t(kind)})` });
+  };
+  return [summary, pitch ? d.t('keyCard', { value: formatKey(pitch) }) : '', buffer(device.bufferModeMic, 'kindMic'), buffer(device.bufferModeMusic, 'kindMusic')]
+    .filter(Boolean).join(' · ');
 }
 
 export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
@@ -370,7 +435,7 @@ export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
                     {device.name || t('unnamedDevice')}
                     <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">{device.deviceId}</span>
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-[11px] text-muted-foreground" title={`${deviceSummary(d, device)}${device.vocalRemoval ? ` · ${t('vocalRemoval')}` : ''}`}>
                     {deviceSummary(d, device)}{device.vocalRemoval ? ` · ${t('vocalRemoval')}` : ''}
                   </p>
                 </div>

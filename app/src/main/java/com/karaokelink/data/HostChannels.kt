@@ -3,6 +3,7 @@ package com.karaokelink.data
 import com.karaokelink.core.audio.PeerStats
 import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.RememberedDevice
@@ -15,13 +16,15 @@ internal interface ChannelMixer {
     fun reverb(id: Int, send: Float) {}
     fun vocalRemoval(id: Int, enabled: Boolean) {}
     fun pitch(id: Int, semitones: Int) {}
+    /** kl::BufferRequest ([BufferMode.request]). */
+    fun bufferMode(id: Int, request: Int) {}
 }
 
 /**
  * Main-thread channel list for the host mixer UI. Holds each live session's controls (the native
  * mixer holds the applied values) and forgets them when the session ends, so a new session starts
  * at the defaults like the native slot reset: gain 1, unmuted, flat EQ, no reverb, vocals kept,
- * original key, no custom name. When the session's sender identifies itself (HELLO, see
+ * original key, auto buffer (stable for music), no custom name. When the session's sender identifies itself (HELLO, see
  * [HostSessions.Session.device]) the settings [memory] holds for that device are applied once (the
  * key change only to a music channel); every later change (not the mute) is remembered for it.
  */
@@ -39,7 +42,11 @@ internal class HostChannels(
         val reverb: Float = 0f, val vocalRemoval: Boolean = false, val device: String? = null,
         val customName: String? = null, val pitch: Int = 0,
         /** Microphone of a device that has a remembered key change as a music sender: kept. */
-        val savedPitch: Int = 0
+        val savedPitch: Int = 0,
+        val bufferMode: BufferMode = BufferMode.AUTO,
+        /** Remembered buffer modes of the device as a microphone / as music (the other kind's is kept). */
+        val savedBufferMic: BufferMode = BufferMode.AUTO,
+        val savedBufferMusic: BufferMode = BufferMode.AUTO
     )
     private val controls = mutableMapOf<Int, Controls>()
     private var sessions = emptyMap<Int, HostSessions.Session>()
@@ -52,6 +59,11 @@ internal class HostChannels(
         val live = sessions.map { it.id }.toSet()
         controls.keys.retainAll(live)
         this.sessions = sessions.associateBy { it.id }
+        // A new session: the native slot follows the Low latency switch; auto music is stable.
+        for (session in sessions) if (session.id !in controls) {
+            controls[session.id] = Controls()
+            mixer.bufferMode(session.id, BufferMode.AUTO.request(session.kind))
+        }
         for (session in sessions) identify(session)
         val previous = channels.associateBy { it.id }
         val measured = stats?.associateBy { it.id }
@@ -69,7 +81,8 @@ internal class HostChannels(
         gain = c.gain, muted = c.muted, stereo = session.stereo,
         name = c.customName ?: session.name ?: "", customName = c.customName != null,
         deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb,
-        vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0)
+        vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
+        bufferMode = c.bufferMode)
     /** First HELLO of a session: remember its device and apply that device's settings. */
     private fun identify(session: HostSessions.Session) {
         val device = session.device ?: return
@@ -84,9 +97,13 @@ internal class HostChannels(
             mixer.vocalRemoval(session.id, saved.vocalRemoval)
             val music = session.kind == ChannelKind.MUSIC
             if (music) mixer.pitch(session.id, saved.pitch)
+            // Remembered per kind: a phone set to Stable for music stays a low-latency microphone.
+            val buffer = saved.bufferMode(session.kind)
+            mixer.bufferMode(session.id, buffer.request(session.kind))
             current.copy(device = device, customName = saved.name, gain = saved.gain, bass = saved.bass,
                 treble = saved.treble, reverb = saved.reverb, vocalRemoval = saved.vocalRemoval,
-                pitch = if (music) saved.pitch else 0, savedPitch = saved.pitch)
+                pitch = if (music) saved.pitch else 0, savedPitch = saved.pitch, bufferMode = buffer,
+                savedBufferMic = saved.bufferModeMic, savedBufferMusic = saved.bufferModeMusic)
         }
     }
     /** Applies [change] to a live session's controls, refreshes the list and remembers the
@@ -98,9 +115,12 @@ internal class HostChannels(
         controls[id] = updated
         channels = channels.map { if (it.id == id) channel(session, updated).copy(level = it.level, bufferMs = it.bufferMs) else it }
         val device = updated.device
-        val pitch = if (session.kind == ChannelKind.MUSIC) updated.pitch else updated.savedPitch
+        val music = session.kind == ChannelKind.MUSIC
+        val pitch = if (music) updated.pitch else updated.savedPitch
         if (remember && device != null) memory.remember(RememberedDevice(device, updated.customName, updated.gain,
-            updated.bass, updated.treble, updated.reverb, updated.vocalRemoval, pitch))
+            updated.bass, updated.treble, updated.reverb, updated.vocalRemoval, pitch,
+            bufferModeMic = if (music) updated.savedBufferMic else updated.bufferMode,
+            bufferModeMusic = if (music) updated.bufferMode else updated.savedBufferMusic))
         return true
     }
     /** Returns false (and changes nothing) for an unknown session or a non-finite gain. */
@@ -143,13 +163,22 @@ internal class HostChannels(
         mixer.pitch(id, value)
         return change(id) { it.copy(pitch = value) }
     }
+    /** Buffer mode of a microphone or music channel, remembered for the device as that kind only;
+     *  false for an unknown session. */
+    fun setBufferMode(id: Int, mode: BufferMode): Boolean {
+        val channel = channels.find { it.id == id } ?: return false
+        mixer.bufferMode(id, mode.request(channel.kind))
+        return change(id) { it.copy(bufferMode = mode) }
+    }
     /** Custom name (cleaned, max 32 characters); null/blank: the sender's name again. */
     fun setName(id: Int, name: String?): Boolean = change(id) { it.copy(customName = name?.let(Hello::cleanName)) }
     /** Defaults again (the mute is kept) and the device forgotten. */
     fun reset(id: Int): Boolean {
         if (channels.none { it.id == id }) return false
         mixer.gain(id, 1f); mixer.eq(id, 0f, 0f); mixer.reverb(id, 0f); mixer.vocalRemoval(id, false)
-        if (channels.find { it.id == id }?.kind == ChannelKind.MUSIC) mixer.pitch(id, 0)
+        val kind = channels.find { it.id == id }?.kind
+        if (kind == ChannelKind.MUSIC) mixer.pitch(id, 0)
+        if (kind != null) mixer.bufferMode(id, BufferMode.AUTO.request(kind))
         val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device) }
         controls[id]?.device?.let(memory::forget)
         return result

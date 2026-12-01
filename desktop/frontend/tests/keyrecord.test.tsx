@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { App } from '@/App';
 import { formatKey } from '@/components/ChannelSettings';
+import { bufferMode } from '@/tauri';
 import { messages, translate } from '@/i18n';
 import { channels, recording } from '@/tauri';
 import { formatElapsed } from '@/useDashboard';
@@ -132,6 +133,85 @@ describe('key change (0.7)', () => {
     expect(dialog.querySelector('[data-device=b2c3d4e5f6a1]')).toHaveTextContent('· Key −3');
     expect(dialog.querySelector('[data-device=a1b2c3d4e5f6]')).not.toHaveTextContent('Key');
     expect(dialog.querySelector('[data-device=c3d4e5f6a1b2]')).not.toHaveTextContent('Key');
+  });
+});
+
+describe('buffer mode', () => {
+  test('channels() and bufferMode() read unknown or missing modes as auto', () => {
+    const list = channels({
+      running: true,
+      peers: [
+        { slot: 1, kind: 'mic', bufferMode: 'stable' },
+        { slot: 2, kind: 'music', bufferMode: 'low' },
+        { slot: 3, kind: 'music' },
+        { slot: 4, kind: 'mic', bufferMode: 'turbo' },
+      ],
+    });
+    expect(list.map((channel) => channel.bufferMode)).toEqual(['stable', 'low', 'auto', 'auto']);
+    expect([bufferMode(undefined), bufferMode(2), bufferMode('auto')]).toEqual(['auto', 'auto', 'auto']);
+  });
+
+  test('the segmented control sends set_channel_buffer, shows the hint and the strip follows', async () => {
+    const { host, user } = await boot('en');
+    await openSettings(user, 1);
+    const group = screen.getByRole('radiogroup', { name: messages.en.bufferTitle });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual([messages.en.bufferAuto, messages.en.bufferLow, messages.en.bufferStable]);
+    expect(byId('channel-buffer-auto')).toHaveAttribute('aria-checked', 'true');
+    expect(byId('channel-buffer-help')).toHaveTextContent(messages.en.bufferAutoHelp);
+    await user.click(byId('channel-buffer-stable'));
+    expect(byId('channel-buffer-stable')).toHaveAttribute('aria-checked', 'true');
+    expect(byId('channel-buffer-help')).toHaveTextContent(messages.en.bufferStableHelp);
+    expect(host.commands('set_channel_buffer')).toEqual([{ command: 'set_channel_buffer', args: { slot: 1, mode: 'stable' } }]);
+    // The next poll shows the larger reserve on the strip, with the mode in its tooltip.
+    await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-buffer]')).toHaveTextContent('≈80 ms'), { timeout: POLL + 2000 });
+    const badge = strip(1).querySelector('[data-slot=channel-buffer]') as HTMLElement;
+    expect(badge).toHaveAttribute('data-mode', 'stable');
+    expect(badge.title).toContain(translate('en', 'bufferCard', { mode: messages.en.bufferStable }));
+    // Arrow keys move the choice; clicking the current one sends nothing.
+    byId('channel-buffer-stable').focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(host.commands('set_channel_buffer').at(-1)!.args).toEqual({ slot: 1, mode: 'low' });
+    expect(document.activeElement).toBe(byId('channel-buffer-low'));
+    expect(byId('channel-buffer-help')).toHaveTextContent(messages.en.bufferLowHelp);
+    const sent = host.commands('set_channel_buffer').length;
+    await user.click(byId('channel-buffer-low'));
+    expect(host.commands('set_channel_buffer')).toHaveLength(sent);
+    // Reset channel: back to auto.
+    await user.click(byId('channel-reset'));
+    await waitFor(() => expect(byId('channel-buffer-auto')).toHaveAttribute('aria-checked', 'true'));
+  });
+
+  test('a rejected mode rolls back with the error; music and browser channels have the control too', async () => {
+    const { host, user } = await boot('th');
+    await openSettings(user, 2);
+    expect(byId('channel-buffer-auto')).toHaveTextContent('อัตโนมัติ');
+    expect(byId('channel-buffer-low')).toHaveTextContent('หน่วงต่ำ');
+    expect(byId('channel-buffer-stable')).toHaveTextContent('เสถียร');
+    host.control.rejectBuffer = 'HOST_STOPPED|';
+    await user.click(byId('channel-buffer-low'));
+    await waitFor(() => expect(byId('channel-settings-message')).toHaveAttribute('data-state', 'error'));
+    await waitFor(() => expect(byId('channel-buffer-auto')).toHaveAttribute('aria-checked', 'true'));
+    await user.click(byId('channel-settings-close'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openSettings(user, 4);
+    expect(byId('channel-buffer')).not.toBeNull();
+  });
+
+  test('remembered devices mention only non-auto buffer modes, per kind', async () => {
+    const { user } = await boot('en', {
+      remembered: [
+        { deviceId: 'b2c3d4e5f6a1', name: 'Karaoke tablet', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: -3, bufferModeMusic: 'low' },
+        { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, bufferModeMic: 'auto', bufferModeMusic: 'turbo' },
+        { deviceId: 'c3d4e5f6a1b2', name: 'Far phone', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: true, bufferModeMic: 'stable', bufferModeMusic: 'stable' },
+      ],
+    });
+    await user.click(byId('remembered-open'));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelectorAll('[data-device]')).toHaveLength(3));
+    expect(dialog.querySelector('[data-device=b2c3d4e5f6a1]')).toHaveTextContent('· Key −3 · Buffer: Low latency (Music & instruments)');
+    expect(dialog.querySelector('[data-device=a1b2c3d4e5f6]')).not.toHaveTextContent('Buffer');
+    expect(dialog.querySelector('[data-device=c3d4e5f6a1b2]')).toHaveTextContent('· Buffer: Stable (Microphone) · Buffer: Stable (Music & instruments) · Vocal removal');
   });
 });
 

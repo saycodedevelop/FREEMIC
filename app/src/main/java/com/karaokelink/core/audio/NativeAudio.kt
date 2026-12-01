@@ -41,6 +41,9 @@ class NativeAudio {
     external fun setPeerVocalRemoval(id: Int, enabled: Boolean)
     /** Host: key change in semitones (clamped to -6..6; 0 = bit-exact bypass). Music channels only. */
     external fun setPeerPitch(id: Int, semitones: Int)
+    /** Host: playout buffer by session id, kl::BufferRequest ([com.karaokelink.domain.BufferMode.request]):
+     *  0 follow [setLowLatency], 1 low latency, 2 stable. A new session starts at 0. */
+    external fun setPeerBufferMode(id: Int, request: Int)
     /** Host recording, encoder thread only: arms the final-mix tap and returns the take's token
      *  (0 without a host engine). */
     external fun recordStart(): Int

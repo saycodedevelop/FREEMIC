@@ -182,14 +182,48 @@ class ChannelSettingsTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun bufferModeIsASegmentedChoiceWithAHintPerOption() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-buffer").performScrollTo().assertExists()
+        rule.onNodeWithText(s(R.string.buffer_title)).assertExists()
+        // Auto is selected for a new channel; each choice shows its own one-line hint.
+        rule.onNodeWithTag("channel-buffer-auto").assertIsSelected()
+        rule.onNodeWithTag("channel-buffer-low").assertIsNotSelected()
+        rule.onNodeWithTag("channel-buffer-hint").assertTextEquals(s(R.string.buffer_auto_hint))
+        rule.clickTag("channel-buffer-low")
+        assertEquals(11 to BufferMode.LOW, fake.bufferModes.last())
+        rule.onNodeWithTag("channel-buffer-low").assertIsSelected()
+        rule.onNodeWithTag("channel-buffer-hint").assertTextEquals(s(R.string.buffer_low_hint))
+        rule.clickTag("channel-buffer-stable")
+        assertEquals(11 to BufferMode.STABLE, fake.bufferModes.last())
+        rule.onNodeWithTag("channel-buffer-hint").assertTextEquals(s(R.string.buffer_stable_hint))
+        rule.onNodeWithTag("channel-buffer-stable").assertTextEquals(s(R.string.buffer_stable))
+        // Reset goes back to auto.
+        rule.clickTag("channel-reset")
+        rule.onNodeWithTag("channel-buffer-auto").performScrollTo().assertIsSelected()
+        // Music channels have the same control.
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-12")
+        rule.onNodeWithTag("channel-buffer-stable").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(12 to BufferMode.STABLE, fake.bufferModes.last())
+        controller.pause().stop().destroy()
+    }
+
     @Test fun rememberedDevicesListForgetsAfterConfirmation() {
         val controller = mixer(mic)
         fake.remembered = listOf(RememberedDevice("3eb1bd439947", "Galaxy A54", gain = 1.2f, bass = 3f, reverb = 0.25f),
-            RememberedDevice("a1b2c3d4e5f6", null, vocalRemoval = true))
+            RememberedDevice("a1b2c3d4e5f6", null, vocalRemoval = true, bufferModeMic = BufferMode.STABLE, bufferModeMusic = BufferMode.LOW))
         rule.clickText(s(R.string.tab_settings))
         rule.onNodeWithTag("remembered-devices").performScrollTo().assertExists()
         rule.onNodeWithText("Galaxy A54").assertExists()
+        // Auto is the default and not mentioned; other modes are.
         rule.onNodeWithText(s(R.string.remembered_summary, "120%", "+3 dB", "0 dB", "25%")).assertExists()
+        rule.onNodeWithTag("remembered-summary-a1b2c3d4e5f6").assertTextEquals(
+            s(R.string.remembered_summary, "100%", "0 dB", "0 dB", "0%") + " · " + s(R.string.vocal_removal) +
+                " · " + s(R.string.buffer_badge, s(R.string.buffer_stable) + " (" + s(R.string.source_mic) + ")") +
+                " · " + s(R.string.buffer_badge, s(R.string.buffer_low) + " (" + s(R.string.source_music) + ")"))
         rule.onNodeWithText(s(R.string.device_unnamed, "a1b2c3")).assertExists()
         rule.clickTag("forget-a1b2c3d4e5f6")
         rule.onNode(hasText(s(R.string.forget)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()

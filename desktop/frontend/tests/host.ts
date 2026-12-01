@@ -60,6 +60,8 @@ export function installHost(options: HostOptions = {}) {
     remembered: structuredClone(options.remembered ?? []) as RememberedDevice[],
     /** Error thrown by set_channel_pitch (besides the NOT_MUSIC rule). */
     rejectPitch: null as string | null,
+    /** Error thrown by set_channel_buffer. */
+    rejectBuffer: null as string | null,
     /** Error thrown by start_recording / open_recordings_folder. */
     recordError: null as string | null,
     openFolderError: null as string | null,
@@ -107,6 +109,17 @@ export function installHost(options: HostOptions = {}) {
         if (peer) peer.pitch = args!.semitones as number;
         return null;
       }
+      case 'set_channel_buffer': {
+        if (control.rejectBuffer) throw control.rejectBuffer;
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (!peer) throw 'Slot is empty';
+        const mode = args!.mode as string;
+        if (!['auto', 'low', 'stable'].includes(mode)) throw 'Buffer mode must be auto, low or stable';
+        // Like the PC mixer: the reserve follows the mode (auto: microphones 15 ms, music 80 ms).
+        peer.bufferMode = mode;
+        peer.bufferMs = mode === 'stable' || (mode === 'auto' && peer.kind === 'music') ? 80 : 15;
+        return null;
+      }
       case 'start_recording':
         if (!state.running) throw 'HOST_STOPPED|';
         if (control.recordError) throw control.recordError;
@@ -149,7 +162,7 @@ export function installHost(options: HostOptions = {}) {
           peer.vocalRemoval = args!.enabled as boolean;
         }
         if (command === 'set_channel_name') Object.assign(peer, { name: (args!.name as string | null) ?? 'Sender name', customName: args!.name !== null });
-        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, customName: false, name: 'Sender name' });
+        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false, name: 'Sender name' });
         return null;
       }
       case 'forget_device': {

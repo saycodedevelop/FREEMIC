@@ -153,7 +153,7 @@
     <string name="manual_mic_title">送信デバイス: マイク</string>
     <string name="manual_mic">1. 「送信デバイスとして使う」→「マイクを送信」をタップし、マイクと通知へのアクセスを許可します。\n2. 一覧からメインデバイスを選ぶか、「IP で接続」を選んでメインデバイスに表示された IP を入力します。\n3. 「マイクの準備完了」と表示されたら歌えます。画面を消しても大丈夫です。「マイクをミュート」は接続を保ったまま音を消します。「切断」または通知の「マイクを停止」で終了します。\n4. 1台のメインデバイスに同時に最大 %1$d 台の送信デバイスを接続できます。</string>
     <string name="manual_tips_title">マイクが多いときのコツ</string>
-    <string name="manual_tips">チャンネルが増えるほど Wi-Fi の通信量が増えます。送信デバイスが多い場合はルーターの近くで使い、5 GHz の Wi-Fi を選び、混雑したゲストネットワークは避けてください。音割れや途切れがある場合は、メインデバイスの低遅延モードをオフにしてください。</string>
+    <string name="manual_tips">チャンネルが増えるほど Wi-Fi の通信量が増えます。送信デバイスが多い場合はルーターの近くで使い、5 GHz の Wi-Fi を選び、混雑したゲストネットワークは避けてください。音割れや途切れがある場合は、メインデバイスの低遅延モードをオフにしてください。特定のチャンネルだけ途切れる場合は、「チャンネル設定」でそのバッファーを「安定」にしてください。</string>
     <string name="manual_more_title">PC ホストと Webマイク</string>
     <string name="manual_more">Windows PC もメインデバイスにできます（ダウンロードページの KaraokeLink for PC）。ゲストはアプリをインストールせずに PC に参加できます。PC 画面の QR コードをスキャンすると、ブラウザで Webマイクが開きます。</string>
     <string name="changelog_subtitle">各バージョンの変更点</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">メインデバイスのミキサーに表示されます。最大 %1$d 文字。</string>
     <string name="sender_name_default">スマホの名前を使用</string>
     <string name="manual_channels_title">チャンネル設定、名前、遅延</string>
-    <string name="manual_channels" formatted="false">1. メインデバイスでチャンネル（または設定アイコン）をタップすると「チャンネル設定」が開きます。\n2. 名前: 歌う人の名前などをチャンネルに付けます。送信デバイスは自分の名前を送ります（デフォルトはスマホの名前。送信デバイスの「メインデバイスに表示する名前」で変更できます）。\n3. 低音、高音（−12〜+12 dB）とリバーブ（0〜100%）で各チャンネルの音を調整します。「ボーカルを除去」はステレオの音楽チャンネルに表示され、中央のメインボーカルを打ち消してカラオケにします。\n4. 遅延を測定（マイクチャンネル）: チャンネルをミュートした状態で、スピーカーが約 3 秒間短いテスト音を鳴らします。結果は歌ってから自分の声が聞こえるまでの遅延です。検出されない場合はスマホを近づけ、ミュートを解除してください。\n5. 音量、サウンド、リバーブ、ボーカル除去、名前はスマホごとに記憶され、再接続時に復元されます（ミュートは除く）。「チャンネルをリセット」でデフォルトに戻ります。「このデバイスを削除」または「設定」の「記憶したデバイス」で保存した設定を消去できます。</string>
+    <string name="manual_channels" formatted="false">1. メインデバイスでチャンネル（または設定アイコン）をタップすると「チャンネル設定」が開きます。\n2. 名前: 歌う人の名前などをチャンネルに付けます。送信デバイスは自分の名前を送ります（デフォルトはスマホの名前。送信デバイスの「メインデバイスに表示する名前」で変更できます）。\n3. 低音、高音（−12〜+12 dB）とリバーブ（0〜100%）で各チャンネルの音を調整します。「ボーカルを除去」はステレオの音楽チャンネルに表示され、中央のメインボーカルを打ち消してカラオケにします。\n4. 遅延を測定（マイクチャンネル）: チャンネルをミュートした状態で、スピーカーが約 3 秒間短いテスト音を鳴らします。結果は歌ってから自分の声が聞こえるまでの遅延です。検出されない場合はスマホを近づけ、ミュートを解除してください。\n5. 音量、サウンド、リバーブ、ボーカル除去、名前はスマホごとに記憶され、再接続時に復元されます（ミュートは除く）。「チャンネルをリセット」でデフォルトに戻ります。「このデバイスを削除」または「設定」の「記憶したデバイス」で保存した設定を消去できます。\n6. バッファー: 「自動」（マイクは低遅延モードに従い、音楽は「安定」）、「低遅延」（最速。Wi-Fi が弱いと途切れることがあります）、「安定」（約 80 ms、途切れません。音楽に最適）。スマホごとに記憶されます。チャンネルの ≈ms 表示が現在のバッファーです。</string>
     <string name="channel_key">キー</string>
     <string name="channel_key_hint">テンポを変えずに曲のキーを変えます。このチャンネルだけわずかに遅れます。</string>
     <string name="channel_key_down">キーを下げる</string>
     <string name="channel_key_up">キーを上げる</string>
     <string name="channel_key_reset">原曲キー</string>
     <string name="channel_key_badge">キー %1$s</string>
+    <string name="buffer_title">バッファー</string>
+    <string name="buffer_detail">Wi-Fi で遅れて届く音をこのチャンネルが待つ時間です。</string>
+    <string name="buffer_auto">自動</string>
+    <string name="buffer_low">低遅延</string>
+    <string name="buffer_stable">安定</string>
+    <string name="buffer_auto_hint">マイクは低遅延モードに従い、音楽は「安定」を使います。</string>
+    <string name="buffer_low_hint">最速。Wi-Fi が弱いと音が途切れることがあります。</string>
+    <string name="buffer_stable_hint">少し遅れますが途切れません。音楽に最適です。</string>
+    <string name="buffer_badge">バッファー: %1$s</string>
     <string name="record_start">録音</string>
     <string name="record_stop">停止</string>
     <string name="record_active">録音中 %1$s</string>

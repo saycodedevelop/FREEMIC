@@ -36,6 +36,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         PitchShifter pitch; // Song key (music channels; the repository rejects microphones).
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
+        std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
         uint32_t playingId=0;
     };
     std::array<Peer,MaxPeers> peers;
@@ -192,7 +193,8 @@ public:
         if (!id || inet_pton(AF_INET,ip,&address)!=1) return false;
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
-            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.level.store(0); p.channels.store(stereoPeer ? 2 : 1);
+            p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.level.store(0);
+            p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -209,6 +211,8 @@ public:
     void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
     void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
+    /** kl::BufferRequest: 0 follow the Low latency switch, 1 low latency, 2 stable (others ignored). */
+    void peerBuffer(uint32_t id, int request) { auto* p=find(id); if (p && request>=0 && request<=2) p->buffer.store(request); }
     /** Host recording (docs/MIXER.md "Recording"). Called with engineLock held by the encoder
      *  thread, which owns the tap's consumer side. Returns the take's token (0 for a sender). */
     int recordStart(int token) {
@@ -320,7 +324,11 @@ public:
             }
         } else {
             const bool low = fast.load();
-            for (auto& p:peers) { preparePeer(p); p.playout.configureLowLatency(low); p.playout.reserveForCallback(frames); }
+            for (auto& p:peers) {
+                preparePeer(p);
+                p.playout.configure(resolveProfile(p.buffer.load(std::memory_order_relaxed),low));
+                p.playout.reserveForCallback(frames);
+            }
             const size_t delay=static_cast<size_t>(delayMs.load())*48;
             const float gain=hostGain.load();
             std::array<float,MaxPeers> peaks{};
@@ -475,6 +483,9 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerVocalR
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerPitch(JNIEnv*,jobject,jint id,jint semitones) {
     if(engine) engine->peerPitch(static_cast<uint32_t>(id),semitones);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerBufferMode(JNIEnv*,jobject,jint id,jint request) {
+    if(engine) engine->peerBuffer(static_cast<uint32_t>(id),request);
 }
 // Recording: the encoder thread calls these (engineLock keeps the engine alive meanwhile).
 JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_recordStart(JNIEnv*,jobject) {

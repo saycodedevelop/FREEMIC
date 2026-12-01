@@ -2,14 +2,39 @@
 #include "AudioCore.h"
 
 namespace kl {
+/** Playout profile of one channel (docs/MIXER.md "Buffer mode").
+ *  Normal: 30 ms minimum reserve, grows to 60 ms on loss, shrinks one block per 5 s clean.
+ *  LowLatency: 15 ms minimum, grows to 60 ms, shrinks per 2 s (backs off to 5 s on recurring bursts).
+ *  Stable: 80 ms minimum, grows to 160 ms, shrinks one block per 30 s clean. */
+enum class BufferProfile : int { Normal = 0, LowLatency = 1, Stable = 2 };
+/** A channel's buffer mode as the mixer receives it: FollowGlobal (a microphone in "auto": the
+ *  main device's Low latency switch picks LowLatency or Normal), Low, Stable. The control layer
+ *  sends Stable for a music channel in "auto". New sessions start at FollowGlobal. */
+enum class BufferRequest : int { FollowGlobal = 0, Low = 1, Stable = 2 };
+inline BufferProfile resolveProfile(int request, bool globalLowLatency) {
+    switch (request) {
+        case int(BufferRequest::Low): return BufferProfile::LowLatency;
+        case int(BufferRequest::Stable): return BufferProfile::Stable;
+        default: return globalLowLatency ? BufferProfile::LowLatency : BufferProfile::Normal;
+    }
+}
 /** Audio-thread-owned, bounded reorder/playout buffer. Network enters via the SPSC queue.
- * 30-60 ms adaptive reserve, short loss concealment, and fractional clock correction.
+ * Adaptive reserve per BufferProfile (15/30/80 ms minimum), short loss concealment, and fractional clock correction.
  * Mono (microphones) or stereo (music) per session; packets of the other layout are refused.
  * The slots hold PCM16 blocks, so stereo support does not grow the 64-slot ring.
  */
 class PlayoutBuffer {
     static constexpr int Slots = 64;
     static constexpr int StableDecayBlocks = 1000, LowLatencyDecayBlocks = 400;
+    /** Minimum reserve (blocks), callback margin (blocks above one callback), reserve cap after
+     *  losses, clean blocks per one-block shrink (LowLatency: adaptive, see decayBlocks) and the
+     *  backlog above the target that triggers the bounded drop. */
+    struct Params { int floor, margin, cap, decay, backlog; };
+    static constexpr Params params(BufferProfile p) {
+        return p == BufferProfile::LowLatency ? Params{3, 1, 12, LowLatencyDecayBlocks, 6}
+             : p == BufferProfile::Stable ? Params{16, 3, 32, 6000, 20}
+             : Params{6, 2, 12, StableDecayBlocks, 12};
+    }
     struct Slot { Block block{}; bool valid = false; };
     std::array<Slot, Slots> slots{};
     // Decoded current block and the last good one (for concealment), interleaved like the wire.
@@ -24,12 +49,14 @@ class PlayoutBuffer {
     int decayBlocks = LowLatencyDecayBlocks, sinceLoss = QuietBlocks;
     uint32_t missing = 0;
     bool based = false, primed = false, interpolating = false;
+    bool trim = false; // a smaller profile was configured: drop the surplus once (crossfaded)
     // Per channel (index 1 unused for mono sessions).
     std::array<float, MaxChannels> a{}, b{}, output{}, previousSource{}, blendFrom{};
     float fraction = 0, speed = 1;
     float fillError = 0, clockEstimate = 0;
     int blend = 0;
-    bool lowLatency = false;
+    BufferProfile profile = BufferProfile::Normal;
+    bool lowLatency() const { return profile == BufferProfile::LowLatency; }
     void clearPackets() { for (auto& slot : slots) slot.valid = false; count = 0; }
     void transition() { blendFrom = previousSource; blend = 48; }
     /** Next source frame into out[0..channels-1]. */
@@ -46,11 +73,11 @@ class PlayoutBuffer {
                 // Shrink the reserve again after a clean run: from 2 s in the low-latency profile so
                 // one burst of browser/Wi-Fi jitter does not keep extra delay for long, 5 s when stable.
                 sinceLoss = std::min(sinceLoss + 1, QuietBlocks);
-                if (++stable >= (lowLatency ? decayBlocks : StableDecayBlocks)) {
+                if (++stable >= (lowLatency() ? decayBlocks : params(profile).decay)) {
                     target = std::max(minimum, target - 1); stable = 0;
                 }
             } else {
-                ++missing; ++losses; stable = 0; target = std::min(std::max(12, minimum), target + 1);
+                ++missing; ++losses; stable = 0; target = std::min(std::max(params(profile).cap, minimum), target + 1);
                 if (sinceLoss >= LossBurstBlocks)
                     decayBlocks = sinceLoss < QuietBlocks ? std::min(decayBlocks * 2, StableDecayBlocks)
                                                           : LowLatencyDecayBlocks;
@@ -79,19 +106,26 @@ class PlayoutBuffer {
 public:
     /** New session (0 = idle). [layout] 2 for a stereo music session, otherwise mono. */
     void reset(uint32_t id, int layout = 1) {
-        clearPackets(); session = id; channels = layout == 2 ? 2 : 1; based = primed = interpolating = false;
-        offset = Frames; target = minimum = lowLatency ? 3 : 6; losses = stable = 0; missing = 0;
+        clearPackets(); session = id; channels = layout == 2 ? 2 : 1; based = primed = interpolating = trim = false;
+        offset = Frames; target = minimum = params(profile).floor; losses = stable = 0; missing = 0;
         decayBlocks = LowLatencyDecayBlocks; sinceLoss = QuietBlocks;
         a.fill(0); b.fill(0); output.fill(0); previousSource.fill(0); blendFrom.fill(0);
         fraction = 0; speed = 1; fillError = clockEstimate = 0; blend = 0;
         lastGood.fill(0);
     }
-    void configureLowLatency(bool enabled) {
-        if (lowLatency == enabled) return;
-        lowLatency = enabled;
-        target = minimum = enabled ? 3 : 6;
-        fillError = clockEstimate = 0;
+    /** Audio thread, any time (call reserveForCallback after it). A live retarget: a larger
+     *  reserve fills by slowing playback at most 0.4 % (no gap; ~15 s from 15 to 80 ms), a smaller
+     *  one drops the surplus above target + 2 blocks once, with the 1 ms crossfade of the backlog
+     *  recovery. The learned clock drift is kept. */
+    void configure(BufferProfile next) {
+        if (profile == next) return;
+        profile = next;
+        trim = params(next).floor < target;
+        target = minimum = params(next).floor;
+        stable = 0; fillError = 0;
     }
+    void configureLowLatency(bool enabled) { configure(enabled ? BufferProfile::LowLatency : BufferProfile::Normal); }
+    BufferProfile currentProfile() const { return profile; }
     bool push(const Block& block) {
         if (!session || block.session != session || block.channels != channels) return false;
         if (!based) { nextSequence = block.sequence; based = true; }
@@ -119,7 +153,7 @@ public:
             }
             primed = true; interpolating = false; offset = Frames; losses = 0; transition();
         }
-        if (count > target + (lowLatency ? 6 : 12)) {
+        if (count > target + params(profile).backlog || (trim && count > target + 2)) {
             // Bounded emergency backlog recovery, with a short fade instead of a hard jump.
             for (int budget = Slots; budget > 0 && count > target + 2; --budget, ++nextSequence) {
                 auto& slot = slots[nextSequence & (Slots - 1)];
@@ -127,6 +161,7 @@ public:
             }
             offset = Frames; interpolating = false; transition();
         }
+        trim = false;
         const int queued = count * Frames + (offset < Frames ? Frames - offset : 0);
         const float error = queued - (target - 0.5f) * Frames;
         fillError += 0.00005f * (error - fillError);
@@ -146,7 +181,8 @@ public:
         return channels == 1 ? left : 0.5f * (left + right);
     }
     void reserveForCallback(int frames) {
-        minimum = std::clamp((frames + Frames - 1) / Frames + (lowLatency ? 1 : 2), lowLatency ? 3 : 6, 24);
+        const Params p = params(profile);
+        minimum = std::clamp((frames + Frames - 1) / Frames + p.margin, p.floor, 24);
         target = std::max(target, minimum);
     }
     int queuedFrames() const { return count * Frames + (offset < Frames ? Frames - offset : 0); }

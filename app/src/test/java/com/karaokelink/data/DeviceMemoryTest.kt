@@ -3,6 +3,7 @@ package com.karaokelink.data
 import com.karaokelink.core.audio.parseLatency
 import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.domain.BufferMode
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.LatencyFailure
@@ -165,6 +166,70 @@ class DeviceMemoryTest {
         assertEquals(0, DeviceMemory.decode(old).single().pitch)
         assertEquals(6, DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t0\t\t40").single().pitch)
         assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t0\t\tx").isEmpty())
+    }
+    @Test fun bufferModeIsAppliedPerKindRememberedAndReset() {
+        val buffers = mutableListOf<String>()
+        val mixer = object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) {}
+            override fun muted(id: Int, muted: Boolean) {}
+            override fun bufferMode(id: Int, request: Int) { buffers += "$id $request" }
+        }
+        val channels = HostChannels(mixer, memory())
+        // New sessions: a microphone follows the Low latency switch (0), music in auto is stable (2).
+        channels.update(listOf(mic, music.copy(device = device)), null)
+        assertEquals(listOf("11 0", "22 2"), buffers)
+        assertEquals(listOf(BufferMode.AUTO, BufferMode.AUTO), channels.channels.map { it.bufferMode })
+        // Later refreshes do not re-send it.
+        channels.update(listOf(mic, music.copy(device = device)), null)
+        assertEquals(2, buffers.size)
+        assertTrue(channels.setBufferMode(11, BufferMode.STABLE))
+        assertTrue(channels.setBufferMode(22, BufferMode.LOW))
+        assertFalse(channels.setBufferMode(99, BufferMode.LOW))
+        assertEquals(listOf("11 2", "22 1"), buffers.drop(2))
+        assertEquals(listOf(BufferMode.STABLE, BufferMode.LOW), channels.channels.map { it.bufferMode })
+        channels.flush()
+        assertEquals(BufferMode.AUTO to BufferMode.LOW, memory().get(device)!!.let { it.bufferModeMic to it.bufferModeMusic })
+        // The device returns as a microphone: remembered per kind, so it is still auto there.
+        channels.update(listOf(mic), null); buffers.clear()
+        val asMic = HostSessions.Session(44, ChannelKind.MIC, "192.168.1.22", device = device)
+        assertEquals(BufferMode.AUTO, channels.update(listOf(mic, asMic), null)[1].bufferMode)
+        assertEquals(listOf("44 0", "44 0"), buffers)
+        // Setting it as a microphone keeps the music mode.
+        assertTrue(channels.setBufferMode(44, BufferMode.STABLE)); channels.flush()
+        assertEquals(BufferMode.STABLE to BufferMode.LOW, memory().get(device)!!.let { it.bufferModeMic to it.bufferModeMusic })
+        // Back as music: its own mode again.
+        channels.update(listOf(mic), null); buffers.clear()
+        val asMusic = HostSessions.Session(66, ChannelKind.MUSIC, "192.168.1.22", device = device)
+        assertEquals(BufferMode.LOW, channels.update(listOf(mic, asMusic), null)[1].bufferMode)
+        assertEquals(listOf("66 2", "66 1"), buffers)
+        channels.update(listOf(mic), null)
+        channels.update(listOf(mic, asMic.copy(id = 44)), null)
+        // Reset: auto again (a microphone follows the switch) and the device forgotten.
+        assertTrue(channels.reset(44))
+        assertEquals(BufferMode.AUTO, channels.channels[1].bufferMode)
+        assertEquals("44 0", buffers.last())
+        assertNull(channels.remembered.firstOrNull { it.deviceId == device })
+        // Requests sent to the native mixer.
+        assertEquals(listOf(0, 1, 2, 2, 1, 2), listOf(BufferMode.AUTO.request(ChannelKind.MIC), BufferMode.LOW.request(ChannelKind.MIC),
+            BufferMode.STABLE.request(ChannelKind.MIC), BufferMode.AUTO.request(ChannelKind.MUSIC), BufferMode.LOW.request(ChannelKind.MUSIC),
+            BufferMode.STABLE.request(ChannelKind.MUSIC)))
+    }
+    @Test fun storedBufferModeIsVersionTolerant() {
+        val stable = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false, pitch = 2, bufferModeMusic = BufferMode.STABLE)
+        val text = DeviceMemory.encode(listOf(stable))
+        assertTrue(text.endsWith("\t2\tauto\tstable"))
+        assertEquals(listOf(stable), DeviceMemory.decode(text))
+        // 0.6 (7 fields) and 0.7.0 (8 fields) lines read as auto; so does an unknown word.
+        val modes = { line: String -> DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t$line").single().let { it.bufferModeMic to it.bufferModeMusic } }
+        val auto = BufferMode.AUTO to BufferMode.AUTO
+        assertEquals(auto, modes(""))
+        assertEquals(auto, modes("\t3"))
+        assertEquals(BufferMode.LOW to BufferMode.LOW, modes("\t3\tlow")) // 9 fields: one mode for both
+        assertEquals(BufferMode.STABLE to BufferMode.LOW, modes("\t3\tstable\tlow"))
+        assertEquals(BufferMode.AUTO to BufferMode.STABLE, modes("\t3\tturbo\tstable"))
+        assertEquals(auto, modes("\t3\tturbo"))
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\textra").isEmpty())
+        assertEquals(BufferMode.STABLE, BufferMode.parse("stable")); assertEquals(BufferMode.AUTO, BufferMode.parse(null))
     }
     @Test fun nativeLatencyResultsDecode() {
         assertNull(parseLatency(IntArray(5)))

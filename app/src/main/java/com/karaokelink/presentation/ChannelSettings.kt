@@ -136,7 +136,7 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = modifier)
 }
 
-/** Main device: name, tone, reverb, vocal removal, latency, reset and forget for one channel. */
+/** Main device: name, tone, reverb, vocal removal, key, buffer, latency, reset and forget for one channel. */
 @Composable
 internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, latency: LatencyMeasurement?, actions: AppActions, onDismiss: () -> Unit) {
     var confirmForget by rememberSaveable(id) { mutableStateOf(false) }
@@ -167,6 +167,8 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
             Modifier.padding(top = 12.dp).testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
 
         if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
+
+        BufferControl(channel.bufferMode) { actions.setChannelBufferMode(id, it) }
 
         if (channel.kind == ChannelKind.MIC) {
             SectionTitle(stringResource(R.string.latency_title), Modifier.padding(top = 20.dp), stringResource(R.string.latency_measure_hint))
@@ -205,6 +207,28 @@ private fun KeyControl(pitch: Int, set: (Int) -> Unit) {
     }
 }
 
+/** Label of a buffer mode (the strip's ≈ms badge shows its effect). */
+@Composable
+internal fun bufferModeName(mode: BufferMode) = stringResource(when (mode) {
+    BufferMode.AUTO -> R.string.buffer_auto
+    BufferMode.LOW -> R.string.buffer_low
+    BufferMode.STABLE -> R.string.buffer_stable
+})
+
+/** Every channel: Auto / Low latency / Stable playout buffer with a one-line hint for the choice. */
+@Composable
+private fun BufferControl(mode: BufferMode, set: (BufferMode) -> Unit) {
+    SectionTitle(stringResource(R.string.buffer_title), Modifier.padding(top = 20.dp), stringResource(R.string.buffer_detail))
+    val modes = BufferMode.entries
+    KlSegmented(modes.map { bufferModeName(it) }, modes.indexOf(mode), { set(modes[it]) },
+        Modifier.testTag("channel-buffer"), modes.map { "channel-buffer-${it.key}" })
+    Hint(stringResource(when (mode) {
+        BufferMode.AUTO -> R.string.buffer_auto_hint
+        BufferMode.LOW -> R.string.buffer_low_hint
+        BufferMode.STABLE -> R.string.buffer_stable_hint
+    }), Modifier.padding(top = 6.dp).testTag("channel-buffer-hint").semantics { liveRegion = LiveRegionMode.Polite })
+}
+
 /** Outlined − / + button with a large sign (labelLarge would make it tiny). */
 @Composable
 private fun KeyStep(sign: String, description: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
@@ -233,7 +257,7 @@ internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> 
 @Composable
 internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
     var refresh by remember { mutableIntStateOf(0) }
-    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch) }
+    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode) }
     val devices = remember(key, refresh) { actions.rememberedDevices() }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     KlCard(Modifier.testTag("remembered-devices")) {
@@ -245,7 +269,8 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
                     Text(deviceName(device), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
                     Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
                         (if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "") +
-                        if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "",
+                        (if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "") +
+                        rememberedBuffer(device.bufferModeMic, ChannelKind.MIC) + rememberedBuffer(device.bufferModeMusic, ChannelKind.MUSIC),
                         Modifier.testTag("remembered-summary-${device.deviceId}"))
                 }
                 KlButton(stringResource(R.string.forget), { forgetting = device.deviceId }, Modifier.testTag("forget-${device.deviceId}"),
@@ -258,6 +283,11 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
         forgetting = null; actions.forgetDevice(target.deviceId); refresh++
     }, onDismiss = { forgetting = null })
 }
+
+/** " · Buffer: Stable (Music & instruments)" for a non-auto remembered mode, else "". */
+@Composable
+private fun rememberedBuffer(mode: BufferMode, kind: ChannelKind) = if (mode == BufferMode.AUTO) "" else
+    " · " + stringResource(R.string.buffer_badge, bufferModeName(mode) + " (" + stringResource(sourceName(kind)) + ")")
 
 @Composable
 private fun deviceName(device: RememberedDevice) = device.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.device_unnamed, device.deviceId.take(6))

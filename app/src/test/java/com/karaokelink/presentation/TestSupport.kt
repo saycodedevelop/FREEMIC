@@ -73,6 +73,8 @@ class FakeRepository : SessionRepository {
     override fun setChannelPitch(id: Int, semitones: Int) {
         pitches += id to semitones; channel(id) { if (it.kind == ChannelKind.MUSIC) it.copy(pitch = semitones.coerceIn(-6, 6)) else it }
     }
+    val bufferModes = mutableListOf<Pair<Int, BufferMode>>()
+    override fun setChannelBufferMode(id: Int, mode: BufferMode) { bufferModes += id to mode; channel(id) { it.copy(bufferMode = mode) } }
     var recordingStarts = 0
     var recordingStops = 0
     /** File name the next take gets. */
@@ -93,7 +95,7 @@ class FakeRepository : SessionRepository {
     }
     override fun resetChannel(id: Int) {
         resets += id
-        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, name = "", customName = false) }
+        channel(id) { it.copy(gain = 1f, bass = 0f, treble = 0f, reverb = 0f, vocalRemoval = false, pitch = 0, bufferMode = BufferMode.AUTO, name = "", customName = false) }
     }
     override fun forgetDevice(deviceId: String) { forgotten += deviceId; remembered = remembered.filterNot { it.deviceId == deviceId } }
     override fun rememberedDevices() = remembered

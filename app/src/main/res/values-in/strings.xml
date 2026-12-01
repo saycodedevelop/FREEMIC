@@ -153,7 +153,7 @@
     <string name="manual_mic_title">Pengirim: Mikrofon</string>
     <string name="manual_mic">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim mikrofon, dan izinkan akses mikrofon serta notifikasi.\n2. Pilih perangkat utama dari daftar, atau pilih Hubungkan dengan IP dan ketik IP yang tampil di perangkat utama.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan. Bisukan mik membuat Anda senyap tetapi tetap terhubung. Putuskan, atau Hentikan mik di notifikasi, mengakhiri sesi.\n4. Hingga %1$d pengirim dapat terhubung ke satu perangkat utama bersamaan.</string>
     <string name="manual_tips_title">Tips untuk banyak mikrofon</string>
-    <string name="manual_tips">Setiap kanal menambah lalu lintas Wi-Fi. Dengan banyak pengirim, tetap dekat router, utamakan Wi-Fi 5 GHz dan hindari jaringan tamu yang ramai. Jika audio pecah atau putus, matikan mode Latensi rendah di perangkat utama.</string>
+    <string name="manual_tips">Setiap kanal menambah lalu lintas Wi-Fi. Dengan banyak pengirim, tetap dekat router, utamakan Wi-Fi 5 GHz dan hindari jaringan tamu yang ramai. Jika audio pecah atau putus, matikan mode Latensi rendah di perangkat utama. Jika hanya satu saluran yang putus-putus, atur Buffer saluran itu ke Stabil di Setelan saluran.</string>
     <string name="manual_more_title">Host PC dan mikrofon web</string>
     <string name="manual_more">PC Windows juga bisa menjadi perangkat utama (KaraokeLink untuk PC, dari halaman unduhan). Tamu dapat bergabung ke PC tanpa memasang aplikasi: pindai kode QR di layar PC untuk membuka mik web di browser.</string>
     <string name="changelog_subtitle">Perubahan di setiap versi</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">Ditampilkan di mixer perangkat utama. Maksimal %1$d karakter.</string>
     <string name="sender_name_default">Pakai nama ponsel</string>
     <string name="manual_channels_title">Pengaturan kanal, nama, dan latensi</string>
-    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): speaker memutar suara uji sekitar 3 detik sementara kanal dibisukan; hasilnya adalah jeda dari bernyanyi sampai mendengar diri sendiri di speaker. Jika tidak terdeteksi, dekatkan ponsel dan aktifkan mikrofonnya.\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.</string>
+    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): speaker memutar suara uji sekitar 3 detik sementara kanal dibisukan; hasilnya adalah jeda dari bernyanyi sampai mendengar diri sendiri di speaker. Jika tidak terdeteksi, dekatkan ponsel dan aktifkan mikrofonnya.\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.</string>
     <string name="channel_key">Kunci nada</string>
     <string name="channel_key_hint">Mengubah kunci nada lagu tanpa mengubah kecepatannya. Hanya kanal ini yang sedikit tertunda.</string>
     <string name="channel_key_down">Turunkan kunci nada</string>
     <string name="channel_key_up">Naikkan kunci nada</string>
     <string name="channel_key_reset">Kunci asli</string>
     <string name="channel_key_badge">Kunci %1$s</string>
+    <string name="buffer_title">Buffer</string>
+    <string name="buffer_detail">Berapa lama saluran ini menunggu audio yang terlambat lewat Wi-Fi.</string>
+    <string name="buffer_auto">Otomatis</string>
+    <string name="buffer_low">Latensi rendah</string>
+    <string name="buffer_stable">Stabil</string>
+    <string name="buffer_auto_hint">Mikrofon mengikuti mode latensi rendah; musik memakai Stabil.</string>
+    <string name="buffer_low_hint">Tercepat, bisa putus-putus saat Wi-Fi lemah.</string>
+    <string name="buffer_stable_hint">Sedikit lebih lambat, tanpa putus — terbaik untuk musik.</string>
+    <string name="buffer_badge">Buffer: %1$s</string>
     <string name="record_start">Rekam</string>
     <string name="record_stop">Berhenti</string>
     <string name="record_active">Merekam %1$s</string>

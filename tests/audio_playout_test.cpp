@@ -49,7 +49,8 @@ static void lossAndRestart() {
     assert(!buffer.push(block(0)));
     assert(buffer.read()==0);
 }
-static void simulatedWifi(double clockPpm, int callbackFrames=48, bool fast=false, bool stress=true, int channels=1) {
+struct WifiRun { uint32_t underruns; int silent, maxQueued; };
+static WifiRun simulateWifi(BufferProfile profile, double clockPpm, int callbackFrames, bool stress, int channels) {
     struct Event { double time; Block b; };
     std::vector<Event> events;
     constexpr int Seconds=60;
@@ -63,7 +64,7 @@ static void simulatedWifi(double clockPpm, int callbackFrames=48, bool fast=fals
     }
     std::sort(events.begin(),events.end(),[](const Event& a,const Event& b){return a.time<b.time;});
     PlayoutBuffer buffer; buffer.reset(7,channels);
-    buffer.configureLowLatency(fast);
+    buffer.configure(profile);
     size_t event=0;
     int maxQueued=0, silent=0;
     buffer.reserveForCallback(callbackFrames);
@@ -80,13 +81,125 @@ static void simulatedWifi(double clockPpm, int callbackFrames=48, bool fast=fals
         }
         maxQueued=std::max(maxQueued,buffer.queuedFrames());
     }
-    std::cout<<(channels==2 ? "stereo " : "")<<"clock "<<clockPpm<<" ppm, callback="<<callbackFrames<<": underruns="<<buffer.underruns()<<", silent="<<silent<<", max queue="<<maxQueued<<" frames"<<std::endl;
+    const char* names[]={"normal","low latency","stable"};
+    std::cout<<names[int(profile)]<<(channels==2 ? " stereo" : "")<<" clock "<<clockPpm<<" ppm, callback="<<callbackFrames<<(stress ? "" : " (clean)")<<": underruns="<<buffer.underruns()<<", silent="<<silent<<", max queue="<<maxQueued<<" frames"<<std::endl;
+    return {buffer.underruns(), silent, maxQueued};
+}
+static void simulatedWifi(double clockPpm, int callbackFrames=48, bool fast=false, bool stress=true, int channels=1) {
+    const auto run=simulateWifi(fast ? BufferProfile::LowLatency : BufferProfile::Normal, clockPpm, callbackFrames, stress, channels);
+    const int maxQueued=run.maxQueued, silent=run.silent;
     // The fast profile trades reserve for latency under adversarial Wi-Fi jitter.
     // Permit at most ~0.13% briefly concealed blocks (recurring bursts must back off the faster
     // low-latency decay); stable and clean fast runs must have none.
-    assert(buffer.underruns() <= (fast && stress ? 16u : 0u));
+    assert(run.underruns <= (fast && stress ? 16u : 0u));
     assert(silent==0);
     assert(maxQueued<Frames*16);
+}
+/** The stable profile on every jitter pattern above: never an underrun or a silent sample. */
+static void stableOnSimulatedWifi() {
+    for (double ppm : {0.0, -1500.0, 1500.0})
+        for (int callback : {48, 192, 1920})
+            for (int channels : {1, 2}) {
+                const auto run=simulateWifi(BufferProfile::Stable, ppm, callback, true, channels);
+                assert(run.underruns==0 && run.silent==0);
+                assert(run.maxQueued<Frames*40); // 200 ms
+            }
+}
+/** Bursty Wi-Fi (power save, channel scans, a busy access point): 0-8 ms jitter on every packet
+ *  plus a 25-60 ms stall every 1.5-3.5 s whose packets then arrive together. Deterministic. */
+static uint32_t burstyJitter(BufferProfile profile, double clockPpm, int channels=1) {
+    struct Event { double time; Block b; };
+    std::vector<Event> events;
+    constexpr int Seconds=120;
+    const double rate=1.0+clockPpm/1000000.;
+    uint32_t seed=12345;
+    auto random=[&seed](double from, double to) {
+        seed=seed*1664525u+1013904223u;
+        return from+(to-from)*double(seed>>8)/double(1u<<24);
+    };
+    double stallStart=1.5e6, stallEnd=stallStart+random(25e3,60e3);
+    for (uint32_t seq=0;seq<Seconds*200;++seq) {
+        const double sent=seq*5000./rate;
+        if (sent>=stallEnd) { stallStart=sent+random(1.5e6,3.5e6); stallEnd=stallStart+random(25e3,60e3); }
+        double arrival=sent+random(0,8000);
+        if (sent>=stallStart && arrival<stallEnd) arrival=stallEnd+random(0,1000);
+        events.push_back({arrival,block(seq,0.4f,channels)});
+    }
+    std::sort(events.begin(),events.end(),[](const Event& a,const Event& b){return a.time<b.time;});
+    PlayoutBuffer buffer; buffer.configure(profile); buffer.reset(7,channels);
+    buffer.reserveForCallback(192);
+    size_t event=0;
+    int maxQueued=0;
+    for (int sampleTime=0;sampleTime<Seconds*Rate-Rate/10;sampleTime+=192) {
+        const double time=sampleTime*(1000000./Rate);
+        while (event<events.size() && events[event].time<=time) buffer.push(events[event++].b);
+        for (int i=0;i<192;++i) { float l=0, r=0; buffer.read(l,r); assert(std::isfinite(l) && std::isfinite(r)); }
+        maxQueued=std::max(maxQueued,buffer.queuedFrames());
+    }
+    std::cout<<"bursty jitter, "<<(profile==BufferProfile::Stable ? "stable" : profile==BufferProfile::LowLatency ? "low latency" : "normal")
+             <<(channels==2 ? " stereo" : "")<<", clock "<<clockPpm<<" ppm: underruns="<<buffer.underruns()
+             <<", reserve now "<<buffer.targetMs()<<" ms, max queue="<<maxQueued/48<<" ms"<<std::endl;
+    assert(maxQueued<Frames*44);
+    return buffer.underruns();
+}
+static void burstyJitterLowVersusStable() {
+    for (double ppm : {0.0, -1500.0, 1500.0}) {
+        const uint32_t low=burstyJitter(BufferProfile::LowLatency, ppm);
+        const uint32_t normal=burstyJitter(BufferProfile::Normal, ppm);
+        const uint32_t stable=burstyJitter(BufferProfile::Stable, ppm);
+        assert(low>=20 && normal>0); // the trace really hurts the short reserves
+        assert(stable==0);
+    }
+    assert(burstyJitter(BufferProfile::Stable, 1500, 2)==0);
+}
+/** A 440 Hz sine across blocks, so a jump or a gap shows as a large sample step. */
+static Block sine(uint32_t sequence) {
+    Block b; b.session=7; b.sequence=sequence; b.channels=1;
+    for (int i=0;i<Frames;++i) b.set(i, 0.4f*std::sin(6.2831853f*440.f*float((sequence*Frames+i)%48000)/48000.f));
+    return b;
+}
+/** Switching low -> stable -> normal -> low while playing: no underrun, no silence, no click
+ *  (the largest sample step stays near the sine's own 0.023). */
+static void profileSwitchingIsSmooth() {
+    PlayoutBuffer buffer; buffer.configure(BufferProfile::LowLatency); buffer.reset(7); buffer.reserveForCallback(192);
+    assert(buffer.targetMs()==15);
+    uint32_t sequence=0;
+    for (;sequence<3;++sequence) buffer.push(sine(sequence));
+    float previous=0, worst=0;
+    int samples=0, quiet=0;
+    auto play=[&](int seconds) {
+        for (int i=0;i<seconds*Rate;++i) {
+            if (i%Frames==0) buffer.push(sine(sequence++));
+            const float x=buffer.read();
+            if (samples>Frames) { worst=std::max(worst,std::abs(x-previous)); if (std::abs(x)<0.0001f && std::abs(previous)<0.0001f) ++quiet; }
+            previous=x; ++samples;
+        }
+    };
+    play(1);
+    buffer.configure(BufferProfile::Stable); buffer.reserveForCallback(192);
+    assert(buffer.targetMs()==80);
+    play(20); // fills from 15 to 80 ms by playing up to 0.4 % slower
+    assert(buffer.queuedFrames()>Frames*14);
+    buffer.configure(BufferProfile::Normal); buffer.reserveForCallback(192);
+    assert(buffer.targetMs()==30);
+    play(1); // the surplus is dropped once, crossfaded
+    assert(buffer.queuedFrames()<Frames*10);
+    buffer.configure(BufferProfile::LowLatency); buffer.reserveForCallback(192);
+    play(1);
+    assert(buffer.targetMs()==15);
+    std::cout<<"profile switching: largest sample step "<<worst<<", underruns="<<buffer.underruns()<<std::endl;
+    assert(buffer.underruns()==0 && quiet==0 && worst<0.06f);
+    // Requests: FollowGlobal follows the switch; Low and Stable ignore it.
+    assert(resolveProfile(int(BufferRequest::FollowGlobal),true)==BufferProfile::LowLatency);
+    assert(resolveProfile(int(BufferRequest::FollowGlobal),false)==BufferProfile::Normal);
+    assert(resolveProfile(int(BufferRequest::Low),false)==BufferProfile::LowLatency);
+    assert(resolveProfile(int(BufferRequest::Stable),true)==BufferProfile::Stable);
+    assert(resolveProfile(99,true)==BufferProfile::LowLatency);
+    // A new session keeps the profile: stable primes at 80 ms, its callback margin is 3 blocks.
+    buffer.configure(BufferProfile::Stable); buffer.reset(9); buffer.reserveForCallback(1920);
+    assert(buffer.targetMs()==80 && buffer.currentProfile()==BufferProfile::Stable);
+    buffer.reserveForCallback(4800); // 20 blocks + 3
+    assert(buffer.targetMs()==115);
 }
 static void fastStartupAndSwitching() {
     PlayoutBuffer buffer; buffer.configureLowLatency(true); buffer.reset(7);
@@ -174,5 +287,6 @@ int main() {
     simulatedWifi(-1500,192,true,false); simulatedWifi(1500,192,true,false);
     simulatedWifi(0,48,false,true,2); simulatedWifi(-1500,1920,false,true,2); simulatedWifi(1500,192,true,true,2);
     simulatedWifi(-1500,192,true,false,2);
-    std::cout<<"Stereo playout (sides, layout rejection, concealment, restart, drift), reordering, duplicate/session rejection, wraparound, loss concealment, restart and 60-second clock drift simulations and jitter-reserve decay (2 s fast, 5 s stable) passed\n";
+    stableOnSimulatedWifi(); burstyJitterLowVersusStable(); profileSwitchingIsSmooth();
+    std::cout<<"Stereo playout (sides, layout rejection, concealment, restart, drift), reordering, duplicate/session rejection, wraparound, loss concealment, restart and 60-second clock drift simulations and jitter-reserve decay (2 s fast, 5 s stable), stable buffer profile (no underruns, bursty jitter vs low latency, smooth switching) passed\n";
 }

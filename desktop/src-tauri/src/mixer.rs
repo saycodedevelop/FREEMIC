@@ -1,4 +1,5 @@
 use crate::protocol::MAX_MICS;
+use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 extern "C" {
@@ -22,6 +23,9 @@ extern "C" {
     fn kl_desktop_channel_layout(p: *mut c_void, slot: u32) -> u32;
     fn kl_desktop_channel_pitch(p: *mut c_void, slot: u32, semitones: i32);
     fn kl_desktop_channel_pitch_value(p: *mut c_void, slot: u32) -> i32;
+    fn kl_desktop_channel_buffer(p: *mut c_void, slot: u32, request: i32);
+    #[cfg(test)]
+    fn kl_desktop_channel_buffer_value(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_record_start(p: *mut c_void);
     fn kl_desktop_record_stop(p: *mut c_void);
     fn kl_desktop_record_read(p: *mut c_void, out: *mut i16, max_frames: usize) -> usize;
@@ -52,6 +56,36 @@ impl Default for ChannelDsp {
             reverb: 0.0,
             vocal_removal: false,
             pitch: 0,
+        }
+    }
+}
+/// Playout buffer of one channel (docs/MIXER.md "Buffer mode"). `Auto`: a microphone follows
+/// the Low latency switch, a music channel is `Stable`. `Low`: 15 ms minimum reserve, fast decay.
+/// `Stable`: 80 ms minimum, up to 160 ms after losses, slow decay (no dropouts on weak Wi-Fi).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BufferMode {
+    #[default]
+    Auto,
+    Low,
+    Stable,
+}
+impl BufferMode {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "auto" => Some(Self::Auto),
+            "low" => Some(Self::Low),
+            "stable" => Some(Self::Stable),
+            _ => None,
+        }
+    }
+    /// kl::BufferRequest for the mixer: 0 follow the Low latency switch, 1 low, 2 stable.
+    pub fn request(self, music: bool) -> i32 {
+        match self {
+            Self::Auto if music => 2,
+            Self::Auto => 0,
+            Self::Low => 1,
+            Self::Stable => 2,
         }
     }
 }
@@ -171,6 +205,22 @@ impl Mixer {
             unsafe { kl_desktop_channel_pitch(self.0.as_ptr(), slot as u32, semitones) }
         }
     }
+    /// Buffer mode of one channel; `music` resolves `Auto` (music: stable). The audio callback
+    /// retargets the playout buffer without a gap (larger: fills by playing up to 0.4 % slower;
+    /// smaller: the surplus is dropped once, crossfaded). A new session starts at `Auto` as a mic.
+    pub fn set_channel_buffer(&self, slot: usize, mode: BufferMode, music: bool) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_buffer(self.0.as_ptr(), slot as u32, mode.request(music)) }
+        }
+    }
+    /// The kl::BufferRequest the slot's playout follows (0 follow the switch, 1 low, 2 stable).
+    #[cfg(test)]
+    pub fn channel_buffer_request(&self, slot: usize) -> i32 {
+        if slot >= MAX_MICS {
+            return 0;
+        }
+        unsafe { kl_desktop_channel_buffer_value(self.0.as_ptr(), slot as u32) }
+    }
     pub fn set_channel_dsp(&self, slot: usize, dsp: ChannelDsp) {
         self.set_channel_eq(slot, dsp.bass, dsp.treble);
         self.set_channel_reverb(slot, dsp.reverb);
@@ -242,7 +292,8 @@ impl Mixer {
             detections: out[4] as u32,
         }
     }
-    /// Low-latency playout (15 ms minimum reserve) or the stable profile (30 ms).
+    /// Low-latency playout (15 ms minimum reserve) or the normal profile (30 ms) for the
+    /// channels whose buffer mode follows the switch (microphones in `Auto`).
     /// The audio callback applies it, so it is safe while a stream is running.
     pub fn low_latency(&self, enabled: bool) {
         unsafe { kl_desktop_low_latency(self.0.as_ptr(), enabled) }
@@ -412,6 +463,71 @@ mod tests {
         m.peer(0, 0);
         m.render(&mut output, 2);
         assert_eq!(m.buffer_ms(0), 0);
+    }
+    #[test]
+    fn buffer_mode_overrides_the_switch_per_channel() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 7);
+        m.peer(1, 8);
+        m.peer(2, 9);
+        let mut output = [0f32; 480];
+        m.render(&mut output, 2);
+        assert_eq!(
+            [m.buffer_ms(0), m.buffer_ms(1), m.buffer_ms(2)],
+            [15, 15, 15]
+        );
+        m.set_channel_buffer(1, BufferMode::Stable, false);
+        m.set_channel_buffer(2, BufferMode::Auto, true); // a music channel in auto
+        assert_eq!(m.channel_buffer_request(1), 2);
+        m.render(&mut output, 2);
+        assert_eq!(
+            [m.buffer_ms(0), m.buffer_ms(1), m.buffer_ms(2)],
+            [15, 80, 80]
+        );
+        m.low_latency(false);
+        m.set_channel_buffer(2, BufferMode::Low, true);
+        m.render(&mut output, 2);
+        assert_eq!(
+            [m.buffer_ms(0), m.buffer_ms(1), m.buffer_ms(2)],
+            [30, 80, 15]
+        );
+        // Out of range slots are ignored; a new session follows the switch again.
+        m.set_channel_buffer(MAX_MICS, BufferMode::Stable, false);
+        assert_eq!(m.channel_buffer_request(MAX_MICS), 0);
+        m.peer(1, 10);
+        assert_eq!(m.channel_buffer_request(1), 0);
+        m.render(&mut output, 2);
+        assert_eq!(m.buffer_ms(1), 30);
+        assert_eq!(BufferMode::parse("stable"), Some(BufferMode::Stable));
+        assert_eq!(BufferMode::parse("fast"), None);
+        assert_eq!(serde_json::to_value(BufferMode::Low).unwrap(), "low");
+    }
+    #[test]
+    fn switching_a_playing_channel_to_stable_keeps_the_audio_going() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 5);
+        let mut seq = 0;
+        let mut output = [0f32; 480];
+        let mut silent = 0;
+        for callback in 0..2000 {
+            if callback == 200 {
+                m.set_channel_buffer(0, BufferMode::Stable, false);
+            }
+            if callback == 1400 {
+                m.set_channel_buffer(0, BufferMode::Low, false);
+            }
+            // 240 frames per callback = one packet; a burst of 3 at the start primes 15 ms.
+            for _ in 0..if callback == 0 { 3 } else { 1 } {
+                assert!(m.push(0, &packet(5, seq)));
+                seq += 1;
+            }
+            m.render(&mut output, 2);
+            if callback > 2 {
+                silent += output.iter().filter(|x| x.abs() < 0.01).count();
+            }
+        }
+        assert_eq!(silent, 0);
+        assert_eq!(m.buffer_ms(0), 15);
     }
     #[test]
     fn stable_mode_still_plays_audio() {

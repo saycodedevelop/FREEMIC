@@ -10,6 +10,7 @@ struct Peer {
     std::atomic<uint32_t> desired{0};
     std::atomic<int> channels{1}; // 2 for a stereo music session; written before `desired`
     std::atomic<int> bufferMs{0}; // written by the audio callback, read for status
+    std::atomic<int> buffer{0}; // kl::BufferRequest (FollowGlobal for a new session)
     kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
     kl::ChannelStrip strip; // vocal removal, bass/treble, reverb send; reset with the fader
     kl::PitchShifter pitch; // song key (music channels; the host rejects microphones)
@@ -51,6 +52,7 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     peer.control.resetControls();
     peer.strip.resetControls();
     peer.pitch.resetControls();
+    peer.buffer.store(int(kl::BufferRequest::FollowGlobal), std::memory_order_relaxed);
     peer.desired.store(id, std::memory_order_release);
 }
 void kl_desktop_channel_gain(void* p, unsigned slot, float gain) {
@@ -82,6 +84,15 @@ void kl_desktop_channel_pitch(void* p, unsigned slot, int semitones) {
 }
 int kl_desktop_channel_pitch_value(void* p, unsigned slot) {
     return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].pitch.semitonesValue() : 0;
+}
+// Buffer mode (docs/MIXER.md "Buffer mode"): kl::BufferRequest 0 follow the Low latency switch,
+// 1 low latency, 2 stable. Other values are ignored. Applied by the next audio callback.
+void kl_desktop_channel_buffer(void* p, unsigned slot, int request) {
+    if (slot < MaxPeers && request >= 0 && request <= 2)
+        static_cast<Mixer*>(p)->peers[slot].buffer.store(request, std::memory_order_relaxed);
+}
+int kl_desktop_channel_buffer_value(void* p, unsigned slot) {
+    return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].buffer.load(std::memory_order_relaxed) : 0;
 }
 // Recording tap (docs/MIXER.md "Recording"): only the recorder thread calls start/read/stop.
 void kl_desktop_record_start(void* p) { static_cast<Mixer*>(p)->recorder.start(); }
@@ -147,7 +158,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     mixer.callbackFrames.store(static_cast<uint32_t>(frames), std::memory_order_relaxed);
     for (auto& peer : mixer.peers) {
         const auto id = peer.desired.load(std::memory_order_acquire);
-        peer.playout.configureLowLatency(lowLatency);
+        peer.playout.configure(kl::resolveProfile(peer.buffer.load(std::memory_order_relaxed), lowLatency));
         if (peer.current != id) {
             const int layout = peer.channels.load(std::memory_order_relaxed);
             peer.playout.reset(id, layout);

@@ -153,7 +153,7 @@
     <string name="manual_mic_title">Sender: Mikrofon</string>
     <string name="manual_mic">1. Tippe auf „Als Sender nutzen“, dann „Mikrofon senden“, und erlaube Mikrofon- und Benachrichtigungszugriff.\n2. Wähle das Hauptgerät aus der Liste oder tippe auf „Per IP verbinden“ und gib die IP ein, die das Hauptgerät zeigt.\n3. Warte auf „Mikrofon bereit“ und sing los. Der Bildschirm darf aus sein. „Mikro stumm“ schaltet dich stumm und hält die Verbindung. „Trennen“ oder „Mikro stoppen“ in der Benachrichtigung beendet die Sitzung.\n4. Bis zu %1$d Sender können sich gleichzeitig mit einem Hauptgerät verbinden.</string>
     <string name="manual_tips_title">Tipps für viele Mikrofone</string>
-    <string name="manual_tips">Jeder Kanal belastet das Wi-Fi. Bei vielen Sendern bleib nah am Router, nutze bevorzugt 5-GHz-Wi-Fi und meide volle Gastnetze. Knackt oder stockt das Audio, schalte am Hauptgerät „Niedrige Latenz“ aus.</string>
+    <string name="manual_tips">Jeder Kanal belastet das Wi-Fi. Bei vielen Sendern bleib nah am Router, nutze bevorzugt 5-GHz-Wi-Fi und meide volle Gastnetze. Knackt oder stockt das Audio, schalte am Hauptgerät „Niedrige Latenz“ aus. Setzt nur ein Kanal aus, stelle seinen Puffer in den Kanaleinstellungen auf Stabil.</string>
     <string name="manual_more_title">PC-Host und Web-Mikrofon</string>
     <string name="manual_more">Auch ein Windows-PC kann Hauptgerät sein (KaraokeLink für PC, von der Download-Seite). Gäste können ohne App-Installation mitmachen: QR-Code auf dem PC-Bildschirm scannen, um das Web-Mikrofon im Browser zu öffnen.</string>
     <string name="changelog_subtitle">Was sich in jeder Version geändert hat</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">Wird im Mixer des Hauptgeräts angezeigt. Bis zu %1$d Zeichen.</string>
     <string name="sender_name_default">Handyname nutzen</string>
     <string name="manual_channels_title">Kanaleinstellungen, Namen und Latenz</string>
-    <string name="manual_channels" formatted="false">1. Tippe auf dem Hauptgerät auf einen Kanal (oder sein Einstellungssymbol), um die Kanaleinstellungen zu öffnen.\n2. Name: Gib dem Kanal einen Namen, z. B. den des Sängers. Sender schicken ihren eigenen Namen (standardmäßig den Handynamen; änderbar unter „Dein Name auf dem Hauptgerät“ auf dem Sender).\n3. Bass, Höhen (−12 bis +12 dB) und Hall (0–100%) formen jeden Kanal. „Gesang entfernen“ erscheint bei Stereo-Musikkanälen und löscht den mittigen Leadgesang für Karaoke.\n4. Latenz messen (Mikrofonkanäle): Der Lautsprecher spielt etwa 3 Sekunden lang einen kurzen Testton, während der Kanal stumm ist; das Ergebnis ist die Verzögerung vom Singen bis zum Hören der eigenen Stimme. Wird nichts erkannt, bring das Handy näher und schalte es laut.\n5. Lautstärke, Klang, Hall, Gesangsentfernung und Name werden pro Handy gespeichert und beim erneuten Verbinden wiederhergestellt (nie die Stummschaltung). „Kanal zurücksetzen“ stellt die Standardwerte her; „Dieses Gerät vergessen“ oder „Gespeicherte Geräte“ in den Einstellungen löscht die gespeicherten Einstellungen.</string>
+    <string name="manual_channels" formatted="false">1. Tippe auf dem Hauptgerät auf einen Kanal (oder sein Einstellungssymbol), um die Kanaleinstellungen zu öffnen.\n2. Name: Gib dem Kanal einen Namen, z. B. den des Sängers. Sender schicken ihren eigenen Namen (standardmäßig den Handynamen; änderbar unter „Dein Name auf dem Hauptgerät“ auf dem Sender).\n3. Bass, Höhen (−12 bis +12 dB) und Hall (0–100%) formen jeden Kanal. „Gesang entfernen“ erscheint bei Stereo-Musikkanälen und löscht den mittigen Leadgesang für Karaoke.\n4. Latenz messen (Mikrofonkanäle): Der Lautsprecher spielt etwa 3 Sekunden lang einen kurzen Testton, während der Kanal stumm ist; das Ergebnis ist die Verzögerung vom Singen bis zum Hören der eigenen Stimme. Wird nichts erkannt, bring das Handy näher und schalte es laut.\n5. Lautstärke, Klang, Hall, Gesangsentfernung und Name werden pro Handy gespeichert und beim erneuten Verbinden wiederhergestellt (nie die Stummschaltung). „Kanal zurücksetzen“ stellt die Standardwerte her; „Dieses Gerät vergessen“ oder „Gespeicherte Geräte“ in den Einstellungen löscht die gespeicherten Einstellungen.\n6. Puffer: Automatisch (Mikrofone folgen „Niedrige Latenz“, Musik nutzt Stabil), Niedrige Latenz (am schnellsten, kann bei schwachem Wi-Fi aussetzen) oder Stabil (etwa 80 ms, keine Aussetzer – ideal für Musik). Wird pro Handy gespeichert; das ≈ms-Abzeichen am Kanal zeigt den aktuellen Puffer.</string>
     <string name="channel_key">Tonart</string>
     <string name="channel_key_hint">Ändert die Tonart des Songs, ohne das Tempo zu ändern. Nur dieser Kanal wird etwas verzögert.</string>
     <string name="channel_key_down">Tonart senken</string>
     <string name="channel_key_up">Tonart erhöhen</string>
     <string name="channel_key_reset">Originaltonart</string>
     <string name="channel_key_badge">Tonart %1$s</string>
+    <string name="buffer_title">Puffer</string>
+    <string name="buffer_detail">Wie lange dieser Kanal auf verspätet per Wi-Fi ankommenden Ton wartet.</string>
+    <string name="buffer_auto">Automatisch</string>
+    <string name="buffer_low">Niedrige Latenz</string>
+    <string name="buffer_stable">Stabil</string>
+    <string name="buffer_auto_hint">Mikrofone folgen „Niedrige Latenz“; Musik nutzt Stabil.</string>
+    <string name="buffer_low_hint">Am schnellsten, kann bei schwachem Wi-Fi aussetzen.</string>
+    <string name="buffer_stable_hint">Etwas mehr Verzögerung, keine Aussetzer – ideal für Musik.</string>
+    <string name="buffer_badge">Puffer: %1$s</string>
     <string name="record_start">Aufnehmen</string>
     <string name="record_stop">Stopp</string>
     <string name="record_active">Aufnahme %1$s</string>

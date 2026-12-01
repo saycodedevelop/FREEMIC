@@ -153,7 +153,7 @@
     <string name="manual_mic_title">发送设备：麦克风</string>
     <string name="manual_mic">1. 点“用作发送设备”，再点“发送麦克风”，并允许麦克风和通知权限。\n2. 从列表中选择主设备，或选择“通过 IP 连接”并输入主设备显示的 IP。\n3. 等待显示“麦克风已就绪”后开始唱歌。可以关闭屏幕。“麦克风静音”会静音但保持连接。“断开连接”或通知中的“停止麦克风”会结束发送。\n4. 一台主设备最多可同时连接 %1$d 台发送设备。</string>
     <string name="manual_tips_title">多个麦克风的使用建议</string>
-    <string name="manual_tips">每个声道都会增加 Wi-Fi 流量。发送设备较多时，请靠近路由器，优先使用 5 GHz Wi-Fi，避开拥挤的访客网络。如果声音断续或爆音，请在主设备上关闭低延迟模式。</string>
+    <string name="manual_tips">每个声道都会增加 Wi-Fi 流量。发送设备较多时，请靠近路由器，优先使用 5 GHz Wi-Fi，避开拥挤的访客网络。如果声音断续或爆音，请在主设备上关闭低延迟模式。如果只有某个声道断音，请在“声道设置”中将其“缓冲”设为“稳定”。</string>
     <string name="manual_more_title">PC 主机和网页麦克风</string>
     <string name="manual_more">Windows 电脑也可以作为主设备（从下载页获取 KaraokeLink 电脑版）。访客无需安装应用即可加入电脑：扫描电脑屏幕上的二维码，在浏览器中打开网页麦克风。</string>
     <string name="changelog_subtitle">每个版本的更新内容</string>
@@ -328,13 +328,22 @@
     <string name="sender_name_hint">显示在主设备的调音台上。最多 %1$d 个字符。</string>
     <string name="sender_name_default">使用手机名称</string>
     <string name="manual_channels_title">声道设置、名称和延迟</string>
-    <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. “测量延迟”（麦克风声道）：扬声器播放约 3 秒的测试音，期间该声道静音；结果是从唱歌到从扬声器听到自己的时间。如果检测不到，请让手机靠近并取消静音。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。</string>
+    <string name="manual_channels" formatted="false">1. 在主设备上点按声道（或其设置图标）打开“声道设置”。\n2. 名称：为声道命名，例如歌手的名字。发送设备会发送自己的名称（默认是手机名称，可在发送设备的“你在主设备上的名称”中更改）。\n3. “低音”“高音”（−12 到 +12 dB）和“混响”（0–100%）调整每个声道。立体声音乐声道有“消除人声”，可消除位于中间的主唱用于卡拉 OK。\n4. “测量延迟”（麦克风声道）：扬声器播放约 3 秒的测试音，期间该声道静音；结果是从唱歌到从扬声器听到自己的时间。如果检测不到，请让手机靠近并取消静音。\n5. 音量、声音、混响、消除人声和名称按手机记住，重新连接时恢复（不包括静音）。“重置声道”恢复默认；“忘记此设备”或设置中的“已记住的设备”可删除记住的设置。\n6. “缓冲”：“自动”（麦克风跟随低延迟模式，音乐使用“稳定”）、“低延迟”（最快，Wi-Fi 信号弱时可能断音）或“稳定”（约 80 ms，不会断音——最适合音乐）。按手机记住；声道上的 ≈ms 标记显示当前缓冲。</string>
     <string name="channel_key">音调</string>
     <string name="channel_key_hint">改变歌曲的音调而不改变速度。仅此声道会稍有延迟。</string>
     <string name="channel_key_down">降低音调</string>
     <string name="channel_key_up">升高音调</string>
     <string name="channel_key_reset">原调</string>
     <string name="channel_key_badge">音调 %1$s</string>
+    <string name="buffer_title">缓冲</string>
+    <string name="buffer_detail">此通道等待经 Wi-Fi 迟到的音频的时长。</string>
+    <string name="buffer_auto">自动</string>
+    <string name="buffer_low">低延迟</string>
+    <string name="buffer_stable">稳定</string>
+    <string name="buffer_auto_hint">麦克风跟随低延迟模式；音乐使用“稳定”。</string>
+    <string name="buffer_low_hint">最快，Wi-Fi 信号弱时可能断音。</string>
+    <string name="buffer_stable_hint">延迟稍多，不会断音——最适合音乐。</string>
+    <string name="buffer_badge">缓冲：%1$s</string>
     <string name="record_start">录音</string>
     <string name="record_stop">停止</string>
     <string name="record_active">正在录音 %1$s</string>
