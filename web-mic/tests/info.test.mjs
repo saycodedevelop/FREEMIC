@@ -92,7 +92,8 @@ test('every message key exists and is non-empty in all 13 languages', () => {
     assert.doesNotMatch(messages[language].full, /two|สอง|两|hai|dua/i, language + '.full');
     for (const [key, value] of Object.entries(messages[language])) assert.deepEqual(value.match(/\{\w+\}/g) || [], messages.en[key].match(/\{\w+\}/g) || [], language + '.' + key + ' placeholders');
     assert.match(messages[language].developer, /saycode development/, language + '.developer');
-    assert.equal(messages[language].aboutTitle, messages.en.aboutTitle, language + '.aboutTitle');
+    assert.match(messages[language].aboutTitle, /KaraokeLink/, language + '.aboutTitle names the app');
+    if (language !== 'en') assert.notEqual(messages[language].aboutTitle, messages.en.aboutTitle, language + '.aboutTitle is translated');
     for (const key of ['support', 'supportHint']) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);
     assert.doesNotMatch(messages[language].supportHint, /ko-?fi/i, language + '.supportHint does not name Ko-fi');
   }
