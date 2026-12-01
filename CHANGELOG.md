@@ -4,6 +4,28 @@
 
 ### [th] ไทย
 
+- เอกสารสำหรับนักพัฒนา (สถาปัตยกรรม โปรโตคอล การทดสอบ และดีเลย์) เขียนใหม่เป็นภาษาอังกฤษให้ตรงกับระบบปัจจุบัน แอปไม่มีการเปลี่ยนแปลง
+
+### [en] English
+
+- Developer docs (architecture, protocol, testing, latency) rewritten in English to match the current system. No app changes.
+
+### [zh-CN] 简体中文
+
+- 开发者文档（架构、协议、测试、延迟）已用英文重写，与当前系统一致。应用本身无变化。
+
+### [vi] Tiếng Việt
+
+- Tài liệu cho nhà phát triển (kiến trúc, giao thức, kiểm thử, độ trễ) được viết lại bằng tiếng Anh cho khớp với hệ thống hiện tại. Ứng dụng không thay đổi.
+
+### [id] Bahasa Indonesia
+
+- Dokumen pengembang (arsitektur, protokol, pengujian, latensi) ditulis ulang dalam bahasa Inggris agar sesuai dengan sistem saat ini. Tidak ada perubahan aplikasi.
+
+## [0.7.1]
+
+### [th] ไทย
+
 - โหมดบัฟเฟอร์รายช่อง: ในหน้า ตั้งค่าช่อง บนเครื่องหลัก (Android และ PC) เลือก บัฟเฟอร์ ได้ อัตโนมัติ / หน่วงต่ำ / เสถียร แบบอัตโนมัติให้ช่องเพลงใช้ เสถียร (บัฟเฟอร์ขั้นต่ำ 80 ms) เพลงจึงไม่ขาดตอนเมื่อ Wi-Fi กระตุก ส่วนช่องไมค์ยังทำตามสวิตช์โหมดหน่วงต่ำเหมือนเดิม เครื่องหลักจำโหมดของแต่ละเครื่องแยกตอนเป็นไมค์และตอนเป็นเพลง
 
 ### [en] English
