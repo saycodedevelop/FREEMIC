@@ -537,6 +537,8 @@ mod tests {
             )
             .unwrap();
         assert_eq!(again, name);
+        // The recorder thread arms the source just after reporting ready; wait for it.
+        wait_for(|| source.starts.load(Ordering::SeqCst) >= 1);
         assert_eq!(source.starts.load(Ordering::SeqCst), 1);
         wait_for(|| written.lock().unwrap().samples.len() == (48_000 * 3 + 123) * 2);
         wait_for(|| recorder.info().seconds == 3);
