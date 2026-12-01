@@ -501,7 +501,11 @@ impl Actor {
         let changed = nic.as_ref().map(|n| &n.adapter) != session.adapter.as_ref();
         session.adapter = nic.as_ref().map(|n| n.adapter.clone());
         let public = match (&nic, checks || changed) {
-            (Some(nic), true) => Some(self.backend.public_network(&nic.adapter)),
+            (Some(nic), true) => {
+                let public = self.backend.public_network(&nic.adapter);
+                let rule = public == Some(true) && installer_rule_present();
+                Some(firewall_blocks(public, &nic.ip.to_string(), rule))
+            }
             (None, _) => Some(None),
             (Some(_), false) => None,
         };
@@ -574,6 +578,35 @@ pub fn spawn(
     });
     Handle { requests, status }
 }
+/// Firewall rule added by the installer (desktop/src-tauri/windows/hooks.nsh): allows the app on
+/// Public networks for remote addresses in the Internet Connection Sharing subnet only.
+#[cfg(any(windows, test))]
+pub const INSTALLER_RULE: &str = "KaraokeLink built-in Wi-Fi";
+const ICS_PREFIX: &str = "192.168.137.";
+/// Whether to warn that the firewall may block senders: a Public network is fine when the
+/// installer's rule exists and the PC's address is on the subnet that rule covers.
+pub fn firewall_blocks(public: Option<bool>, address: &str, rule: bool) -> Option<bool> {
+    match public {
+        Some(true) if rule && address.starts_with(ICS_PREFIX) => Some(false),
+        other => other,
+    }
+}
+/// Looks up the installer's rule (reading firewall rules needs no administrator rights).
+#[cfg(windows)]
+fn installer_rule_present() -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("netsh")
+        .args(["advfirewall", "firewall", "show", "rule"])
+        .raw_arg(format!("name=\"{INSTALLER_RULE}\""))
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+#[cfg(not(windows))]
+fn installer_rule_present() -> bool {
+    false
+}
 /// Opens the Windows "Allowed apps" firewall page, where the user can allow KaraokeLink on
 /// Public networks (changing it asks for administrator approval there, not in this app).
 pub fn open_firewall_settings() -> Result<(), String> {
@@ -596,6 +629,30 @@ pub fn open_firewall_settings() -> Result<(), String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_installer_rule_covers_public_networks_on_the_ics_subnet_only() {
+        assert_eq!(
+            firewall_blocks(Some(true), "192.168.137.1", true),
+            Some(false)
+        );
+        assert_eq!(
+            firewall_blocks(Some(true), "192.168.137.1", false),
+            Some(true)
+        );
+        assert_eq!(
+            firewall_blocks(Some(true), "192.168.49.1", true),
+            Some(true)
+        );
+        assert_eq!(
+            firewall_blocks(Some(false), "192.168.137.1", false),
+            Some(false)
+        );
+        assert_eq!(firewall_blocks(None, "192.168.137.1", true), None);
+        assert!(!INSTALLER_RULE.is_empty());
+        let hooks = include_str!("../windows/hooks.nsh");
+        assert!(hooks.contains(&format!("\"{INSTALLER_RULE}\"")));
+        assert!(hooks.contains("remoteip=192.168.137.0/24") && hooks.contains("profile=public"));
+    }
     #[test]
     fn defaults_are_a_karaokelink_name_and_a_random_wpa2_password() {
         let settings = Settings::generate([0xab, 0x01, 0, 1, 2, 30, 31, 32, 200, 255, 7, 8]);

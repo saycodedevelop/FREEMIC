@@ -77,20 +77,29 @@ internal object QrDecoder {
 }
 
 /**
- * Center-crops a TextureView showing a [buffer]-sized camera stream that must be turned
- * [rotationDegrees] clockwise to be upright (what PreviewView does, without its AppCompat and
- * camera-video dependencies).
+ * Center-crops a TextureView showing a [buffer]-sized camera stream (what PreviewView does, without
+ * its AppCompat and camera-video dependencies).
+ *
+ * The SurfaceTexture transform already turns the camera image upright for the device's natural
+ * orientation, so only the display rotation is left to undo. [rotationDegrees] (CameraX
+ * TransformationInfo, relative to the target/display rotation) plus [displayDegrees] gives the
+ * sensor orientation, which tells whether the upright content is the buffer turned on its side.
  */
-internal fun previewTransform(viewWidth: Float, viewHeight: Float, buffer: Size, rotationDegrees: Int): Matrix {
+internal fun previewTransform(viewWidth: Float, viewHeight: Float, buffer: Size, rotationDegrees: Int, displayDegrees: Int = 0): Matrix {
     val matrix = Matrix()
     if (viewWidth <= 0f || viewHeight <= 0f || buffer.width <= 0 || buffer.height <= 0) return matrix
     val cx = viewWidth / 2f; val cy = viewHeight / 2f
-    // TextureView first stretches the buffer to the view: undo that, rotate, then scale to cover.
-    matrix.postScale(buffer.width / viewWidth, buffer.height / viewHeight, cx, cy)
-    matrix.postRotate(rotationDegrees.toFloat(), cx, cy)
-    val turned = rotationDegrees % 180 != 0
-    val width = if (turned) buffer.height else buffer.width
-    val height = if (turned) buffer.width else buffer.height
+    val sensor = ((rotationDegrees + displayDegrees) % 360 + 360) % 360
+    val sideways = sensor % 180 != 0
+    val contentWidth = if (sideways) buffer.height else buffer.width
+    val contentHeight = if (sideways) buffer.width else buffer.height
+    // TextureView stretches the (already upright) content to the view: undo that, undo the display
+    // rotation, then scale to cover.
+    matrix.postScale(contentWidth / viewWidth, contentHeight / viewHeight, cx, cy)
+    matrix.postRotate(-displayDegrees.toFloat(), cx, cy)
+    val turned = displayDegrees % 180 != 0
+    val width = if (turned) contentHeight else contentWidth
+    val height = if (turned) contentWidth else contentHeight
     val scale = max(viewWidth / width, viewHeight / height)
     matrix.postScale(scale, scale, cx, cy)
     return matrix
@@ -154,6 +163,7 @@ private class QrCameraSession(private val context: Context) {
     private var closed = false
     private var buffer: Size? = null
     private var rotation = 0
+    private var display = 0
 
     fun open(view: TextureView, owner: androidx.lifecycle.LifecycleOwner, onResult: (QrScan) -> Unit) {
         val main = ContextCompat.getMainExecutor(context)
@@ -168,6 +178,7 @@ private class QrCameraSession(private val context: Context) {
                     else -> { onResult(QrScan.NoCamera); return@addListener }
                 }
                 val targetRotation = view.display?.rotation ?: Surface.ROTATION_0
+                display = when (targetRotation) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
                 val preview = Preview.Builder().setTargetRotation(targetRotation).build()
                 preview.setSurfaceProvider(main) { request ->
                     val texture = view.surfaceTexture
@@ -197,7 +208,7 @@ private class QrCameraSession(private val context: Context) {
 
     fun relayout(view: TextureView) {
         val size = buffer ?: return
-        view.setTransform(previewTransform(view.width.toFloat(), view.height.toFloat(), size, rotation))
+        view.setTransform(previewTransform(view.width.toFloat(), view.height.toFloat(), size, rotation, display))
     }
 
     fun close() {

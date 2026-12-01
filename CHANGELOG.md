@@ -4,6 +4,33 @@
 
 ### [th] ไทย
 
+- PC: ตัวติดตั้งเพิ่มกฎไฟร์วอลล์ให้ KaraokeLink รับเสียงจากมือถือใน Wi-Fi ในตัวของ PC (192.168.137.x) แม้ Windows นับวงนั้นเป็นเครือข่ายสาธารณะ Wi-Fi สาธารณะอื่นยังถูกบล็อกเหมือนเดิม Windows ขอสิทธิ์หนึ่งครั้งตอนติดตั้ง ถ้าไม่อนุญาต แอปยังมีปุ่มพาไปตั้งค่าไฟร์วอลล์
+- Android: แก้ภาพกล้องตอนสแกน QR ที่แสดงตะแคง
+
+### [en] English
+
+- PC: the installer adds a firewall rule so KaraokeLink receives phones on the PC's built-in Wi-Fi (192.168.137.x) even though Windows treats that network as Public; other public Wi-Fi stays blocked. Windows asks for permission once during installation; if declined, the app still offers to open the firewall settings.
+- Android: fixed the QR scanner's camera preview showing sideways.
+
+### [zh-CN] 简体中文
+
+- 电脑：安装程序会添加防火墙规则，让 KaraokeLink 接收连接电脑内置 Wi-Fi（192.168.137.x）的手机，即使 Windows 将其视为公用网络；其他公用 Wi-Fi 仍被阻止。安装时 Windows 会请求一次权限；若拒绝，应用仍可打开防火墙设置。
+- Android：修复扫描二维码时相机画面横向显示的问题。
+
+### [vi] Tiếng Việt
+
+- PC: trình cài đặt thêm quy tắc tường lửa để KaraokeLink nhận điện thoại trên Wi-Fi tích hợp của PC (192.168.137.x) dù Windows coi mạng đó là Công cộng; Wi-Fi công cộng khác vẫn bị chặn. Windows hỏi quyền một lần khi cài; nếu từ chối, ứng dụng vẫn có nút mở cài đặt tường lửa.
+- Android: sửa lỗi hình máy ảnh khi quét mã QR bị xoay ngang.
+
+### [id] Bahasa Indonesia
+
+- PC: penginstal menambahkan aturan firewall agar KaraokeLink menerima ponsel di Wi-Fi bawaan PC (192.168.137.x) walaupun Windows menganggapnya jaringan Publik; Wi-Fi publik lain tetap diblokir. Windows meminta izin sekali saat instalasi; jika ditolak, aplikasi tetap bisa membuka pengaturan firewall.
+- Android: memperbaiki pratinjau kamera pemindai QR yang tampil miring.
+
+## [0.7.2]
+
+### [th] ไทย
+
 - Wi-Fi ในตัว: เครื่องหลักสร้าง Wi-Fi ของตัวเองให้เครื่องส่งเสียงต่อตรงได้ ไม่ต้องพึ่งเราเตอร์ที่อยู่ไกล มีสวิตช์ แชร์อินเทอร์เน็ต (ปิดเป็นค่าเริ่มต้น) PC: ตั้งชื่อและรหัสเองได้ พร้อม QR Wi-Fi ถ้าไม่แชร์เน็ตใช้ Wi-Fi Direct ได้แม้ไม่มีเน็ต ถ้าแชร์เน็ตใช้ Mobile hotspot ของ Windows Android: ถ้าไม่แชร์เน็ตแอปสร้าง Wi-Fi ให้เองเหมือนเดิม ถ้าแชร์เน็ตแอปพาไปเปิดฮอตสปอตของมือถือแล้วตรวจเจอเอง
 - Android: เครื่องส่งเสียงที่ต่อ Wi-Fi ไม่มีเน็ต ส่งเสียงผ่าน Wi-Fi ในวงเสมอ ส่วนแอปเพลงยังใช้เน็ตมือถือได้ และ IP กับ QR บนเครื่องหลักอัปเดตเองเมื่อเปลี่ยน Wi-Fi
 - เอกสารสำหรับนักพัฒนา (สถาปัตยกรรม โปรโตคอล การทดสอบ และดีเลย์) เขียนใหม่เป็นภาษาอังกฤษให้ตรงกับระบบปัจจุบัน แอปไม่มีการเปลี่ยนแปลง

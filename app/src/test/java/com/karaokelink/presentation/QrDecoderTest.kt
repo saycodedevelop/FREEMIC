@@ -44,25 +44,35 @@ class QrDecoderTest {
         assertNull(QrDecoder.decode(ByteArray(0), 0, 0, 0))
     }
 
-    private fun mapped(width: Float, height: Float, buffer: Size, rotation: Int, x: Float, y: Float): Pair<Float, Float> {
+    private fun mapped(width: Float, height: Float, buffer: Size, rotation: Int, x: Float, y: Float, display: Int = 0): Pair<Float, Float> {
         val point = floatArrayOf(x, y)
-        previewTransform(width, height, buffer, rotation).mapPoints(point)
+        previewTransform(width, height, buffer, rotation, display).mapPoints(point)
         return point[0] to point[1]
     }
     private fun assertNear(expected: Pair<Float, Float>, actual: Pair<Float, Float>) =
         assertTrue("$expected vs $actual", abs(expected.first - actual.first) < 0.5f && abs(expected.second - actual.second) < 0.5f)
 
-    @Test fun previewIsRotatedUprightAndCoversTheView() {
-        // Portrait 1080x2340 view, landscape 1280x960 sensor buffer turned 90 degrees.
+    @Test fun portraitPreviewIsNotTurnedAgainAndCoversTheView() {
+        // Portrait 1080x2340 view, 1280x960 buffer from a sensor mounted at 90 degrees. The
+        // SurfaceTexture already shows it upright as 960x1280 content, so no extra rotation
+        // (turning it again made the preview sideways on real phones).
         val buffer = Size(1280, 960)
-        // The center stays the center.
         assertNear(540f to 1170f, mapped(1080f, 2340f, buffer, 90, 540f, 1170f))
-        // Rotated content is 960x1280 scaled by max(1080/960, 2340/1280) = 1.828: 1755 x 2340, wider than the view (cropped).
-        // The stretched texture's top-left corner (buffer origin) lands at the top-right after a clockwise turn.
-        assertNear((540f + 1755f / 2) to 0f, mapped(1080f, 2340f, buffer, 90, 0f, 0f))
+        // Upright 960x1280 content scaled by max(1080/960, 2340/1280) = 1.828 -> 1755 x 2340:
+        // the view's top-left stays top-left, cropped equally on both sides.
+        assertNear((540f - 1755f / 2) to 0f, mapped(1080f, 2340f, buffer, 90, 0f, 0f))
+        assertNear((540f + 1755f / 2) to 2340f, mapped(1080f, 2340f, buffer, 90, 1080f, 2340f))
         // No rotation: plain center crop of a 4:3 buffer into a 1:1 view.
         assertNear(-100f to 0f, mapped(600f, 600f, Size(800, 600), 0, 0f, 0f))
         // Degenerate sizes give the identity.
         assertNear(5f to 7f, mapped(0f, 0f, buffer, 90, 5f, 7f))
+    }
+    @Test fun landscapeDisplayUndoesOnlyTheDisplayRotation() {
+        // Same phone turned to landscape (display 90): CameraX reports 0 relative to the display.
+        val buffer = Size(1280, 960)
+        assertNear(1170f to 540f, mapped(2340f, 1080f, buffer, 0, 1170f, 540f, display = 90))
+        // Content 960x1280 turned -90 is 1280x960 on screen, scaled by max(2340/1280, 1080/960) = 1.828.
+        val p = mapped(2340f, 1080f, buffer, 0, 0f, 0f, display = 90)
+        assertTrue("$p", abs(abs(p.first - 1170f) - 2340f / 2) < 1f && abs(abs(p.second - 540f) - 1755f / 2) < 1f)
     }
 }
