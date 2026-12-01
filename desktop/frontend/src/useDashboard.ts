@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, EQ_DB, invoke, PITCH_MAX, recording, type BufferMode, type Channel, type DesktopInfo, type HostStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, EQ_DB, hotspot, invoke, PITCH_MAX, recording, validPassword, validSsid, type BufferMode, type Channel, type DesktopInfo, type Hotspot, type HostStatus, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, save } from './storage';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
@@ -95,7 +95,18 @@ interface Model {
   recordingNotice: RecordingNotice | null;
   /** Last polled recording state, to notice when a take ends (null before the first status). */
   lastRecording: RecordingSnapshot | null;
+  /** Built-in Wi-Fi as the PC reports it (docs/HOTSPOT.md). */
+  hotspot: Hotspot;
+  hotspotOpen: boolean;
+  /** Settings being edited; filled from the PC's remembered settings on the first status. */
+  hotspotForm: HotspotForm | null;
+  /** hotspot_start / hotspot_stop in flight. */
+  hotspotBusy: boolean;
+  /** Error of the last start (until the next start or stop). */
+  hotspotError: string;
+  hotspotReveal: boolean;
 }
+export interface HotspotForm { ssid: string; password: string; shareInternet: boolean }
 
 function initialModel(): Model {
   const choice = load(keys.language, 'system');
@@ -135,6 +146,12 @@ function initialModel(): Model {
     recordingBusy: false,
     recordingNotice: null,
     lastRecording: null,
+    hotspot: hotspot(null),
+    hotspotOpen: false,
+    hotspotForm: null,
+    hotspotBusy: false,
+    hotspotError: '',
+    hotspotReveal: false,
   };
 }
 
@@ -219,9 +236,28 @@ function createController(update: () => void) {
     try { await invoke('set_low_latency', { enabled: m.lowLatency }); } catch (error) { showError(error); }
   }
 
+  /** Polled with the host status; an older PC without the command reads as off. */
+  async function refreshHotspot() {
+    try { m.hotspot = hotspot(await invoke<HotspotStatus | null>('hotspot_status')); }
+    catch { m.hotspot = hotspot(null); }
+    if (!m.hotspotForm && (m.hotspot.ssid || m.hotspot.password)) {
+      m.hotspotForm = { ssid: m.hotspot.ssid, password: m.hotspot.password, shareInternet: m.hotspot.shareInternet };
+    }
+    render();
+  }
+  async function startHotspot(form: HotspotForm) {
+    if (m.hotspotBusy) return;
+    m.hotspotBusy = true; m.hotspotError = ''; m.hotspot = { ...m.hotspot, state: 'starting', error: '' }; render();
+    try { await invoke('hotspot_start', { shareInternet: form.shareInternet, ssid: form.ssid, password: form.password }); }
+    catch (error) { m.hotspotError = String(error); }
+    finally { m.hotspotBusy = false; }
+    await refreshHotspot();
+  }
+
   async function poll() {
     if (disposed) return;
     await refresh();
+    await refreshHotspot();
     if (!disposed) pollTimer = setTimeout(poll, POLL_MS);
   }
 
@@ -237,7 +273,7 @@ function createController(update: () => void) {
       if (typeof info?.gain === 'number' && Number.isFinite(info.gain)) m.masterGain = Math.round(Math.max(0, Math.min(2, info.gain)) * 100);
       render();
     } catch (error) { showError(error); }
-    const [statusReady, outputsReady] = await Promise.all([refresh(), loadOutputs()]);
+    const [statusReady, outputsReady] = await Promise.all([refresh(), loadOutputs(), refreshHotspot()]);
     m.busy = false;
     if (!statusReady || !outputsReady) { render(); return; }
     if (m.running) {
@@ -571,6 +607,45 @@ function createController(update: () => void) {
       catch (error) { setRecordingNotice({ kind: 'error', file: m.recordingNotice?.file ?? '', error: String(error) }); render(); }
     },
     dismissRecordingNotice() { setRecordingNotice(null); render(); },
+    setHotspotOpen(open: boolean) {
+      m.hotspotOpen = open; if (!open) m.hotspotReveal = false; render();
+      if (open) void refreshHotspot();
+    },
+    /** The settings shown in the built-in Wi-Fi dialog (the running ones while on). */
+    hotspotForm(): HotspotForm {
+      const h = m.hotspot;
+      if (h.state === 'on' || h.state === 'starting' || !m.hotspotForm) return { ssid: h.ssid, password: h.password, shareInternet: h.shareInternet };
+      return m.hotspotForm;
+    },
+    setHotspotField<K extends keyof HotspotForm>(field: K, value: HotspotForm[K]) {
+      m.hotspotForm = { ...actions.hotspotForm(), [field]: value };
+      render();
+    },
+    /** The error to show: the last start's, else what the PC reports (e.g. Windows turned it off). */
+    hotspotErrorCode() { return m.hotspotError || (m.hotspot.state === 'error' ? m.hotspot.error : ''); },
+    hotspotValid() { const f = actions.hotspotForm(); return validSsid(f.ssid) && validPassword(f.password); },
+    async toggleHotspot() {
+      if (m.hotspotBusy) return;
+      if (m.hotspot.state === 'on' || m.hotspot.state === 'starting') {
+        m.hotspotBusy = true; m.hotspotError = ''; render();
+        try { await invoke('hotspot_stop'); } catch (error) { m.hotspotError = String(error); }
+        finally { m.hotspotBusy = false; }
+        await refreshHotspot();
+        return;
+      }
+      if (!actions.hotspotValid()) return;
+      await startHotspot(actions.hotspotForm());
+    },
+    /** After NO_INTERNET_PROFILE: start the Wi-Fi without internet instead. */
+    async startHotspotWithoutInternet() {
+      m.hotspotForm = { ...actions.hotspotForm(), shareInternet: false };
+      if (actions.hotspotValid()) await startHotspot(m.hotspotForm);
+      else render();
+    },
+    toggleHotspotReveal() { m.hotspotReveal = !m.hotspotReveal; render(); },
+    async openFirewallSettings() {
+      try { await invoke('hotspot_open_firewall'); } catch (error) { m.hotspotError = String(error); render(); }
+    },
     setDevicesOpen(open: boolean) {
       m.devicesOpen = open; render();
       if (open) void loadRemembered();

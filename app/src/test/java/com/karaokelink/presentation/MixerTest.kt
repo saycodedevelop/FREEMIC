@@ -162,6 +162,66 @@ class MixerTest {
         assertEquals(1, PlayerHotspotTest.FakeReservation.closed)
     }
 
+    @Test fun shareInternetIsOffByDefaultAndKeepsTheAppHotspot() {
+        mixer()
+        rule.clickText(s(R.string.tab_connect))
+        rule.onNodeWithTag("share-internet").performScrollTo().assertIsOff()
+        rule.onNodeWithTag("hotspot-toggle").assertExists()
+        rule.onNodeWithTag("open-hotspot-settings").assertDoesNotExist()
+        rule.onNodeWithTag("system-hotspot-status").assertDoesNotExist()
+        rule.onNodeWithText(s(R.string.hotspot_on)).assertDoesNotExist()
+    }
+
+    @Test fun shareInternetStopsTheAppHotspotShowsTheSystemHotspotAndIsRemembered() {
+        val controller = mixer()
+        rule.clickText(s(R.string.tab_connect))
+        rule.clickTag("hotspot-toggle")
+        requireNotNull(PlayerHotspotTest.FakeWifi.callback).onStarted(Shadow.newInstanceOf(WifiManager.LocalOnlyHotspotReservation::class.java))
+        rule.waitForIdle()
+        rule.clickTag("share-internet")
+        rule.onNodeWithTag("share-internet").assertIsOn()
+        assertEquals("the app hotspot frees the Wi-Fi for the system hotspot", 1, PlayerHotspotTest.FakeReservation.closed)
+        rule.onNodeWithTag("hotspot-toggle").assertDoesNotExist()
+        // ap0 192.168.43.1 is up and is not the router Wi-Fi (wlan0): the system hotspot.
+        rule.onNodeWithTag("system-hotspot-ip").performScrollTo().assertTextEquals("192.168.43.1")
+        rule.onNodeWithTag("system-hotspot-qr").assertExists()
+        rule.onNodeWithText(s(R.string.system_hotspot_credentials)).assertExists()
+        rule.onNodeWithText(s(R.string.hotspot_on)).assertExists()
+        rule.clickTag("open-hotspot-settings")
+        assertEquals("android.settings.TETHER_SETTINGS", shadowOf(controller.get()).nextStartedActivity.action)
+        controller.pause().stop().destroy()
+        // Remembered: a new Activity starts with Share internet on.
+        val again = Robolectric.buildActivity(TestActivity::class.java).setup()
+        rule.waitForIdle()
+        rule.clickText(s(R.string.start_main))
+        rule.clickText(s(R.string.tab_connect))
+        rule.onNodeWithTag("share-internet").performScrollTo().assertIsOn()
+        rule.clickTag("share-internet")
+        rule.onNodeWithTag("share-internet").assertIsOff()
+        rule.onNodeWithTag("hotspot-toggle").assertExists()
+        assertEquals("turning Share internet off never starts a hotspot by itself", 1, PlayerHotspotTest.FakeWifi.requests)
+        again.pause().stop().destroy()
+    }
+
+    @Test fun systemHotspotIsDetectedWhenTheUserTurnsItOnLater() {
+        val controller = mixer()
+        val activity = controller.get()
+        activity.addresses = listOf("rmnet_data0" to "10.71.3.9", "wlan0" to "192.168.1.20")
+        activity.refreshNetwork()
+        rule.clickText(s(R.string.tab_connect))
+        rule.clickTag("share-internet")
+        rule.onNodeWithTag("system-hotspot-status").performScrollTo().assertTextEquals(s(R.string.system_hotspot_waiting))
+        rule.onNodeWithTag("system-hotspot-qr").assertDoesNotExist()
+        // Samsung: the router Wi-Fi is off and the hotspot is swlan0. Found by the periodic check.
+        activity.addresses = listOf("rmnet_data0" to "10.71.3.9", "swlan0" to "10.183.52.1")
+        activity.stationInterfaces = emptySet()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        rule.waitForIdle()
+        rule.onNodeWithTag("system-hotspot-ip").performScrollTo().assertTextEquals("10.183.52.1")
+        rule.onNodeWithTag("system-hotspot-status").assertTextEquals(s(R.string.system_hotspot_on))
+        controller.pause().stop().destroy()
+    }
+
     @Test fun screenOffKeepsMainDeviceRunning() {
         val controller = mixer()
         val fake = controller.get().fake

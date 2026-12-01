@@ -215,7 +215,10 @@ private fun QrConnect(state: QrConnectState, actions: AppActions) {
 private fun EmptyHosts(actions: AppActions, onHelp: () -> Unit) {
     KlCard(raised = true, padding = 12.dp) {
         Text(stringResource(R.string.no_mains), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
-        Text(stringResource(R.string.discovery_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+        Text(stringResource(R.string.discovery_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp))
+        // On the main device's hotspot Android asks whether to keep a Wi-Fi without Internet.
+        Text(stringResource(R.string.no_internet_tip), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).testTag("no-internet-tip"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KlButton(stringResource(R.string.search_again), actions::searchAgain, Modifier.weight(1f), ButtonVariant.OUTLINE)
             KlButton(stringResource(R.string.connection_help), onHelp, Modifier.weight(1f), ButtonVariant.OUTLINE)

@@ -21,6 +21,12 @@ internal data class AppUiState(
     /** Source picked on the sender screen; the live source comes from [SessionState.kind]. */
     val senderKind: ChannelKind = ChannelKind.MIC,
     val hotspot: HotspotState = HotspotState(),
+    /** Main device setting "Share internet" (remembered, default off): use the system hotspot
+     *  instead of the app's own local-only one ([hotspot]). */
+    val shareInternet: Boolean = false,
+    /** Main device, [shareInternet] on: this phone's addresses on the detected system hotspot,
+     *  best first (core/network/SystemHotspot); empty while none is detected. */
+    val systemHotspot: List<String> = emptyList(),
     val lowLatency: Boolean = true,
     val masterVolume: Float = 1f,
     val delayMs: Int = 0,
@@ -97,6 +103,8 @@ internal interface AppActions {
     fun setLowLatency(enabled: Boolean)
     fun restartReceiver()
     fun toggleHotspot()
+    /** Main device: "Share internet" for the main device's Wi-Fi (see [AppUiState.shareInternet]). */
+    fun setShareInternet(enabled: Boolean)
     fun openHotspotSettings()
     fun copyIp(ip: String)
     fun openLink(url: String)

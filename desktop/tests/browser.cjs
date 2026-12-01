@@ -35,7 +35,10 @@ function mockTauri(changelogText) {
   ];
   window.qa = { links: [], host: [], mute: [], gain: [], channelGain: [], channelMuted: [], lowLatency: [], running: true, violations: [], updateChecks: 0, installs: 0,
     eq: [], reverb: [], vocal: [], names: [], resets: [], forgotten: [], measures: [], latency: null, latencyMs: 1200,
-    pitch: [], buffer: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null } };
+    pitch: [], buffer: [], recordStarts: 0, recordStops: 0, openFolder: 0, recording: { state: 'idle', file: null, seconds: 0, error: null },
+    // Built-in Wi-Fi: the PC's status, starts/stops and the next start's error. The PC's own internet comes over Wi-Fi.
+    hotspot: { state: 'off', mode: null, ssid: 'KaraokeLink-7F3A', password: 'mt7k2xqp9d', shareInternet: false, clients: null, maxClients: null, address: null, internet: 'wifi', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '' },
+    hotspotStarts: [], hotspotStops: 0, hotspotError: null, firewall: 0 };
   const peer = (slot) => peers.find((p) => p.slot === slot);
   const MB = 1048576;
   // Every case runs with a newer release announced, so layouts are checked with the update banner.
@@ -95,6 +98,20 @@ function mockTauri(changelogText) {
         qa.latency = { slot: args.slot, state: 'measuring', ms: null, confidence: 0, reason: null };
         setTimeout(() => { qa.latency = { slot: args.slot, state: 'done', ms: 84.2, confidence: 0.93, reason: null }; }, qa.latencyMs);
         return null;
+      case 'hotspot_status': return JSON.parse(JSON.stringify(qa.hotspot));
+      case 'hotspot_start':
+        qa.hotspotStarts.push([args.shareInternet, args.ssid, args.password]);
+        Object.assign(qa.hotspot, { ssid: args.ssid, password: args.password, shareInternet: args.shareInternet });
+        if (qa.hotspotError) { Object.assign(qa.hotspot, { state: 'error', error: qa.hotspotError }); throw qa.hotspotError; }
+        Object.assign(qa.hotspot, {
+          state: 'on', mode: args.shareInternet ? 'internet' : 'local', error: null, address: '192.168.137.1', publicNetwork: true,
+          clients: args.shareInternet ? 8 : null, maxClients: args.shareInternet ? 8 : null,
+          wifiQr: 'WIFI:T:WPA;S:' + args.ssid + ';P:' + args.password + ';;',
+          wifiQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><rect x="20" y="20" width="60" height="60"/><rect x="120" y="120" width="60" height="60"/></svg>',
+        });
+        return null;
+      case 'hotspot_stop': qa.hotspotStops++; Object.assign(qa.hotspot, { state: 'off', mode: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' }); return null;
+      case 'hotspot_open_firewall': qa.firewall++; return null;
       case 'open_music': throw new Error('open_music was removed');
       case 'check_update': qa.updateChecks++; return update;
       case 'install_update':
@@ -125,7 +142,7 @@ function layoutFailures() {
   // Texts that must never be cut off in any language.
   const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, label[for=minimize-tray], label[for=low-latency], label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
-  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], #record, #record-stop, #record-elapsed'));
+  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], #record, #record-stop, #record-elapsed, #hotspot-open'));
   // Record controls stay inside the master row; the master slider keeps a usable width.
   const master = document.querySelector('[data-slot=master]').getBoundingClientRect();
   const rec = document.querySelector('[data-slot=recording]');
@@ -149,7 +166,7 @@ function layoutFailures() {
     else if (el.scrollWidth > el.clientWidth) failures.push('cut ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth);
   }
   for (const el of document.querySelectorAll('[data-slot=channel-address]')) if (el.getBoundingClientRect().height < 10) failures.push('hidden address');
-  for (const id of ['host-switch', 'master-sound', 'output-device', 'refresh-outputs', 'master-gain', 'copy-web', 'web-qr', 'minimize-tray', 'low-latency', 'help-open', 'language']) {
+  for (const id of ['host-switch', 'master-sound', 'output-device', 'refresh-outputs', 'master-gain', 'copy-web', 'web-qr', 'minimize-tray', 'low-latency', 'help-open', 'language', 'hotspot-open']) {
     const el = document.getElementById(id);
     const r = el ? el.getBoundingClientRect() : null;
     if (!r || r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight || r.height < 1) failures.push(id + ':outside');
@@ -214,6 +231,29 @@ function recordingNoticeFailures() {
   }
   const text = document.getElementById('recording-notice-text');
   if (text.scrollWidth > text.clientWidth + 1 || text.getBoundingClientRect().width < 60) failures.push('notice text ' + text.scrollWidth + '/' + text.clientWidth);
+  return failures;
+}
+
+// The built-in Wi-Fi dialog: inside the window, no scrolling, nothing clipped, a usable QR.
+function hotspotFailures() {
+  const failures = [];
+  const dialog = document.getElementById('hotspot-dialog');
+  if (!dialog) return ['no dialog'];
+  const box = dialog.getBoundingClientRect();
+  if (box.x < 0 || box.y < 0 || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
+  const body = dialog.querySelector('[data-slot=dialog-body]');
+  if (body.scrollHeight > body.clientHeight + 1) failures.push('body scrolls ' + body.scrollHeight + '/' + body.clientHeight);
+  if (dialog.scrollWidth > dialog.clientWidth + 1) failures.push('dialog overflow x');
+  const label = (el) => (el.id || el.dataset.slot || el.tagName) + ':' + el.textContent.slice(0, 30);
+  for (const el of dialog.querySelectorAll('button, label, input, p, img, [data-slot=labeled-switch]')) {
+    const r = el.getBoundingClientRect();
+    if (r.height < 1) continue;
+    if (r.x < box.x - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) failures.push('outside ' + label(el));
+    if (el.matches('button, label, [data-slot=labeled-switch]') && el.scrollWidth > el.clientWidth + 1) failures.push('cut ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth);
+  }
+  const qr = document.getElementById('hotspot-qr') || document.getElementById('hotspot-qr-placeholder');
+  const q = qr.getBoundingClientRect();
+  if (q.width < 150 || Math.abs(q.width - q.height) > 1) failures.push('qr ' + q.width + 'x' + q.height);
   return failures;
 }
 
@@ -419,6 +459,60 @@ async function closeDialog(page) {
         assert.deepEqual(devicesFailures, [], `${size.width}x${size.height}/${language}/remembered`);
         if (language === 'th' && size.width === 900) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-remembered.png') }); }
         await closeDialog(page);
+        // Built-in Wi-Fi: turned on once (Share internet on, the PC on Wi-Fi), then checked on in every language:
+        // status with clients and address, Wi-Fi warning, Public-network note and the Wi-Fi QR.
+        await page.click('#hotspot-open');
+        await page.waitForSelector('#hotspot-dialog');
+        if (!(await page.$('#hotspot-qr'))) {
+          assert.equal(await page.getAttribute('#hotspot-password', 'type'), 'password');
+          assert.deepEqual(await page.evaluate(hotspotFailures), [], `${size.width}x${size.height}/${language}/hotspot-off`);
+          await page.click('#hotspot-share');
+          await page.waitForSelector('#hotspot-wifi-warning');
+          await page.click('#hotspot-switch');
+          await page.waitForSelector('#hotspot-qr');
+          assert.deepEqual(await page.evaluate(() => window.qa.hotspotStarts.at(-1)), [true, 'KaraokeLink-7F3A', 'mt7k2xqp9d']);
+        }
+        await page.waitForSelector('#hotspot-firewall');
+        await page.waitForSelector('#hotspot-wifi-warning');
+        assert.equal(await page.getAttribute('#hotspot-qr', 'data-qr'), 'WIFI:T:WPA;S:KaraokeLink-7F3A;P:mt7k2xqp9d;;');
+        assert.match(await page.textContent('#hotspot-status'), /192\.168\.137\.1/);
+        if ((await page.getAttribute('#hotspot-password', 'type')) === 'password') await page.click('#hotspot-reveal');
+        assert.equal(await page.getAttribute('#hotspot-password', 'type'), 'text');
+        {
+          const failures = await page.evaluate(hotspotFailures);
+          const name = `${size.width}x${size.height}/${language}/hotspot`;
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-hotspot-fail.png') });
+          assert.deepEqual(failures, [], name);
+          cases++;
+        }
+        if (size.width === 900) { await page.mouse.move(0, 0); await page.waitForTimeout(150); await page.screenshot({ path: path.join(shots, `desktop-hotspot-900-${language}.png`) }); }
+        await closeDialog(page);
+      }
+      // Built-in Wi-Fi errors: no internet to share, then "Use without internet"; the layout holds in Thai and German.
+      for (const language of ['th', 'de']) {
+        await page.selectOption('#language', language);
+        await page.click('#hotspot-open');
+        await page.waitForSelector('#hotspot-dialog');
+        if (await page.$('#hotspot-qr')) { await page.click('#hotspot-switch'); await page.waitForSelector('#hotspot-qr-placeholder'); }
+        if ((await page.getAttribute('#hotspot-share', 'aria-checked')) !== 'true') await page.click('#hotspot-share');
+        await page.evaluate(() => { window.qa.hotspotError = 'NO_INTERNET_PROFILE|'; });
+        await page.click('#hotspot-switch');
+        await page.waitForSelector('#hotspot-use-local');
+        const failures = await page.evaluate(hotspotFailures);
+        if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-hotspot-fail.png') });
+        assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/hotspot-error`);
+        if (size.width === 900) { await page.mouse.move(0, 0); await page.screenshot({ path: path.join(shots, `desktop-hotspot-error-900-${language}.png`) }); }
+        await page.evaluate(() => { window.qa.hotspotError = null; });
+        await page.click('#hotspot-use-local');
+        await page.waitForSelector('#hotspot-qr');
+        assert.equal(await page.evaluate(() => window.qa.hotspotStarts.at(-1)[0]), false);
+        // Back to Share internet on for the next case.
+        await page.click('#hotspot-switch');
+        await page.waitForSelector('#hotspot-qr-placeholder');
+        await page.click('#hotspot-share');
+        await page.click('#hotspot-switch');
+        await page.waitForSelector('#hotspot-qr');
+        await closeDialog(page);
       }
       await page.selectOption('#language', 'th');
       await page.mouse.move(0, 0); await page.waitForTimeout(400);
@@ -564,7 +658,7 @@ async function closeDialog(page) {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal, muted and recording) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x720 and 900x600, normal, muted, recording and the built-in Wi-Fi dialog) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed) and remembered devices dialogs in every case, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard) and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

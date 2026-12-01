@@ -6,6 +6,7 @@ mod desktop_window;
 mod devices;
 mod discovery;
 mod host;
+mod hotspot;
 mod mixer;
 mod protocol;
 mod recording;
@@ -25,6 +26,8 @@ struct AppState {
     devices: Arc<Mutex<devices::DeviceMemory>>,
     tray: desktop_window::TrayState,
     update: update::UpdateState,
+    /// Built-in Wi-Fi actor (docs/HOTSPOT.md), started in `setup`.
+    hotspot: std::sync::OnceLock<hotspot::Handle>,
 }
 fn dashboard(window: &tauri::WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
@@ -519,6 +522,61 @@ fn set_channel_muted(
         .set_channel_muted(index, muted);
     Ok(())
 }
+fn hotspot_handle(state: &AppState) -> Result<&hotspot::Handle, String> {
+    state
+        .hotspot
+        .get()
+        .ok_or_else(|| "HOTSPOT_FAILED|not ready".to_owned())
+}
+/// Stops the built-in Wi-Fi when the app exits (tray Quit, closed window).
+fn shutdown_hotspot(app: &tauri::AppHandle) {
+    if let Some(handle) = app.state::<AppState>().hotspot.get() {
+        handle.shutdown();
+    }
+}
+/// Built-in Wi-Fi: state, remembered settings, clients, address and the Wi-Fi QR.
+#[tauri::command]
+fn hotspot_status(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+) -> Result<hotspot::Status, String> {
+    dashboard(&window)?;
+    Ok(hotspot_handle(&state)?.status())
+}
+/// Remembers the settings and starts the PC's own Wi-Fi: Wi-Fi Direct without internet, or the
+/// Windows Mobile hotspot with `shareInternet`. Errors: "HOTSPOT_INVALID|ssid|password",
+/// "HOTSPOT_UNSUPPORTED|<reason>", "NO_INTERNET_PROFILE|", "WIFI_OFF|",
+/// "HOTSPOT_FAILED|<detail>".
+#[tauri::command]
+async fn hotspot_start(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    share_internet: bool,
+    ssid: String,
+    password: String,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        hotspot_handle(&app.state::<AppState>())?.start(share_internet, &ssid, &password)
+    })
+    .await
+    .map_err(|e| format!("HOTSPOT_FAILED|{e}"))?
+}
+#[tauri::command]
+async fn hotspot_stop(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    dashboard(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        hotspot_handle(&app.state::<AppState>()).map(hotspot::Handle::stop)
+    })
+    .await
+    .map_err(|e| format!("HOTSPOT_FAILED|{e}"))?
+}
+/// Opens the Windows firewall "Allowed apps" page (to allow KaraokeLink on Public networks).
+#[tauri::command]
+fn hotspot_open_firewall(window: tauri::WebviewWindow) -> Result<(), String> {
+    dashboard(&window)?;
+    hotspot::open_firewall_settings()
+}
 /// Checks the signed release manifest for a newer version (see src/update.rs).
 #[tauri::command]
 async fn check_update(
@@ -532,6 +590,9 @@ async fn check_update(
         // The installer replaces the running EXE: release audio devices and ports first.
         // Senders reconnect to the restarted host on their own.
         *handle.state::<AppState>().runtime.lock().unwrap() = None;
+        if let Some(hotspot) = handle.state::<AppState>().hotspot.get() {
+            hotspot.stop();
+        }
     })
     .await
 }
@@ -564,6 +625,16 @@ fn main() {
                 let memory = devices::DeviceMemory::load(directory.join("devices.json"));
                 *app.state::<AppState>().devices.lock().unwrap() = memory;
             }
+            // Stops a Mobile hotspot a crashed launch left running (no automatic restart).
+            let path = app
+                .path()
+                .app_data_dir()
+                .ok()
+                .map(|directory| directory.join("hotspot.json"));
+            let _ = app
+                .state::<AppState>()
+                .hotspot
+                .set(hotspot::spawn(path, hotspot::platform));
             desktop_window::setup(app)
         })
         .invoke_handler(tauri::generate_handler![
@@ -595,13 +666,18 @@ fn main() {
             stop_recording,
             open_recordings_folder,
             check_update,
-            install_update
+            install_update,
+            hotspot_status,
+            hotspot_start,
+            hotspot_stop,
+            hotspot_open_firewall
         ])
         .on_window_event(|window, event| {
             desktop_window::window_event(window, event);
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 let state = window.state::<AppState>();
                 *state.runtime.lock().unwrap() = None;
+                shutdown_hotspot(window.app_handle());
                 window.app_handle().exit(0);
             }
         })

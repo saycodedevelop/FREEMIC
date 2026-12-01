@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">在发送设备上点按“扫描二维码”并扫描此码，无需搜索或输入 IP 即可连接。</string>
     <string name="manual_qr_title">扫描二维码连接</string>
     <string name="manual_qr">1. 在主设备上打开“连接”标签页，会显示包含其地址的二维码。主设备为 PC 时，请使用 PC 屏幕上的网页麦克风二维码。\n2. 在发送设备上选择麦克风或音乐/乐器，点按“扫描二维码”并将相机对准二维码。首次使用时请允许相机权限：KaraokeLink 只在扫描界面打开时使用相机，图像不会离开手机。\n3. 发送设备会立即连接，即使网络阻止了自动搜索。两台设备仍需连接同一个 Wi-Fi（或主设备的热点）。\n4. 没有相机或未授予相机权限时，请使用“通过 IP 连接”。</string>
+    <string name="builtin_wifi_hint">主设备创建自己的 Wi-Fi，发送设备直接连接，无需路由器。路由器较远时最合适。</string>
+    <string name="share_internet">共享网络</string>
+    <string name="share_internet_detail">关闭：KaraokeLink 创建不带网络的 Wi-Fi。开启：使用本机的热点，同时共享移动数据。</string>
+    <string name="share_internet_explain">Android 只允许用户自己开启共享网络的热点。打开热点设置，开启热点后返回：KaraokeLink 会自动发现它。</string>
+    <string name="system_hotspot_waiting">正在等待热点… 请在热点设置中开启。</string>
+    <string name="system_hotspot_on">热点已开启。发送设备连接后，扫描此二维码或通过 IP 连接。</string>
+    <string name="system_hotspot_credentials">Wi-Fi 名称和密码就是本机热点设置中的名称和密码。</string>
+    <string name="no_internet_tip">如果手机询问“此 Wi-Fi 无法访问互联网，是否保持连接？”，请选择保持连接。其他应用仍会使用移动数据。</string>
+    <string name="manual_wifi_title">内置 Wi-Fi（无需路由器）</string>
+    <string name="manual_wifi">路由器较远时，让主设备创建 Wi-Fi：“连接”标签 → “内置 Wi-Fi”。\n1. 共享网络关闭（默认）：点“创建主设备 Wi-Fi”。发送设备扫描 Wi-Fi 二维码加入，再扫描连接二维码。此 Wi-Fi 没有网络。\n2. 共享网络开启：点“打开系统热点设置”并开启热点。回到 KaraokeLink 后，“连接”标签会显示地址和二维码。Wi-Fi 名称和密码就是热点设置中的。发送设备也能通过主设备的移动数据上网。\n3. 在没有网络的 Wi-Fi 上，发送设备可能询问“是否保持连接？”：请选择是。KaraokeLink 通过此 Wi-Fi 传送音频，其他应用继续使用移动数据。\n4. 两种方式音质相同。主设备的 Wi-Fi 通常比远处的路由器更近、更稳定。</string>
     <string name="ip_invalid">请输入完整 IP 地址，例如 192.168.1.10</string>
     <string name="discovery_hint">请确认两台设备连接同一个 Wi-Fi。\n保持主设备页面打开，应用会自动搜索。</string>
     <string name="search_again">重新搜索</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">停止麦克风</string>
     <string name="language">语言 / Language</string>
     <string name="system_language">跟随系统</string>
-    <string name="hotspot_title">主设备 Wi-Fi 热点</string>
+    <string name="hotspot_title">内置 Wi-Fi</string>
     <string name="hotspot_hint">让本机为发送设备创建 Wi-Fi。该 Wi-Fi 不共享互联网，部分手机会关闭当前 Wi-Fi。如需共享网络或使用 5 GHz，请使用系统热点设置。</string>
     <string name="hotspot_start">创建主设备 Wi-Fi</string>
     <string name="hotspot_stop">停止主设备 Wi-Fi</string>

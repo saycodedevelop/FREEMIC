@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">송신 기기에서 QR 코드 스캔을 누르고 이 코드를 스캔하면 검색하거나 IP를 입력하지 않고 연결됩니다.</string>
     <string name="manual_qr_title">QR 코드를 스캔해 연결</string>
     <string name="manual_qr">1. 메인 기기에서 연결 탭을 열면 주소가 담긴 QR 코드가 표시됩니다. 메인 기기가 PC라면 화면의 웹 마이크 QR 코드를 사용하세요.\n2. 송신 기기에서 마이크 또는 음악·악기를 선택하고 QR 코드 스캔을 누른 뒤 카메라를 코드에 맞추세요. 처음에는 카메라 접근을 허용하세요. KaraokeLink는 스캐너가 열려 있는 동안에만 카메라를 사용하며 이미지는 휴대폰 밖으로 나가지 않습니다.\n3. 네트워크가 자동 검색을 막아도 송신 기기가 바로 연결됩니다. 다만 두 기기는 같은 Wi-Fi(또는 메인 기기의 핫스팟)에 있어야 합니다.\n4. 카메라가 없거나 카메라 접근을 허용하지 않으면 IP로 연결을 사용하세요.</string>
+    <string name="builtin_wifi_hint">메인 기기가 자체 Wi-Fi를 만들어 송신 기기가 공유기 없이 직접 연결합니다. 공유기가 멀 때 좋습니다.</string>
+    <string name="share_internet">인터넷 공유</string>
+    <string name="share_internet_detail">끔: KaraokeLink가 인터넷 없는 Wi-Fi를 만듭니다. 켬: 이 휴대폰의 핫스팟을 사용하며 모바일 데이터도 공유합니다.</string>
+    <string name="share_internet_explain">Android에서는 인터넷을 공유하는 핫스팟을 사용자만 켤 수 있습니다. 핫스팟 설정을 열어 핫스팟을 켠 뒤 돌아오세요. KaraokeLink가 자동으로 찾습니다.</string>
+    <string name="system_hotspot_waiting">핫스팟을 기다리는 중… 핫스팟 설정에서 켜 주세요.</string>
+    <string name="system_hotspot_on">핫스팟이 켜져 있습니다. 송신 기기가 연결한 뒤 이 QR 코드를 스캔하거나 IP로 연결하세요.</string>
+    <string name="system_hotspot_credentials">Wi-Fi 이름과 비밀번호는 이 휴대폰의 핫스팟 설정에 있는 값입니다.</string>
+    <string name="no_internet_tip">휴대폰이 “Wi-Fi에 인터넷이 없습니다. 연결을 유지할까요?”라고 물으면 연결 유지를 선택하세요. 다른 앱은 계속 모바일 데이터를 사용합니다.</string>
+    <string name="manual_wifi_title">내장 Wi-Fi(공유기 없이)</string>
+    <string name="manual_wifi">공유기가 멀면 메인 기기가 Wi-Fi를 만들게 하세요: 연결 탭 → 내장 Wi-Fi.\n1. 인터넷 공유 끔(기본값): 메인 기기 Wi-Fi 만들기를 누르세요. 송신 기기는 Wi-Fi QR 코드를 스캔해 접속한 뒤 연결 QR 코드를 스캔합니다. 이 Wi-Fi에는 인터넷이 없습니다.\n2. 인터넷 공유 켬: 시스템 핫스팟 설정 열기를 눌러 핫스팟을 켜세요. KaraokeLink로 돌아오면 연결 탭에 주소와 QR 코드가 표시됩니다. Wi-Fi 이름과 비밀번호는 핫스팟 설정의 값입니다. 송신 기기도 메인 기기의 모바일 데이터로 인터넷을 씁니다.\n3. 인터넷 없는 Wi-Fi에서는 송신 기기가 “연결을 유지할까요?”라고 물을 수 있습니다. 예를 선택하세요. KaraokeLink는 이 Wi-Fi로 오디오를 보내고 다른 앱은 모바일 데이터를 계속 씁니다.\n4. 어느 방법이든 음질은 같습니다. 메인 기기의 Wi-Fi가 먼 공유기보다 가깝고 안정적인 경우가 많습니다.</string>
     <string name="ip_invalid">전체 IP 주소를 입력하세요(예: 192.168.1.10)</string>
     <string name="discovery_hint">두 기기가 같은 Wi-Fi에 연결되어 있는지 확인하세요.\n메인 기기를 열어 두면 자동으로 찾습니다.</string>
     <string name="search_again">다시 검색</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">마이크 중지</string>
     <string name="language">언어</string>
     <string name="system_language">시스템 기본값</string>
-    <string name="hotspot_title">메인 기기 Wi-Fi 핫스팟</string>
+    <string name="hotspot_title">내장 Wi-Fi</string>
     <string name="hotspot_hint">이 휴대폰이 송신 기기용 Wi-Fi 네트워크를 만듭니다. 인터넷은 공유되지 않으며, 일부 휴대폰은 현재 Wi-Fi가 꺼집니다. 인터넷 공유나 5 GHz가 필요하면 시스템 핫스팟 설정을 사용하세요.</string>
     <string name="hotspot_start">메인 기기 Wi-Fi 만들기</string>
     <string name="hotspot_stop">메인 기기 Wi-Fi 중지</string>

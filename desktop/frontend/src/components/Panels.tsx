@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { languageNames, languages, translateError } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { useDashboard } from '@/useDashboard';
+import { HotspotButton } from './Hotspot';
 import { LabeledSwitch } from './LabeledSwitch';
 import { Logo } from './Logo';
 import { UpdateBanner } from './Update';
@@ -203,10 +204,13 @@ export function SettingsCard({ d }: { d: Dashboard }) {
         <p className="text-xs text-muted-foreground">{t('addresses')}</p>
         <p id="addresses" className="line-clamp-2 font-mono text-xs break-all" title={addresses}>{addresses || t('addressesEmpty')}</p>
       </div>
-      <Button id="remembered-open" variant="outline" size="xs" className="w-full" aria-haspopup="dialog" onClick={() => d.setDevicesOpen(true)}>
-        <History />
-        <span className="truncate">{t('rememberedButton')}</span>
-      </Button>
+      <div className="grid min-w-0 grid-cols-2 gap-1.5">
+        <Button id="remembered-open" variant="outline" size="xs" className="w-full min-w-0 justify-start gap-1.5 text-[11px]" aria-haspopup="dialog" title={t('rememberedButton')} onClick={() => d.setDevicesOpen(true)}>
+          <History />
+          <span className="min-w-0 truncate">{t('rememberedButton')}</span>
+        </Button>
+        <HotspotButton d={d} />
+      </div>
     </Card>
   );
 }

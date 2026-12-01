@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ChannelSettingsDialog, RememberedDevicesDialog } from '@/components/ChannelSettings';
 import { HelpDialog } from '@/components/HelpDialog';
+import { HotspotDialog } from '@/components/Hotspot';
 import { MixerCard } from '@/components/Mixer';
 import { Footer, Header, HostCard, SettingsCard, WebMicCard } from '@/components/Panels';
 import { UpdateDialog } from '@/components/Update';
@@ -34,6 +35,7 @@ export function App() {
       <UpdateDialog d={d} />
       <ChannelSettingsDialog d={d} />
       <RememberedDevicesDialog d={d} />
+      <HotspotDialog d={d} />
     </TooltipProvider>
   );
 }

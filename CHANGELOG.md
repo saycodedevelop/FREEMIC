@@ -4,6 +4,33 @@
 
 ### [th] ไทย
 
+- Wi-Fi ในตัว: เครื่องหลักสร้าง Wi-Fi ของตัวเองให้เครื่องส่งเสียงต่อตรงได้ ไม่ต้องพึ่งเราเตอร์ที่อยู่ไกล มีสวิตช์ แชร์อินเทอร์เน็ต (ปิดเป็นค่าเริ่มต้น) PC: ตั้งชื่อและรหัสเองได้ พร้อม QR Wi-Fi ถ้าไม่แชร์เน็ตใช้ Wi-Fi Direct ได้แม้ไม่มีเน็ต ถ้าแชร์เน็ตใช้ Mobile hotspot ของ Windows Android: ถ้าไม่แชร์เน็ตแอปสร้าง Wi-Fi ให้เองเหมือนเดิม ถ้าแชร์เน็ตแอปพาไปเปิดฮอตสปอตของมือถือแล้วตรวจเจอเอง
+- Android: เครื่องส่งเสียงที่ต่อ Wi-Fi ไม่มีเน็ต ส่งเสียงผ่าน Wi-Fi ในวงเสมอ ส่วนแอปเพลงยังใช้เน็ตมือถือได้ และ IP กับ QR บนเครื่องหลักอัปเดตเองเมื่อเปลี่ยน Wi-Fi
+
+### [en] English
+
+- Built-in Wi-Fi: the main device can create its own Wi-Fi so senders connect directly instead of through a distant router, with a Share internet switch (off by default). PC: custom name and password with a Wi-Fi QR; without internet sharing it uses Wi-Fi Direct and works with no internet at all, with sharing it uses Windows Mobile hotspot. Android: without sharing the app creates its own Wi-Fi as before; with sharing it opens the phone's hotspot settings and detects the hotspot by itself.
+- Android: senders on a Wi-Fi without internet always send audio over that Wi-Fi while music apps keep using mobile data, and the main device's IP and QR now update when Wi-Fi changes.
+
+### [zh-CN] 简体中文
+
+- 内置 Wi-Fi：主设备可创建自己的 Wi-Fi，让发送设备直接连接，不必经过远处的路由器，并提供“共享互联网”开关（默认关闭）。电脑：可自定义名称和密码并显示 Wi-Fi 二维码；不共享时使用 Wi-Fi Direct，即使没有网络也能用；共享时使用 Windows 移动热点。Android：不共享时应用照旧自行创建 Wi-Fi；共享时打开手机热点设置并自动检测。
+- Android：连接无互联网 Wi-Fi 的发送设备始终通过该 Wi-Fi 传送声音，音乐应用仍使用移动数据；主设备的 IP 和二维码会在 Wi-Fi 变化时自动更新。
+
+### [vi] Tiếng Việt
+
+- Wi-Fi tích hợp: thiết bị chính có thể tự phát Wi-Fi để thiết bị gửi kết nối trực tiếp thay vì qua bộ định tuyến ở xa, kèm công tắc Chia sẻ Internet (mặc định tắt). PC: tự đặt tên và mật khẩu, có mã QR Wi-Fi; không chia sẻ thì dùng Wi-Fi Direct, chạy được cả khi không có Internet; có chia sẻ thì dùng Điểm phát sóng di động của Windows. Android: không chia sẻ thì ứng dụng tự tạo Wi-Fi như trước; có chia sẻ thì mở cài đặt điểm phát sóng của điện thoại và tự nhận ra.
+- Android: thiết bị gửi kết nối Wi-Fi không có Internet luôn gửi âm thanh qua Wi-Fi đó trong khi ứng dụng nhạc vẫn dùng dữ liệu di động; IP và mã QR của thiết bị chính tự cập nhật khi đổi Wi-Fi.
+
+### [id] Bahasa Indonesia
+
+- Wi-Fi bawaan: perangkat utama bisa membuat Wi-Fi sendiri agar pengirim terhubung langsung, bukan lewat router yang jauh, dengan sakelar Bagikan internet (bawaan mati). PC: nama dan kata sandi bisa diatur dengan kode QR Wi-Fi; tanpa berbagi memakai Wi-Fi Direct dan tetap jalan tanpa internet, dengan berbagi memakai Hotspot seluler Windows. Android: tanpa berbagi aplikasi membuat Wi-Fi sendiri seperti sebelumnya; dengan berbagi aplikasi membuka pengaturan hotspot ponsel dan mendeteksinya sendiri.
+- Android: pengirim di Wi-Fi tanpa internet selalu mengirim suara lewat Wi-Fi itu sementara aplikasi musik tetap memakai data seluler, dan IP serta QR perangkat utama kini diperbarui saat Wi-Fi berubah.
+
+## [0.7.2]
+
+### [th] ไทย
+
 - เอกสารสำหรับนักพัฒนา (สถาปัตยกรรม โปรโตคอล การทดสอบ และดีเลย์) เขียนใหม่เป็นภาษาอังกฤษให้ตรงกับระบบปัจจุบัน แอปไม่มีการเปลี่ยนแปลง
 
 ### [en] English

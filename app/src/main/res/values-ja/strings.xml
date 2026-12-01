@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">送信デバイスで「QR コードをスキャン」をタップしてこのコードを読み取ると、検索や IP 入力なしで接続できます。</string>
     <string name="manual_qr_title">QR コードで接続</string>
     <string name="manual_qr">1. メインデバイスで「接続」タブを開くと、アドレス入りの QR コードが表示されます。メインデバイスが PC の場合は、画面の Webマイク の QR コードを使います。\n2. 送信デバイスで「マイク」または「音楽・楽器」を選び、「QR コードをスキャン」をタップしてカメラをコードに向けます。初回はカメラへのアクセスを許可してください。KaraokeLink がカメラを使うのはスキャン画面を開いている間だけで、画像がスマホの外に出ることはありません。\n3. 自動検索がブロックされるネットワークでも、すぐに接続します。ただし両方のデバイスが同じ Wi-Fi(またはメインデバイスのアクセスポイント)に接続している必要があります。\n4. カメラがない場合やカメラを許可しない場合は「IP で接続」を使ってください。</string>
+    <string name="builtin_wifi_hint">メインデバイスが自分の Wi-Fi を作り、送信側はルーターなしで直接つながります。ルーターが遠いときに便利です。</string>
+    <string name="share_internet">インターネットを共有</string>
+    <string name="share_internet_detail">オフ：KaraokeLink がインターネットなしの Wi-Fi を作成します。オン：この端末のテザリング（モバイルデータも共有）を使います。</string>
+    <string name="share_internet_explain">インターネットを共有するホットスポットは、Android ではユーザー自身しかオンにできません。ホットスポット設定を開いてオンにし、戻ってきてください。KaraokeLink が自動で見つけます。</string>
+    <string name="system_hotspot_waiting">ホットスポットを待っています… ホットスポット設定でオンにしてください。</string>
+    <string name="system_hotspot_on">ホットスポットがオンです。送信側はこれに接続し、この QR コードをスキャンするか IP で接続します。</string>
+    <string name="system_hotspot_credentials">Wi-Fi 名とパスワードは、この端末のホットスポット設定のものです。</string>
+    <string name="no_internet_tip">「この Wi-Fi はインターネットに接続されていません。接続を維持しますか？」と表示されたら、接続を維持してください。ほかのアプリはモバイルデータを使い続けます。</string>
+    <string name="manual_wifi_title">内蔵 Wi-Fi（ルーター不要）</string>
+    <string name="manual_wifi">ルーターが遠いときは、メインデバイスに Wi-Fi を作らせます：「接続」タブ →「内蔵 Wi-Fi」。\n1. インターネットを共有がオフ（初期設定）：「メインデバイスの Wi-Fi を作成」をタップ。送信側は Wi-Fi の QR コードで接続し、続けて接続用 QR コードをスキャンします。この Wi-Fi にはインターネットがありません。\n2. インターネットを共有がオン：「システムのホットスポット設定を開く」をタップしてホットスポットをオンにします。KaraokeLink に戻ると「接続」タブにアドレスと QR コードが表示されます。Wi-Fi 名とパスワードはホットスポット設定のものです。送信側もメインデバイスのモバイルデータでインターネットを使えます。\n3. インターネットのない Wi-Fi では、送信側が「接続を維持しますか？」と聞くことがあります。はいを選んでください。KaraokeLink はこの Wi-Fi で音声を送り、ほかのアプリはモバイルデータを使い続けます。\n4. どちらでも音質は同じです。メインデバイスの Wi-Fi は遠くのルーターより近く、安定することが多いです。</string>
     <string name="ip_invalid">IP アドレスをすべて入力してください（例: 192.168.1.10）</string>
     <string name="discovery_hint">両方のデバイスが同じ Wi-Fi に接続されているか確認してください。\nメインデバイスを開いたままにすると自動で見つかります。</string>
     <string name="search_again">再検索</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">マイクを停止</string>
     <string name="language">言語</string>
     <string name="system_language">システムのデフォルト</string>
-    <string name="hotspot_title">メインデバイスの Wi-Fi ホットスポット</string>
+    <string name="hotspot_title">内蔵 Wi-Fi</string>
     <string name="hotspot_hint">このスマホで送信デバイス用の Wi-Fi ネットワークを作成します。インターネットは共有されず、機種によっては現在の Wi-Fi がオフになります。インターネット共有や 5 GHz を使うには、システムのホットスポット設定を使ってください。</string>
     <string name="hotspot_start">メインデバイスの Wi-Fi を作成</string>
     <string name="hotspot_stop">メインデバイスの Wi-Fi を停止</string>

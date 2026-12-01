@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">Trên máy gửi, chạm Quét mã QR và quét mã này để kết nối mà không cần tìm kiếm hay nhập IP.</string>
     <string name="manual_qr_title">Quét mã QR để kết nối</string>
     <string name="manual_qr">1. Trên máy chính, mở thẻ Kết nối: có mã QR chứa địa chỉ của máy. Nếu máy chính là PC, dùng mã QR micrô web trên màn hình PC.\n2. Trên máy gửi, chọn Micrô hoặc Nhạc/nhạc cụ, chạm Quét mã QR và hướng camera vào mã. Lần đầu hãy cho phép camera: KaraokeLink chỉ dùng camera khi màn hình quét đang mở và hình ảnh không rời khỏi điện thoại.\n3. Máy gửi kết nối ngay, kể cả khi mạng chặn tìm kiếm tự động. Hai thiết bị vẫn cần cùng Wi-Fi (hoặc điểm phát của máy chính).\n4. Nếu không có camera hoặc không cho phép camera, hãy dùng Kết nối bằng IP.</string>
+    <string name="builtin_wifi_hint">Máy chính tự tạo Wi-Fi để máy gửi kết nối trực tiếp, không cần router. Phù hợp khi router ở xa.</string>
+    <string name="share_internet">Chia sẻ Internet</string>
+    <string name="share_internet_detail">Tắt: KaraokeLink tự tạo Wi-Fi không có Internet. Bật: dùng điểm phát của điện thoại này, chia sẻ cả dữ liệu di động.</string>
+    <string name="share_internet_explain">Android chỉ cho phép chính bạn bật điểm phát có chia sẻ Internet. Mở cài đặt điểm phát, bật điểm phát rồi quay lại: KaraokeLink sẽ tự tìm thấy.</string>
+    <string name="system_hotspot_waiting">Đang chờ điểm phát… Hãy bật trong cài đặt điểm phát.</string>
+    <string name="system_hotspot_on">Điểm phát đang bật. Máy gửi kết nối vào, rồi quét mã QR này hoặc kết nối bằng IP.</string>
+    <string name="system_hotspot_credentials">Tên Wi-Fi và mật khẩu là những gì đã đặt trong cài đặt điểm phát của điện thoại này.</string>
+    <string name="no_internet_tip">Nếu điện thoại hỏi “Wi-Fi không có Internet. Vẫn kết nối?”, hãy chọn vẫn kết nối. Các ứng dụng khác vẫn dùng dữ liệu di động.</string>
+    <string name="manual_wifi_title">Wi-Fi tích hợp (không cần router)</string>
+    <string name="manual_wifi">Khi router ở xa, hãy để máy chính tạo Wi-Fi: thẻ Kết nối → Wi-Fi tích hợp.\n1. Tắt Chia sẻ Internet (mặc định): chạm Tạo Wi-Fi máy chính. Máy gửi quét mã QR Wi-Fi để vào mạng, rồi quét mã QR kết nối. Wi-Fi này không có Internet.\n2. Bật Chia sẻ Internet: chạm Mở cài đặt điểm phát hệ thống và bật điểm phát. Quay lại KaraokeLink, thẻ Kết nối hiện địa chỉ và mã QR. Tên Wi-Fi và mật khẩu là những gì trong cài đặt điểm phát. Máy gửi cũng có Internet qua dữ liệu di động của máy chính.\n3. Trên Wi-Fi không có Internet, máy gửi có thể hỏi “Vẫn kết nối?”: hãy chọn có. KaraokeLink gửi âm thanh qua Wi-Fi này, các ứng dụng khác vẫn dùng dữ liệu di động.\n4. Âm thanh như nhau ở cả hai cách. Wi-Fi của máy chính thường gần và ổn định hơn router ở xa.</string>
     <string name="ip_invalid">Nhập địa chỉ IP đầy đủ, ví dụ 192.168.1.10</string>
     <string name="discovery_hint">Kiểm tra hai thiết bị dùng cùng một Wi-Fi.\nGiữ máy chính mở; ứng dụng tự động tìm kiếm.</string>
     <string name="search_again">Tìm lại</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">Dừng micrô</string>
     <string name="language">Ngôn ngữ / Language</string>
     <string name="system_language">Theo hệ thống</string>
-    <string name="hotspot_title">Điểm phát Wi-Fi của máy chính</string>
+    <string name="hotspot_title">Wi-Fi tích hợp</string>
     <string name="hotspot_hint">Cho máy này tạo Wi-Fi cho các máy gửi. Wi-Fi này không chia sẻ Internet và một số máy sẽ tắt Wi-Fi hiện tại. Để chia sẻ Internet hoặc dùng 5 GHz, hãy dùng cài đặt điểm phát của hệ thống.</string>
     <string name="hotspot_start">Tạo Wi-Fi máy chính</string>
     <string name="hotspot_stop">Dừng Wi-Fi máy chính</string>

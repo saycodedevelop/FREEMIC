@@ -65,6 +65,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             "show" => show(app),
             "quit" => {
                 *app.state::<AppState>().runtime.lock().unwrap() = None;
+                crate::shutdown_hotspot(app);
                 app.exit(0);
             }
             _ => {}

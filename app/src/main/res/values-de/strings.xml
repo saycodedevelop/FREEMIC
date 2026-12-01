@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">Tippe auf einem Sender auf „QR-Code scannen“ und scanne diesen Code, um ohne Suche und ohne IP-Eingabe zu verbinden.</string>
     <string name="manual_qr_title">Per QR-Code verbinden</string>
     <string name="manual_qr">1. Öffne auf dem Hauptgerät den Tab „Verbinden“: Er zeigt einen QR-Code mit seiner Adresse. Ist das Hauptgerät ein PC, nutze den Web-Mikrofon-QR-Code auf seinem Bildschirm.\n2. Wähle auf dem Sender „Mikrofon“ oder „Musik &amp; Instrumente“, tippe auf „QR-Code scannen“ und richte die Kamera auf den Code. Erlaube beim ersten Mal den Kamerazugriff: KaraokeLink nutzt die Kamera nur, solange der Scanner offen ist, und die Bilder verlassen das Handy nie.\n3. Der Sender verbindet sich sofort, auch wenn das Netzwerk die automatische Suche blockiert. Beide Geräte müssen trotzdem im selben Wi-Fi sein (oder im Hotspot des Hauptgeräts).\n4. Ohne Kamera oder ohne Kamerazugriff nutze „Per IP verbinden“.</string>
+    <string name="builtin_wifi_hint">Das Hauptgerät erstellt ein eigenes Wi-Fi, mit dem sich Sender direkt verbinden – ganz ohne Router. Ideal, wenn der Router weit weg ist.</string>
+    <string name="share_internet">Internet teilen</string>
+    <string name="share_internet_detail">Aus: KaraokeLink erstellt ein Wi-Fi ohne Internet. An: Der Hotspot dieses Telefons wird genutzt, der auch die mobilen Daten teilt.</string>
+    <string name="share_internet_explain">Einen Hotspot, der Internet teilt, darf unter Android nur du selbst einschalten. Öffne die Hotspot-Einstellungen, schalte den Hotspot ein und kehre zurück: KaraokeLink findet ihn von selbst.</string>
+    <string name="system_hotspot_waiting">Warte auf den Hotspot … Schalte ihn in den Hotspot-Einstellungen ein.</string>
+    <string name="system_hotspot_on">Hotspot an. Sender verbinden sich damit und scannen dann diesen QR-Code oder verbinden per IP.</string>
+    <string name="system_hotspot_credentials">Wi-Fi-Name und Passwort sind die aus den Hotspot-Einstellungen dieses Telefons.</string>
+    <string name="no_internet_tip">Fragt das Telefon „WLAN hat keinen Internetzugriff. Verbindung beibehalten?“, wähle Verbindung beibehalten. Andere Apps nutzen weiter mobile Daten.</string>
+    <string name="manual_wifi_title">Eingebautes Wi-Fi (ohne Router)</string>
+    <string name="manual_wifi">Ist der Router weit weg, lass das Hauptgerät das Wi-Fi erstellen: Tab Verbinden → Eingebautes Wi-Fi.\n1. Internet teilen aus (Standard): Tippe auf Wi-Fi des Hauptgeräts erstellen. Sender scannen den Wi-Fi-QR-Code, um beizutreten, dann den Verbindungs-QR-Code. Dieses Wi-Fi hat kein Internet.\n2. Internet teilen an: Tippe auf System-Hotspot öffnen und schalte den Hotspot ein. Zurück in KaraokeLink zeigt der Tab Verbinden die Adresse und einen QR-Code. Wi-Fi-Name und Passwort stehen in den Hotspot-Einstellungen. Sender haben über die mobilen Daten des Hauptgeräts auch Internet.\n3. In einem Wi-Fi ohne Internet fragt ein Sender eventuell „Verbindung beibehalten?“: Wähle Ja. KaraokeLink sendet den Ton über dieses Wi-Fi, andere Apps nutzen weiter mobile Daten.\n4. Der Ton ist in beiden Fällen gleich. Das Wi-Fi des Hauptgeräts ist oft näher und stabiler als ein entfernter Router.</string>
     <string name="ip_invalid">Gib eine vollständige IP-Adresse ein, z. B. 192.168.1.10</string>
     <string name="discovery_hint">Prüfe, ob beide Geräte im selben Wi-Fi sind.\nLass das Hauptgerät geöffnet; die Suche läuft automatisch.</string>
     <string name="search_again">Erneut suchen</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">Mikro stoppen</string>
     <string name="language">Sprache</string>
     <string name="system_language">Systemsprache</string>
-    <string name="hotspot_title">Wi-Fi-Hotspot des Hauptgeräts</string>
+    <string name="hotspot_title">Eingebautes Wi-Fi</string>
     <string name="hotspot_hint">Dieses Handy erstellt ein Wi-Fi für die Sender. Es teilt kein Internet, und manche Handys trennen dabei ihr aktuelles Wi-Fi. Für Internetfreigabe oder 5 GHz nutze die Hotspot-Einstellungen des Systems.</string>
     <string name="hotspot_start">Wi-Fi des Hauptgeräts erstellen</string>
     <string name="hotspot_stop">Wi-Fi des Hauptgeräts beenden</string>

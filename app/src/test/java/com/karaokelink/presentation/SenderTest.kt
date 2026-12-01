@@ -87,6 +87,17 @@ class SenderTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun searchingWithoutMainDevicesExplainsTheNoInternetPrompt() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        controller.get().fake.state.value = SessionState(mode = Mode.MIC)
+        rule.waitForIdle()
+        rule.onNodeWithTag("no-internet-tip").performScrollTo().assertTextEquals(s(R.string.no_internet_tip))
+        controller.get().fake.state.value = SessionState(mode = Mode.MIC, hosts = listOf(Host("192.168.43.1", "Galaxy A54", 0)))
+        rule.waitForIdle()
+        rule.onNodeWithTag("no-internet-tip").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
     @Test fun changeMainDeviceShowsDiscoveryWhileLive() {
         val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
         val fake = controller.get().fake

@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">บนเครื่องส่งเสียง แตะ «สแกน QR» แล้วสแกนรหัสนี้ เชื่อมต่อได้ทันทีโดยไม่ต้องค้นหาหรือพิมพ์ IP</string>
     <string name="manual_qr_title">สแกน QR เพื่อเชื่อมต่อ</string>
     <string name="manual_qr">1. บนเครื่องหลัก เปิดแท็บ «เชื่อมต่อ» จะมี QR ที่มีที่อยู่ของเครื่อง ถ้าเครื่องหลักเป็น PC ใช้ QR เว็บไมค์บนหน้าจอ PC\n2. บนเครื่องส่งเสียง เลือก ไมค์ หรือ เพลง/เครื่องดนตรี แตะ «สแกน QR» แล้วส่องกล้องไปที่ QR ครั้งแรกให้อนุญาตกล้อง แอปใช้กล้องเฉพาะตอนเปิดหน้าสแกน และภาพไม่ออกจากเครื่อง\n3. เครื่องส่งเสียงเชื่อมต่อทันที แม้เครือข่ายบล็อกการค้นหาอัตโนมัติ แต่ทั้งสองเครื่องยังต้องใช้ Wi-Fi เดียวกัน (หรือ Wi-Fi ที่เครื่องหลักสร้าง)\n4. ถ้าไม่มีกล้องหรือไม่อนุญาตกล้อง ให้ใช้ «เชื่อมต่อด้วย IP»</string>
+    <string name="builtin_wifi_hint">เครื่องหลักสร้าง Wi-Fi ของตัวเอง ให้เครื่องส่งเสียงต่อตรงโดยไม่ต้องใช้เราเตอร์ เหมาะเมื่อเราเตอร์อยู่ไกล</string>
+    <string name="share_internet">แชร์อินเทอร์เน็ต</string>
+    <string name="share_internet_detail">ปิด: KaraokeLink สร้าง Wi-Fi เองแบบไม่มีอินเทอร์เน็ต เปิด: ใช้ Hotspot ของเครื่องนี้ ซึ่งแชร์อินเทอร์เน็ตมือถือด้วย</string>
+    <string name="share_internet_explain">Android ให้เฉพาะผู้ใช้เปิด Hotspot ที่แชร์อินเทอร์เน็ตเอง เปิดการตั้งค่า Hotspot เปิด Hotspot แล้วกลับมาที่แอป KaraokeLink จะตรวจพบเอง</string>
+    <string name="system_hotspot_waiting">กำลังรอ Hotspot… เปิด Hotspot ในการตั้งค่า Hotspot</string>
+    <string name="system_hotspot_on">เปิด Hotspot แล้ว ให้เครื่องส่งเสียงต่อ Wi-Fi นี้ แล้วสแกน QR นี้หรือเชื่อมต่อด้วย IP</string>
+    <string name="system_hotspot_credentials">ชื่อ Wi-Fi และรหัสผ่านเป็นค่าที่ตั้งไว้ในการตั้งค่า Hotspot ของเครื่องนี้</string>
+    <string name="no_internet_tip">ถ้าเครื่องถามว่า «Wi-Fi ไม่มีอินเทอร์เน็ต เชื่อมต่อต่อไหม?» ให้เลือกเชื่อมต่อต่อ แอปอื่นยังใช้เน็ตมือถือได้ตามปกติ</string>
+    <string name="manual_wifi_title">Wi-Fi ในตัว (ไม่ต้องใช้เราเตอร์)</string>
+    <string name="manual_wifi">ถ้าเราเตอร์อยู่ไกล ให้เครื่องหลักสร้าง Wi-Fi เอง: แท็บ «เชื่อมต่อ» → «Wi-Fi ในตัว»\n1. ปิด «แชร์อินเทอร์เน็ต» (ค่าเริ่มต้น): แตะ «สร้าง Wi-Fi ของเครื่องหลัก» เครื่องส่งเสียงสแกน QR ของ Wi-Fi เพื่อต่อ แล้วสแกน QR เชื่อมต่อ Wi-Fi นี้ไม่มีอินเทอร์เน็ต\n2. เปิด «แชร์อินเทอร์เน็ต»: แตะ «เปิดการตั้งค่า hotspot ของระบบ» แล้วเปิด Hotspot เมื่อกลับมาที่ KaraokeLink แท็บ «เชื่อมต่อ» จะแสดงที่อยู่และ QR ชื่อ Wi-Fi และรหัสผ่านเป็นค่าในการตั้งค่า Hotspot เครื่องส่งเสียงได้อินเทอร์เน็ตด้วย (ใช้เน็ตมือถือของเครื่องหลัก)\n3. บน Wi-Fi ที่ไม่มีอินเทอร์เน็ต เครื่องส่งเสียงอาจถามว่า «เชื่อมต่อต่อไหม?» ให้ตอบตกลง KaraokeLink ส่งเสียงผ่าน Wi-Fi นี้ ส่วนแอปอื่นยังใช้เน็ตมือถือ\n4. คุณภาพเสียงเท่ากันทั้งสองแบบ Wi-Fi ของเครื่องหลักมักอยู่ใกล้และเสถียรกว่าเราเตอร์ที่อยู่ไกล</string>
     <string name="ip_invalid">กรอก IP ให้ครบ เช่น 192.168.1.10</string>
     <string name="discovery_hint">ตรวจว่าทั้งสองเครื่องใช้ Wi-Fi เดียวกัน\nเปิดหน้าเครื่องหลักค้างไว้ แอปค้นหาให้อัตโนมัติ</string>
     <string name="search_again">ค้นหาอีกครั้ง</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">หยุดไมค์</string>
     <string name="language">ภาษา / Language</string>
     <string name="system_language">ตามภาษาของระบบ</string>
-    <string name="hotspot_title">Wi-Fi Hotspot ของเครื่องหลัก</string>
+    <string name="hotspot_title">Wi-Fi ในตัว</string>
     <string name="hotspot_hint">ให้เครื่องนี้สร้าง Wi-Fi สำหรับเครื่องส่งเสียง Wi-Fi นี้ไม่แชร์อินเทอร์เน็ต และบางรุ่นจะปิด Wi-Fi เดิม ถ้าต้องการแชร์เน็ตหรือ 5 GHz ให้ใช้การตั้งค่า Hotspot ของระบบ</string>
     <string name="hotspot_start">สร้าง Wi-Fi ของเครื่องหลัก</string>
     <string name="hotspot_stop">หยุด Wi-Fi ของเครื่องหลัก</string>

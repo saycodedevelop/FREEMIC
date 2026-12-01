@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karaokelink.R
+import com.karaokelink.core.network.ConnectQr
 import com.karaokelink.core.network.HostSessions
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
@@ -66,7 +67,8 @@ private fun MixerStatus(ui: AppUiState, copy: SessionPresentation) {
             StatusDot(tone)
             Text(copy.title, style = MaterialTheme.typography.titleMedium, color = Kl.foreground,
                 modifier = Modifier.padding(start = 8.dp).weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-            if (ui.hotspot.ssid != null) KlBadge(stringResource(R.string.hotspot_on), color = Kl.live, filled = true)
+            if (ui.hotspot.ssid != null || (ui.shareInternet && ui.systemHotspot.isNotEmpty()))
+                KlBadge(stringResource(R.string.hotspot_on), color = Kl.live, filled = true)
         }
         Text(copy.detail, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp))
         Text(stringResource(R.string.this_device, ui.deviceName, ui.localIps), style = MaterialTheme.typography.bodySmall,
@@ -217,27 +219,65 @@ private fun ConnectTab(ui: AppUiState, actions: AppActions) {
         Text(ui.localIps, style = MaterialTheme.typography.titleLarge, color = Kl.foreground, modifier = Modifier.padding(vertical = 4.dp))
         KlButton(stringResource(R.string.copy_ip), { actions.copyIp(ui.localIps) }, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)
     }
-    val hotspot = ui.hotspot
     KlCard(Modifier.testTag("hotspot")) {
-        SectionTitle(stringResource(R.string.hotspot_title), detail = stringResource(R.string.hotspot_hint))
-        if (hotspot.ssid != null) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                WifiQr(hotspot.ssid, hotspot.password, stringResource(R.string.hotspot_qr_label), Modifier.fillMaxWidth().testTag("hotspot-qr"))
-            }
-            Text(stringResource(R.string.hotspot_qr_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
-        }
-        Text(when {
-            hotspot.starting -> stringResource(R.string.hotspot_starting)
-            hotspot.failed -> stringResource(R.string.hotspot_failed)
-            hotspot.ssid != null -> stringResource(R.string.hotspot_details, hotspot.ssid, hotspot.password ?: "—")
-            else -> stringResource(R.string.hotspot_idle)
-        }, style = MaterialTheme.typography.bodyMedium, color = if (hotspot.failed) Kl.danger else Kl.foreground,
-            modifier = Modifier.padding(vertical = 8.dp).testTag("hotspot-status"))
-        KlButton(stringResource(if (hotspot.ssid != null) R.string.hotspot_stop else R.string.hotspot_start), actions::toggleHotspot,
-            Modifier.fillMaxWidth().testTag("hotspot-toggle"), if (hotspot.ssid != null) ButtonVariant.SECONDARY else ButtonVariant.PRIMARY,
-            enabled = !hotspot.starting, icon = R.drawable.ic_wifi)
-        KlButton(stringResource(R.string.hotspot_system), actions::openHotspotSettings, Modifier.fillMaxWidth().padding(top = 4.dp), ButtonVariant.GHOST)
+        SectionTitle(stringResource(R.string.hotspot_title), detail = stringResource(R.string.builtin_wifi_hint))
+        KlSwitchRow(stringResource(R.string.share_internet), ui.shareInternet, actions::setShareInternet,
+            Modifier.testTag("share-internet"), detail = stringResource(R.string.share_internet_detail))
+        if (ui.shareInternet) SystemHotspotPanel(ui, actions) else AppHotspotPanel(ui, actions)
     }
+}
+
+/** "Share internet" off: the app's own local-only hotspot (no Internet) with its Wi-Fi QR. */
+@Composable
+private fun AppHotspotPanel(ui: AppUiState, actions: AppActions) {
+    val hotspot = ui.hotspot
+    Text(stringResource(R.string.hotspot_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 8.dp))
+    if (hotspot.ssid != null) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            WifiQr(hotspot.ssid, hotspot.password, stringResource(R.string.hotspot_qr_label), Modifier.fillMaxWidth().testTag("hotspot-qr"))
+        }
+        Text(stringResource(R.string.hotspot_qr_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
+    }
+    Text(when {
+        hotspot.starting -> stringResource(R.string.hotspot_starting)
+        hotspot.failed -> stringResource(R.string.hotspot_failed)
+        hotspot.ssid != null -> stringResource(R.string.hotspot_details, hotspot.ssid, hotspot.password ?: "—")
+        else -> stringResource(R.string.hotspot_idle)
+    }, style = MaterialTheme.typography.bodyMedium, color = if (hotspot.failed) Kl.danger else Kl.foreground,
+        modifier = Modifier.padding(vertical = 8.dp).testTag("hotspot-status"))
+    KlButton(stringResource(if (hotspot.ssid != null) R.string.hotspot_stop else R.string.hotspot_start), actions::toggleHotspot,
+        Modifier.fillMaxWidth().testTag("hotspot-toggle"), if (hotspot.ssid != null) ButtonVariant.SECONDARY else ButtonVariant.PRIMARY,
+        enabled = !hotspot.starting, icon = R.drawable.ic_wifi)
+    KlButton(stringResource(R.string.hotspot_system), actions::openHotspotSettings, Modifier.fillMaxWidth().padding(top = 4.dp), ButtonVariant.GHOST)
+}
+
+/**
+ * "Share internet" on: Android only lets the user turn on an internet-sharing hotspot, so this
+ * opens the system settings and shows the address senders use once that hotspot is detected.
+ */
+@Composable
+private fun SystemHotspotPanel(ui: AppUiState, actions: AppActions) {
+    val addresses = ui.systemHotspot
+    Text(stringResource(R.string.share_internet_explain), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+        modifier = Modifier.padding(top = 8.dp))
+    if (addresses.isEmpty()) {
+        Text(stringResource(R.string.system_hotspot_waiting), style = MaterialTheme.typography.bodyMedium, color = Kl.foreground,
+            modifier = Modifier.padding(vertical = 8.dp).testTag("system-hotspot-status").semantics { liveRegion = LiveRegionMode.Polite })
+    } else {
+        Text(stringResource(R.string.system_hotspot_on), style = MaterialTheme.typography.bodyMedium, color = Kl.live,
+            modifier = Modifier.padding(top = 8.dp).testTag("system-hotspot-status").semantics { liveRegion = LiveRegionMode.Polite })
+        Text(stringResource(R.string.use_this_ip), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 8.dp))
+        Text(addresses.joinToString(", "), style = MaterialTheme.typography.titleLarge, color = Kl.foreground,
+            modifier = Modifier.padding(vertical = 4.dp).testTag("system-hotspot-ip"))
+        val qr = remember(addresses) { ConnectQr.payload(addresses) }
+        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            TextQr(qr, stringResource(R.string.connect_qr_label), Modifier.fillMaxWidth(0.75f).testTag("system-hotspot-qr"))
+        }
+        Text(stringResource(R.string.system_hotspot_credentials), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+            modifier = Modifier.padding(bottom = 8.dp))
+    }
+    KlButton(stringResource(R.string.hotspot_system), actions::openHotspotSettings, Modifier.fillMaxWidth().testTag("open-hotspot-settings"),
+        if (addresses.isEmpty()) ButtonVariant.PRIMARY else ButtonVariant.OUTLINE, icon = R.drawable.ic_wifi)
 }
 
 @Composable

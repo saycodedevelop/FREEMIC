@@ -185,3 +185,60 @@ export function recording(status: HostStatus): { state: 'idle' | 'recording' | '
     error: typeof value?.error === 'string' ? value.error : '',
   };
 }
+
+/** `hotspot_status` (built-in Wi-Fi, docs/HOTSPOT.md). */
+export interface HotspotStatus {
+  state?: 'off' | 'starting' | 'on' | 'error' | string;
+  /** Running (or last) access point: Wi-Fi Direct without internet, or the Windows Mobile hotspot. */
+  mode?: 'local' | 'internet' | null;
+  ssid?: string;
+  password?: string;
+  shareInternet?: boolean;
+  /** Connected devices and the limit (Mobile hotspot only). */
+  clients?: number | null;
+  maxClients?: number | null;
+  /** This PC's address on its own Wi-Fi. */
+  address?: string | null;
+  /** How the PC itself reaches the internet. */
+  internet?: 'none' | 'wifi' | 'wired' | string;
+  /** Windows treats the new network as Public (the firewall may block senders). */
+  publicNetwork?: boolean | null;
+  error?: string | null;
+  /** `WIFI:T:WPA;S:…;P:…;;` while on. */
+  wifiQr?: string;
+  wifiQrSvg?: string;
+}
+export interface Hotspot {
+  state: 'off' | 'starting' | 'on' | 'error';
+  mode: 'local' | 'internet' | null;
+  ssid: string; password: string; shareInternet: boolean;
+  clients: number | null; maxClients: number | null;
+  address: string; internet: 'none' | 'wifi' | 'wired'; publicNetwork: boolean;
+  error: string; wifiQr: string; wifiQrSvg: string;
+}
+/** Longest network name in bytes (UTF-8) and the WPA2 password length (src-tauri/src/hotspot.rs). */
+export const SSID_MAX_BYTES = 32;
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 63;
+export function validSsid(ssid: string) {
+  // eslint-disable-next-line no-control-regex
+  return ssid.length > 0 && ssid.trim() === ssid && new TextEncoder().encode(ssid).length <= SSID_MAX_BYTES && !/[\u0000-\u001f\u007f-\u009f]/.test(ssid);
+}
+export function validPassword(password: string) {
+  return password.length >= PASSWORD_MIN && password.length <= PASSWORD_MAX && /^[\x20-\x7e]*$/.test(password);
+}
+/** Normalized `hotspot_status`: off with empty settings when missing or malformed (older PCs). */
+export function hotspot(value: HotspotStatus | null | undefined): Hotspot {
+  const v = value ?? {};
+  const text = (x: unknown) => (typeof x === 'string' ? x : '');
+  const count = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : null);
+  return {
+    state: v.state === 'starting' || v.state === 'on' || v.state === 'error' ? v.state : 'off',
+    mode: v.mode === 'local' || v.mode === 'internet' ? v.mode : null,
+    ssid: text(v.ssid), password: text(v.password), shareInternet: v.shareInternet === true,
+    clients: count(v.clients), maxClients: count(v.maxClients),
+    address: text(v.address), internet: v.internet === 'wifi' || v.internet === 'wired' ? v.internet : 'none',
+    publicNetwork: v.publicNetwork === true,
+    error: text(v.error), wifiQr: text(v.wifiQr), wifiQrSvg: text(v.wifiQrSvg),
+  };
+}

@@ -11,6 +11,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +30,8 @@ import com.karaokelink.core.network.ConnectQr
 import com.karaokelink.core.network.DeviceName
 import com.karaokelink.core.network.HotspotState
 import com.karaokelink.core.network.LanTransport
+import com.karaokelink.core.network.SenderWifi
+import com.karaokelink.core.network.SystemHotspot
 import com.karaokelink.data.AndroidSessionRepository
 import com.karaokelink.data.SessionRuntime
 import com.karaokelink.domain.*
@@ -60,6 +63,11 @@ open class MainActivity : ComponentActivity(), AppActions {
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val preferences by lazy { getSharedPreferences("karaokelink-ui", MODE_PRIVATE) }
     private var hotspotState by mutableStateOf(HotspotState())
+    private var shareInternetOn by mutableStateOf(false)
+    /** (interface name, IPv4) of this device and its station Wi-Fi interfaces, refreshed while the main device runs. */
+    private var interfaces by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    private var stationWifi by mutableStateOf<Set<String>>(emptySet())
+    private var networkWatch: Job? = null
     private var lowLatencyOn by mutableStateOf(true)
     private var senderKind by mutableStateOf(ChannelKind.MIC)
     private var captureDenied by mutableStateOf(false)
@@ -116,6 +124,20 @@ open class MainActivity : ComponentActivity(), AppActions {
             Collections.list(network.inetAddresses).filterIsInstance<java.net.Inet4Address>().map { network.name to (it.hostAddress ?: "") }
         }
     }.getOrDefault(emptyList())
+    /** Interface names of connected station Wi-Fi networks (a router, never this phone's hotspot); tests replace it. */
+    @Suppress("DEPRECATION")
+    protected open fun stationWifiInterfaces(): Set<String> = runCatching {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        manager.allNetworks.filter { SenderWifi.directWifi(manager.getNetworkCapabilities(it)) }
+            .mapNotNull { manager.getLinkProperties(it)?.interfaceName }.toSet()
+    }.getOrDefault(emptySet())
+    /** Re-reads the addresses: the connect QR, IP and system hotspot follow Wi-Fi/hotspot changes. */
+    internal fun refreshNetwork() {
+        val now = networkAddresses()
+        if (now != interfaces) interfaces = now
+        val station = stationWifiInterfaces()
+        if (station != stationWifi) stationWifi = station
+    }
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -137,8 +159,10 @@ open class MainActivity : ComponentActivity(), AppActions {
         silencePhoneOn = speakerSettings.enabled
         lowLatencyOn = preferences.getBoolean("lowLatency", true)
         repository.lowLatency(lowLatencyOn)
+        shareInternetOn = preferences.getBoolean("shareInternet", false)
         hotspotState = hotspot.state
-        hotspot.onChanged = { hotspotState = hotspot.state }
+        hotspot.onChanged = { hotspotState = hotspot.state; refreshNetwork() }
+        refreshNetwork()
         val offerGuide = savedInstanceState == null && automaticWelcome()
         setContent {
             KlTheme {
@@ -148,15 +172,19 @@ open class MainActivity : ComponentActivity(), AppActions {
                     // The main device keeps the screen on; senders may turn it off.
                     if (session.mode == Mode.HOST) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    refreshNetwork()
                 }
-                val ips = remember(session.mode, hotspotState) { localIps() }
-                val connectQr = remember(session.mode, hotspotState) {
+                val ips = remember(session.mode, hotspotState, interfaces) { localIps() }
+                val connectQr = remember(session.mode, interfaces) {
                     if (session.mode != Mode.HOST) null
-                    else ConnectQr.qrHosts(networkAddresses()).takeIf { it.isNotEmpty() }?.let { ConnectQr.payload(it) }
+                    else ConnectQr.qrHosts(interfaces).takeIf { it.isNotEmpty() }?.let { ConnectQr.payload(it) }
+                }
+                val systemHotspot = remember(session.mode, shareInternetOn, interfaces, stationWifi) {
+                    if (session.mode != Mode.HOST || !shareInternetOn) emptyList() else SystemHotspot.addresses(interfaces, stationWifi)
                 }
                 KaraokeLinkApp(AppUiState(
                     session = session, background = repository.continuesInBackground, senderKind = senderKind,
-                    hotspot = hotspotState, lowLatency = lowLatencyOn, masterVolume = masterGain, delayMs = delayMs, fx = fx,
+                    hotspot = hotspotState, shareInternet = shareInternetOn, systemHotspot = systemHotspot, lowLatency = lowLatencyOn, masterVolume = masterGain, delayMs = delayMs, fx = fx,
                     captureDenied = captureDenied, silencePhone = silencePhoneOn, musicSupported = MusicCaptureService.supported,
                     androidRelease = Build.VERSION.RELEASE ?: "", deviceName = DeviceName.current(), localIps = ips,
                     deviceChoice = deviceChoice, update = update, connectQr = connectQr, sharedMusicFolder = Build.VERSION.SDK_INT >= 29, qr = qrState, scanning = scannerOpen
@@ -173,6 +201,14 @@ open class MainActivity : ComponentActivity(), AppActions {
         if (!repository.continuesInBackground) ui.launch { repository.select(mode) }
         // At most every 12 hours, never while a session runs in the background.
         if (!repository.continuesInBackground) updater.autoCheck()
+        // The user may turn the system hotspot on or off in Settings at any time.
+        networkWatch?.cancel()
+        networkWatch = ui.launch {
+            while (isActive) {
+                if (repository.state.value.mode == Mode.HOST) refreshNetwork()
+                delay(2000)
+            }
+        }
     }
 
     override fun onResume() {
@@ -342,8 +378,16 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun restartReceiver() { ui.launch { repository.select(Mode.HOST) } }
 
     override fun toggleHotspot() { if (hotspot.state.ssid != null) hotspot.stop() else startHotspot() }
+    override fun setShareInternet(enabled: Boolean) {
+        shareInternetOn = enabled
+        preferences.edit().putBoolean("shareInternet", enabled).apply()
+        // The app's own hotspot holds the Wi-Fi radio the system hotspot needs. The user's system
+        // hotspot is never touched (only they can turn it off).
+        if (enabled && (hotspot.state.ssid != null || hotspot.state.starting)) hotspot.stop()
+        refreshNetwork()
+    }
     private fun startHotspot() {
-        if (repository.state.value.mode != Mode.HOST) return
+        if (repository.state.value.mode != Mode.HOST || shareInternetOn) return
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
         if (!hasPermission(permission)) {
             hotspotPermissions.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(permission)
@@ -351,8 +395,9 @@ open class MainActivity : ComponentActivity(), AppActions {
         } else hotspot.start()
     }
     override fun openHotspotSettings() {
-        runCatching { startActivity(Intent("android.settings.TETHER_SETTINGS")) }
-            .onFailure { runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } }
+        // TETHER_SETTINGS is not a public constant and some OEMs lack or protect it.
+        val pages = listOf(Intent("android.settings.TETHER_SETTINGS"), Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+        if (pages.none { page -> runCatching { startActivity(page) }.isSuccess }) toast(getString(R.string.wifi_settings))
     }
     override fun copyIp(ip: String) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Host IP", ip))
@@ -405,6 +450,7 @@ open class MainActivity : ComponentActivity(), AppActions {
         super.onSaveInstanceState(outState)
     }
     override fun onStop() {
+        networkWatch?.cancel(); networkWatch = null
         // Active main-device and sender sessions are owned by their foreground services.
         if (!repository.continuesInBackground && !isChangingConfigurations) ui.launch { repository.pause() }
         super.onStop()

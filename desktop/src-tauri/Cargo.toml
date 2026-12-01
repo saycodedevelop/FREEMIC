@@ -36,4 +36,5 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 webpki-roots = "1"
 [target.'cfg(windows)'.dependencies]
 # Recording (src/recording/mf.rs): Media Foundation sink writer + the AAC encoder built into Windows.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_System_SystemInformation"] }
+# Built-in Wi-Fi (src/hotspot/win.rs): Wi-Fi Direct legacy access point, Mobile hotspot, network list.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Foundation", "Devices_Enumeration", "Devices_WiFiDirect", "Networking_Connectivity", "Networking_NetworkOperators", "Security_Credentials", "Win32_Networking_NetworkListManager"] }

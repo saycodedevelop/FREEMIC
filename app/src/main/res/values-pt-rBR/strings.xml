@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">Em um transmissor, toque em Escanear QR code e escaneie este código para conectar sem procurar nem digitar o IP.</string>
     <string name="manual_qr_title">Escanear um QR code para conectar</string>
     <string name="manual_qr">1. No dispositivo principal, abra a aba Conectar: ela mostra um QR code com o endereço dele. Se o dispositivo principal for um PC, use o QR code do microfone web na tela.\n2. No transmissor, escolha Microfone ou Música e instrumentos, toque em Escanear QR code e aponte a câmera para o código. Na primeira vez, permita o acesso à câmera: o KaraokeLink só usa a câmera enquanto o leitor está aberto, e as imagens nunca saem do celular.\n3. O transmissor conecta na hora, mesmo quando a rede bloqueia a busca automática. Os dois aparelhos ainda precisam estar na mesma Wi-Fi (ou no hotspot do dispositivo principal).\n4. Sem câmera ou sem acesso à câmera, use Conectar por IP.</string>
+    <string name="builtin_wifi_hint">O dispositivo principal cria o próprio Wi-Fi e os emissores se conectam direto, sem roteador. Ideal quando o roteador está longe.</string>
+    <string name="share_internet">Compartilhar internet</string>
+    <string name="share_internet_detail">Desligado: o KaraokeLink cria um Wi-Fi sem internet. Ligado: usa o ponto de acesso deste celular, que também compartilha os dados móveis.</string>
+    <string name="share_internet_explain">O Android só permite que você mesmo ligue um ponto de acesso que compartilha internet. Abra as configurações de ponto de acesso, ligue-o e volte: o KaraokeLink o encontra sozinho.</string>
+    <string name="system_hotspot_waiting">Aguardando o ponto de acesso… Ligue-o nas configurações de ponto de acesso.</string>
+    <string name="system_hotspot_on">Ponto de acesso ligado. Os emissores entram nele e depois escaneiam este QR code ou conectam por IP.</string>
+    <string name="system_hotspot_credentials">O nome e a senha do Wi-Fi são os definidos nas configurações de ponto de acesso deste celular.</string>
+    <string name="no_internet_tip">Se o celular perguntar “O Wi-Fi não tem internet. Manter conexão?”, escolha manter. Os outros apps continuam usando os dados móveis.</string>
+    <string name="manual_wifi_title">Wi-Fi integrado (sem roteador)</string>
+    <string name="manual_wifi">Se o roteador estiver longe, deixe o dispositivo principal criar o Wi-Fi: aba Conectar → Wi-Fi integrado.\n1. Compartilhar internet desligado (padrão): toque em Criar Wi-Fi do dispositivo principal. Os emissores escaneiam o QR code do Wi-Fi para entrar e depois o QR code de conexão. Esse Wi-Fi não tem internet.\n2. Compartilhar internet ligado: toque em Abrir config. de ponto de acesso e ligue-o. De volta ao KaraokeLink, a aba Conectar mostra o endereço e um QR code. O nome e a senha do Wi-Fi são os das configurações do ponto de acesso. Os emissores também têm internet pelos dados móveis do dispositivo principal.\n3. Num Wi-Fi sem internet, o emissor pode perguntar “Manter conexão?”: escolha sim. O KaraokeLink envia o áudio por esse Wi-Fi e os outros apps continuam usando os dados móveis.\n4. O áudio é o mesmo nos dois casos. O Wi-Fi do dispositivo principal costuma ficar mais perto e ser mais estável que um roteador distante.</string>
     <string name="ip_invalid">Digite um endereço IP completo, ex.: 192.168.1.10</string>
     <string name="discovery_hint">Verifique se os dois aparelhos estão na mesma Wi-Fi.\nMantenha o dispositivo principal aberto; a busca é automática.</string>
     <string name="search_again">Buscar novamente</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">Parar mic</string>
     <string name="language">Idioma</string>
     <string name="system_language">Padrão do sistema</string>
-    <string name="hotspot_title">Wi-Fi do dispositivo principal</string>
+    <string name="hotspot_title">Wi-Fi integrado</string>
     <string name="hotspot_hint">Este celular cria uma rede Wi-Fi para os transmissores. Ela não compartilha internet, e alguns celulares desligam a Wi-Fi atual. Para compartilhar internet ou usar 5 GHz, use as configurações de ponto de acesso do sistema.</string>
     <string name="hotspot_start">Criar Wi-Fi do dispositivo principal</string>
     <string name="hotspot_stop">Parar Wi-Fi do dispositivo principal</string>

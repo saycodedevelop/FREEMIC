@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">On a sender, tap Scan QR code and scan this code to connect without searching or typing the IP.</string>
     <string name="manual_qr_title">Scan a QR code to connect</string>
     <string name="manual_qr">1. On the main device, open the Connect tab: it shows a QR code with its address. With a PC main device, use the web mic QR code on its screen.\n2. On the sender, choose Microphone or Music &amp; instruments, tap Scan QR code and point the camera at the code. The first time, allow camera access: KaraokeLink uses the camera only while the scanner is open, and the images never leave the phone.\n3. The sender connects at once, even when automatic search is blocked. Both devices still need the same Wi-Fi (or the main device’s hotspot).\n4. Without a camera, or without camera access, use Connect by IP.</string>
+    <string name="builtin_wifi_hint">The main device creates its own Wi-Fi, so senders connect to it directly without a router. Best when the router is far away.</string>
+    <string name="share_internet">Share internet</string>
+    <string name="share_internet_detail">Off: KaraokeLink creates a Wi-Fi without internet. On: use this phone’s own hotspot, which also shares its mobile data.</string>
+    <string name="share_internet_explain">Android lets only you turn on a hotspot that shares internet. Open the hotspot settings, turn the hotspot on and come back: KaraokeLink finds it by itself.</string>
+    <string name="system_hotspot_waiting">Waiting for the hotspot… Turn it on in the hotspot settings.</string>
+    <string name="system_hotspot_on">Hotspot on. Senders join it, then scan this QR code or connect by IP.</string>
+    <string name="system_hotspot_credentials">The Wi-Fi name and password are the ones set in this phone’s hotspot settings.</string>
+    <string name="no_internet_tip">If the phone asks “Wi-Fi has no internet. Stay connected?”, choose to stay connected. Other apps keep using mobile data.</string>
+    <string name="manual_wifi_title">Built-in Wi-Fi (no router)</string>
+    <string name="manual_wifi">When the router is far away, let the main device create the Wi-Fi: Connect tab → Built-in Wi-Fi.\n1. Share internet off (default): tap Create main device Wi-Fi. Senders scan the Wi-Fi QR code to join it, then scan the connect QR code. This Wi-Fi has no internet.\n2. Share internet on: tap Open system hotspot settings and turn the hotspot on. Back in KaraokeLink, the Connect tab shows the address and a QR code. The Wi-Fi name and password are the ones in the hotspot settings. Senders also get internet through the main device’s mobile data.\n3. On a Wi-Fi without internet, a sender may ask “Stay connected?”: choose yes. KaraokeLink sends the audio over this Wi-Fi while other apps keep using mobile data.\n4. The audio is the same either way. The main device’s Wi-Fi is often closer and steadier than a distant router.</string>
     <string name="ip_invalid">Enter a complete IP address, e.g. 192.168.1.10</string>
     <string name="discovery_hint">Check that both devices are on the same Wi-Fi.\nKeep the main device open; discovery is automatic.</string>
     <string name="search_again">Search again</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">Stop mic</string>
     <string name="language">Language</string>
     <string name="system_language">System default</string>
-    <string name="hotspot_title">Main device Wi-Fi hotspot</string>
+    <string name="hotspot_title">Built-in Wi-Fi</string>
     <string name="hotspot_hint">Let this phone create a Wi-Fi network for the senders. It does not share Internet, and some phones turn off their current Wi-Fi. For Internet sharing or 5 GHz, use the system hotspot settings.</string>
     <string name="hotspot_start">Create main device Wi-Fi</string>
     <string name="hotspot_stop">Stop main device Wi-Fi</string>

@@ -2,7 +2,6 @@ package com.karaokelink.core.network
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Network
 import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
@@ -19,9 +18,11 @@ class LanTransport(
 ) {
     companion object { const val CONTROL = 40100; const val DISCOVERY = 40101 }
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    /** Sender: native handle of the Wi-Fi the LAN sockets are bound to (0: none), for the audio socket. */
     var networkHandle: Long = 0
         private set
-    private var microphoneWifi: Network? = null
+    @Volatile private var microphoneWifi: Network? = null
+    private val senderWifi = SenderWifi(connectivity)
     private val confirmedHosts = ConcurrentHashMap<InetAddress, Long>()
     internal var probeTargets: () -> Set<InetAddress> = {
         microphoneWifi?.let { network ->
@@ -51,19 +52,14 @@ class LanTransport(
                 reuseAddress = true; broadcast = true
                 bind(InetSocketAddress(if (host) discoveryPort else 0)); soTimeout = 500
             }
-            // A hotspot without Internet may not be Android's default network. Bind only
-            // microphone UDP sockets to Wi-Fi; keep WebView free to use cellular Internet.
-            if (!host) {
-                connectivity?.allNetworks?.firstOrNull { network ->
-                    val caps = connectivity.getNetworkCapabilities(network)
-                    caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
-                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                }?.let { network ->
-                    microphoneWifi = network
-                    network.bindSocket(control!!); network.bindSocket(discovery!!)
-                    networkHandle = network.networkHandle
-                }
-            }
+            // A hotspot without Internet may not be Android's default network. Bind only the
+            // sender's LAN sockets to Wi-Fi (see SenderWifi); other traffic keeps cellular Internet.
+            // The main device never binds: its wildcard sockets must answer senders on its own
+            // hotspot (tethered interfaces are reached through Android's local_network table,
+            // which a socket bound to the upstream Wi-Fi would bypass).
+            if (!host) bindTo(senderWifi.acquire { network ->
+                if (network != null) rebind(network) else { microphoneWifi = null; networkHandle = 0 }
+            })
             val controlSocket = control!!
             val discoverySocket = discovery!!
             owner.launch { receive(controlSocket, false, host) }
@@ -94,6 +90,18 @@ class LanTransport(
             }
         } catch (e: Exception) { stop(); throw e }
     }
+    private fun bindTo(network: Network?) {
+        network ?: return
+        val controlSocket = control ?: return
+        val discoverySocket = discovery ?: return
+        network.bindSocket(controlSocket); network.bindSocket(discoverySocket)
+        microphoneWifi = network
+        networkHandle = network.networkHandle
+    }
+    /** A Wi-Fi joined or changed after start (e.g. the main device's hotspot): move the sockets to it. */
+    private fun rebind(network: Network) {
+        try { bindTo(network) } catch (e: Exception) { onError(e.message ?: "Wi-Fi bind failed") }
+    }
     private suspend fun receive(socket: DatagramSocket, isDiscovery: Boolean, host: Boolean) {
         val bytes = ByteArray(512)
         while (currentCoroutineContext().isActive && !socket.isClosed) {
@@ -122,6 +130,8 @@ class LanTransport(
         send(socket, "KL1 DISCOVER", address, discoveryPort)
         send(socket, "KL1 DISCOVER", address, controlPort)
     }
+    /** Local addresses of the open sockets (the main device listens on the wildcard address). */
+    internal fun localAddresses(): List<InetAddress> = listOfNotNull(control?.localAddress, discovery?.localAddress)
     /** Sender: asks these addresses (e.g. from a scanned QR code) right away; answers arrive via [onHost]. */
     fun probe(addresses: Collection<InetAddress>) {
         val socket = discovery ?: return
@@ -138,6 +148,7 @@ class LanTransport(
         } catch (e: Exception) { if (socket?.isClosed == false) onError(e.message ?: "UDP send failed") }
     }
     fun stop() {
+        senderWifi.release()
         nsd.stop(); candidates.clear(); confirmedHosts.clear()
         scope?.cancel(); scope = null
         discovery?.close(); control?.close()

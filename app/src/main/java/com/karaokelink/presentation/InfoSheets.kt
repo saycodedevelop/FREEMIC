@@ -163,6 +163,7 @@ internal fun ManualSheet(onDismiss: () -> Unit, onGuide: () -> Unit) {
         R.string.manual_mic_title to stringResource(R.string.manual_mic, max),
         R.string.manual_music_title to stringResource(R.string.manual_music),
         R.string.manual_qr_title to stringResource(R.string.manual_qr),
+        R.string.manual_wifi_title to stringResource(R.string.manual_wifi),
         R.string.manual_channels_title to stringResource(R.string.manual_channels),
         R.string.manual_record_title to stringResource(R.string.manual_record),
         R.string.manual_tips_title to stringResource(R.string.manual_tips),

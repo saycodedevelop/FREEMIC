@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">Sur un émetteur, touchez Scanner un QR code et scannez ce code pour vous connecter sans recherche ni saisie d’IP.</string>
     <string name="manual_qr_title">Se connecter en scannant un QR code</string>
     <string name="manual_qr">1. Sur l’appareil principal, ouvrez l’onglet Connexion : il affiche un QR code avec son adresse. Si l’appareil principal est un PC, utilisez le QR code du micro web affiché à l’écran.\n2. Sur l’émetteur, choisissez Micro ou Musique et instruments, touchez Scanner un QR code et visez le code avec l’appareil photo. La première fois, autorisez l’accès à l’appareil photo : KaraokeLink ne l’utilise que lorsque le scanner est ouvert, et les images ne quittent jamais le téléphone.\n3. L’émetteur se connecte aussitôt, même si le réseau bloque la détection automatique. Les deux appareils doivent toujours être sur le même Wi-Fi (ou le point d’accès de l’appareil principal).\n4. Sans appareil photo ou sans accès à celui-ci, utilisez Connexion par IP.</string>
+    <string name="builtin_wifi_hint">L’appareil principal crée son propre Wi-Fi : les émetteurs s’y connectent directement, sans routeur. Idéal quand le routeur est loin.</string>
+    <string name="share_internet">Partager Internet</string>
+    <string name="share_internet_detail">Désactivé : KaraokeLink crée un Wi-Fi sans Internet. Activé : utilise le point d’accès de ce téléphone, qui partage aussi ses données mobiles.</string>
+    <string name="share_internet_explain">Android ne permet qu’à vous d’activer un point d’accès qui partage Internet. Ouvrez les réglages du point d’accès, activez-le puis revenez : KaraokeLink le détecte tout seul.</string>
+    <string name="system_hotspot_waiting">En attente du point d’accès… Activez-le dans les réglages du point d’accès.</string>
+    <string name="system_hotspot_on">Point d’accès actif. Les émetteurs s’y connectent, puis scannent ce QR code ou se connectent par IP.</string>
+    <string name="system_hotspot_credentials">Le nom et le mot de passe du Wi-Fi sont ceux des réglages du point d’accès de ce téléphone.</string>
+    <string name="no_internet_tip">Si le téléphone demande « Ce Wi-Fi n’a pas accès à Internet. Rester connecté ? », choisissez de rester connecté. Les autres applis continuent d’utiliser les données mobiles.</string>
+    <string name="manual_wifi_title">Wi-Fi intégré (sans routeur)</string>
+    <string name="manual_wifi">Si le routeur est loin, laissez l’appareil principal créer le Wi-Fi : onglet Connexion → Wi-Fi intégré.\n1. Partager Internet désactivé (par défaut) : touchez Créer le Wi-Fi principal. Les émetteurs scannent le QR code Wi-Fi pour le rejoindre, puis le QR code de connexion. Ce Wi-Fi n’a pas Internet.\n2. Partager Internet activé : touchez Réglages du point d’accès système et activez le point d’accès. De retour dans KaraokeLink, l’onglet Connexion affiche l’adresse et un QR code. Le nom et le mot de passe du Wi-Fi sont ceux des réglages du point d’accès. Les émetteurs ont aussi Internet via les données mobiles de l’appareil principal.\n3. Sur un Wi-Fi sans Internet, un émetteur peut demander « Rester connecté ? » : choisissez oui. KaraokeLink envoie le son par ce Wi-Fi, les autres applis gardent les données mobiles.\n4. Le son est le même dans les deux cas. Le Wi-Fi de l’appareil principal est souvent plus proche et plus stable qu’un routeur éloigné.</string>
     <string name="ip_invalid">Saisissez une adresse IP complète, ex. 192.168.1.10</string>
     <string name="discovery_hint">Vérifiez que les deux appareils sont sur le même Wi-Fi.\nGardez l’appareil principal ouvert ; la détection est automatique.</string>
     <string name="search_again">Rechercher à nouveau</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">Arrêter le micro</string>
     <string name="language">Langue</string>
     <string name="system_language">Langue du système</string>
-    <string name="hotspot_title">Wi-Fi de l’appareil principal</string>
+    <string name="hotspot_title">Wi-Fi intégré</string>
     <string name="hotspot_hint">Ce téléphone crée un réseau Wi-Fi pour les émetteurs. Il ne partage pas Internet, et certains téléphones coupent leur Wi-Fi actuel. Pour partager Internet ou utiliser le 5 GHz, passez par les réglages du point d’accès du système.</string>
     <string name="hotspot_start">Créer le Wi-Fi principal</string>
     <string name="hotspot_stop">Arrêter le Wi-Fi principal</string>

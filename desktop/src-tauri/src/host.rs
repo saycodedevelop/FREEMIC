@@ -241,6 +241,8 @@ pub(crate) fn interfaces() -> Result<Vec<String>, String> {
         .collect();
     addresses.sort();
     addresses.dedup();
+    // Senders on the PC's own Wi-Fi find it first (docs/HOTSPOT.md).
+    crate::hotspot::put_hotspot_first(&mut addresses);
     Ok(addresses)
 }
 struct OutputRequest {

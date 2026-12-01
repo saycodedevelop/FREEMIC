@@ -123,7 +123,11 @@ open class TestActivity : MainActivity() {
     /** true: the app's own camera scanner screen (for previews); otherwise every scan returns [nextScan]. */
     var realScanner = false
     override fun createQrScanner() = if (realScanner) super.createQrScanner() else QrScanner { _, onResult -> scans++; onResult(nextScan) }
-    override fun networkAddresses() = listOf("rmnet_data0" to "10.71.3.9", "wlan0" to "192.168.1.20", "ap0" to "192.168.43.1")
+    /** This device's interfaces: cellular, the router Wi-Fi (station wlan0) and a hotspot (ap0). */
+    var addresses = listOf("rmnet_data0" to "10.71.3.9", "wlan0" to "192.168.1.20", "ap0" to "192.168.43.1")
+    var stationInterfaces = setOf("wlan0")
+    override fun networkAddresses() = addresses
+    override fun stationWifiInterfaces() = stationInterfaces
     /** GitHub is offline unless a test scripts a release; the updater never touches the network. */
     val updateHttp by lazy { FakeHttp(null) }
     val updateVerifier by lazy { FakeVerifier() }

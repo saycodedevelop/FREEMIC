@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { HostStatus, IpcChannel, PeerInfo, RememberedDevice, UpdateEvent, UpdateInfo } from '@/tauri';
+import type { HostStatus, HotspotStatus, IpcChannel, PeerInfo, RememberedDevice, UpdateEvent, UpdateInfo } from '@/tauri';
 
 export const realChangelog = fs.readFileSync(path.resolve(__dirname, '../../../CHANGELOG.md'), 'utf8');
 
@@ -30,6 +30,14 @@ export interface HostOptions {
   /** Newer release returned by check_update; omitted or null means up to date. */
   update?: Partial<UpdateInfo> | null;
   remembered?: RememberedDevice[];
+  /** Built-in Wi-Fi status before any command (defaults: off, remembered settings, wired internet). */
+  hotspot?: Partial<HotspotStatus>;
+}
+
+/** The PC's Wi-Fi QR text (src-tauri/src/hotspot.rs wifi_qr). */
+export function wifiQr(ssid: string, password: string) {
+  const escape = (value: string) => value.replace(/[\\;,:"]/g, (c) => `\\${c}`);
+  return `WIFI:T:WPA;S:${escape(ssid)};P:${escape(password)};;`;
 }
 
 /** 0.6 channels: named, custom-named and unnamed senders, stereo and mono music. */
@@ -66,6 +74,16 @@ export function installHost(options: HostOptions = {}) {
     recordError: null as string | null,
     openFolderError: null as string | null,
     recordFile: 'KaraokeLink-20261201-210507.m4a',
+    /** Built-in Wi-Fi: the PC's status, the next start's error and the firewall page opens. */
+    hotspot: {
+      state: 'off', mode: null, ssid: 'KaraokeLink-1A2B', password: 'abcd2345', shareInternet: false,
+      clients: null, maxClients: null, address: null, internet: 'wired', publicNetwork: null, error: null, wifiQr: '', wifiQrSvg: '',
+      ...options.hotspot,
+    } as HotspotStatus,
+    hotspotStartError: null as string | null,
+    /** Network category Windows gives the new Wi-Fi (true: Public). */
+    hotspotPublic: false,
+    firewallOpened: 0,
   };
   const state: HostStatus = {
     running: options.running ?? true,
@@ -184,6 +202,26 @@ export function installHost(options: HostOptions = {}) {
           control.install = { send: (event) => events.onmessage(event), finish: () => resolve(null), fail: reject };
         });
       }
+      case 'hotspot_status': return structuredClone(control.hotspot);
+      case 'hotspot_start': {
+        const { shareInternet, ssid, password } = args as { shareInternet: boolean; ssid: string; password: string };
+        Object.assign(control.hotspot, { ssid, password, shareInternet });
+        if (control.hotspotStartError) {
+          Object.assign(control.hotspot, { state: 'error', error: control.hotspotStartError });
+          throw control.hotspotStartError;
+        }
+        Object.assign(control.hotspot, {
+          state: 'on', mode: shareInternet ? 'internet' : 'local', error: null,
+          clients: shareInternet ? 2 : null, maxClients: shareInternet ? 8 : null, address: '192.168.137.1',
+          publicNetwork: control.hotspotPublic, wifiQr: wifiQr(ssid, password),
+          wifiQrSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+        });
+        return null;
+      }
+      case 'hotspot_stop':
+        Object.assign(control.hotspot, { state: 'off', mode: null, error: null, clients: null, maxClients: null, address: null, publicNetwork: null, wifiQr: '', wifiQrSvg: '' });
+        return null;
+      case 'hotspot_open_firewall': control.firewallOpened++; return null;
       case 'open_music': throw new Error('open_music was removed');
       default: return null;
     }

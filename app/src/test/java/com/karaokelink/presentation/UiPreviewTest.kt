@@ -46,6 +46,9 @@ class UiPreviewTest {
         save("$lang-start")
         rule.clickText(activity.getString(R.string.start_sender))
         save("$lang-sender-source")
+        activity.fake.state.value = SessionState(mode = Mode.MIC)
+        rule.onNodeWithTag("no-internet-tip").performScrollTo()
+        save("$lang-discovery-empty")
         activity.fake.state.value = SessionState(mode = Mode.MIC, hosts = listOf(Host("192.168.1.5", "Galaxy A54", 0), Host("192.168.1.8", "KARAOKE-PC", 0)))
         rule.waitForIdle()
         save("$lang-discovery")
@@ -120,6 +123,17 @@ class UiPreviewTest {
         save("$lang-mixer-settings")
         rule.clickText(activity.getString(R.string.tab_connect))
         save("$lang-mixer-connect")
+        // Built-in Wi-Fi with "Share internet": waiting for the system hotspot, then detected.
+        val addresses = activity.addresses
+        activity.addresses = addresses.filterNot { it.first == "ap0" }
+        activity.refreshNetwork()
+        rule.clickTag("share-internet")
+        rule.onNodeWithTag("system-hotspot-status").performScrollTo()
+        save("$lang-mixer-connect-share-waiting")
+        activity.addresses = addresses
+        activity.refreshNetwork()
+        rule.onNodeWithTag("system-hotspot-qr").performScrollTo()
+        save("$lang-mixer-connect-share-on")
         controller.pause().stop().destroy()
         RuntimeEnvironment.setQualifiers("$lang-w800dp-h420dp-land-xhdpi")
         controller = Robolectric.buildActivity(TestActivity::class.java).setup()

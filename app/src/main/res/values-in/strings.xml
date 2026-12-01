@@ -30,6 +30,16 @@
     <string name="connect_qr_hint">Di pengirim, ketuk Pindai kode QR dan pindai kode ini untuk terhubung tanpa mencari atau mengetik IP.</string>
     <string name="manual_qr_title">Pindai kode QR untuk terhubung</string>
     <string name="manual_qr">1. Di perangkat utama, buka tab Hubungkan: ada kode QR berisi alamatnya. Jika perangkat utama adalah PC, gunakan kode QR mikrofon web di layarnya.\n2. Di pengirim, pilih Mikrofon atau Musik/instrumen, ketuk Pindai kode QR, lalu arahkan kamera ke kode. Pertama kali, izinkan akses kamera: KaraokeLink hanya memakai kamera saat pemindai terbuka, dan gambar tidak pernah keluar dari ponsel.\n3. Pengirim langsung terhubung, meski jaringan memblokir pencarian otomatis. Kedua perangkat tetap harus memakai Wi-Fi yang sama (atau hotspot perangkat utama).\n4. Tanpa kamera atau tanpa izin kamera, gunakan Hubungkan lewat IP.</string>
+    <string name="builtin_wifi_hint">Perangkat utama membuat Wi-Fi sendiri, jadi pengirim terhubung langsung tanpa router. Cocok saat router jauh.</string>
+    <string name="share_internet">Bagikan internet</string>
+    <string name="share_internet_detail">Mati: KaraokeLink membuat Wi-Fi tanpa internet. Nyala: pakai hotspot ponsel ini, yang juga membagikan data seluler.</string>
+    <string name="share_internet_explain">Android hanya mengizinkan Anda sendiri menyalakan hotspot yang membagikan internet. Buka pengaturan hotspot, nyalakan hotspot, lalu kembali: KaraokeLink akan menemukannya sendiri.</string>
+    <string name="system_hotspot_waiting">Menunggu hotspot… Nyalakan di pengaturan hotspot.</string>
+    <string name="system_hotspot_on">Hotspot menyala. Pengirim bergabung, lalu memindai kode QR ini atau terhubung lewat IP.</string>
+    <string name="system_hotspot_credentials">Nama Wi-Fi dan kata sandi sama dengan yang diatur di pengaturan hotspot ponsel ini.</string>
+    <string name="no_internet_tip">Jika ponsel bertanya “Wi-Fi tidak memiliki internet. Tetap terhubung?”, pilih tetap terhubung. Aplikasi lain tetap memakai data seluler.</string>
+    <string name="manual_wifi_title">Wi-Fi bawaan (tanpa router)</string>
+    <string name="manual_wifi">Jika router jauh, biarkan perangkat utama membuat Wi-Fi: tab Hubungkan → Wi-Fi bawaan.\n1. Bagikan internet mati (default): ketuk Buat Wi-Fi perangkat utama. Pengirim memindai kode QR Wi-Fi untuk bergabung, lalu memindai kode QR koneksi. Wi-Fi ini tanpa internet.\n2. Bagikan internet nyala: ketuk Buka pengaturan hotspot sistem dan nyalakan hotspot. Kembali ke KaraokeLink, tab Hubungkan menampilkan alamat dan kode QR. Nama Wi-Fi dan kata sandi sesuai pengaturan hotspot. Pengirim juga mendapat internet dari data seluler perangkat utama.\n3. Di Wi-Fi tanpa internet, pengirim mungkin bertanya “Tetap terhubung?”: pilih ya. KaraokeLink mengirim audio lewat Wi-Fi ini, sementara aplikasi lain tetap memakai data seluler.\n4. Audionya sama saja. Wi-Fi perangkat utama biasanya lebih dekat dan lebih stabil daripada router yang jauh.</string>
     <string name="ip_invalid">Masukkan alamat IP lengkap, contoh 192.168.1.10</string>
     <string name="discovery_hint">Pastikan kedua perangkat memakai Wi-Fi yang sama.\nBiarkan perangkat utama terbuka; pencarian berjalan otomatis.</string>
     <string name="search_again">Cari lagi</string>
@@ -115,7 +125,7 @@
     <string name="stop_mic">Hentikan mikrofon</string>
     <string name="language">Bahasa / Language</string>
     <string name="system_language">Ikuti sistem</string>
-    <string name="hotspot_title">Hotspot Wi-Fi perangkat utama</string>
+    <string name="hotspot_title">Wi-Fi bawaan</string>
     <string name="hotspot_hint">Biarkan ponsel ini membuat Wi-Fi untuk para pengirim. Wi-Fi ini tidak berbagi Internet, dan beberapa ponsel mematikan Wi-Fi saat ini. Untuk berbagi Internet atau 5 GHz, gunakan pengaturan hotspot sistem.</string>
     <string name="hotspot_start">Buat Wi-Fi perangkat utama</string>
     <string name="hotspot_stop">Hentikan Wi-Fi perangkat utama</string>
