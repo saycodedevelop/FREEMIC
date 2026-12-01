@@ -318,6 +318,6 @@ npm run build         # build the page into dist/
 
 **Releases:** every push to `main` picks one shared version number, builds and tests Android and Windows in parallel, and when everything passes creates a single GitHub Release with the signed APK, both EXE files, `SHA256SUMS.txt` and 5-language release notes from the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md). Pull requests only build and test. The web microphone deploys to GitHub Pages with its own workflow.
 
-Docs: [0.5 mixer contract](docs/MIXER.md) · [Architecture](docs/ARCHITECTURE.md) · [LAN protocol](docs/PROTOCOL.md) · [Device testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) · [Latency testing](docs/LATENCY.md) · [User guide (Thai)](docs/USER_GUIDE.md) · [PC app](desktop/README.md) · [Web microphone](web-mic/README.md)
+Docs: [Mixer contract](docs/MIXER.md) · [Architecture](docs/ARCHITECTURE.md) · [LAN protocol](docs/PROTOCOL.md) · [Device testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) · [Latency testing](docs/LATENCY.md) · [User guide (Thai)](docs/USER_GUIDE.md) · [PC app](desktop/README.md) · [Web microphone](web-mic/README.md)
 
 </details>

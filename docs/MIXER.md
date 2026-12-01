@@ -4,14 +4,14 @@ Shared contract for the 0.5.0 redesign. Every platform implements against this f
 
 ## Roles
 
-| Role (th / en) | What it does |
+| Role | What it does |
 |---|---|
-| เครื่องหลัก / Main device | Connected to the speaker. Runs the host and mixes every incoming channel. Android phone or Windows PC. No built-in music player any more (Android WebView player removed in 0.5.0; PC music panel already removed). |
-| เครื่องส่งเสียง / Sender | Sends one channel to a main device. Chooses a source: |
-| ↳ ไมค์ / Microphone | Phone microphone (APK, or web mic in a browser with a PC main device). |
-| ↳ เพลง/เครื่องดนตรี / Music & instruments | APK only, Android 10+: captures audio played by other apps on the phone (music app, piano app...) with AudioPlaybackCapture (MediaProjection consent each session; apps that disallow capture stay silent). |
+| Main device | Connected to the speaker. Runs the host and mixes every incoming channel. Android phone or Windows PC. No built-in music player any more (Android WebView player removed in 0.5.0; PC music panel already removed). |
+| Sender | Sends one channel to a main device. Chooses a source: |
+| ↳ Microphone | Phone microphone (APK, or web mic in a browser with a PC main device). |
+| ↳ Music & instruments | APK only, Android 10+: captures audio played by other apps on the phone (music app, piano app...) with AudioPlaybackCapture (MediaProjection consent each session; apps that disallow capture stay silent). |
 
-Localized names live in each app's strings; use these meanings consistently. The Android app has 13 UI languages (the 5 below plus ru, ja, ko, es, pt-BR, fr, de, hi); the changelog and release notes stay in the first 5 and other languages read English.
+Localized names live in each app's strings; use the names in the table below consistently (the web microphone and dashboard tests read it). The Android app has 13 UI languages (the 5 below plus ru, ja, ko, es, pt-BR, fr, de, hi); the changelog and release notes stay in the first 5 and other languages read English.
 
 | key | th | en | zh-CN | vi | id | ru | ja | ko | es | pt-BR | fr | de | hi |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|

@@ -207,7 +207,7 @@ Android 主设备的 **低延迟模式** 默认开启（在 **混音** 页），
 
 电脑主设备在 **桌面设置** 中有 **低延迟模式**（默认开启），使用最短的电脑缓冲。如有爆音可关闭（稳定模式）。
 
-如果人声有爆音或断续，请关闭此模式。要比较延迟，请把 Android 主设备上的 **增加麦克风延迟** 设为 0，并关闭麦克风发送设备上的回声/混响。参见 [延迟测试](docs/LATENCY.md)。
+如果人声有爆音或断续，请关闭此模式。要比较延迟，请把 Android 主设备上的 **增加麦克风延迟** 设为 0，并关闭麦克风发送设备上的回声/混响。参见 [延迟测试（英文）](docs/LATENCY.md)。
 
 </details>
 
@@ -318,6 +318,6 @@ npm run build         # 把页面构建到 dist/
 
 **发布：** 每次推送到 `main` 时会选定一个共享版本号，并行构建和测试 Android 与 Windows，全部通过后创建一个 GitHub Release，包含已签名的 APK、两个 EXE 文件、`SHA256SUMS.txt`，以及来自 [CHANGELOG.md](CHANGELOG.md) `[Unreleased]` 部分的 5 语言发布说明。Pull request 只构建和测试。网页麦克风通过自己的工作流部署到 GitHub Pages。
 
-文档：[0.5 混音器约定（英文）](docs/MIXER.md) · [架构](docs/ARCHITECTURE.md) · [局域网协议](docs/PROTOCOL.md) · [真机测试](docs/TESTING.md) · [发布流程（英文）](docs/RELEASING.md) · [延迟测试](docs/LATENCY.md) · [用户指南（泰语）](docs/USER_GUIDE.md) · [电脑程序（英文）](desktop/README.md) · [网页麦克风（英文）](web-mic/README.md)
+文档：[混音器约定（英文）](docs/MIXER.md) · [架构（英文）](docs/ARCHITECTURE.md) · [局域网协议（英文）](docs/PROTOCOL.md) · [真机测试（英文）](docs/TESTING.md) · [发布流程（英文）](docs/RELEASING.md) · [延迟测试（英文）](docs/LATENCY.md) · [用户指南（泰语）](docs/USER_GUIDE.md) · [电脑程序（英文）](desktop/README.md) · [网页麦克风（英文）](web-mic/README.md)
 
 </details>

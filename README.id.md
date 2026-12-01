@@ -207,7 +207,7 @@ Di setiap pengirim, buka pengaturan Wi-Fi, ketuk tombol pindai QR, pindai kodeny
 
 Perangkat utama PC punya **Mode latensi rendah** di **Pengaturan desktop** (aktif secara bawaan) untuk buffer PC terpendek. Matikan (mode stabil) jika suara pecah.
 
-Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, atur **Tambahan jeda mikrofon** di perangkat utama Android ke 0 dan matikan echo/reverb di pengirim mikrofon. Lihat [Uji latensi](docs/LATENCY.md).
+Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, atur **Tambahan jeda mikrofon** di perangkat utama Android ke 0 dan matikan echo/reverb di pengirim mikrofon. Lihat [Uji latensi (bahasa Inggris)](docs/LATENCY.md).
 
 </details>
 
@@ -318,6 +318,6 @@ npm run build         # build halaman ke dist/
 
 **Rilis:** setiap push ke `main` memilih satu nomor versi bersama, membangun dan menguji Android serta Windows secara paralel, dan jika semuanya lolos membuat satu GitHub Release berisi APK bertanda tangan, kedua file EXE, `SHA256SUMS.txt`, dan catatan rilis 5 bahasa dari bagian `[Unreleased]` di [CHANGELOG.md](CHANGELOG.md). Pull request hanya membangun dan menguji. Mikrofon web di-deploy ke GitHub Pages dengan workflow-nya sendiri.
 
-Dokumen: [Kontrak mixer 0.5 (bahasa Inggris)](docs/MIXER.md) · [Arsitektur](docs/ARCHITECTURE.md) · [Protokol LAN](docs/PROTOCOL.md) · [Pengujian di perangkat](docs/TESTING.md) · [Proses rilis (bahasa Inggris)](docs/RELEASING.md) · [Uji latensi](docs/LATENCY.md) · [Panduan pengguna (bahasa Thai)](docs/USER_GUIDE.md) · [Aplikasi PC (bahasa Inggris)](desktop/README.md) · [Mikrofon web (bahasa Inggris)](web-mic/README.md)
+Dokumen: [Kontrak mixer (bahasa Inggris)](docs/MIXER.md) · [Arsitektur (bahasa Inggris)](docs/ARCHITECTURE.md) · [Protokol LAN (bahasa Inggris)](docs/PROTOCOL.md) · [Pengujian di perangkat (bahasa Inggris)](docs/TESTING.md) · [Proses rilis (bahasa Inggris)](docs/RELEASING.md) · [Uji latensi (bahasa Inggris)](docs/LATENCY.md) · [Panduan pengguna (bahasa Thai)](docs/USER_GUIDE.md) · [Aplikasi PC (bahasa Inggris)](desktop/README.md) · [Mikrofon web (bahasa Inggris)](web-mic/README.md)
 
 </details>

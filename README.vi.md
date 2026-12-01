@@ -207,7 +207,7 @@ Trên mỗi máy gửi, mở cài đặt Wi-Fi, chạm nút quét QR, quét mã 
 
 Máy chính PC có **Chế độ độ trễ thấp** trong **Cài đặt ứng dụng** (bật sẵn) cho bộ đệm PC ngắn nhất. Tắt đi (chế độ ổn định) nếu tiếng bị rè.
 
-Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để so sánh độ trễ, đặt **Thêm độ trễ micrô** trên máy chính Android về 0 và tắt echo/reverb trên các máy gửi micrô. Xem [Kiểm tra độ trễ](docs/LATENCY.md).
+Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để so sánh độ trễ, đặt **Thêm độ trễ micrô** trên máy chính Android về 0 và tắt echo/reverb trên các máy gửi micrô. Xem [Kiểm tra độ trễ (tiếng Anh)](docs/LATENCY.md).
 
 </details>
 
@@ -318,6 +318,6 @@ npm run build         # build trang vào dist/
 
 **Phát hành:** mỗi lần push lên `main`, hệ thống chọn một số phiên bản chung, build và kiểm thử Android và Windows song song, và khi tất cả đều đạt thì tạo một GitHub Release duy nhất gồm APK đã ký, cả hai tệp EXE, `SHA256SUMS.txt` và ghi chú phát hành 5 ngôn ngữ từ phần `[Unreleased]` trong [CHANGELOG.md](CHANGELOG.md). Pull request chỉ build và kiểm thử. Micro web được triển khai lên GitHub Pages bằng workflow riêng.
 
-Tài liệu: [Quy ước bộ trộn 0.5 (tiếng Anh)](docs/MIXER.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Giao thức LAN](docs/PROTOCOL.md) · [Kiểm thử trên thiết bị](docs/TESTING.md) · [Quy trình phát hành (tiếng Anh)](docs/RELEASING.md) · [Kiểm tra độ trễ](docs/LATENCY.md) · [Hướng dẫn sử dụng (tiếng Thái)](docs/USER_GUIDE.md) · [Ứng dụng PC (tiếng Anh)](desktop/README.md) · [Micro web (tiếng Anh)](web-mic/README.md)
+Tài liệu: [Quy ước bộ trộn (tiếng Anh)](docs/MIXER.md) · [Kiến trúc (tiếng Anh)](docs/ARCHITECTURE.md) · [Giao thức LAN (tiếng Anh)](docs/PROTOCOL.md) · [Kiểm thử trên thiết bị (tiếng Anh)](docs/TESTING.md) · [Quy trình phát hành (tiếng Anh)](docs/RELEASING.md) · [Kiểm tra độ trễ (tiếng Anh)](docs/LATENCY.md) · [Hướng dẫn sử dụng (tiếng Thái)](docs/USER_GUIDE.md) · [Ứng dụng PC (tiếng Anh)](desktop/README.md) · [Micro web (tiếng Anh)](web-mic/README.md)
 
 </details>

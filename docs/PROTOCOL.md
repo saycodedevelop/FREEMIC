@@ -1,96 +1,107 @@
 # KaraokeLink protocol v1
 
-ใช้ IPv4 UDP บน LAN เดียวกัน Port คงที่สำหรับ Host; ใช้ Android NSD (DNS-SD/mDNS) และ UDP broadcast โดยไม่ใช้ Internet signaling
+IPv4 UDP on one LAN. No Internet signaling. The main device ("host") listens on fixed ports; senders use ephemeral source ports.
 
-| Channel | Port | Payload |
+| Channel | Port (main device) | Payload |
 |---|---:|---|
-| Discovery | 40101 | UTF-8 `KL1 DISCOVER`, Host ตอบ unicast `KL1 HOST <model>` |
-| Control | 40100 บน Host | UTF-8, ขนาดรับไม่เกิน 512 bytes; Mic bind ephemeral port |
-| Audio | 40102 บน Host | Binary 504 bytes (mono) หรือ 984 bytes (stereo เฉพาะช่องเพลงที่ตกลง STEREO แล้ว) |
+| Discovery | 40101 | UTF-8 `KL1 DISCOVER`; reply `KL1 HOST <name>` (unicast to the sender's source port) |
+| Control | 40100 | UTF-8 text, at most 512 bytes |
+| Audio | 40102 | Binary `KLA1` packets: 504 bytes (mono) or 984 bytes (stereo, music channels that negotiated `STEREO`) |
 
-Host ประกาศบริการ `_karaokelink._udp.` ที่ control port 40100 ส่วน Mic ค้นหาบริการและ resolve IPv4 จากนั้นส่ง `KL1 DISCOVER` แบบ unicast ไปยัง discovery port 40101 ควบคู่กับ broadcast ทุก 1.5 วินาที รายการ Host จะอัปเดตเมื่อได้รับ `KL1 HOST` จริงเท่านั้น จึงไม่แสดงเครื่องจาก NSD cache ที่ติดต่อไม่ได้ Mic ใช้ discovery source port แบบ ephemeral แยกกัน และ Host ตอบกลับไปยัง source port นั้น รุ่นเดิมที่มีเฉพาะ broadcast ยังใช้งานร่วมกันได้
+The Windows main device also runs the web microphone pairing server on TCP 40103 and advertises mDNS on UDP 5353 (see [web-mic/README.md](../web-mic/README.md)).
 
-## PC discovery และ unicast สำรอง
+## Discovery
 
-PC และ Android Host รุ่นใหม่ตอบ `KL1 DISCOVER` ได้ทั้ง discovery port 40101 และ control port 40100 โดยตอบ `KL1 HOST <model>` กลับ source port ของ Mic เดิม ไม่สร้าง session จากคำขอค้นหา
+- The main device advertises the DNS-SD service `_karaokelink._udp.` on control port 40100 (Android NSD, PC mDNS).
+- A sender resolves advertised services to IPv4 and sends `KL1 DISCOVER` by unicast to them, and by broadcast, every 1.5 s, from its own ephemeral source port.
+- Main devices answer `KL1 DISCOVER` on both 40101 and 40100 with `KL1 HOST <name>` to the sender's source port (Android: the phone's device name; PC: `KaraokeLink PC`). A discovery request never creates a session.
+- A host appears in the list only after a real `KL1 HOST` reply, so stale NSD cache entries are never shown.
+- Unicast fallback: after 2 s the sender also probes the IPv4 addresses of its connected Wi-Fi subnet, at most a /24 per interface (smaller prefixes as they are), skipping its own, network and broadcast addresses, 15 ms apart, less often once a host is known.
+- Confirmed hosts are re-probed every 1.5 s and removed after 5 s without a reply.
+- Senders can skip discovery by scanning a QR code (see [MIXER.md "Scan a QR code to connect"](MIXER.md#scan-a-qr-code-to-connect-07-android-senders)) or by entering an IP.
 
-Mic ยังค้นหาด้วย NSD/mDNS และ broadcast ทุก 1.5 วินาที และเริ่ม unicast สำรองหลังรอ 2 วินาที ส่งเฉพาะ IPv4 ที่ต่อโดยตรงใน Wi-Fi ไม่เกินวง /24 ต่อ interface (วงที่เล็กกว่านั้นใช้ prefix จริง) เว้น IP ตัวเอง, network และ broadcast ห่างกัน 15 ms ต่อ IP และเว้นระหว่างรอบเพิ่มเมื่อพบ Host แล้ว เครื่องที่ตอบจริงถูก unicast ซ้ำทุก 1.5 วินาทีเพื่อคงรายการและลบทิ้งเมื่อไม่ตอบเกิน 5 วินาที Host รุ่นเก่ายังรับที่ 40101 ได้ตามเดิม
-
-## Control
+## Control messages
 
 ```text
-Mic → Host     KL1 CONNECT <nonce>             # ช่องไมค์ (รูปแบบเดิมตั้งแต่ 0.4)
-Sender → Host  KL1 CONNECT <nonce> MUSIC       # ช่องเพลง/เครื่องดนตรี mono (0.5+)
-Sender → Host  KL1 CONNECT <nonce> MUSIC STEREO  # ช่องเพลงขอ stereo (หลัง 0.5.0)
-Host → Mic     KL1 ACCEPT <same-nonce> <session-id>
-Host → Sender  KL1 ACCEPT <same-nonce> <session-id> STEREO  # ตอบเฉพาะ CONNECT ที่ขอ STEREO
-Host → Mic     KL1 FULL <same-nonce>       # หากครบ 8 ช่อง (MAX_MICROPHONES) ไม่ว่าชนิดใด
-Mic → Host     KL1 PING <session-id> <monotonic-ms>
-Host → Mic     KL1 PONG <session-id> <same-monotonic-ms>
-Mic → Host     KL1 BYE <session-id>        # best effort; timeout เป็น fallback
-Sender → Host  KL1 HELLO <session-id> <deviceId> <base64url(name)>  # 0.6+ หลัง ACCEPT, ไม่มีคำตอบ
+Sender -> Host  KL1 CONNECT <nonce>                  # microphone channel (format unchanged since 0.4)
+Sender -> Host  KL1 CONNECT <nonce> MUSIC            # music channel, mono (0.5+)
+Sender -> Host  KL1 CONNECT <nonce> MUSIC STEREO     # music channel asking for stereo (after 0.5.0)
+Host -> Sender  KL1 ACCEPT <nonce> <session-id>
+Host -> Sender  KL1 ACCEPT <nonce> <session-id> STEREO   # only in reply to CONNECT ... MUSIC STEREO
+Host -> Sender  KL1 FULL <nonce>                     # all 8 slots in use (any kind)
+Sender -> Host  KL1 PING <session-id> <monotonic-ms>
+Host -> Sender  KL1 PONG <session-id> <same-monotonic-ms>
+Sender -> Host  KL1 BYE <session-id>                 # best effort; the timeout is the fallback
+Sender -> Host  KL1 HELLO <session-id> <deviceId> <base64url(name)>   # 0.6+, after ACCEPT, no reply
 ```
 
-CONNECT retry ทุกประมาณ 500 ms สูงสุด 4 s ใช้ nonce เดิม Host ตอบ session เดิมสำหรับ source IP/port/nonce/ชนิดช่อง เดิม จึงทน ACCEPT สูญหายได้
+- CONNECT is retried about every 500 ms with the same nonce, for up to 4 s. A retry from the same source IP/port with the same nonce, kind and stereo flag gets the same session, so a lost ACCEPT does no harm.
+- PING/PONG every 500 ms; the session times out after 4 s without traffic. Times are monotonic, never wall clock. One-way latency is not measured (the two clocks are not synchronized).
+- ACCEPT is only taken from the chosen host's IPv4/port with a matching nonce. Audio is only accepted when the session id is in the host's peer table and the source IP matches.
+- Stopping the main device ends all sessions; senders must reconnect. The Android main device also restarts (ending sessions) when its output changes; the PC keeps sessions and sockets and only replaces the output stream.
 
-ชนิดช่อง (channel kind): CONNECT 3 ส่วนคือไมค์ ส่วน CONNECT 4 ส่วนที่ลงท้าย `MUSIC` (หรือ 5 ส่วน `MUSIC STEREO` ดูด้านล่าง) คือช่องเพลง/เครื่องดนตรี Host 0.5 เก็บชนิดไว้ต่อ session (แสดงในมิกเซอร์) คำที่ 4 อื่น ๆ ถูกเพิกเฉย ไมค์ยังส่งข้อความ 3 ส่วนเดิมเสมอ จึงต่อกับ Host 0.4.x ได้ ส่วน Host 0.4.x เพิกเฉย CONNECT 4 ส่วน ผู้ส่งเพลงจึงหมดเวลาและแจ้งให้อัปเดตเครื่องหลัก ช่องทั้งสองชนิดใช้ pool 8 ช่องร่วมกัน (รวมไมค์จากเบราว์เซอร์บน PC ซึ่งเป็นชนิดไมค์เสมอ) และใช้ ACCEPT/FULL/PING/PONG/BYE และแพ็กเก็ตเสียง KLA1 แบบเดียวกัน เสียงเป็น 48 kHz mono ยกเว้นช่องเพลงที่ตกลง stereo แต่ละช่องมี gain (0–2) และ mute ของตัวเองบนเครื่องหลัก ซึ่งรีเซ็ตเป็นค่าเริ่มต้น (1, ไม่ mute) เมื่อ slot ถูก session ใหม่ใช้ ดู docs/MIXER.md PING/PONG ทุก 500 ms, timeout 4 s ใช้ monotonic time ไม่ใช้ wall clock, ไม่วัด one-way latency ด้วยนาฬิกาสองเครื่องที่ไม่ได้ sync
+### Channel kinds
 
-### HELLO: ชื่อและตัวตนของผู้ส่ง (0.6+)
+- 3-part CONNECT = microphone. 4-part CONNECT ending in `MUSIC` = music & instruments (5-part `MUSIC STEREO`: see below). Other 4th words are ignored.
+- Microphones always send the 3-part message, so they still work with 0.4.x hosts. A 0.4.x host ignores the 4-part message; the music sender times out and asks the user to update the main device.
+- Both kinds share the pool of 8 slots (including browser microphones on a PC, which are always kind microphone) and use the same ACCEPT/FULL/PING/PONG/BYE and `KLA1` audio.
+- Each channel's mixer settings are described in [MIXER.md](MIXER.md).
 
-หลังได้ ACCEPT ผู้ส่ง Android ส่ง `KL1 HELLO <session-id> <deviceId> <name>` ไปที่ control port ทันที และส่งซ้ำอีก 2 ครั้งพร้อม PING สองรอบถัดไป (UDP อาจหาย และ HELLO ไม่มีคำตอบ) และส่งอีกครั้งเมื่อผู้ใช้เปลี่ยนชื่อระหว่างเชื่อมต่อ
+### HELLO: sender name and identity (0.6+)
 
-- `<deviceId>`: id สุ่มที่คงที่ต่อการติดตั้งแอป (Android สุ่ม 128 bit เป็น hex 32 ตัว เก็บใน SharedPreferences) ยาว 8–64 ตัวอักษร `A-Z a-z 0-9 - _` ไม่ใช่ id ของฮาร์ดแวร์ Host ไม่เก็บและไม่แสดง id นี้ตรง ๆ ใช้เฉพาะ device key = hex 12 ตัวแรกของ SHA-256(deviceId)
-- `<name>`: ชื่อที่แสดง เป็น UTF-8 แล้ว encode แบบ base64url (ไม่ต้องมี padding แต่รับแบบมี padding ได้) ยาวไม่เกิน 172 ตัวอักษร (128 bytes) ชื่อว่างส่งเป็น `IA` (ช่องว่างหนึ่งตัว) ค่าเริ่มต้นคือชื่ออุปกรณ์ที่ผู้ใช้เห็น (`Settings.Global.DEVICE_NAME` หรือ `Build.MODEL`)
-- Host ตรวจ: ต้องมี 5 ส่วนพอดี, session id ตรงกับ peer และ IP/port ต้นทางตรงกับ session นั้น (ใครก็ตั้งชื่อ session ของคนอื่นไม่ได้), deviceId ถูกรูปแบบ, base64url ถูกต้องและเป็น UTF-8 ที่ถูกต้อง มิฉะนั้นเพิกเฉยทั้งข้อความ ชื่อถูกทำความสะอาดแบบเดียวกันทุกแพลตฟอร์ม: ลบ control characters และ bidi/zero-width formatting, ยุบช่องว่างที่ติดกัน, trim, ตัดเหลือไม่เกิน 32 ตัวอักษร (code points); ถ้าไม่เหลืออะไรถือว่าไม่มีชื่อ
-- HELLO ครั้งแรกของ session กำหนด device ของ session นั้น (และ Host ใส่ค่าที่จำไว้ของ device นั้นกลับ ดู docs/MIXER.md) HELLO ซ้ำที่ deviceId เดิมอัปเดตเฉพาะชื่อที่ผู้ส่งตั้ง deviceId อื่นในภายหลังถูกเพิกเฉย
-- ความเข้ากันได้: Host 0.5.x (Android `HostSessions` และ PC `protocol.rs`) แปลงส่วนที่ 3 เป็น session id, พบ peer แต่ไม่ใช่ PING/BYE จึงไม่ทำอะไรและไม่ตอบ (มี unit test จำลอง parser เดิมทั้งสองฝั่ง) ผู้ส่ง 0.5.x ไม่ส่ง HELLO: ช่องนั้นไม่มีชื่อและไม่มีการจำค่า ข้อความยาวสุดประมาณ 260 bytes ไม่เกินขีดจำกัด control 512 bytes
+After ACCEPT an Android sender sends `KL1 HELLO <session-id> <deviceId> <name>` to the control port at once, again with the next two PINGs (UDP may drop it and there is no reply), and again whenever the user renames the sender.
 
-เว็บไมค์ (PC เท่านั้น) ส่งข้อมูลเดียวกันบน WebRTC data channel `pcm` เป็นข้อความ JSON หนึ่งครั้งหลังได้ `{"session":…}` (และอีกครั้งเมื่อผู้ใช้เปลี่ยนชื่อ):
+- `<deviceId>`: a random id, stable per app installation (Android: 128 bits as 32 hex characters in SharedPreferences). 8–64 characters of `A-Z a-z 0-9 - _`. Not a hardware id. Hosts never store or show it; they use the device key = first 12 hex characters of SHA-256(deviceId).
+- `<name>`: UTF-8 display name encoded as base64url (padding optional), at most 172 characters (128 bytes). An empty name is sent as `IA` (one space). Default: the phone's user-visible name (`Settings.Global.DEVICE_NAME`, else `Build.MODEL`).
+- The host checks: exactly 5 parts; the session id matches a peer and the source IP/port match that session (nobody can name someone else's session); valid deviceId; valid base64url and UTF-8. Otherwise the message is ignored. Names are cleaned the same way on every platform: control and bidi/zero-width characters removed, whitespace collapsed, trimmed, cut to 32 code points; an empty result means no name.
+- The first HELLO of a session sets its device (and the host applies that device's remembered settings). Later HELLOs with the same deviceId only update the name; a different deviceId is ignored.
+- Compatibility: 0.5.x hosts (Android `HostSessions`, PC `protocol.rs`) parse the 3rd part as a session id, find the peer, see it is not PING/BYE and do nothing (unit tests replay the old parsers). 0.5.x senders never send HELLO: their channel has no name and no memory. The longest HELLO is about 260 bytes, within the 512-byte control limit.
+
+The web microphone (PC only) sends the same data once on its WebRTC data channel `pcm` after it receives `{"session":…}`, and again after a rename:
 
 ```json
-{"type":"hello","deviceId":"<32 hex จาก localStorage karaokelink.deviceId>","name":"Web mic 3EB1"}
+{"type":"hello","deviceId":"<32 hex from localStorage karaokelink.deviceId>","name":"Web mic 3EB1"}
 ```
 
-ชื่อเริ่มต้นคือ "Web mic " ตามด้วย 4 ตัวแรกของ id (ตัวพิมพ์ใหญ่) ผู้ใช้เปลี่ยนได้ (เก็บใน `localStorage` `karaokelink.micName`) Host ตรวจ deviceId และทำความสะอาดชื่อด้วยกติกาเดียวกัน ข้อความทั้งหมดยังต้องไม่เกิน 504 bytes เหมือนข้อความอื่นบน data channel Host รุ่นเก่าเพิกเฉย `type` ที่ไม่รู้จัก
+Default name: "Web mic " + the first 4 characters of the id in upper case, editable (stored in `localStorage` `karaokelink.micName`). The host validates and cleans it with the same rules. The message must fit 504 bytes like every data-channel message. Older hosts ignore unknown `type`s.
 
-### Stereo สำหรับช่องเพลง (หลัง 0.5.0)
+### Stereo for music channels (after 0.5.0)
 
+A music sender first sends `KL1 CONNECT <nonce> MUSIC STEREO` (retried every 500 ms with the same nonce). A host that supports it replies `KL1 ACCEPT <nonce> <id> STEREO`; that session must then send 984-byte stereo packets only.
 
-ผู้ส่งเพลงรุ่นใหม่ส่ง `KL1 CONNECT <nonce> MUSIC STEREO` ก่อน (retry ทุก 500 ms ด้วย nonce เดิม) Host รุ่นใหม่ตอบ `KL1 ACCEPT <nonce> <id> STEREO` แล้ว session นั้นต้องส่งแพ็กเก็ต stereo 984 bytes เท่านั้น ถ้าไม่ได้ ACCEPT ภายใน 1.5 s (3 ครั้ง) ผู้ส่งเปลี่ยนเป็น nonce ใหม่และ `KL1 CONNECT <nonce> MUSIC` แบบ 0.5.0 แล้วส่ง mono 504 bytes (นับ timeout 4 s ใหม่) ถ้า ACCEPT ของคำขออีกแบบมาถึงทีหลัง ผู้ส่งส่ง `KL1 BYE <id>` คืน slot นั้น ACCEPT 4 ส่วนเป็น mono เสมอ แม้ตอบคำขอ STEREO
+If no ACCEPT arrives within 1.5 s (3 attempts), the sender switches to a new nonce and `KL1 CONNECT <nonce> MUSIC` and sends mono 504-byte packets (the 4 s timeout restarts). If an ACCEPT for the abandoned request arrives later, the sender releases that slot with `KL1 BYE <id>`. A 4-part ACCEPT always means mono, even in reply to a STEREO request.
 
-กติกาความเข้ากันได้ (ตรวจจาก parser ของ 0.5.0):
+Compatibility rules (checked against the 0.5.0 parsers):
 
-- Host 0.5.0 (Android `HostSessions` และ PC `protocol.rs`) รับ CONNECT 3 ส่วน หรือ 4 ส่วนที่ลงท้าย `MUSIC` เท่านั้น CONNECT 5 ส่วนถูกเพิกเฉยเงียบ ๆ (PC ลอง parse ส่วนที่ 3 เป็น session id แล้วไม่ตรงกับ PING/BYE จึงไม่ตอบ) ผู้ส่งจึง fallback เป็น mono
-- ผู้ส่ง 0.5.0 รับเฉพาะ `KL1 ACCEPT <nonce> <id>` 4 ส่วน และไม่เคยส่ง CONNECT 5 ส่วน Host รุ่นใหม่จึงตอบ STEREO **เฉพาะ** CONNECT `MUSIC STEREO` เท่านั้น
-- Host รุ่นใหม่ถือว่า CONNECT 4 ส่วน `MUSIC` เป็น mono และ 3 ส่วนเป็นไมค์ mono คำที่ 5 อื่น ๆ (`MUSIC SURROUND`, ตัวพิมพ์เล็ก, คำเกิน) และ `STEREO` ที่ไม่มี `MUSIC` ถูกเพิกเฉย ไมค์ไม่มี stereo
-- retry ตรงกันเมื่อ IP/port/nonce/ชนิด/stereo ตรงกันทั้งหมด
+- 0.5.0 hosts accept only a 3-part CONNECT or a 4-part one ending in `MUSIC`; a 5-part CONNECT is silently ignored, so the sender falls back to mono.
+- 0.5.0 senders only parse a 4-part ACCEPT and never send a 5-part CONNECT, so a host sends `STEREO` **only** in reply to `CONNECT … MUSIC STEREO`.
+- Other 5th words (`MUSIC SURROUND`, lower case, extra words) and `STEREO` without `MUSIC` are ignored. Microphones are never stereo.
 
-| Host / ผู้ส่ง | ไมค์ (ทุกรุ่น) | เพลง 0.5.0 | เพลงรุ่นใหม่ |
+| Host \ Sender | Microphone (any) | Music 0.5.0 | Music, later versions |
 |---|---|---|---|
-| 0.4.x | mono | ไม่เชื่อมต่อ (แจ้งให้อัปเดต) | ไม่เชื่อมต่อหลัง ~5.5 s (แจ้งให้อัปเดต) |
-| 0.5.0 | mono | mono | mono หลัง fallback ~1.5 s |
-| รุ่นใหม่ | mono | mono | stereo ทันที |
+| 0.4.x | mono | does not connect (update hint) | does not connect after ~5.5 s (update hint) |
+| 0.5.0 | mono | mono | mono after ~1.5 s fallback |
+| Later versions | mono | mono | stereo at once |
 
-ACCEPT ต้องมาจาก IPv4/port ของ Host ที่เลือกและ nonce ตรงกัน Audio ต้องมี session ตรงกับ Host peer table และ source IP ตรงกัน การกลับ Home หรือหยุด Host ทำให้ session เดิมสิ้นสุด ต้อง reconnect; Android Host ยังเริ่ม session ใหม่เมื่อเปลี่ยนขาออก ส่วน PC เปลี่ยนลำโพงโดยเก็บ peer table และ socket เดิม
+## Audio packet (`KLA1`)
 
-## Audio header
-
-ตัวเลขทุก field เป็น network byte order (big-endian) **รวม PCM16** เพื่อเลี่ยง struct packing/endianness ระหว่าง ABI
+All numeric fields are big-endian (network byte order), **including the PCM16 samples**, to avoid struct packing and endianness issues between ABIs.
 
 | Offset | Bytes | Field |
 |---:|---:|---|
-| 0 | 4 | ASCII `KLA1` (protocol magic/version) |
-| 4 | 4 | session ID unsigned, nonzero (starter ใช้ช่วง positive Int) |
-| 8 | 4 | packet sequence unsigned, wrap modulo 2^32 |
-| 12 | 4 | sample-frame timestamp unsigned, +240 ต่อ packet, wrap modulo 2^32 |
-| 16 | 4 | sample rate = 48000 |
-| 20 | 2 | frames = 240 |
-| 22 | 1 | channels = 1 (mono) หรือ 2 (stereo เฉพาะ session ที่ตกลง STEREO) |
-| 23 | 1 | format = 1 (PCM16 signed BE) |
-| 24 | 480 หรือ 960 | 240 mono PCM16 samples หรือ 240 frames stereo แบบ interleaved L, R, L, R... |
+| 0 | 4 | ASCII `KLA1` (magic/version) |
+| 4 | 4 | Session id, unsigned, non-zero |
+| 8 | 4 | Packet sequence, unsigned, wraps modulo 2^32 |
+| 12 | 4 | Sample-frame timestamp, unsigned, +240 per packet, wraps modulo 2^32 |
+| 16 | 4 | Sample rate = 48000 |
+| 20 | 2 | Frames = 240 (5 ms) |
+| 22 | 1 | Channels = 1 (mono) or 2 (stereo, only for sessions that negotiated `STEREO`) |
+| 23 | 1 | Format = 1 (PCM16 signed, big-endian) |
+| 24 | 480 or 960 | 240 mono samples, or 240 stereo frames interleaved L, R, L, R… |
 
-แพ็กเก็ต mono ยาว 504 bytes พอดี (ไมค์ทุกตัว, เว็บไมค์ และเพลงที่ไม่ได้ตกลง stereo) แพ็กเก็ต stereo ยาว 24 + 960 = 984 bytes ความยาวต้องตรงกับ byte 22 และตรงกับที่ session ตกลงไว้: Host ทิ้ง 984 bytes จาก session mono และทิ้ง 504 bytes จาก session stereo (PC ตรวจใน `Sessions::audio_slot` และ `kl_desktop_push` ส่วน Android ตรวจใน network worker ของ `Engine.cpp`) ช่องทาง WebRTC ของเว็บไมค์รับ 504 bytes เท่านั้น
-
-ปริมาณ payload 100,800 bytes/s ต่อไมค์ (ประมาณ 806.4 kbit/s) ส่วนช่องเพลง stereo 196,800 bytes/s (ประมาณ 1.57 Mbit/s หรือราว 1.8 Mbit/s บน Wi-Fi รวม header) คือราว 2 เท่าของไมค์ ไม่รวม UDP/IP/Wi-Fi overhead ไม่ใช้ codec เริ่มต้นเพื่อลด codec buffering แพ็กเก็ตทั้งสองแบบเล็กกว่า MTU ทั่วไป (1500 bytes)
-
-Sequence ใช้ป้องกัน duplicate/late packets และเติม silence แบบมีขอบเขต Timestamp เตรียมไว้สำหรับ clock recovery แต่รุ่นนี้ยังไม่ใช้ synchronize ข้ามเครื่อง Unknown format, rate, channel, frame count, size, session หรือ IP ถูกทิ้ง ส่งเสียงแบบ fire-and-forget; ไม่มี ACK/retry สำหรับ audio
+- Mono packets are exactly 504 bytes (every microphone, web microphones, and music without stereo). Stereo packets are 24 + 960 = 984 bytes.
+- The length must match byte 22 and the session's negotiated layout: hosts drop 984-byte packets from mono sessions and 504-byte packets from stereo sessions (PC: `Sessions::audio_slot` and `kl_desktop_push`; Android: the network worker in `Engine.cpp`). The web microphone's WebRTC channel accepts 504 bytes only.
+- Packets with an unknown format, rate, channel count, frame count, size, session or source IP are dropped.
+- Payload rate: 100,800 bytes/s per mono channel (~806 kbit/s); 196,800 bytes/s per stereo music channel (~1.57 Mbit/s, ~1.8 Mbit/s on Wi-Fi with headers), about twice a microphone. UDP/IP/Wi-Fi overhead is extra. No codec, to avoid codec buffering. Both sizes fit a 1500-byte MTU.
+- The sequence number handles duplicates, reordering and late packets, with bounded concealment of losses. The timestamp is reserved for clock recovery and is not used for cross-device sync yet.
+- Audio is fire-and-forget: no ACK, no retransmission.

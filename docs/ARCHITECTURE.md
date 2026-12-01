@@ -1,161 +1,163 @@
-# สถาปัตยกรรม
+# Architecture
+
+KaraokeLink has three apps that share one LAN protocol ([PROTOCOL.md](PROTOCOL.md)) and one C++ audio core:
+
+| App | Folder | Roles |
+|---|---|---|
+| Android app (one APK) | `app/` | Main device, or sender (Microphone / Music & instruments) |
+| Windows app (Tauri 2) | `desktop/` | Main device only |
+| Web microphone (static page) | `web-mic/` | Sender (Microphone) for a Windows main device only |
+
+- **Main device**: connected to the speaker. Receives up to 8 channels and mixes them.
+- **Sender**: sends one channel to a main device. Source is the phone microphone, or (Android 10+) audio that other apps play on the phone.
+
+There is no built-in music player. Music comes from a "Music & instruments" sender, or from any app on the main device itself (Android or Windows mixes it with the KaraokeLink output).
+
+The mixer contract (channels, DSP, buffer modes, recording, PC commands) is in [MIXER.md](MIXER.md).
+
+## Android app
+
+Single module, split by package:
 
 ```text
-:app (หนึ่ง applicationId / หนึ่ง APK)
-  presentation/MainActivity          Single Activity + framework Views + WebView
-             ↓
-  domain/SessionRepository           SessionState, Mode, MicEffects (ไม่อ้าง Android)
-             ↑ implementation
-  data/AndroidSessionRepository      session lifecycle, permission-independent orchestration
-             ↓                     ↓
-  core/network/LanTransport          core/audio/NativeAudio (JNI)
-  discovery + control UDP            cpp/Engine.cpp + AudioCore.h
-                                    Oboe / DSP / native audio UDP
+presentation/   MainActivity + Jetpack Compose screens (start, sender, mixer, channel settings, QR scanner)
+domain/         Session.kt: SessionRepository, SessionState, Mode (HOME/MIC/HOST), Channel, BufferMode...
+data/           AndroidSessionRepository (session lifecycle), SessionRuntime (process-wide owner),
+                HostChannels + DeviceMemory (mixer state, per-device memory), recording/ (AAC encoder)
+core/network/   LanTransport (discovery + control UDP), NsdDiscovery, HostSessions, SenderHandshake,
+                Hello/SenderIdentity, ConnectQr, PlayerHotspot (local-only hotspot), WifiQrCode
+core/audio/     NativeAudio (JNI) -> app/src/main/cpp/Engine.cpp
+service/        MicrophoneService, MusicCaptureService + PlaybackCapture, PlayerService, SpeakerSilencer
+update/         In-app update from GitHub Releases (APK signature and SHA-256 checked)
 ```
 
-แยกตาม layer ในโมดูลเดียวเพื่อให้เริ่ม build ได้ง่าย เมื่อขนาดโตสามารถย้าย domain, transport, audio เป็น Gradle library modules ได้โดยคง interface เดิม
+`Mode.MIC` is the sender role in code (for both sources; `ChannelKind` says MIC or MUSIC). `Mode.HOST` is the main device. Some classes keep older names: `PlayerService` is the main device's foreground service and `PlayerHotspot` its local-only hotspot.
 
-## Data path
+Native code (`app/src/main/cpp/`):
+
+| File | Contents |
+|---|---|
+| `AudioCore.h` | Packet format, `kl::Block`, SPSC queue, sender DSP, `ChannelControl` (gain/mute ramps) |
+| `PlayoutBuffer.h` | Per-channel reorder/playout buffer, buffer profiles, drift correction |
+| `MixerDsp.h` | `ChannelStrip` (bass/treble, reverb send, vocal removal), `Reverb`, `LatencyProbe` |
+| `PitchShift.h` | `PitchShifter` (key change for music channels) |
+| `RecordTap.h` | Lock-free tap of the final mix for recording |
+| `Engine.cpp` | Android only: Oboe streams, UDP worker, JNI |
+
+The headers (not `Engine.cpp`) are shared with the Windows app and with the portable tests in `tests/`.
+
+## Windows app
+
+- `desktop/src-tauri/src/`: Rust. `host.rs` (lifecycle, UDP sockets 40100/40101/40102), `protocol.rs` (session table, `MAX_MICS = 8`), `discovery.rs` (mDNS), `audio.rs` (CPAL output), `mixer.rs` (FFI to the C++ mixer), `browser_audio.rs` + `web_mic.rs` (WebRTC web microphones, pairing on TCP 40103), `relay.rs` (encrypted pairing relay for iPhone/Safari), `devices.rs` (names and per-device memory), `recording.rs` + `recording/mf.rs` (Media Foundation AAC), `update.rs` (Tauri updater).
+- `desktop/native/mixer.cpp`: compiles the shared headers into the PC mixer.
+- `desktop/frontend/`: React dashboard. It only calls Tauri commands; no UDP or PCM is handled in JavaScript.
+
+Details: [desktop/README.md](../desktop/README.md). Web microphone: [web-mic/README.md](../web-mic/README.md).
+
+## Audio paths
+
+Microphone sender (Android):
 
 ```text
-Mic input / USB → Oboe 48k float callback → gain + gate + EQ + echo + reverb
-       → PCM frame accumulator → SPSC queue → network worker → UDP
-Host UDP worker → validate IP/session/header → per-peer SPSC queue
-       → Oboe callback: up to 8 channels (MAX_MICROPHONES, mic or music)
-         × [vocal removal (stereo) → bass/treble → gain/mute] (+ post-fader reverb send)
-       → stereo bus (mono centered, stereo music L/R) + shared reverb return
-       → master gain → extra delay → (+ latency test chirp while measuring) → clip
-       → output (stereo stream; mono route = (L+R)/2)
-Music sender: AudioPlaybackCapture stereo PCM16 → pushExternal → L/R blocks (STEREO accepted)
-       or mono downmix (older host) → SPSC queue → network worker → UDP 984/504 bytes
-WebView media → Android media stack → Android system mixer → selected system media route
+Oboe input (48 kHz float, mono, InputPreset::Unprocessed)
+  -> gain -> noise gate -> 3-band EQ -> echo -> reverb -> mute ramp
+  -> 240-frame PCM16 block -> SPSC queue -> network worker -> UDP 40102 (504-byte packets)
 ```
 
-มิกเซอร์ต่อช่อง (0.5): ทั้ง Android `Engine.cpp` และ PC `desktop/native/mixer.cpp` ใช้ `kl::ChannelControl` (AudioCore.h) ต่อ slot: gain/mute เป็น atomics ที่ UI เขียน ส่วน callback ไล่ค่าที่ใช้จริงเข้าหาเป้าหมายแบบ linear ramp (5 ms ต่อ gain 1.0) จึงไม่มีเสียงคลิก เมื่อ slot ได้ session ใหม่ ค่าจะรีเซ็ตเป็น gain 1/ไม่ mute ก่อน publish session id และ callback ใช้ค่าใหม่ทันทีโดยไม่ ramp ระดับเสียง (pre-fader peak) และ buffer ms ต่อช่องอ่านได้จาก `NativeAudio.peerStats()` (Android) และ `host_status().peers[]` (PC) master gain/master mute/low-latency ทำงานเหมือนเดิม
+Music & instruments sender (Android 10+):
 
-Channel DSP และ latency (0.6): `app/src/main/cpp/MixerDsp.h` ใช้ร่วมกันทั้ง Android `Engine.cpp` และ PC `desktop/native/mixer.cpp` (แบบเดียวกับ AudioCore.h/PlayoutBuffer.h) มี `kl::ChannelStrip` ต่อ slot (vocal removal เฉพาะ stereo, bass/treble shelf, reverb send; ค่าเป็น atomics ที่ UI เขียน callback ไล่ค่าแบบ smooth และ reset พร้อม gain/mute เมื่อ slot ได้ session ใหม่), `kl::Reverb` (Freeverb ตัวเดียวบน master bus, delay lines จองไว้ล่วงหน้า) และ `kl::LatencyProbe` (state machine ของ atomics ที่ callback เดิน; ส่ง chirp เข้า output และเก็บ playout ของช่องที่วัดลง buffer ที่จองไว้ ส่วน FFT วิเคราะห์บน thread อื่น: PC คือ host worker, Android คือ analyzer thread ที่มีเฉพาะระหว่างวัด) ชื่อช่องและการจำค่าต่ออุปกรณ์ (HELLO) อยู่ที่ `core/network/Hello.kt` + `SenderIdentity.kt` (ผู้ส่ง), `data/HostChannels.kt` + `data/DeviceMemory.kt` (Android main) และ `desktop/src-tauri/src/devices.rs` (PC) รายละเอียด: docs/MIXER.md
+```text
+AudioPlaybackCapture (48 kHz stereo PCM16, MediaProjection consent)
+  -> NativeAudio.pushCapture -> L/R blocks (stereo session) or mono downmix (older main device)
+  -> SPSC queue -> network worker -> UDP 40102 (984-byte stereo or 504-byte mono packets)
+```
 
-Stereo (หลัง 0.5.0): `kl::Block` เก็บ PCM16 ตาม wire (สูงสุด 480 ค่า interleaved) แทน float 240 ค่า หน่วยความจำต่อ slot จึงเท่าเดิม `PlayoutBuffer` เป็น mono หรือ stereo ต่อ session (กำหนดตอน `reset(id, channels)` และปฏิเสธแพ็กเก็ตอีกแบบ) concealment/drift correction ทำทั้งสองข้างด้วย clock เดียวกัน การตกลง STEREO อยู่ใน `core/network/SenderHandshake` (ผู้ส่ง) และ `HostSessions`/`protocol.rs` (Host) ดู docs/PROTOCOL.md เครื่องส่งเพลงมี `service/SpeakerSilencer` ที่ตั้งเสียงสื่อเป็น 0 ระหว่างส่งหลังตรวจว่าเสียงที่จับได้ยังไม่เงียบ ดู docs/MIXER.md
+Main device (Android `Engine.cpp` and PC `mixer.cpp`):
 
-Callbacks ไม่มี socket calls, JVM calls, locks, dynamic allocations หรือ disk IO ใช้ preallocated queue และ atomics ส่วน open/close/เปลี่ยนบทบาทถูก serialize บน Main และมีการ join network worker เมื่อจบ session การเปิดอุปกรณ์อาจทำให้ Main รอช่วงสั้น ควรย้าย lifecycle ไป dedicated serialized dispatcher ก่อน production
+```text
+UDP worker -> validate header, size, session, source IP -> per-channel SPSC queue
+  -> audio callback, for each of up to 8 channels:
+       PlayoutBuffer -> level meter (pre-fader) -> pitch shift (music) -> vocal removal (stereo)
+       -> bass/treble -> gain/mute ramp (+ post-fader reverb send)
+  -> stereo bus (mono channels centred) + shared reverb return
+  -> master gain/mute -> [Android: added delay] -> [latency test chirp while measuring] -> clamp
+  -> output stream (mono route gets (L+R)/2)          \-> RecordTap (recording)
+```
 
-Oboe ขอ LowLatency และ Exclusive ก่อน มี Shared fallback; 48 kHz conversion เปิดไว้เมื่อ hardware rate ต่างกัน การได้ fast path หรือ exclusive ขึ้นกับอุปกรณ์จริง แพ็กเก็ต 5 ms ไม่ได้หมายความว่า callback หรือ physical latency เท่ากับ 5 ms
+The sender does not play its own audio back (no output stream on a microphone sender).
 
-รุ่น v0.2 ใช้ SPSC queue และ reorder window ขนาด 64 แพ็กเก็ต บัฟเฟอร์เริ่มประมาณ 30 ms และปรับตามข้อมูลขาด/ขนาด callback มีการผ่อนเสียงเมื่อแพ็กเก็ตหาย และ fractional resampling ชดเชย clock drift โดยไม่ retransmit เสียง ดูรายละเอียดท้ายเอกสาร
+## Real-time rules
 
-DSP ฝั่งไมค์ (เครื่องส่ง) เป็น reference implementation ไม่ใช่ studio plugin: reverb เป็นสาม comb filters, EQ ใช้ crossover สองจุด 200 Hz/3 kHz
- และลดการกระชากของ gain ด้วย smoothing echo delay และ delay compensation เปลี่ยนได้ทันทีจึงอาจมีเสียงคลิกระหว่างเลื่อน ปลายทางมี hard clip ป้องกันค่าเกินช่วง ควรเพิ่ม limiter และ crossfade delay ก่อน production
+- Audio callbacks make no socket calls, JVM calls, locks, heap allocations or disk I/O. They use preallocated SPSC queues and atomics.
+- UI controls write atomics; the callback ramps to the new value (gain: linear ramp, 5 ms per 1.0; DSP controls: smoothed), so changes do not click.
+- When a slot gets a new session, its controls reset to defaults before the session id is published.
+- Latency analysis (FFT) runs off the audio thread: PC host worker; Android a short-lived analyzer thread.
+- Recording: the callback copies frames into a lock-free ring; an encoder thread drains it.
 
-## การนำเพลงมามิกซ์อย่างถูกต้อง
+## Oboe and buffering (Android)
 
-### รุ่นเริ่มต้น: system mixer
+- Streams request `PerformanceMode::LowLatency` and `SharingMode::Exclusive`, falling back to `Shared`. The main device's output also falls back to a mono stream if stereo cannot open. Sample-rate and channel conversion are allowed.
+- Main device output: `Usage::Game`, `ContentType::Music`. Buffer size is 2 bursts with Low latency mode on (the default), 4 bursts with it off. Microphone input uses 2 bursts.
+- Whether the fast path or exclusive mode is granted depends on the device. A 5 ms packet does not mean 5 ms callback or end-to-end latency.
+- Playout buffers: a 64-slot sequence window per channel, adaptive reserve (15/30/80 ms minimum by profile), loss concealment, fade-out after 4 lost blocks, and fractional resampling (at most ±0.4 %) to follow clock drift. No audio retransmission. Profiles: [MIXER.md "Buffer mode"](MIXER.md#buffer-mode-07-every-channel). Latency notes: [LATENCY.md](LATENCY.md).
 
-WebView และ Oboe เล่นเป็น media streams พร้อมกัน Android จัดการรวมเสียงที่ขาออก ไม่สามารถบันทึกผลรวม / ทำ master DSP กับเพลงใน C++ ด้วยเส้นทางนี้ ความแม่นของ route และการ sync มีข้อจำกัด UI จึงแยก mic gain ออกจาก HTML5 volume ที่เป็น best effort
+The PC uses CPAL (WASAPI shared mode), requests a fixed 240-frame buffer when the device allows it, and runs the same `PlayoutBuffer`. Its Low latency switch is also on by default.
 
-### ทางหลักสำหรับ native PCM mixer
+## Services and lifecycle (Android)
 
-ใช้สื่อที่มีสิทธิ์เข้าถึง (ไฟล์/URL/สตรีมที่ player รองรับ) กับ Media3 หรือ MediaExtractor + MediaCodec แล้วส่ง decoded PCM ผ่าน bounded queue เข้า C++:
+| Service | Foreground type | Used by |
+|---|---|---|
+| `MicrophoneService` | `microphone` | Microphone sender |
+| `MusicCaptureService` | `mediaProjection\|microphone` | Music & instruments sender |
+| `PlayerService` | `mediaPlayback` | Main device |
 
-1. แปลง sample rate เป็น 48 kHz พร้อมคง music stereo และ timestamp
-2. เพิ่ม music bus stereo ใน Engine และทำ per-mic pan/gain, music gain, limiter บน clock ของ output stream
-3. ใช้ video timeline เดียวกับ audio; ปรับ music/video delay ตามค่าที่วัด ไม่ลด latency ด้วยค่าติดลบ
-4. ถ้าใช้ Media3 ต้องทำ audio sink ที่ควบคุมเองและหยุด default sink เพื่อไม่เล่นเพลงซ้ำ
+- `SessionRuntime` owns one process-wide repository, so a session survives Activity stop, start and destruction (screen off, app switch, rotation).
+- Services start only after an explicit user action (and the needed permission). The service goes foreground before capture starts. Each shows a notification with Stop.
+- Services hold a refreshed, timed partial wake lock and a high-performance Wi-Fi lock, released on stop, failure or destruction.
+- Services are not sticky. After the process is killed, nothing restarts capture or the main device automatically.
+- Open/close and role changes are serialized on the main thread; the network worker is joined when a session ends.
+- Changing the main device's output restarts the Android host (senders reconnect). The PC replaces only the output stream and keeps sessions.
+- Audio device errors (for example a USB device removed) end the session with an error; the stream is not reopened from the error callback.
 
-ไม่ควรดึง stream ที่ถูกจำกัดสิทธิ์จากหน้าเว็บ หรืออ้างว่า evaluateJavascript ส่ง PCM ของ arbitrary WebView ได้
+## Networking (Android)
 
-### ทางเลือก: AudioPlaybackCapture (Android 10+)
+- Discovery: Android NSD (`_karaokelink._udp.`) plus UDP broadcast and a bounded unicast sweep of the Wi-Fi subnet. A `MulticastLock` is held only during discovery.
+- Senders bind their control, discovery and audio sockets to a non-VPN Wi-Fi network (it may have no Internet) using `Network.bindSocket` and `android_setsocknetwork`. Main-device listening sockets are not bound. Reconnect after a Wi-Fi change.
+- Main device hotspot: `PlayerHotspot` starts a local-only hotspot after an explicit tap (Android 13+: `NEARBY_WIFI_DEVICES`; older: location). It shares no Internet. Credentials are shown as text and a Wi-Fi QR code, never logged or put in discovery packets. It stays up while the main device service runs and closes when the main device stops. A hotspot the user started in system settings is never touched.
+- Senders can also connect by scanning the main device's QR code (CameraX + zxing, offline) or by entering an IP.
 
-ใช้ MediaProjection ขอ consent ของผู้ใช้ แล้วสร้าง AudioRecord ด้วย AudioPlaybackCaptureConfiguration กรอง UID/usage ของแหล่งเสียงที่อนุญาต จากนั้นส่ง PCM เข้า music bus **ซึ่งยังไม่ได้ implement ใน starter นี้**
+## Permissions (Android)
 
-ข้อจำกัด: policy ของแหล่งเสียงต้องอนุญาต capture, usage ต้องอยู่ในกลุ่มที่รองรับ, UID อยู่ใน user profile เดียวกัน และ WebView renderer/DRM/นโยบายเว็บไซต์อาจไม่อนุญาต ต้องทดสอบจริงและจัดการ token revoke รุ่นใหม่ต้องมี foreground service type mediaProjection และทำตามลำดับ consent/startForeground ของ OS นั้น
+| Permission | Why |
+|---|---|
+| `RECORD_AUDIO` | Microphone sender; also required for playback capture |
+| `CAMERA` | "Scan QR code" on senders; requested on tap |
+| `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE` | LAN transport and discovery |
+| `CHANGE_WIFI_STATE`, `NEARBY_WIFI_DEVICES` (13+), `ACCESS_FINE/COARSE_LOCATION` (≤ 12) | Local-only hotspot |
+| `FOREGROUND_SERVICE_*`, `POST_NOTIFICATIONS`, `WAKE_LOCK` | Foreground services |
+| `BLUETOOTH_CONNECT` | Requested when the user picks a Bluetooth output (Android 12+) |
+| `MODIFY_AUDIO_SETTINGS` | Audio routing and volume settings |
+| `REQUEST_INSTALL_PACKAGES` | In-app update |
 
-Capture ไม่ได้ mute เสียงต้นฉบับอัตโนมัติ จึงอาจเล่นซ้ำหรือเกิด feedback ถ้าจับ output ของแอปตัวเองด้วย การตั้ง HTMLMediaElement.volume=0 อาจทำให้จับได้แต่ silence ห้ามใช้วิธี mute แบบเดาสุ่ม ต้องออกแบบ topology ให้จับเฉพาะ source และมีการเล่นออกเพียงครั้งเดียว Native decoded media จึงเป็นทางที่ควบคุมได้ดีกว่า
+`minSdk` 28, `targetSdk` 35. Raising `targetSdk` to 37+ requires the `ACCESS_LOCAL_NETWORK` runtime flow.
 
-## Permissions และ lifecycle
+## Security
 
-- RECORD_AUDIO: runtime เฉพาะ Mic, ไม่เปิด output stream บนเครื่องไมค์เพื่อเลี่ยงการ monitor ซ้ำ
-- INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE: LAN และ discovery
-- BLUETOOTH_CONNECT: runtime บน API 31+ เมื่อผู้ใช้เลือก Bluetooth ไม่ใช้ communication mode/SCO เป็นค่าเริ่มต้น
-- MulticastLock ใช้ระหว่าง discovery แล้ว release ทุกครั้งที่ออกจาก session; Host ประกาศ Android NSD `_karaokelink._udp.` ส่วน Mic resolve IPv4 และส่ง UDP discovery แบบ unicast ควบคู่กับ broadcast โดยใช้ source port แยกต่อเครื่อง
-- โหมด Mic ใช้ microphone foreground service หลังได้รับสิทธิ์และผู้ใช้เชื่อมต่อ เครื่อง Host ใช้ mediaPlayback foreground service เพื่อคงเสียงไมค์และเครือข่าย ส่วนเพลง WebView ยังขึ้นกับนโยบายเว็บ; ไม่มี MediaProjection capture
-- targetSdk 35 ใช้ permission behavior ปัจจุบันของ target นี้ หากยกระดับ targetSdk เป็น 37+ ต้องเพิ่ม ACCESS_LOCAL_NETWORK runtime flow ตามเอกสาร Android; บนเครื่องที่เปิด local-network restrictions แบบทดสอบต้องตรวจเงื่อนไขเพิ่มเติม
-- route เปลี่ยน/ถอด USB: Oboe error ถูกแสดงบน UI แล้วให้เริ่ม session ใหม่ ไม่ reopen stream บน audio error callback
+Control and audio are plaintext UDP on the LAN. Nonces and session ids separate sessions and check the source address; they are not authentication or encryption. Use trusted networks only. Pairing codes and authenticated packets would be needed before supporting public networks. The web microphone pairing is authenticated with a random host key from the QR code (see web-mic/README.md).
 
-## งานต่อก่อน production
+## Known limitations
 
-การปรับจูน jitter/drift จากการวัดจริง, native music bus, measured route reporting, per-channel pan, smoother limiter/delay, audio focus integration ที่ทดสอบร่วมกับเว็บ, ทดสอบ foreground microphone บนหลายผู้ผลิต, network selection/binding สำหรับ Wi-Fi ที่ไม่มี Internet พร้อม VPN/หลาย interface และการทดสอบ target SDK ใหม่
+- Sender DSP is simple: three comb filters for reverb, a 200 Hz / 3 kHz crossover EQ. Changing echo delay while sound plays can click.
+- The output is hard-clamped; there is no limiter.
+- No per-channel pan.
+- Broadcast and device-to-device traffic can be blocked by AP/client isolation, VPNs or firewalls; manual IP only helps when unicast works.
+- Device-specific behavior (fast path, OEM battery policies, Bluetooth delay) must be tested on real hardware ([TESTING.md](TESTING.md)).
 
-Control และ PCM เป็น plaintext LAN prototype: nonce/session ใช้แยก session และตรวจ source ไม่ใช่ authentication/encryption ใช้เฉพาะเครือข่ายที่เชื่อถือได้ เพิ่ม pairing code/key exchange และ authenticated packets ก่อนรองรับเครือข่ายสาธารณะ Broadcast อาจถูก AP isolation, VPN, firewall หรือ Hotspot block; manual IP ช่วยเฉพาะกรณี unicast ติดต่อกันได้
+## References
 
-## แหล่งอ้างอิง
-
-- Android Oboe low latency: https://developer.android.com/games/sdk/oboe/low-latency-audio
-- Oboe source/release 1.9.3: https://github.com/google/oboe/releases/tag/1.9.3
-- Playback capture และ capture policy: https://developer.android.com/media/platform/av-capture
-- NSD (ทางเลือกสำหรับ discovery): https://developer.android.com/develop/connectivity/wifi/use-nsd
+- Oboe low-latency audio: https://developer.android.com/games/sdk/oboe/low-latency-audio
+- Oboe 1.9.3: https://github.com/google/oboe/releases/tag/1.9.3
+- Playback capture: https://developer.android.com/media/platform/av-capture
+- NSD: https://developer.android.com/develop/connectivity/wifi/use-nsd
+- Local-only hotspot: https://developer.android.com/develop/connectivity/wifi/localonlyhotspot
 - Local network permission: https://developer.android.com/privacy-and-security/local-network-permission
-- AGP 8.9 compatibility / Gradle 8.11.1 / JDK17: https://developer.android.com/build/releases/agp-8-9-0-release-notes
-## Player lifecycle and focus
-
-The embedded WebView is the music audio-focus owner. The native host does not register
-a competing focus request that closes the session when the web player starts audio.
-Only an explicit, confirmed Home action changes the selected role to Home.
-On Activity stop, an active player service retains native output, sockets, peers, and discovery locks. The Activity does not inject an HTML5 pause or call WebView.onPause for that live session.
-An active microphone foreground service retains capture and transport across Activity stop/start/destruction.
-Returning to a service-owned Host resumes the existing Activity WebView without reselecting the role or disconnecting microphone peers. Activity destruction still destroys its WebView; website playback is not guaranteed across destruction.
-WebView renderer failures offer reload within the same Host screen. Fullscreen video
-uses an overlay, preserving the underlying player and session.
-## v0.2 microphone service and playout
-
-`SessionRuntime` owns the single process-wide native repository. An explicit, permission-granted
-Mic connection starts `MicrophoneService` while the Activity is visible. The service promotes itself
-to microphone-type foreground before beginning capture. The Activity retains the session across stop,
-start, and destruction while the microphone service owns it. A persistent notification exposes Stop.
-The service holds a refreshed, timed partial CPU wake lock and best-effort high-performance Wi-Fi lock,
-releasing them on stop, connection failure, device failure, or service destruction. It is not sticky
-and never restarts microphone capture automatically after a process kill. Host native audio now uses a foreground player service. Website background media remains subject to browser/site behavior.
-
-The audio callback now owns `PlayoutBuffer`: a bounded 64-slot sequence window fed from a bounded SPSC
-queue. It reorders datagrams, rejects duplicates/foreign sessions, fades short losses, adapts a normal
-30-60 ms reserve (larger for large device callbacks), and uses bounded fractional resampling with a
-filtered PI fill controller to compensate clock drift. Long gaps re-prime; large backlogs are bounded
-and faded. No locks, heap allocation, JVM calls, or socket calls run in the audio callback.
-Current output buffering defaults to two hardware bursts in low latency mode; stable mode uses four, and input remains two. The initial playout reserve is 15 ms in low latency mode and 30 ms in stable mode, increasing for jitter and large callbacks. After a clean run it shrinks by 5 ms every 2 s in low latency mode (backing off to 5 s when loss bursts recur within 30 s) and every 5 s in stable mode. The Windows host uses the same playout buffer with a dashboard low-latency switch (on by default). Bluetooth radio/driver latency
-and quality still depend on actual devices. Noise gate defaults to off to preserve quiet syllables.
-## Player hotspot and Wi-Fi routing
-
-SessionRuntime owns a local-only hotspot reservation after an explicit user action. Android 13+ requests
-NEARBY_WIFI_DEVICES; older devices request fine and coarse location, and may need Location enabled.
-SSID/passphrase are displayed locally, never logged or added to discovery packets. The player service
-retains this reservation across Activity destruction. Leaving Host or stopping the player closes only
-the app-owned reservation; delayed callbacks cannot resurrect it.
-The app also offers system hotspot settings for Internet sharing or band selection. A local-only hotspot
-does not provide Internet, and concurrent Wi-Fi/mobile-data behavior depends on the device.
-
-Microphone control/discovery sockets bind to an available non-VPN Wi-Fi Network without requiring
-Internet capability. The same network handle is applied to the native microphone socket using
-android_setsocknetwork. Host listening sockets remain unbound to an upstream network. WebView is not
-process-bound, so it can use the system Internet route independently. Reconnect after Wi-Fi changes.
-
-Low latency mode is stored in UI preferences and applied before opening audio. Switching it updates
-output buffering on the serialized lifecycle thread and applies playout policy in the audio callback.
-Native microphone output uses Oboe Usage::Game, low-latency/exclusive requests, and the existing shared
-fallback. These requests and reserve sizes do not establish actual end-to-end latency; see LATENCY.md.
-
-## Fullscreen, touch lock, and player service
-
-PlayerService is a non-sticky mediaPlayback foreground service started from a visible Host session.
-It holds refreshed timed CPU and high-performance Wi-Fi leases, exposes a Stop player notification,
-and stops an owned session on service destruction or audio failure. Explicit role changes stop the
-service and close the hotspot; restarting a Host audio route preserves the service and hotspot.
-It does not make a competing audio-focus request against WebView.
-
-The Activity keeps the same WebView while moving it into/out of a fullscreen overlay, hides system
-bars, and supports the page's custom fullscreen video view. Back first exits fullscreen. A black touch
-lock consumes accidental taps and Back, requiring a long press to unlock. Android 13+ uses
-OnBackInvokedDispatcher, with the legacy handler retained for older Android versions.
-
-Screen-off does not explicitly pause the website or close microphone connections. Third-party sites
-may still pause media on visibility changes, and the Activity-owned WebView is destroyed if Android
-destroys that Activity. Native microphone connections and the session-owned hotspot survive while the
-foreground service is healthy. Process termination/force-stop is not recovered automatically.

@@ -1,13 +1,14 @@
 # Release process
 
-Published builds use semantic versions: **KaraokeLink v0.2.0**, `v0.2.0`, and `KaraokeLink-0.2.0.apk`.
+Published builds use semantic versions: release title **KaraokeLink v0.7.1**, tag `v0.7.1`, assets such as `KaraokeLink-0.7.1.apk`.
 A release contains the signed Android APK, Windows x64 application EXE, Windows x64 setup EXE, SHA-256 checksums, and release notes in Thai, English, Simplified Chinese, Vietnamese, and Indonesian.
 
 ## Automatic publishing
 
-A push to `main` or a manual run on `main` runs Android build/lint, UI and microphone-service
-regression tests, portable C++ sanitizer tests, audio jitter/clock simulations, and release-policy tests.
-The same workflow calls `desktop.yml` to run Rust formatting, Clippy, protocol/native audio tests and the Windows Tauri build in parallel with Android. Both builds receive the same version selected by the version job. Only after Android, Windows, and all checks pass does GitHub publish a normal release and mark it latest.
+A push to `main` or a manual run on `main` runs `.github/workflows/android.yml`: the Android build, lint and
+Robolectric unit tests, the portable C++ audio tests with sanitizers (including the jitter/clock simulations),
+and the release-script tests. The same workflow calls `desktop.yml` (dashboard Vitest and Edge tests, `cargo fmt`,
+Clippy, `cargo test`, the web microphone build and tests, and the Windows Tauri build) in parallel with Android. See [TESTING.md](TESTING.md#ci). Both builds receive the same version selected by the version job. Only after Android, Windows, and all checks pass does GitHub publish a normal release and mark it latest.
 Pull requests run validation without signing secrets or publishing.
 
 `scripts/release_version.py` reads `appVersion` from `gradle.properties` as the minimum version.
@@ -22,7 +23,7 @@ The generator combines those changes with the per-language templates in `docs/re
 
 Preview all languages with `python scripts/release_notes.py 0.4.1 --output release-notes-preview.md`. Use `--language en` (or `th`, `zh-CN`, `vi`, `id`) for a single-language preview. The workflow uses `--output` to write UTF-8 Markdown and publishes all five languages in one release with language navigation links.
 
-README translations are `README.md` (Thai), `README.en.md`, `README.zh-CN.md`, `README.vi.md`, and `README.id.md`. Keep their setup, device requirements, and limitations aligned. Supporting technical documents retain their existing languages, noted in the translated README links.
+README translations are `README.md` (Thai), `README.en.md`, `README.zh-CN.md`, `README.vi.md`, and `README.id.md`. Keep their setup, device requirements, and limitations aligned. Developer documents in `docs/` are in English; `USER_GUIDE.md`, `ROADMAP.md` and `DEVICE_TEST_CHECKLIST.md` are in Thai.
 
 ## Signing
 
@@ -70,9 +71,9 @@ Local signed builds use `KARAOKELINK_KEYSTORE_PATH`, `KARAOKELINK_KEYSTORE_PASSW
 An upgrade from an old preview requires one uninstall because preview debug keys differ from the
 permanent release certificate. Later official releases can upgrade in place.
 
-Automated tests do not prove Bluetooth quality or OEM battery-policy behavior. Test screen-off
-microphone streaming, notification Stop, two microphones, disconnection, wired/USB/Bluetooth routes,
-and long sessions using the checklist in `TESTING.md` before broad distribution.
+Automated tests do not prove Bluetooth quality or OEM battery-policy behavior. Before broad distribution, run the
+device checks in [TESTING.md](TESTING.md#device-checks) (screen off, notification Stop, several senders including
+Music & instruments, disconnection, wired/USB/Bluetooth outputs, long sessions).
 ## Windows release assets
 
 Each new push to main publishes all of these together after successful validation:
