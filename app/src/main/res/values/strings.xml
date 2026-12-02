@@ -293,6 +293,12 @@
     <string name="update_error_storage">Not enough free storage for the update.</string>
     <string name="update_error_installer">Could not open the Android installer.</string>
     <string name="channel_settings">Channel settings</string>
+    <string name="mute_all_mics">Mute all mics</string>
+    <string name="unmute_all_mics">Unmute all mics</string>
+    <string name="mute_all_mics_hint">Mutes every microphone at once, for a break or an announcement; music keeps playing. Phones show Muted by the main device.</string>
+    <string name="channel_tab_sound">Sound</string>
+    <string name="channel_tab_helpers">Helpers</string>
+    <string name="channel_tab_device">Device</string>
     <string name="channel_settings_for">Settings for %1$s</string>
     <string name="name_count">%1$d/%2$d</string>
     <string name="save">Save</string>
@@ -302,7 +308,19 @@
     <string name="channel_sound">Sound</string>
     <string name="channel_eq_hint">0 dB is flat. Changes are smooth and remembered for the sending phone.</string>
     <string name="channel_reverb">Reverb</string>
-    <string name="channel_reverb_hint">Sends this channel into the main device’s shared reverb.</string>
+    <string name="channel_echo">Echo</string>
+    <string name="channel_reverb_hint">Reverb adds room sound; Echo repeats the voice like a karaoke box. Both are shared effects of the main device.</string>
+    <string name="preset_title">Sound presets</string>
+    <string name="preset_natural">Natural</string>
+    <string name="preset_warm">Warm</string>
+    <string name="preset_bright">Bright</string>
+    <string name="preset_room">Room</string>
+    <string name="preset_hall">Hall</string>
+    <string name="preset_karaoke">Karaoke</string>
+    <string name="preset_mine">My sound</string>
+    <string name="preset_save">Save as My sound</string>
+    <string name="preset_save_hint">Keeps this channel’s bass, treble, reverb and echo as My sound on this device, for any microphone.</string>
+    <string name="preset_saved">Saved as My sound</string>
     <string name="vocal_removal">Remove vocals</string>
     <string name="vocal_removal_hint">Cancels what sits in the centre of a stereo track (usually the lead vocal) and keeps the bass. Works best with studio recordings.</string>
     <string name="latency_title">Latency</string>
@@ -364,7 +382,7 @@
     <string name="sender_name_hint">Shown on the main device’s mixer. Up to %1$d characters.</string>
     <string name="sender_name_default">Use phone name</string>
     <string name="manual_channels_title">Channel settings, names and latency</string>
-    <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): tap it, then hold the phone near the speaker during the 5-second countdown. Test sounds play for about 10 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If it fails, the message says what to change (louder speaker, quieter room, unmuted phone).\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.\n6. Buffer: Auto (microphones follow Low latency mode, music is Stable), Low latency (fastest, may drop out on weak Wi-Fi) or Stable (about 80 ms, no dropouts — best for music). It is remembered per phone; the ≈ms badge on the channel shows the current buffer.\n7. Pop &amp; wind filter (microphone channels, on by default): softens “p”/“b” pops and breath or wind blasts when singing close to the phone. Turn it off only if the voice sounds thin. It is remembered per phone.\n8. Feedback suppression (microphone channels, on by default): when a microphone near the speaker starts to howl or squeal, it finds that pitch and turns down only that narrow band; your voice is not changed. While it works, the channel shows Stopping feedback, which stays for a while after the howl. Still keep phones away from the speaker and do not point them at it. It is remembered per phone.\n9. Auto level (microphone channels, Light by default): evens out quiet and loud singers. Off leaves the level alone, Light keeps it natural, Medium evens out more and lifts quiet singers a little. It is remembered per phone.</string>
+    <string name="manual_channels" formatted="false">1. On the main device, tap a channel (or its settings icon) to open Channel settings.\n2. Name: give the channel a name, such as the singer. Senders send their own name (the phone name by default; change it under Your name on the main device on the sender).\n3. Bass, Treble (−12 to +12 dB) and Reverb (0–100%) shape each channel. Remove vocals appears for stereo music channels and cancels the centred lead vocal for karaoke.\n4. Measure latency (microphone channels): tap it, then hold the phone near the speaker during the 5-second countdown. Test sounds play for about 10 seconds while the channel is muted; the result is the delay from singing to hearing yourself. If it fails, the message says what to change (louder speaker, quieter room, unmuted phone).\n5. Volume, sound, reverb, vocal removal and name are remembered per phone and restored when it reconnects (never the mute). Reset channel puts it back to defaults; Forget this device, or Remembered devices in Settings, removes the saved settings.\n6. Buffer: Auto (microphones follow Low latency mode, music is Stable), Low latency (fastest, may drop out on weak Wi-Fi) or Stable (about 80 ms, no dropouts — best for music). It is remembered per phone; the ≈ms badge on the channel shows the current buffer.\n7. Pop &amp; wind filter (microphone channels, on by default): softens “p”/“b” pops and breath or wind blasts when singing close to the phone. Turn it off only if the voice sounds thin. It is remembered per phone.\n8. Feedback suppression (microphone channels, on by default): when a microphone near the speaker starts to howl or squeal, it finds that pitch and turns down only that narrow band; your voice is not changed. While it works, the channel shows Stopping feedback, which stays for a while after the howl. Still keep phones away from the speaker and do not point them at it. It is remembered per phone.\n9. Auto level (microphone channels, Light by default): evens out quiet and loud singers. Off leaves the level alone, Light keeps it natural, Medium evens out more and lifts quiet singers a little. It is remembered per phone.\n10. Channel settings has three tabs: Sound, Helpers and Device. On Sound, a microphone has presets (Natural, Warm, Bright, Room, Hall, Karaoke) that set bass, treble, reverb and echo in one tap; Save as My sound keeps your own on this device. Echo (0–100 %) repeats the voice every 200 ms like a karaoke box, without delaying it. Phones and web microphones have the same Echo slider when the main device is 0.8 or newer.\n11. Lower under voices (music channels, Helpers tab, off by default): the music goes down by 10 dB while someone sings or talks into a microphone and comes back about a second after they stop; the channel shows Lowered meanwhile. It is remembered per device. Mute all mics (above the channels) mutes every microphone at once for a break or an announcement while the music keeps playing; the same button unmutes them all.</string>
     <string name="channel_key">Key</string>
     <string name="channel_key_hint">Changes the song’s key without changing its speed. Adds a little delay to this channel only.</string>
     <string name="channel_key_down">Lower the key</string>
@@ -391,6 +409,10 @@
     <string name="auto_level_light">Light</string>
     <string name="auto_level_medium">Medium</string>
     <string name="auto_level_hint">Evens out quiet and loud singers. Light keeps it natural; Medium evens out more and lifts quiet singers a little.</string>
+    <string name="duck">Lower under voices</string>
+    <string name="duck_hint">Turns this music down by 10 dB while someone sings or talks into a microphone, and back up about a second after they stop.</string>
+    <string name="duck_active">Lowered</string>
+    <string name="too_loud">Too loud: hold the phone a little further away</string>
     <string name="record_start">Record</string>
     <string name="record_stop">Stop</string>
     <string name="record_active">Recording %1$s</string>

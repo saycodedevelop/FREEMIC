@@ -27,29 +27,27 @@ function tone(h: Hotspot, busy: boolean, error: string) {
   return error ? 'error' : 'off';
 }
 
-/** Row in Desktop settings: opens the built-in Wi-Fi dialog and shows its state. */
+/** Row in the connect card: opens the built-in Wi-Fi dialog and shows its state (the dialog has the details). */
 export function HotspotButton({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   const h = m.hotspot;
   const state = tone(h, m.hotspotBusy, d.hotspotErrorCode());
   const text = hotspotStateText(d, h, m.hotspotBusy);
-  // Half of the settings card's last row (beside Remembered devices): the state is a dot, spelled out
-  // for screen readers and in the tooltip; the dialog shows it in full.
   return (
     <Button
       id="hotspot-open"
       variant="outline"
-      size="xs"
-      className={cn('w-full min-w-0 justify-start gap-1.5 text-[11px]', state === 'live' && 'border-live/40')}
+      size="sm"
+      className={cn('w-full min-w-0 justify-start gap-1.5', state === 'live' && 'border-live/40')}
       aria-haspopup="dialog"
       title={`${t('hotspotTitle')}: ${text}`}
       onClick={() => d.setHotspotOpen(true)}
     >
       <Wifi className={cn(state === 'live' && 'text-live')} />
       <span className="min-w-0 flex-1 truncate text-left">{t('hotspotTitle')}</span>
-      <span id="hotspot-row-state" data-state={state} className="flex shrink-0 items-center">
-        <span aria-hidden="true" className={cn('size-2 rounded-full bg-muted-foreground/60', state === 'live' && 'bg-live', state === 'error' && 'bg-danger', state === 'busy' && 'animate-pulse bg-warn')} />
-        <span className="sr-only">{text}</span>
+      <span id="hotspot-row-state" data-state={state} className="flex min-w-0 shrink items-center gap-1 text-[11px] font-normal text-muted-foreground">
+        <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full bg-muted-foreground/60', state === 'live' && 'bg-live', state === 'error' && 'bg-danger', state === 'busy' && 'animate-pulse bg-warn')} />
+        <span className="min-w-0 truncate">{text}</span>
       </span>
     </Button>
   );

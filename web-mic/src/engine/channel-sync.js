@@ -2,17 +2,20 @@
 // and does all the processing: this page sends its microphone as it is and only asks for
 // changes. Pings carry "set": {"id": n, ...the keys asked for and not confirmed yet}; id counts
 // the page's requests (0 = none: it only announces that it takes part). The PC answers with
-// "state": {"v", "ack", "muted", "gain", "bass", "treble", "reverb"} in a pong when there is
+// "state": {"v", "ack", "muted", "gain", "bass", "treble", "reverb", "echo"} in a pong when there is
 // something new; "ack" is the last request it applied. Older PCs never send "state": the page
 // then hides the controls. Older pages never send "set": the PC keeps local controls only.
+// "echo" (0.8) is optional: a 0.7 PC leaves it out and the page hides that one control.
 export const DEFAULTS = Object.freeze({ muted: false, gain: 1, bass: 0, treble: 0, reverb: 0 });
 const RANGES = { gain: [0, 2, 100], bass: [-12, 12, 10], treble: [-12, 12, 10], reverb: [0, 1, 100] };
+const OPTIONAL = { echo: [0, 1, 100] };
+const ALL = { ...RANGES, ...OPTIONAL };
 const MAX = 2147483647;
 /** At most 10 requests per second while a slider moves (plus the final value). */
 export const MIN_GAP_MS = 100;
 
 const clean = (key, value) => {
-  const [min, max, scale] = RANGES[key];
+  const [min, max, scale] = ALL[key];
   return Math.round(Math.min(max, Math.max(min, value)) * scale) / scale;
 };
 /** A valid "state" object from a pong, or null. */
@@ -22,6 +25,12 @@ export function parseState(value) {
   if (!counter(value.v) || !counter(value.ack)) return null;
   const state = { muted: value.muted };
   for (const [key, [min, max]] of Object.entries(RANGES)) {
+    const n = value[key];
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) return null;
+    state[key] = clean(key, n);
+  }
+  for (const [key, [min, max]] of Object.entries(OPTIONAL)) {
+    if (!(key in value)) continue;
     const n = value[key];
     if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) return null;
     state[key] = clean(key, n);
@@ -38,12 +47,12 @@ export function createChannelSync(now = () => performance.now()) {
     supported: () => supported,
     /** What the page shows: the PC's state with the page's unconfirmed requests on top. */
     state: shown,
-    /** The user changed something: { muted?, gain?, bass?, treble?, reverb? }. */
+    /** The user changed something: { muted?, gain?, bass?, treble?, reverb?, echo? }. */
     request(changes) {
       const next = {};
       for (const [key, value] of Object.entries(changes)) {
         if (key === 'muted' && typeof value === 'boolean') next.muted = value;
-        else if (key in RANGES && Number.isFinite(value)) next[key] = clean(key, value);
+        else if (key in ALL && Number.isFinite(value)) next[key] = clean(key, value);
       }
       if (!Object.keys(next).length) return;
       id = Math.min(MAX, id + 1);

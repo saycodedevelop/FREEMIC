@@ -207,7 +207,7 @@ describe('built-in Wi-Fi (PC)', () => {
       expect(translateError(language, 'HOTSPOT_FAILED|StartTethering 0x80070005'), language).toContain('0x80070005');
       expect(translateError(language, 'NO_INTERNET_PROFILE|'), language).toBe(values.errorNoInternetProfile);
       expect(translateError(language, 'WIFI_OFF|'), language).toBe(values.errorWifiOff);
-      for (const term of [values.hotspotTitle, values.hotspotModeHotspot, values.hotspotModeDirect, values.settingsTitle, values.linkWebMic]) expect(values.manualStep13, `${language}/${term}`).toContain(term);
+      for (const term of [values.hotspotTitle, values.hotspotModeHotspot, values.hotspotModeDirect, values.webTitle, values.linkWebMic]) expect(values.manualStep13, `${language}/${term}`).toContain(term);
       expect(values.manualStep13, language).toMatch(/5 ?(GHz|ГГц)/);
       expect(translateError(language, 'HOTSPOT_UNSUPPORTED|wifi-direct'), language).toBe(values.errorHotspotWifiDirect);
       expect(values.manualStep13, language).toMatch(/8/);

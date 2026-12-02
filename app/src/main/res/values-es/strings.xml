@@ -293,6 +293,12 @@
     <string name="update_error_storage">No hay suficiente espacio libre para la actualización.</string>
     <string name="update_error_installer">No se pudo abrir el instalador de Android.</string>
     <string name="channel_settings">Ajustes del canal</string>
+    <string name="mute_all_mics">Silenciar micrófonos</string>
+    <string name="unmute_all_mics">Activar micrófonos</string>
+    <string name="mute_all_mics_hint">Silencia todos los micrófonos a la vez, para una pausa o un anuncio; la música sigue sonando. Los teléfonos muestran Silenciado por el dispositivo principal.</string>
+    <string name="channel_tab_sound">Sonido</string>
+    <string name="channel_tab_helpers">Ayudas</string>
+    <string name="channel_tab_device">Dispositivo</string>
     <string name="channel_settings_for">Ajustes de %1$s</string>
     <string name="name_count">%1$d/%2$d</string>
     <string name="save">Guardar</string>
@@ -302,7 +308,19 @@
     <string name="channel_sound">Sonido</string>
     <string name="channel_eq_hint">0 dB es plano. Los cambios son suaves y se recuerdan para el teléfono emisor.</string>
     <string name="channel_reverb">Reverberación</string>
-    <string name="channel_reverb_hint">Envía este canal a la reverberación compartida del dispositivo principal.</string>
+    <string name="channel_echo">Eco</string>
+    <string name="channel_reverb_hint">La reverberación añade ambiente de sala; el eco repite la voz como una máquina de karaoke. Ambos son efectos compartidos del dispositivo principal.</string>
+    <string name="preset_title">Ajustes de sonido</string>
+    <string name="preset_natural">Natural</string>
+    <string name="preset_warm">Cálido</string>
+    <string name="preset_bright">Brillante</string>
+    <string name="preset_room">Sala</string>
+    <string name="preset_hall">Auditorio</string>
+    <string name="preset_karaoke">Karaoke</string>
+    <string name="preset_mine">Mi sonido</string>
+    <string name="preset_save">Guardar como Mi sonido</string>
+    <string name="preset_save_hint">Guarda los graves, agudos, reverberación y eco de este canal como Mi sonido en este dispositivo, para cualquier micrófono.</string>
+    <string name="preset_saved">Guardado como Mi sonido</string>
     <string name="vocal_removal">Quitar voz</string>
     <string name="vocal_removal_hint">Cancela lo que está en el centro de una pista estéreo (normalmente la voz principal) y conserva los graves. Funciona mejor con grabaciones de estudio.</string>
     <string name="latency_title">Latencia</string>
@@ -364,7 +382,7 @@
     <string name="sender_name_hint">Se muestra en el mezclador del dispositivo principal. Hasta %1$d caracteres.</string>
     <string name="sender_name_default">Usar nombre del teléfono</string>
     <string name="manual_channels_title">Ajustes de canal, nombres y latencia</string>
-    <string name="manual_channels" formatted="false">1. En el dispositivo principal, toca un canal (o su icono de ajustes) para abrir Ajustes del canal.\n2. Nombre: ponle un nombre al canal, como el del cantante. Los emisores envían su propio nombre (por defecto, el del teléfono; cámbialo en Tu nombre en el dispositivo principal, en el emisor).\n3. Graves, Agudos (−12 a +12 dB) y Reverberación (0–100%) dan forma a cada canal. Quitar voz aparece en los canales de música estéreo y cancela la voz principal centrada para karaoke.\n4. Medir latencia (canales de micrófono): tócalo y acerca el teléfono al altavoz durante la cuenta atrás de 5 segundos. Suenan sonidos de prueba unos 10 segundos con el canal silenciado; el resultado es el retraso entre cantar y oírte. Si falla, el mensaje indica qué cambiar (altavoz más alto, sala más silenciosa, teléfono sin silenciar).\n5. El volumen, el sonido, la reverberación, la eliminación de voz y el nombre se recuerdan por teléfono y se restauran al reconectarse (nunca el silencio). Restablecer canal vuelve a los valores predeterminados; Olvidar este dispositivo, o Dispositivos recordados en Ajustes, borra los ajustes guardados.\n6. Búfer: Automático (los micrófonos siguen el modo de baja latencia, la música usa Estable), Baja latencia (lo más rápido, puede cortarse con Wi-Fi débil) o Estable (unos 80 ms, sin cortes: ideal para música). Se recuerda por teléfono; la etiqueta ≈ms del canal muestra el búfer actual.\n7. Filtro antipop y viento (canales de micrófono, activado por defecto): suaviza los golpes de “p”/“b” y los soplidos de aire o viento al cantar cerca del teléfono. Desactívalo solo si la voz suena delgada; se recuerda por teléfono.\n8. Supresión de acoples (canales de micrófono, activada por defecto): cuando un micrófono cerca del altavoz empieza a acoplarse (pitido o aullido), detecta esa frecuencia y baja solo esa banda estrecha; tu voz no cambia. Mientras actúa, el canal muestra “Eliminando acople”, que sigue visible un rato después del pitido. Aun así, mantén los teléfonos lejos del altavoz y sin apuntar hacia él. Se recuerda por teléfono.\n9. Nivel automático (canales de micrófono, Suave por defecto): iguala a quienes cantan bajo y fuerte. No: sin ajuste; Suave: natural; Medio: más parejo y sube un poco a quien canta bajo. Se recuerda por teléfono.</string>
+    <string name="manual_channels" formatted="false">1. En el dispositivo principal, toca un canal (o su icono de ajustes) para abrir Ajustes del canal.\n2. Nombre: ponle un nombre al canal, como el del cantante. Los emisores envían su propio nombre (por defecto, el del teléfono; cámbialo en Tu nombre en el dispositivo principal, en el emisor).\n3. Graves, Agudos (−12 a +12 dB) y Reverberación (0–100%) dan forma a cada canal. Quitar voz aparece en los canales de música estéreo y cancela la voz principal centrada para karaoke.\n4. Medir latencia (canales de micrófono): tócalo y acerca el teléfono al altavoz durante la cuenta atrás de 5 segundos. Suenan sonidos de prueba unos 10 segundos con el canal silenciado; el resultado es el retraso entre cantar y oírte. Si falla, el mensaje indica qué cambiar (altavoz más alto, sala más silenciosa, teléfono sin silenciar).\n5. El volumen, el sonido, la reverberación, la eliminación de voz y el nombre se recuerdan por teléfono y se restauran al reconectarse (nunca el silencio). Restablecer canal vuelve a los valores predeterminados; Olvidar este dispositivo, o Dispositivos recordados en Ajustes, borra los ajustes guardados.\n6. Búfer: Automático (los micrófonos siguen el modo de baja latencia, la música usa Estable), Baja latencia (lo más rápido, puede cortarse con Wi-Fi débil) o Estable (unos 80 ms, sin cortes: ideal para música). Se recuerda por teléfono; la etiqueta ≈ms del canal muestra el búfer actual.\n7. Filtro antipop y viento (canales de micrófono, activado por defecto): suaviza los golpes de “p”/“b” y los soplidos de aire o viento al cantar cerca del teléfono. Desactívalo solo si la voz suena delgada; se recuerda por teléfono.\n8. Supresión de acoples (canales de micrófono, activada por defecto): cuando un micrófono cerca del altavoz empieza a acoplarse (pitido o aullido), detecta esa frecuencia y baja solo esa banda estrecha; tu voz no cambia. Mientras actúa, el canal muestra “Eliminando acople”, que sigue visible un rato después del pitido. Aun así, mantén los teléfonos lejos del altavoz y sin apuntar hacia él. Se recuerda por teléfono.\n9. Nivel automático (canales de micrófono, Suave por defecto): iguala a quienes cantan bajo y fuerte. No: sin ajuste; Suave: natural; Medio: más parejo y sube un poco a quien canta bajo. Se recuerda por teléfono.\n10. Los ajustes del canal tienen tres pestañas: Sonido, Ayudas y Dispositivo. En Sonido, un micrófono tiene ajustes (Natural, Cálido, Brillante, Sala, Auditorio, Karaoke) que fijan graves, agudos, reverberación y eco con un toque; Guardar como Mi sonido conserva el tuyo en este dispositivo. El eco (0–100 %) repite la voz cada 200 ms como una máquina de karaoke, sin retrasarla. Los teléfonos y micrófonos web tienen el mismo control de eco cuando el dispositivo principal es 0.8 o posterior.\n11. Bajar bajo las voces (canales de música, pestaña Ayudas, desactivado por defecto): la música baja 10 dB mientras alguien canta o habla por un micrófono y vuelve un segundo después de que pare; mientras tanto el canal muestra Bajada. Se recuerda por dispositivo. Silenciar micrófonos (sobre los canales) silencia todos los micrófonos a la vez para una pausa o un anuncio mientras la música sigue; el mismo botón los vuelve a activar.</string>
     <string name="channel_key">Tono</string>
     <string name="channel_key_hint">Cambia el tono de la canción sin cambiar su velocidad. Solo añade un poco de retardo a este canal.</string>
     <string name="channel_key_down">Bajar el tono</string>
@@ -391,6 +409,10 @@
     <string name="auto_level_light">Suave</string>
     <string name="auto_level_medium">Medio</string>
     <string name="auto_level_hint">Iguala a quienes cantan bajo y fuerte. Suave: natural; Medio: más parejo y sube un poco a quien canta bajo.</string>
+    <string name="duck">Bajar bajo las voces</string>
+    <string name="duck_hint">Baja esta música 10 dB mientras alguien canta o habla por un micrófono, y la sube de nuevo un segundo después de que pare.</string>
+    <string name="duck_active">Bajada</string>
+    <string name="too_loud">Demasiado fuerte: aleja un poco el teléfono</string>
     <string name="record_start">Grabar</string>
     <string name="record_stop">Detener</string>
     <string name="record_active">Grabando %1$s</string>

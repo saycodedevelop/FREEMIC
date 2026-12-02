@@ -333,6 +333,21 @@ fn set_channel_reverb(
         Ok(())
     })
 }
+/// Send of one channel (0..1) into the shared karaoke echo; remembered for the device.
+#[tauri::command]
+fn set_channel_echo(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    send: f32,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    check_send(send)?;
+    with_channel(&state, slot, |runtime, index| {
+        runtime.mixer.set_channel_echo(index, send);
+        Ok(())
+    })
+}
 /// Karaoke vocal removal of a stereo music channel ("NOT_STEREO|" for mono channels and
 /// empty slots when enabling; disabling always succeeds). Remembered for the device.
 #[tauri::command]
@@ -408,6 +423,29 @@ fn set_channel_pop_filter(
     with_channel(&state, slot, |runtime, index| {
         host::require_mic(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
         runtime.mixer.set_channel_pop_filter(index, enabled);
+        Ok(())
+    })
+}
+/// "Lower under voices" of a music channel (0.8): turned down by 10 dB while a microphone is
+/// heard. "NOT_MUSIC|" for a microphone or an empty slot. Remembered for the device as music.
+#[tauri::command]
+fn set_channel_duck(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    enabled: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    with_channel(&state, slot, |runtime, index| {
+        host::require_music(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
+        runtime.mixer.set_channel_duck(
+            index,
+            if enabled {
+                mixer::DuckRole::Lowered
+            } else {
+                mixer::DuckRole::None
+            },
+        );
         Ok(())
     })
 }
@@ -546,7 +584,7 @@ fn set_channel_name(
         Ok(())
     })
 }
-/// Channel back to the defaults (fader 1, flat EQ, no reverb, vocals kept, original key, auto
+/// Channel back to the defaults (fader 1, flat EQ, no reverb or echo, vocals kept, original key, auto
 /// buffer, pop filter and feedback suppression on and auto level light for a microphone, sender's
 /// name; mute unchanged) and its device forgotten.
 #[tauri::command]
@@ -844,6 +882,8 @@ fn main() {
             set_channel_muted,
             set_channel_eq,
             set_channel_reverb,
+            set_channel_echo,
+            set_channel_duck,
             set_channel_vocal_removal,
             set_channel_pitch,
             set_channel_buffer,

@@ -5,7 +5,7 @@ import { HelpDialog } from '@/components/HelpDialog';
 import { HotspotDialog } from '@/components/Hotspot';
 import { MixerCard } from '@/components/Mixer';
 import { QuitDialog, TitleBar } from '@/components/TitleBar';
-import { Footer, Header, HostCard, SettingsCard, WebMicCard } from '@/components/Panels';
+import { ConnectCard, Footer, Header, HostCard, SettingsDialog } from '@/components/Panels';
 import { UpdateDialog } from '@/components/Update';
 import { useDashboard } from '@/useDashboard';
 
@@ -28,14 +28,14 @@ export function App() {
               <MixerCard d={d} />
             </div>
             <aside className="flex min-h-0 min-w-0 flex-col gap-3 short:gap-2">
-              <WebMicCard d={d} />
-              <SettingsCard d={d} />
+              <ConnectCard d={d} />
             </aside>
           </div>
           <Footer d={d} />
         </main>
       </div>
       <HelpDialog d={d} />
+      <SettingsDialog d={d} />
       <UpdateDialog d={d} />
       <ChannelSettingsDialog d={d} />
       <RememberedDevicesDialog d={d} />

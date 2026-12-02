@@ -81,7 +81,8 @@ class KeyAndRecordingTest {
         assertEquals(sent, fake.pitches.size)
         assertTrue(fake.pitches.all { it.second in -6..6 })
 
-        // Reset channel restores the original key too.
+        // Reset channel (Device tab) restores the original key too.
+        rule.clickTag("channel-tab-device")
         rule.clickTag("channel-reset")
         assertEquals(0, fake.state.value.channels.first { it.id == 12 }.pitch)
         controller.pause().stop().destroy()
@@ -90,6 +91,8 @@ class KeyAndRecordingTest {
     @Test fun keyIsHiddenForMicrophones() {
         val controller = mixer(mic, stereo)
         rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-key").assertDoesNotExist()
+        rule.clickTag("channel-tab-device")
         rule.onNodeWithTag("channel-latency").assertExists()
         rule.onNodeWithTag("channel-key").assertDoesNotExist()
         rule.onNodeWithText(s(R.string.channel_key_hint)).assertDoesNotExist()

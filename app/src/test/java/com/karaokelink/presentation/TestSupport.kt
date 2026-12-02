@@ -37,10 +37,11 @@ class FakeRepository : SessionRepository {
     override val continuesInBackground: Boolean get() = background
     override fun setMicMuted(muted: Boolean) { if (state.value.mode == Mode.MIC) { mutes++; state.value = state.value.copy(micMuted = muted, micMutedByHost = false) } }
     val ownChannel = mutableListOf<List<Float?>>()
-    override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?) {
-        ownChannel += listOf(gain, bass, treble, reverb)
+    val ownEchoes = mutableListOf<Float>()
+    override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?, echo: Float?) {
+        if (echo != null) ownEchoes += echo else ownChannel += listOf(gain, bass, treble, reverb)
         state.value.ownChannel?.let { mix -> state.value = state.value.copy(ownChannel = mix.copy(gain = gain ?: mix.gain,
-            bass = bass ?: mix.bass, treble = treble ?: mix.treble, reverb = reverb ?: mix.reverb)) }
+            bass = bass ?: mix.bass, treble = treble ?: mix.treble, reverb = reverb ?: mix.reverb, echo = echo ?: mix.echo)) }
     }
     override fun lowLatency(enabled: Boolean) { fast = enabled }
     override suspend fun select(mode: Mode) { selections++; background = mode == Mode.HOST; state.value = SessionState(mode = mode, status = "พร้อม") }
@@ -64,6 +65,10 @@ class FakeRepository : SessionRepository {
     }
     val eqs = mutableListOf<Triple<Int, Float, Float>>()
     val reverbs = mutableListOf<Pair<Int, Float>>()
+    val echoes = mutableListOf<Pair<Int, Float>>()
+    val ducks = mutableListOf<Pair<Int, Boolean>>()
+    override fun setChannelDuck(id: Int, enabled: Boolean) { ducks += id to enabled; channel(id) { it.copy(duck = enabled) } }
+    override fun setChannelEcho(id: Int, send: Float) { echoes += id to send; channel(id) { it.copy(echo = send) } }
     val vocalRemovals = mutableListOf<Pair<Int, Boolean>>()
     val names = mutableListOf<Pair<Int, String?>>()
     val resets = mutableListOf<Int>()

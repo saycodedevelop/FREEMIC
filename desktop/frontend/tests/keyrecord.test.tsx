@@ -26,9 +26,16 @@ async function boot(language = 'en', options: HostOptions = {}) {
   return { host, user };
 }
 
-async function openSettings(user: ReturnType<typeof userEvent.setup>, slot: number) {
+/** Opens a channel's settings; [tab]: Sound (default), Helpers or Device. */
+async function openSettings(user: ReturnType<typeof userEvent.setup>, slot: number, tab?: 'helpers' | 'device') {
   await user.click(strip(slot).querySelector('[data-slot=channel-settings]') as HTMLElement);
-  return screen.findByRole('dialog');
+  const dialog = await screen.findByRole('dialog');
+  if (tab) await showTab(user, tab);
+  return dialog;
+}
+async function showTab(user: ReturnType<typeof userEvent.setup>, tab: 'sound' | 'helpers' | 'device') {
+  await user.click(byId(`channel-tab-${tab}`));
+  await waitFor(() => expect(byId(`channel-tab-${tab}`)).toHaveAttribute('data-state', 'active'));
 }
 
 describe('key change (0.7)', () => {
@@ -127,6 +134,8 @@ describe('key change (0.7)', () => {
         { deviceId: 'c3d4e5f6a1b2', name: 'Old file', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
       ],
     });
+    await user.click(byId('settings-open'));
+    await waitFor(() => expect(byId('remembered-open')).not.toBeNull());
     await user.click(byId('remembered-open'));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog.querySelectorAll('[data-device]')).toHaveLength(3));
@@ -153,7 +162,7 @@ describe('buffer mode', () => {
 
   test('the segmented control sends set_channel_buffer, shows the hint and the strip follows', async () => {
     const { host, user } = await boot('en');
-    await openSettings(user, 1);
+    await openSettings(user, 1, 'device');
     const group = screen.getByRole('radiogroup', { name: messages.en.bufferTitle });
     const radios = within(group).getAllByRole('radio');
     expect(radios.map((radio) => radio.textContent)).toEqual([messages.en.bufferAuto, messages.en.bufferLow, messages.en.bufferStable]);
@@ -184,7 +193,7 @@ describe('buffer mode', () => {
 
   test('a rejected mode rolls back with the error; music and browser channels have the control too', async () => {
     const { host, user } = await boot('th');
-    await openSettings(user, 2);
+    await openSettings(user, 2, 'device');
     expect(byId('channel-buffer-auto')).toHaveTextContent('อัตโนมัติ');
     expect(byId('channel-buffer-low')).toHaveTextContent('หน่วงต่ำ');
     expect(byId('channel-buffer-stable')).toHaveTextContent('เสถียร');
@@ -194,7 +203,7 @@ describe('buffer mode', () => {
     await waitFor(() => expect(byId('channel-buffer-auto')).toHaveAttribute('aria-checked', 'true'));
     await user.click(byId('channel-settings-close'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await openSettings(user, 4);
+    await openSettings(user, 4, 'device');
     expect(byId('channel-buffer')).not.toBeNull();
   });
 
@@ -206,6 +215,8 @@ describe('buffer mode', () => {
         { deviceId: 'c3d4e5f6a1b2', name: 'Far phone', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: true, bufferModeMic: 'stable', bufferModeMusic: 'stable' },
       ],
     });
+    await user.click(byId('settings-open'));
+    await waitFor(() => expect(byId('remembered-open')).not.toBeNull());
     await user.click(byId('remembered-open'));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog.querySelectorAll('[data-device]')).toHaveLength(3));

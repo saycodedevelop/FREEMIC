@@ -197,7 +197,14 @@ export function installHost(options: HostOptions = {}) {
         if (!state.running) throw 'HOST_STOPPED|';
         if (state.latency?.state === 'preparing' || state.latency?.state === 'measuring') state.latency = null;
         return null;
-      case 'set_channel_eq': case 'set_channel_reverb': case 'set_channel_vocal_removal': case 'set_channel_name':
+      case 'set_channel_duck': {
+        if (control.rejectChannel) throw control.rejectChannel;
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (!peer || peer.kind !== 'music') throw 'NOT_MUSIC|';
+        peer.duck = args!.enabled as boolean;
+        return null;
+      }
+      case 'set_channel_eq': case 'set_channel_reverb': case 'set_channel_echo': case 'set_channel_vocal_removal': case 'set_channel_name':
       case 'reset_channel': case 'measure_latency': {
         if (control.rejectSettings) throw control.rejectSettings;
         const peer = state.peers!.find((value) => value.slot === args!.slot);
@@ -210,12 +217,13 @@ export function installHost(options: HostOptions = {}) {
         if (!peer) throw 'Slot is empty';
         if (command === 'set_channel_eq') Object.assign(peer, { bass: args!.bass, treble: args!.treble });
         if (command === 'set_channel_reverb') peer.reverb = args!.send as number;
+        if (command === 'set_channel_echo') peer.echo = args!.send as number;
         if (command === 'set_channel_vocal_removal') {
           if (!peer.stereo && args!.enabled) throw 'NOT_STEREO|';
           peer.vocalRemoval = args!.enabled as boolean;
         }
         if (command === 'set_channel_name') Object.assign(peer, { name: (args!.name as string | null) ?? 'Sender name', customName: args!.name !== null });
-        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false, name: 'Sender name' },
+        if (command === 'reset_channel') Object.assign(peer, { gain: 1, bass: 0, treble: 0, reverb: 0, echo: 0, vocalRemoval: false, pitch: 0, bufferMode: 'auto', customName: false, name: 'Sender name' },
           peer.kind === 'music' ? {} : { popFilter: true, feedback: true, autoLevel: 'light' });
         return null;
       }

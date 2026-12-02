@@ -21,9 +21,16 @@ async function boot(language = 'en', options: HostOptions = {}) {
   return { host, user };
 }
 
-async function openSettings(user: ReturnType<typeof userEvent.setup>, slot: number) {
+/** Opens a channel's settings; [tab]: Sound (default), Helpers or Device. */
+async function openSettings(user: ReturnType<typeof userEvent.setup>, slot: number, tab?: 'helpers' | 'device') {
   await user.click(strip(slot).querySelector('[data-slot=channel-settings]') as HTMLElement);
-  return screen.findByRole('dialog');
+  const dialog = await screen.findByRole('dialog');
+  if (tab) await showTab(user, tab);
+  return dialog;
+}
+async function showTab(user: ReturnType<typeof userEvent.setup>, tab: 'sound' | 'helpers' | 'device') {
+  await user.click(byId(`channel-tab-${tab}`));
+  await waitFor(() => expect(byId(`channel-tab-${tab}`)).toHaveAttribute('data-state', 'active'));
 }
 async function closeSettings(user: ReturnType<typeof userEvent.setup>) {
   await user.click(byId('channel-settings-close'));
@@ -68,7 +75,7 @@ describe('feedback suppression and auto level', () => {
 
   test('microphones get the switch (on) and the segmented auto level (light); changes send the commands', async () => {
     const { host, user } = await boot();
-    await openSettings(user, 1);
+    await openSettings(user, 1, 'helpers');
     const toggle = byId('channel-feedback');
     expect(screen.getByText(messages.en.feedback)).toBeInTheDocument();
     expect(byId('channel-feedback-help')).toHaveTextContent(messages.en.feedbackHelp);
@@ -98,12 +105,14 @@ describe('feedback suppression and auto level', () => {
     await user.click(byId('channel-autolevel-off'));
     expect(host.commands('set_channel_autolevel')).toHaveLength(2);
 
-    // Reset channel: feedback suppression on, auto level light again.
+    // Reset channel (Device tab): feedback suppression on, auto level light again.
+    await showTab(user, 'device');
     await user.click(byId('channel-reset'));
+    await showTab(user, 'helpers');
     await waitFor(() => expect(byId('channel-feedback')).toHaveAttribute('aria-checked', 'true'));
     await waitFor(() => expect(byId('channel-autolevel-light')).toHaveAttribute('aria-checked', 'true'));
     await closeSettings(user);
-    await openSettings(user, 4); // web microphone
+    await openSettings(user, 4, 'helpers'); // web microphone
     expect(byId('channel-feedback')).toHaveAttribute('aria-checked', 'true');
     expect(byId('channel-autolevel-light')).toHaveAttribute('aria-checked', 'true');
   });
@@ -122,7 +131,7 @@ describe('feedback suppression and auto level', () => {
 
   test('rejected changes roll back with the localized error', async () => {
     const { host, user } = await boot('th');
-    await openSettings(user, 1);
+    await openSettings(user, 1, 'helpers');
     expect(screen.getByText(messages.th.feedback)).toBeInTheDocument();
     expect(screen.getByText(messages.th.autoLevel)).toBeInTheDocument();
     // The channel became music on the PC meanwhile: NOT_MIC.
@@ -152,6 +161,10 @@ describe('feedback suppression and auto level', () => {
     // Only that card; the web mic without notches and music cards show nothing.
     for (const slot of [2, 3, 4]) expect(strip(slot).querySelector('[data-slot=channel-feedback]'), `channel ${slot}`).toBeNull();
     await openSettings(user, 1);
+    // The Helpers tab is marked from the other tabs too.
+    expect(byId('channel-tab-helpers').querySelector('[data-slot=channel-tab-howl]')).not.toBeNull();
+    expect(byId('channel-tab-sound').querySelector('[data-slot=channel-tab-howl]')).toBeNull();
+    await showTab(user, 'helpers');
     expect(byId('channel-feedback-status')).toHaveTextContent(messages.en.feedbackActive);
     // Switched off here: the status goes away at once.
     await user.click(byId('channel-feedback'));
@@ -190,6 +203,8 @@ describe('feedback suppression and auto level', () => {
         { deviceId: 'd4e5f6a1b2c3', name: 'Quiet room', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false, autoLevel: 'off' },
       ],
     });
+    await user.click(byId('settings-open'));
+    await waitFor(() => expect(byId('remembered-open')).not.toBeNull());
     await user.click(byId('remembered-open'));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog.querySelectorAll('[data-device]')).toHaveLength(4));

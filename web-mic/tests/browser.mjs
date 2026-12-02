@@ -211,6 +211,11 @@ async function lanRun(page, pathLabel) {
   assert.equal(await text(page, '#channel-hint'), messages.en.channelHint);
   assert.equal(await text(page, '#treble-value'), '-3 dB');
   assert.equal(await text(page, '#reverb-value'), '20%');
+  // A 0.7 PC has no echo: no echo control.
+  assert.equal(await page.$('#echo'), null);
+  // A 0.8 PC adds the echo.
+  await page.evaluate(() => { qa.pc = { ...qa.pc, echo: 0.3, v: qa.pc.v + 1 }; });
+  await page.waitForFunction(() => document.getElementById('echo-value')?.textContent === '30%', null, { timeout: 5000 });
   if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-channel.png'), fullPage: true });
   // The page's slider asks the PC (shown at once, applied there); the sound sent stays raw.
   await page.focus('#gain [role=slider]'); await page.keyboard.press('End');

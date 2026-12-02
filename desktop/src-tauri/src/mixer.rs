@@ -18,6 +18,10 @@ extern "C" {
     fn kl_desktop_callback_frames(p: *mut c_void) -> u32;
     fn kl_desktop_channel_eq(p: *mut c_void, slot: u32, bass: f32, treble: f32);
     fn kl_desktop_channel_reverb(p: *mut c_void, slot: u32, send: f32);
+    fn kl_desktop_channel_echo(p: *mut c_void, slot: u32, send: f32);
+    fn kl_desktop_channel_duck(p: *mut c_void, slot: u32, role: i32);
+    fn kl_desktop_channel_duck_value(p: *mut c_void, slot: u32) -> i32;
+    fn kl_desktop_ducking(p: *mut c_void) -> bool;
     fn kl_desktop_channel_vocal(p: *mut c_void, slot: u32, enabled: bool);
     fn kl_desktop_channel_dsp(p: *mut c_void, slot: u32, out: *mut f32);
     fn kl_desktop_channel_layout(p: *mut c_void, slot: u32) -> u32;
@@ -43,14 +47,16 @@ extern "C" {
     fn kl_desktop_push(p: *mut c_void, slot: u32, bytes: *const u8, length: usize) -> bool;
     fn kl_desktop_render(p: *mut c_void, output: *mut f32, frames: usize, channels: usize);
 }
-/// Bass/treble shelves (dB, -12..12, half-gain points 120 Hz / 6 kHz), reverb send (0..1) and
-/// vocal removal of one channel (kl::ChannelStrip in app/src/main/cpp/MixerDsp.h), and its key
+/// Bass/treble shelves (dB, -12..12, half-gain points 120 Hz / 6 kHz), reverb and echo sends
+/// (0..1) and vocal removal of one channel (kl::ChannelStrip in app/src/main/cpp/MixerDsp.h), and its key
 /// change (kl::PitchShifter in app/src/main/cpp/PitchShift.h).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChannelDsp {
     pub bass: f32,
     pub treble: f32,
     pub reverb: f32,
+    /// Post-fader send into the shared karaoke echo (0..1).
+    pub echo: f32,
     /// Requested flag; the mixer applies it to stereo sessions only.
     pub vocal_removal: bool,
     /// Semitones, -6..6 (0 = bypass). The host only sets it on music channels.
@@ -62,6 +68,7 @@ impl Default for ChannelDsp {
             bass: 0.0,
             treble: 0.0,
             reverb: 0.0,
+            echo: 0.0,
             vocal_removal: false,
             pitch: 0,
         }
@@ -94,6 +101,32 @@ impl BufferMode {
             Self::Auto => 0,
             Self::Low => 1,
             Self::Stable => 2,
+        }
+    }
+}
+/// A channel's part in music ducking (kl::DuckRole in app/src/main/cpp/MixerDsp.h): a microphone
+/// is a `Voice`; a music channel with "Lower under voices" on is `Lowered` (-10 dB while a voice is
+/// heard). A new session starts at `None` until the host sets it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DuckRole {
+    #[default]
+    None,
+    Voice,
+    Lowered,
+}
+impl DuckRole {
+    fn code(self) -> i32 {
+        match self {
+            Self::None => 0,
+            Self::Voice => 1,
+            Self::Lowered => 2,
+        }
+    }
+    fn from_code(code: i32) -> Self {
+        match code {
+            1 => Self::Voice,
+            2 => Self::Lowered,
+            _ => Self::None,
         }
     }
 }
@@ -249,6 +282,27 @@ impl Mixer {
             unsafe { kl_desktop_channel_reverb(self.0.as_ptr(), slot as u32, send) }
         }
     }
+    /// Post-fader send (0..1) of one channel into the shared karaoke echo (200 ms repeats).
+    pub fn set_channel_echo(&self, slot: usize, send: f32) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_echo(self.0.as_ptr(), slot as u32, send) }
+        }
+    }
+    pub fn set_channel_duck(&self, slot: usize, role: DuckRole) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_channel_duck(self.0.as_ptr(), slot as u32, role.code()) }
+        }
+    }
+    pub fn channel_duck(&self, slot: usize) -> DuckRole {
+        if slot >= MAX_MICS {
+            return DuckRole::None;
+        }
+        DuckRole::from_code(unsafe { kl_desktop_channel_duck_value(self.0.as_ptr(), slot as u32) })
+    }
+    /// The lowered music channels are turned down right now (a microphone is heard).
+    pub fn ducking(&self) -> bool {
+        unsafe { kl_desktop_ducking(self.0.as_ptr()) }
+    }
     /// Vocal removal (centre cancel above 150 Hz, bass kept); only stereo sessions use it.
     pub fn set_channel_vocal_removal(&self, slot: usize, enabled: bool) {
         if slot < MAX_MICS {
@@ -329,6 +383,7 @@ impl Mixer {
     pub fn set_channel_dsp(&self, slot: usize, dsp: ChannelDsp) {
         self.set_channel_eq(slot, dsp.bass, dsp.treble);
         self.set_channel_reverb(slot, dsp.reverb);
+        self.set_channel_echo(slot, dsp.echo);
         self.set_channel_vocal_removal(slot, dsp.vocal_removal);
         self.set_channel_pitch(slot, dsp.pitch);
     }
@@ -344,12 +399,13 @@ impl Mixer {
         if slot >= MAX_MICS {
             return ChannelDsp::default();
         }
-        let mut out = [0f32; 4];
+        let mut out = [0f32; 5];
         unsafe { kl_desktop_channel_dsp(self.0.as_ptr(), slot as u32, out.as_mut_ptr()) };
         ChannelDsp {
             bass: out[0],
             treble: out[1],
             reverb: out[2],
+            echo: out[4],
             vocal_removal: out[3] != 0.0,
             pitch: unsafe { kl_desktop_channel_pitch_value(self.0.as_ptr(), slot as u32) },
         }
@@ -971,6 +1027,7 @@ mod tests {
         m.set_channel_eq(0, 6.0, -20.0);
 
         m.set_channel_reverb(0, 1.5);
+        m.set_channel_echo(0, -0.5);
         m.set_channel_vocal_removal(0, true);
         assert_eq!(
             m.channel_dsp(0),
@@ -978,10 +1035,15 @@ mod tests {
                 bass: 6.0,
                 treble: -12.0,
                 reverb: 1.0,
+                echo: 0.0,
                 vocal_removal: true,
                 pitch: 0
             }
         );
+        m.set_channel_echo(0, 0.4);
+        assert_eq!(m.channel_dsp(0).echo, 0.4);
+        m.set_channel_echo(0, f32::NAN);
+        assert_eq!(m.channel_dsp(0).echo, 0.4);
         m.set_channel_pitch(0, 4);
         assert_eq!(m.channel_dsp(0).pitch, 4);
         m.set_channel_pitch(0, -9);
@@ -1060,6 +1122,60 @@ mod tests {
             "{}",
             rms(&output)
         );
+    }
+    #[test]
+    fn lowered_music_goes_down_while_a_microphone_is_heard() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1); // microphone
+        m.session(1, 2, false); // music
+        m.set_channel_duck(0, DuckRole::Voice);
+        assert_eq!(m.channel_duck(1), DuckRole::None);
+        assert!(!m.ducking());
+        let mut output = [0f32; 480];
+        // Music alone: never ducked, even with ducking on.
+        m.set_channel_duck(1, DuckRole::Lowered);
+        for seq in 0..20 {
+            m.push(1, &packet(2, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(!m.ducking());
+        // The microphone is heard: the music goes down.
+        for seq in 20..60 {
+            m.push(0, &packet(1, seq));
+            m.push(1, &packet(2, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(m.ducking());
+        // Out-of-range values and slots are ignored; a new session starts at None.
+        m.set_channel_duck(MAX_MICS, DuckRole::Lowered);
+        assert_eq!(m.channel_duck(MAX_MICS), DuckRole::None);
+        m.peer(1, 9);
+        assert_eq!(m.channel_duck(1), DuckRole::None);
+    }
+    #[test]
+    fn echo_send_repeats_after_the_input_ends() {
+        // 20 ms of sound, then silence; 200-400 ms later only the echo is left.
+        let late = |send: f32| {
+            let m = Mixer::new().unwrap();
+            m.peer(0, 1);
+            m.set_channel_echo(0, send);
+            let mut output = [0f32; 480];
+            for seq in 0..4 {
+                assert!(m.push(0, &packet(1, seq)));
+                m.render(&mut output, 2);
+            }
+            let mut late = 0f32;
+            for i in 0..80 {
+                m.render(&mut output, 2);
+                assert!(output.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+                if i >= 40 {
+                    late = late.max(output.iter().fold(0f32, |a, x| a.max(x.abs())));
+                }
+            }
+            late
+        };
+        let (dry, wet) = (late(0.0), late(1.0));
+        assert!(wet > 1e-3 && wet > 10.0 * dry, "{dry} {wet}");
     }
     #[test]
     fn reverb_send_leaves_a_tail_and_eq_changes_the_level() {

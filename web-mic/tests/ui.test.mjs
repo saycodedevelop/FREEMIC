@@ -22,7 +22,7 @@ const DYNAMIC = {
   manual: ['step1', 'step2', 'step3', 'step4', 'step5', 'step6'],
   changelog: ['changelogMissing', 'changelogLoading', 'latest'],
   mute: ['mute', 'unmute'],
-  channel: ['gain', 'bass', 'treble', 'reverb', 'channelHint', 'adjustOnMain'],
+  channel: ['gain', 'bass', 'treble', 'reverb', 'echo', 'channelHint', 'adjustOnMain'],
 };
 
 test('languages are the 13 supported ones in a fixed order with native names', () => {

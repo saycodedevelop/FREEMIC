@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AudioWaveform, Ban, CircleAlert, CircleCheck, DoorOpen, FolderOpen, Globe, Headphones, Hourglass, Loader2, Mic, MicOff, Music, ShieldCheck, SlidersHorizontal, Smartphone, Square, Timer, Unplug, Volume2, VolumeX, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,22 +17,40 @@ import { LabeledSwitch } from './LabeledSwitch';
 
 type Dashboard = ReturnType<typeof useDashboard>;
 
-function Meter({ level, muted, className }: { level: number; muted: boolean; className?: string }) {
+/** A sender's input at (nearly) full scale: it clips before it reaches this PC. */
+export const CLIP_LEVEL = 0.97;
+/** The meter stays red this long after the last clip. */
+const CLIP_HOLD_MS = 2000;
+
+function Meter({ level, muted, clipping, label, className }: { level: number; muted: boolean; clipping?: boolean; label?: string; className?: string }) {
   return (
     <div
       data-slot="meter"
+      data-clipping={clipping || undefined}
       role="meter"
       aria-valuemin={0}
       aria-valuemax={1}
       aria-valuenow={level}
+      aria-label={label}
+      title={label}
       className={cn('h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-muted', className)}
     >
       <div
-        className={cn('h-full rounded-full transition-[width] duration-150', muted ? 'bg-warn/60' : 'bg-live')}
+        className={cn('h-full rounded-full transition-[width] duration-150', muted ? 'bg-warn/60' : clipping ? 'bg-danger' : 'bg-live')}
         style={{ width: `${Math.round(level * 100)}%` }}
       />
     </div>
   );
+}
+/** True from a clip until CLIP_HOLD_MS after the last one. */
+function useClipping(loud: boolean) {
+  const [clipping, setClipping] = useState(false);
+  useEffect(() => {
+    if (loud) { setClipping(true); return undefined; }
+    const timer = setTimeout(() => setClipping(false), CLIP_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [loud]);
+  return clipping;
 }
 
 /** Right-click (or Shift+F10 / the context-menu key) on a connected channel: Disconnect > Now /
@@ -144,6 +162,9 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   // The PC is notching a howl on this microphone (stays on for a while after it: notches release
   // slowly). Not shown while the channel is muted: nothing of it reaches the speaker then.
   const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0 && !channel.muted && !channel.banned;
+  // A music channel with "Lower under voices" while a microphone is heard.
+  const ducked = channel.kind === 'music' && channel.duck && d.ducking() && !channel.muted && !channel.banned;
+  const clipping = useClipping(!channel.muted && !channel.banned && channel.level >= CLIP_LEVEL);
   return (
     <ChannelMenu d={d} slot={slot} channel={channel}>
     <div
@@ -154,6 +175,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       data-muted={channel.muted || undefined}
       data-muted-by={channel.muted ? (channel.mutedBySender ? 'sender' : 'main') : undefined}
       data-feedback={howling || undefined}
+      data-ducked={ducked || undefined}
       data-banned={channel.banned || undefined}
       id={`channel-${slot}`}
       onKeyDown={openContextMenu}
@@ -192,6 +214,12 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
                 <span className="hidden narrow:inline">{kind}</span>
               </span>
             )
+            : ducked ? (
+              <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm bg-secondary px-1 text-[11px] leading-4 font-semibold text-muted-foreground" data-slot="channel-ducked" title={t('duckHelp')}>
+                <Music className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('duckActive')}</span>
+              </span>
+            )
             : channel.kind === 'music' ? t('kindMusicCard') : kind}
         </span>
         {channel.stereo && (
@@ -215,7 +243,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
         {address}
       </p>
       <div className="flex min-w-0 items-center gap-2">
-        <Meter level={channel.level} muted={muted} className="min-w-0 flex-1" />
+        <Meter level={channel.level} muted={muted} clipping={clipping} label={clipping ? t('tooLoud') : undefined} className="min-w-0 flex-1" />
         {buffer && (
           <span
             className={cn('shrink-0 text-[11px] leading-none tabular-nums', channel.bufferMode === 'auto' ? 'text-muted-foreground' : 'text-foreground/80')}
@@ -407,6 +435,21 @@ function RecordingNotice({ d }: { d: Dashboard }) {
   );
 }
 
+/** Mutes all microphones at once (a break, an announcement); music keeps playing. */
+function MuteMicsButton({ d }: { d: Dashboard }) {
+  const { t } = d;
+  const mics = d.channels().filter((channel) => channel.kind === 'mic').length;
+  const all = d.allMicsMuted();
+  const label = t(all ? 'unmuteAllMics' : 'muteAllMics');
+  return (
+    <Button id="mute-mics" type="button" size="xs" variant={all ? 'secondary' : 'outline'} aria-pressed={all} disabled={mics === 0}
+      title={t('muteAllMicsHelp')} className={cn('shrink-0', all && 'border-warn/50 text-warn')} onClick={() => void d.toggleAllMics()}>
+      {all ? <MicOff /> : <Mic />}
+      <span className="narrow:sr-only short:sr-only">{label}</span>
+    </Button>
+  );
+}
+
 export function MixerCard({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   const list = d.channels();
@@ -425,15 +468,18 @@ export function MixerCard({ d }: { d: Dashboard }) {
             ? <span className="truncate text-xs text-muted-foreground short:hidden narrow:hidden">{t('effectsHint')}</span>
             : <CooldownList d={d} slots={free} />}
         </div>
-        <LabeledSwitch
-          id="master-sound"
-          label={t('masterSound')}
-          checked={!m.micMuted}
-          onChange={() => void d.toggleMasterMute()}
-          onText={t('switchOn')}
-          offText={t('switchOff')}
-          tone="warn"
-        />
+        <div className="flex shrink-0 items-center gap-2">
+          <MuteMicsButton d={d} />
+          <LabeledSwitch
+            id="master-sound"
+            label={t('masterSound')}
+            checked={!m.micMuted}
+            onChange={() => void d.toggleMasterMute()}
+            onText={t('switchOn')}
+            offText={t('switchOff')}
+            tone="warn"
+          />
+        </div>
       </div>
       <div
         id="channels"

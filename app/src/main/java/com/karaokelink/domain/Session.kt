@@ -81,7 +81,7 @@ data class Channel(
     val muted: Boolean = false,
     /** [muted] because the phone asked for it with its own mute button (shown as "Mic off"). */
     val mutedBySender: Boolean = false,
-    /** The sender shows and changes this channel's mute, fader, bass/treble and reverb (0.7.5+
+    /** The sender shows and changes this channel's mute, fader, bass/treble, reverb and echo (0.7.5+
      *  microphones). False for older senders and music: the controls stay on this device only. */
     val synced: Boolean = false,
     /** Music channel that negotiated stereo (L/R kept on the main device's output). */
@@ -98,6 +98,10 @@ data class Channel(
     val treble: Float = 0f,
     /** Send into the main device's shared reverb, 0..1 (default 0). */
     val reverb: Float = 0f,
+    /** Send into the main device's shared karaoke echo, 0..1 (default 0). */
+    val echo: Float = 0f,
+    /** "Lower under voices" (music channels only; always false for microphones; 0.8). */
+    val duck: Boolean = false,
     /** Vocal removal active (stereo channels only; always false for mono ones). */
     val vocalRemoval: Boolean = false,
     /** Key change in semitones, -6..6 (default 0 = original key). Music channels only (always 0
@@ -198,7 +202,11 @@ data class RememberedDevice(
     /** Auto level for when this device connects as a microphone (default [AutoLevel.LIGHT]). */
     val autoLevel: AutoLevel = AutoLevel.LIGHT,
     /** Banned (docs/MIXER.md "Disconnect and ban"): connects, but never heard; kept until unbanned. */
-    val banned: Boolean = false
+    val banned: Boolean = false,
+    /** Karaoke echo send 0..1 (0.8). */
+    val echo: Float = 0f,
+    /** "Lower under voices" when this device sends music (0.8). */
+    val duck: Boolean = false
 ) {
     /** The remembered buffer mode for this device as [kind]. */
     fun bufferMode(kind: ChannelKind) = if (kind == ChannelKind.MUSIC) bufferModeMusic else bufferModeMic
@@ -264,6 +272,8 @@ data class SessionState(
     val ownChannel: ChannelMix? = null,
     /** Host role: devices refused for a while after a disconnect with a block (soonest first). */
     val cooldowns: List<Cooldown> = emptyList(),
+    /** Host (0.8): music with "Lower under voices" is turned down right now (a microphone is heard). */
+    val ducking: Boolean = false,
     /** Sender role: the main device disconnected this phone (KL1 KICK or a refused CONNECT); whole
      *  seconds until it reconnects by itself (0: reconnecting now). Null otherwise. */
     val rejoinIn: Int? = null
@@ -276,7 +286,9 @@ data class ChannelMix(
     val bass: Float = 0f,
     val treble: Float = 0f,
     /** Reverb send 0..1. */
-    val reverb: Float = 0f
+    val reverb: Float = 0f,
+    /** Echo send 0..1; null when the main device has no echo (before 0.8): the slider is hidden. */
+    val echo: Float? = null
 )
 /** The sender's own processing: only the noise gate (0.7.5). Volume, tone and reverb are the
  *  main device's ([ChannelMix]); the old echo/reverb/EQ/gain effects were removed. */
@@ -298,7 +310,7 @@ interface SessionRepository {
     fun setMicMuted(muted: Boolean) {}
     /** Sender role: ask the main device to change this phone's channel ([SessionState.ownChannel]);
      *  null values stay as they are. */
-    fun setOwnChannel(gain: Float? = null, bass: Float? = null, treble: Float? = null, reverb: Float? = null) {}
+    fun setOwnChannel(gain: Float? = null, bass: Float? = null, treble: Float? = null, reverb: Float? = null, echo: Float? = null) {}
     /** Host role: fader (0..2) of the channel with session [id]; unknown ids are ignored. */
     fun setChannelGain(id: Int, gain: Float) {}
     /** Host role: mute the channel with session [id] without disconnecting it. A sender that
@@ -308,6 +320,10 @@ interface SessionRepository {
     fun setChannelEq(id: Int, bass: Float, treble: Float) {}
     /** Host role: reverb send of channel [id], 0..1. Remembered for its device. */
     fun setChannelReverb(id: Int, send: Float) {}
+    /** Host role: echo send of channel [id], 0..1. Remembered for its device. */
+    fun setChannelEcho(id: Int, send: Float) {}
+    /** Host role: "Lower under voices" of a music channel; ignored for microphones. Remembered. */
+    fun setChannelDuck(id: Int, enabled: Boolean) {}
     /** Host role: vocal removal of a stereo channel; ignored for mono channels. Remembered. */
     fun setChannelVocalRemoval(id: Int, enabled: Boolean) {}
     /** Host role: key change of a music channel in semitones (clamped to -6..6, tempo unchanged);
@@ -366,4 +382,12 @@ interface SessionRepository {
     suspend fun pause()
     fun destroy()
     suspend fun close()
+}
+
+/** A channel's part in music ducking (kl::DuckRole): a microphone is a voice; a music channel with
+ *  "Lower under voices" is lowered while a voice is heard. A new native session starts at [NONE]. */
+object DuckRole {
+    const val NONE = 0
+    const val VOICE = 1
+    const val LOWERED = 2
 }

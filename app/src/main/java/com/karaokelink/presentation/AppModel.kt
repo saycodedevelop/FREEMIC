@@ -74,7 +74,7 @@ internal interface AppActions {
     fun disconnect()
     fun toggleMute()
     /** Sender: this phone's channel on the main device (null = unchanged). */
-    fun setOwnChannel(gain: Float? = null, bass: Float? = null, treble: Float? = null, reverb: Float? = null)
+    fun setOwnChannel(gain: Float? = null, bass: Float? = null, treble: Float? = null, reverb: Float? = null, echo: Float? = null)
     fun setSilencePhone(enabled: Boolean)
     fun goHome()
     fun effects(value: MicEffects)
@@ -86,6 +86,8 @@ internal interface AppActions {
     fun setChannelMuted(id: Int, muted: Boolean)
     fun setChannelEq(id: Int, bass: Float, treble: Float)
     fun setChannelReverb(id: Int, send: Float)
+    fun setChannelEcho(id: Int, send: Float)
+    fun setChannelDuck(id: Int, enabled: Boolean)
     fun setChannelVocalRemoval(id: Int, enabled: Boolean)
     /** Music channels: key change in semitones (-6..6). */
     fun setChannelPitch(id: Int, semitones: Int)

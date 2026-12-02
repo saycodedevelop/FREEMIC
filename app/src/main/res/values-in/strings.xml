@@ -293,6 +293,12 @@
     <string name="update_error_storage">Penyimpanan tidak cukup untuk pembaruan.</string>
     <string name="update_error_installer">Tidak dapat membuka penginstal Android.</string>
     <string name="channel_settings">Pengaturan kanal</string>
+    <string name="mute_all_mics">Bisukan semua mik</string>
+    <string name="unmute_all_mics">Aktifkan semua mik</string>
+    <string name="mute_all_mics_hint">Membisukan semua mikrofon sekaligus saat jeda atau pengumuman; musik tetap diputar. Ponsel menampilkan Dibisukan oleh perangkat utama.</string>
+    <string name="channel_tab_sound">Suara</string>
+    <string name="channel_tab_helpers">Alat bantu</string>
+    <string name="channel_tab_device">Perangkat</string>
     <string name="channel_settings_for">Pengaturan untuk %1$s</string>
     <string name="name_count">%1$d/%2$d</string>
     <string name="save">Simpan</string>
@@ -302,7 +308,19 @@
     <string name="channel_sound">Suara</string>
     <string name="channel_eq_hint">0 dB berarti datar. Perubahan berjalan halus dan diingat untuk ponsel pengirim.</string>
     <string name="channel_reverb">Reverb</string>
-    <string name="channel_reverb_hint">Mengirim kanal ini ke reverb bersama di perangkat utama.</string>
+    <string name="channel_echo">Echo</string>
+    <string name="channel_reverb_hint">Gema menambah suasana ruang; Echo mengulang suara seperti mesin karaoke. Keduanya efek bersama di perangkat utama.</string>
+    <string name="preset_title">Preset suara</string>
+    <string name="preset_natural">Alami</string>
+    <string name="preset_warm">Hangat</string>
+    <string name="preset_bright">Cerah</string>
+    <string name="preset_room">Ruang</string>
+    <string name="preset_hall">Aula</string>
+    <string name="preset_karaoke">Karaoke</string>
+    <string name="preset_mine">Suara saya</string>
+    <string name="preset_save">Simpan sebagai Suara saya</string>
+    <string name="preset_save_hint">Menyimpan bass, treble, gema, dan echo kanal ini sebagai Suara saya di perangkat ini, untuk mikrofon mana pun.</string>
+    <string name="preset_saved">Disimpan sebagai Suara saya</string>
     <string name="vocal_removal">Hapus vokal</string>
     <string name="vocal_removal_hint">Menghilangkan suara di tengah lagu stereo (biasanya vokal utama) dan mempertahankan bas. Paling baik untuk rekaman studio.</string>
     <string name="latency_title">Latensi</string>
@@ -364,7 +382,7 @@
     <string name="sender_name_hint">Ditampilkan di mixer perangkat utama. Maksimal %1$d karakter.</string>
     <string name="sender_name_default">Pakai nama ponsel</string>
     <string name="manual_channels_title">Pengaturan kanal, nama, dan latensi</string>
-    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): ketuk, lalu dekatkan ponsel ke speaker selama hitung mundur 5 detik. Suara uji diputar sekitar 10 detik saat kanal dibisukan; hasilnya adalah jeda dari bernyanyi hingga mendengar suara sendiri. Jika gagal, pesan menyebutkan apa yang perlu diubah (speaker lebih keras, ruangan lebih tenang, ponsel tidak dibisukan).\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.\n7. Filter pop &amp; angin (kanal mikrofon, aktif secara bawaan): meredam letupan “p”/“b” dan hembusan napas atau angin saat bernyanyi dekat ponsel. Matikan hanya jika suara terdengar tipis; diingat per ponsel.\n8. Peredam feedback (kanal mikrofon, aktif secara bawaan): saat mikrofon dekat speaker mulai berdengung atau bersiul, fitur ini mencari frekuensi itu dan hanya menurunkan pita sempit tersebut; suara Anda tidak berubah. Selama bekerja, kanal menampilkan Meredam feedback, yang tetap tampil sebentar setelah dengung hilang. Tetap jauhkan ponsel dari speaker dan jangan arahkan ke speaker. Diingat per ponsel.\n9. Level otomatis (kanal mikrofon, bawaan Ringan): menyamakan penyanyi pelan dan keras. Mati: tidak diubah; Ringan: tetap alami; Sedang: lebih rata dan sedikit menaikkan penyanyi pelan. Diingat per ponsel.</string>
+    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): ketuk, lalu dekatkan ponsel ke speaker selama hitung mundur 5 detik. Suara uji diputar sekitar 10 detik saat kanal dibisukan; hasilnya adalah jeda dari bernyanyi hingga mendengar suara sendiri. Jika gagal, pesan menyebutkan apa yang perlu diubah (speaker lebih keras, ruangan lebih tenang, ponsel tidak dibisukan).\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.\n7. Filter pop &amp; angin (kanal mikrofon, aktif secara bawaan): meredam letupan “p”/“b” dan hembusan napas atau angin saat bernyanyi dekat ponsel. Matikan hanya jika suara terdengar tipis; diingat per ponsel.\n8. Peredam feedback (kanal mikrofon, aktif secara bawaan): saat mikrofon dekat speaker mulai berdengung atau bersiul, fitur ini mencari frekuensi itu dan hanya menurunkan pita sempit tersebut; suara Anda tidak berubah. Selama bekerja, kanal menampilkan Meredam feedback, yang tetap tampil sebentar setelah dengung hilang. Tetap jauhkan ponsel dari speaker dan jangan arahkan ke speaker. Diingat per ponsel.\n9. Level otomatis (kanal mikrofon, bawaan Ringan): menyamakan penyanyi pelan dan keras. Mati: tidak diubah; Ringan: tetap alami; Sedang: lebih rata dan sedikit menaikkan penyanyi pelan. Diingat per ponsel.\n10. Pengaturan kanal punya tiga tab: Suara, Alat bantu, dan Perangkat. Di Suara, mikrofon punya preset (Alami, Hangat, Cerah, Ruang, Aula, Karaoke) yang mengatur bass, treble, gema, dan echo sekali ketuk; Simpan sebagai Suara saya menyimpan setelan Anda di perangkat ini. Echo (0–100 %) mengulang suara setiap 200 ms seperti mesin karaoke, tanpa menunda suara. Ponsel dan mikrofon web punya penggeser Echo yang sama bila perangkat utama versi 0.8 atau lebih baru.\n11. Kecilkan saat ada suara (kanal musik, tab Alat bantu, bawaannya mati): musik turun 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon dan kembali sekitar 1 detik setelah berhenti; selama itu kanal menampilkan Dikecilkan. Diingat per perangkat. Bisukan semua mik (di atas daftar kanal) membisukan semua mikrofon sekaligus saat jeda atau pengumuman sementara musik tetap diputar; tombol yang sama mengaktifkan semuanya lagi.</string>
     <string name="channel_key">Kunci nada</string>
     <string name="channel_key_hint">Mengubah kunci nada lagu tanpa mengubah kecepatannya. Hanya kanal ini yang sedikit tertunda.</string>
     <string name="channel_key_down">Turunkan kunci nada</string>
@@ -391,6 +409,10 @@
     <string name="auto_level_light">Ringan</string>
     <string name="auto_level_medium">Sedang</string>
     <string name="auto_level_hint">Menyamakan penyanyi pelan dan keras. Ringan: tetap alami; Sedang: lebih rata dan sedikit menaikkan penyanyi pelan.</string>
+    <string name="duck">Kecilkan saat ada suara</string>
+    <string name="duck_hint">Mengecilkan musik ini 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon, lalu naik lagi sekitar 1 detik setelah berhenti.</string>
+    <string name="duck_active">Dikecilkan</string>
+    <string name="too_loud">Terlalu keras: jauhkan ponsel sedikit</string>
     <string name="record_start">Rekam</string>
     <string name="record_stop">Berhenti</string>
     <string name="record_active">Merekam %1$s</string>

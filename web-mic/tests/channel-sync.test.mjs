@@ -15,6 +15,19 @@ test('states are validated', () => {
   }
 });
 
+test('the echo is optional: a 0.8 PC sends it, a 0.7 PC does not', () => {
+  assert.deepEqual(parseState(state(2, 1, { echo: 0.456 })).state, { ...DEFAULTS, echo: 0.46 });
+  assert.equal('echo' in parseState(state(2, 1)).state, false);
+  for (const echo of [1.5, -0.1, '0.3', NaN, null]) assert.equal(parseState(state(2, 1, { echo })), null, String(echo));
+  const sync = createChannelSync(() => 0);
+  sync.pong(state(1, 0, { echo: 0.2 }));
+  sync.request({ echo: 0.333 });
+  assert.deepEqual(sync.set(), { id: 1, echo: 0.33 });
+  assert.equal(sync.state().echo, 0.33);
+  sync.pong(state(2, 1, { echo: 0.33 }));
+  assert.deepEqual(sync.state(), { ...DEFAULTS, echo: 0.33 });
+});
+
 test('announces until the PC answers, then is silent until something changes', () => {
   let now = 0;
   const sync = createChannelSync(() => now);
@@ -96,7 +109,7 @@ test('converges over a lossy, reordering link without ping-pong', () => {
 
 test('the hints and control names are translated in every language', () => {
   for (const [language, table] of Object.entries(messages)) {
-    for (const key of ['gain', 'bass', 'treble', 'reverb', 'channelHint', 'adjustOnMain', 'mutedByHost', 'manualMute']) assert.ok(table[key]?.trim(), language + '.' + key);
+    for (const key of ['gain', 'bass', 'treble', 'reverb', 'echo', 'channelHint', 'adjustOnMain', 'mutedByHost', 'manualMute']) assert.ok(table[key]?.trim(), language + '.' + key);
     assert.ok(table.mutedByHost.includes(table.unmute), language + ': names the Unmute button');
   }
   assert.equal(new Set(Object.values(messages).map(table => table.mutedByHost)).size, 13);

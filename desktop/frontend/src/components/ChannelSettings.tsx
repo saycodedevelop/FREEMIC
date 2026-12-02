@@ -7,8 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { PRESETS, sameSound, type PresetId, type SoundPreset } from '@/presets';
 import { AUTO_LEVELS, autoLevel, BLOCK_SECONDS, BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type AutoLevel, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
 import { channelKey, NAME_MAX, type LatencyResult, type useDashboard } from '@/useDashboard';
 
@@ -382,14 +384,14 @@ function DeviceActions({ d, slot, channel }: { d: Dashboard; slot: number; chann
   const { t } = d;
   const [confirming, setConfirming] = useState(false);
   return (
-    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-device-actions">
-      <Button id="channel-reset" type="button" size="sm" variant="outline" className="self-start" onClick={() => void d.resetChannel(slot)}>
+    <section className="contents" data-slot="channel-device-actions">
+      <Button id="channel-reset" type="button" size="sm" variant="outline" title={t('channelResetHelp')} aria-describedby="channel-reset-help" onClick={() => void d.resetChannel(slot)}>
         <RotateCcw />
         {t('channelReset')}
       </Button>
-      <p className="text-[11px] leading-snug text-muted-foreground">{t('channelResetHelp')}</p>
+      <p className="sr-only" id="channel-reset-help">{t('channelResetHelp')}</p>
       {channel.deviceId && (confirming ? (
-        <div id="channel-forget-confirm" role="alertdialog" aria-labelledby="channel-forget-question" className="flex min-w-0 flex-col gap-1.5 rounded-md border border-danger/40 bg-danger/10 p-2">
+        <div id="channel-forget-confirm" role="alertdialog" aria-labelledby="channel-forget-question" className="flex w-full min-w-0 flex-col gap-1.5 rounded-md border border-danger/40 bg-danger/10 p-2">
           <p id="channel-forget-question" className="text-xs">{t('forgetConfirm')}</p>
           <div className="flex gap-1.5">
             <Button id="channel-forget-yes" type="button" size="xs" variant="destructive" onClick={() => { setConfirming(false); void d.forgetDevice(channel.deviceId); }}>{t('forgetConfirmYes')}</Button>
@@ -398,11 +400,11 @@ function DeviceActions({ d, slot, channel }: { d: Dashboard; slot: number; chann
         </div>
       ) : (
         <>
-          <Button id="channel-forget" type="button" size="sm" variant="ghost" className="self-start text-danger hover:text-danger" onClick={() => setConfirming(true)}>
+          <Button id="channel-forget" type="button" size="sm" variant="ghost" className="text-danger hover:text-danger" title={t('forgetHelp')} aria-describedby="channel-forget-help" onClick={() => setConfirming(true)}>
             <Trash2 />
             {t('forgetDevice')}
           </Button>
-          <p className="text-[11px] leading-snug text-muted-foreground">{t('forgetHelp')}</p>
+          <p className="sr-only" id="channel-forget-help">{t('forgetHelp')}</p>
         </>
       ))}
     </section>
@@ -415,10 +417,10 @@ function AccessSection({ d, slot, channel }: { d: Dashboard; slot: number; chann
   const { t } = d;
   const name = channelLabel(d, slot, channel);
   return (
-    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-access" aria-labelledby="channel-access-title">
+    <section className="contents" data-slot="channel-access" aria-labelledby="channel-access-title">
       {/* The buttons say what they do; the heading is for screen readers (the dialog must fit 900x600). */}
       <h3 id="channel-access-title" className="sr-only">{t('accessTitle')}</h3>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button id="channel-disconnect" type="button" size="sm" variant="outline" title={t('disconnectHelp')} aria-describedby="channel-disconnect-help">
@@ -449,88 +451,188 @@ function AccessSection({ d, slot, channel }: { d: Dashboard; slot: number; chann
             {t('banDevice')}
           </Button>
         )}
-      </div>
+      </>
       {/* The explanations stay one hover (and one screen-reader description) away: the dialog must fit 900x600. */}
       <p className="sr-only" id="channel-disconnect-help">{t('disconnectHelp')}</p>
       <p className="sr-only" id="channel-ban-help">{t('banHelp')}</p>
-      {!channel.deviceId && <p className="text-[11px] leading-snug text-muted-foreground" id="channel-access-help">{t('banNeedsDevice')}</p>}
+      {!channel.deviceId && <p className="w-full text-[11px] leading-snug text-muted-foreground" id="channel-access-help">{t('banNeedsDevice')}</p>}
     </section>
+  );
+}
+
+const presetKeys: Record<PresetId, MessageKey> = {
+  natural: 'presetNatural', warm: 'presetWarm', bright: 'presetBright', room: 'presetRoom', hall: 'presetHall', karaoke: 'presetKaraoke',
+};
+/** One tap sets bass, treble, reverb and echo (microphones); the matching preset is pressed. */
+function PresetSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t, model: m } = d;
+  const current: SoundPreset = { bass: channel.bass, treble: channel.treble, reverb: channel.reverb, echo: channel.echo };
+  const mine = m.myPreset;
+  const chip = (id: string, label: string, sound: SoundPreset) => {
+    const on = sameSound(current, sound);
+    return (
+      <Button key={id} id={`channel-preset-${id}`} type="button" size="xs" variant={on ? 'secondary' : 'outline'} aria-pressed={on}
+        className={cn('min-w-0', on && 'border-live/50 text-live')} onClick={() => d.applyPreset(slot, sound)}>
+        <span className="truncate">{label}</span>
+      </Button>
+    );
+  };
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="channel-presets" aria-labelledby="channel-presets-label">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h3 id="channel-presets-label" className="text-sm font-medium">{t('presetsTitle')}</h3>
+        <Button id="channel-preset-save" type="button" size="xs" variant="ghost" className="text-muted-foreground" title={t('presetSaveHelp')}
+          disabled={mine !== null && sameSound(current, mine)} onClick={() => d.saveMyPreset(slot)}>
+          {t('presetSave')}
+        </Button>
+      </div>
+      <div className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-labelledby="channel-presets-label">
+        {PRESETS.map(({ id, sound }) => chip(id, t(presetKeys[id]), sound))}
+        {mine && chip('mine', t('presetMine'), mine)}
+      </div>
+    </section>
+  );
+}
+
+/** Tabs of the channel dialog. Helpers holds the microphone processing, or for music "Lower under
+ *  voices" (and vocal removal on a stereo channel). */
+export type ChannelTab = 'sound' | 'helpers' | 'device';
+export function channelTabs(_channel: Channel): ChannelTab[] {
+  return ['sound', 'helpers', 'device'];
+}
+const tabKeys: Record<ChannelTab, MessageKey> = { sound: 'channelTabSound', helpers: 'channelTabHelpers', device: 'channelTabDevice' };
+
+function VocalRemovalSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-vocal">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label htmlFor="channel-vocal-removal" className="min-w-0 cursor-pointer text-sm font-medium">{t('vocalRemoval')}</label>
+        <Switch
+          id="channel-vocal-removal"
+          checked={channel.vocalRemoval}
+          onCheckedChange={(value) => void d.setVocalRemoval(slot, value)}
+          className="data-[state=checked]:bg-live"
+        />
+      </div>
+      <p className="text-[11px] leading-snug text-muted-foreground">{t('vocalRemovalHelp')}</p>
+    </div>
+  );
+}
+
+/** Music channels: turned down by 10 dB while someone sings or talks into a microphone. */
+function DuckSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-duck">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label htmlFor="channel-duck" className="min-w-0 cursor-pointer text-sm font-medium">{t('duck')}</label>
+        <Switch
+          id="channel-duck"
+          checked={channel.duck}
+          aria-describedby="channel-duck-help"
+          onCheckedChange={(value) => void d.setDuck(slot, value)}
+          className="data-[state=checked]:bg-live"
+        />
+      </div>
+      <p id="channel-duck-help" className="text-[11px] leading-snug text-muted-foreground">
+        {channel.duck && d.ducking() && <DuckBadge d={d} id="channel-duck-status" className="mr-1 align-bottom" />}
+        {t('duckHelp')}
+      </p>
+    </div>
+  );
+}
+/** Compact status while a lowered music channel is turned down under a voice. */
+export function DuckBadge({ d, className, id }: { d: Dashboard; className?: string; id?: string }) {
+  const text = d.t('duckActive');
+  return (
+    <span id={id} role="status" data-slot="channel-ducked" title={text}
+      className={cn('inline-flex min-w-0 items-center gap-0.5 rounded-sm bg-secondary px-1 text-[11px] leading-4 font-semibold text-muted-foreground', className)}>
+      <Music className="size-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{text}</span>
+    </span>
   );
 }
 
 function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
   const { t, model: m } = d;
   const percent = Math.round(channel.reverb * 100);
+  const echo = Math.round(channel.echo * 100);
   const notice = m.channelError ? { text: translateError(d.language, m.channelError), error: true } : m.channelNotice ? { text: t(m.channelNotice.key, m.channelNotice.params), error: false } : null;
+  const tabs = channelTabs(channel);
+  const [chosen, setChosen] = useState<ChannelTab>('sound');
+  const tab = tabs.includes(chosen) ? chosen : 'sound';
+  const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0;
   return (
-    <div className="flex flex-col gap-3 px-4 py-3">
-      <div className="grid min-w-0 grid-cols-2 gap-4 narrow:gap-3" data-slot="channel-settings-columns">
-        <div className="flex min-w-0 flex-col gap-3">
-          <NameEditor key={`${channelKey(channel)}|${channel.customName ? channel.name : ''}`} d={d} slot={slot} channel={channel} />
-          <Separator />
+    <Tabs value={tab} onValueChange={(value) => setChosen(value as ChannelTab)} className="gap-0" data-slot="channel-settings-tabs">
+      <div className="border-b px-4 pt-2.5 pb-2.5">
+        <TabsList className="w-full" aria-label={t('channelSettingsTitle', { number: slot })}>
+          {tabs.map((value) => (
+            <TabsTrigger key={value} value={value} id={`channel-tab-${value}`} data-tab={value}>
+              {t(tabKeys[value])}
+              {/* A howl is being notched: visible from the other tabs too. */}
+              {value === 'helpers' && howling && <AudioWaveform className="size-3.5 text-warn" aria-label={t('feedbackActive')} data-slot="channel-tab-howl" />}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
+      <div className="flex min-w-0 flex-col gap-3 px-4 py-3">
+        <TabsContent value="sound" className="flex min-w-0 flex-col gap-3" data-slot="channel-tab-sound">
+          {channel.kind === 'mic' && (
+            <>
+              <PresetSection d={d} slot={slot} channel={channel} />
+              <Separator />
+            </>
+          )}
           <div className="flex min-w-0 flex-col gap-2">
             <ControlRow id="channel-bass" label={t('channelBass')} value={channel.bass} min={-EQ_DB} max={EQ_DB} centered valueText={formatDb(channel.bass)} onChange={(value) => d.setChannelEq(slot, 'bass', value)} />
             <ControlRow id="channel-treble" label={t('channelTreble')} value={channel.treble} min={-EQ_DB} max={EQ_DB} centered valueText={formatDb(channel.treble)} onChange={(value) => d.setChannelEq(slot, 'treble', value)} />
             <ControlRow id="channel-reverb" label={t('channelReverb')} value={percent} min={0} max={100} valueText={`${percent}%`} onChange={(value) => d.setChannelReverb(slot, value)} />
+            <ControlRow id="channel-echo" label={t('channelEcho')} value={echo} min={0} max={100} valueText={`${echo}%`} onChange={(value) => d.setChannelEcho(slot, value)} />
             <p className="text-[11px] leading-snug text-muted-foreground">{t('channelToneHelp')}</p>
           </div>
-          {channel.stereo && (
-            <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-vocal">
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <label htmlFor="channel-vocal-removal" className="min-w-0 cursor-pointer text-sm font-medium">{t('vocalRemoval')}</label>
-                <Switch
-                  id="channel-vocal-removal"
-                  checked={channel.vocalRemoval}
-                  onCheckedChange={(value) => void d.setVocalRemoval(slot, value)}
-                  className="data-[state=checked]:bg-live"
-                />
-              </div>
-              <p className="text-[11px] leading-snug text-muted-foreground">{t('vocalRemovalHelp')}</p>
-            </div>
-          )}
-          {channel.kind === 'mic' && <VoiceSection d={d} slot={slot} channel={channel} />}
-          {/* Music: the left column is the short one. */}
-          {channel.kind === 'music' && (
-            <>
-              <Separator />
-              <AccessSection d={d} slot={slot} channel={channel} />
-            </>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-3">
-          {channel.kind === 'mic' && (
-            <>
-              <LatencySection d={d} slot={slot} />
-              <Separator />
-            </>
-          )}
           {canChangeKey(channel) && (
             <>
+              <Separator />
               <KeySection d={d} slot={slot} channel={channel} />
-              <Separator />
             </>
           )}
-          <BufferSection d={d} slot={slot} channel={channel} />
+        </TabsContent>
+        {tabs.includes('helpers') && (
+          <TabsContent value="helpers" className="flex min-w-0 flex-col gap-3" data-slot="channel-tab-helpers">
+            {channel.kind === 'music' && <DuckSection d={d} slot={slot} channel={channel} />}
+            {channel.stereo && <VocalRemovalSection d={d} slot={slot} channel={channel} />}
+            {channel.kind === 'mic' && <VoiceSection d={d} slot={slot} channel={channel} />}
+          </TabsContent>
+        )}
+        <TabsContent value="device" className="flex min-w-0 flex-col gap-3" data-slot="channel-tab-device">
+          {/* Two columns and one row of actions: the tallest tab still fits a 900x600 window. */}
+          <div className="grid min-w-0 grid-cols-2 gap-4 narrow:gap-3" data-slot="channel-device-columns">
+            <div className="flex min-w-0 flex-col gap-3">
+              <NameEditor key={`${channelKey(channel)}|${channel.customName ? channel.name : ''}`} d={d} slot={slot} channel={channel} />
+              {channel.kind === 'mic' && <BufferSection d={d} slot={slot} channel={channel} />}
+            </div>
+            <div className="flex min-w-0 flex-col gap-3">
+              {channel.kind === 'mic' ? <LatencySection d={d} slot={slot} /> : <BufferSection d={d} slot={slot} channel={channel} />}
+            </div>
+          </div>
           <Separator />
-          <DeviceActions key={channelKey(channel)} d={d} slot={slot} channel={channel} />
-          {channel.kind === 'mic' && (
-            <>
-              <Separator />
-              <AccessSection d={d} slot={slot} channel={channel} />
-            </>
-          )}
-        </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-slot="channel-device-row">
+            <AccessSection d={d} slot={slot} channel={channel} />
+            <DeviceActions key={channelKey(channel)} d={d} slot={slot} channel={channel} />
+          </div>
+        </TabsContent>
+        <p
+          id="channel-settings-message"
+          role="status"
+          aria-live="polite"
+          data-state={notice?.error ? 'error' : 'info'}
+          className={cn('min-h-4 text-xs leading-snug', notice?.error ? 'text-danger' : 'text-live')}
+        >
+          {notice?.text ?? ''}
+        </p>
       </div>
-      <p
-        id="channel-settings-message"
-        role="status"
-        aria-live="polite"
-        data-state={notice?.error ? 'error' : 'info'}
-        className={cn('min-h-4 text-xs leading-snug', notice?.error ? 'text-danger' : 'text-live')}
-      >
-        {notice?.text ?? ''}
-      </p>
-    </div>
+    </Tabs>
   );
 }
 
@@ -548,10 +650,8 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
       <DialogContent
         id="channel-settings"
         showCloseButton={false}
-        // Microphones have more settings (pop filter, feedback suppression, auto level): a wider
-        // dialog keeps both columns short enough for a 900x600 window without scrolling.
-        className={cn('flex max-h-(--dialog-max-h) max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none',
-          channel?.kind === 'mic' ? 'w-[min(860px,calc(100vw-2rem))]' : 'w-[min(700px,calc(100vw-2rem))]')}
+        // Sound / Helpers / Device tabs: each tab fits a 900x600 window without scrolling.
+        className="flex max-h-(--dialog-max-h) w-[min(640px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
       >
         <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -571,7 +671,7 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto" data-slot="dialog-body">
           {slot !== null && channel
-            ? <SettingsBody d={d} slot={slot} channel={channel} />
+            ? <SettingsBody key={slot} d={d} slot={slot} channel={channel} />
             : <p className="px-4 py-6 text-sm text-muted-foreground" id="channel-settings-gone">{t('channelGoneDialog')}</p>}
         </div>
       </DialogContent>
@@ -593,11 +693,13 @@ function deviceSummary(d: Dashboard, device: RememberedDevice) {
     const mode = bufferMode(value);
     return mode === 'auto' ? '' : d.t('bufferCard', { mode: `${bufferLabel(d, mode)} (${d.t(kind)})` });
   };
-  return [summary, pitch ? d.t('keyCard', { value: formatKey(pitch) }) : '', buffer(device.bufferModeMic, 'kindMic'), buffer(device.bufferModeMusic, 'kindMusic'),
+  const echo = Math.round(Math.max(0, Math.min(1, number(device.echo, 0))) * 100);
+  return [summary, echo ? d.t('settingCard', { name: d.t('channelEcho'), value: `${echo}%` }) : '', pitch ? d.t('keyCard', { value: formatKey(pitch) }) : '', buffer(device.bufferModeMic, 'kindMic'), buffer(device.bufferModeMusic, 'kindMusic'),
     device.popFilter === false ? d.t('popFilterOff') : '',
     // Microphone defaults (feedback suppression on, auto level light) are not mentioned.
     device.feedback === false ? d.t('settingCard', { name: d.t('feedback'), value: d.t('autoLevelOff') }) : '',
-    autoLevel(device.autoLevel) !== 'light' ? d.t('settingCard', { name: d.t('autoLevel'), value: autoLevelLabel(d, autoLevel(device.autoLevel)) }) : '']
+    autoLevel(device.autoLevel) !== 'light' ? d.t('settingCard', { name: d.t('autoLevel'), value: autoLevelLabel(d, autoLevel(device.autoLevel)) }) : '',
+    device.duck === true ? d.t('duck') : '']
     .filter(Boolean).join(' · ');
 }
 

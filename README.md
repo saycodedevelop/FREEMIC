@@ -132,6 +132,7 @@ The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycod
 - **Output speaker:** every mixer channel plays through this speaker (remembered). Press **Refresh devices** after plugging in a USB speaker. It must support 48 kHz audio. You can change it while receiving; sound may pause briefly.
 - **8-channel mixer:** each channel card shows its kind (Microphone or Music & instruments), source (Android or Browser), IP address, level meter, buffer, a 0–200% volume slider and a mute button.
 - **Master volume** sets the whole mix. Switch **All sound** off to silence every channel on the PC at once without disconnecting anyone; sound is always on again after the app restarts.
+- **Mute all mics (0.8)** silences every microphone at once for a break or an announcement while the music keeps playing; the same button unmutes them all. On the PC, Desktop settings (low-latency mode, remembered devices) is the gear button in the header; the **Scan to connect** card holds the QR, Built-in Wi-Fi and the IP addresses.
 - **Music:** the PC has no built-in player. Play music in any app or browser on the PC (Windows mixes it in), or send it from a phone as Music & instruments.
 - **Window buttons:** **–** minimizes to the taskbar, **Hide to tray** hides the window while receiving keeps running (click the tray icon to reopen it), **□** maximizes, **×** quits, asking first while senders are connected or a recording is running.
 - **Single instance:** opening KaraokeLink again brings the existing window to the front (even from the tray) instead of starting a second copy.
@@ -158,6 +159,10 @@ Tap the settings button on a channel in the main device's mixer (Android or PC) 
 - **Name:** senders send their name automatically (change your own in the Android app or web microphone). The main device can rename a channel, up to 32 characters.
 - **Bass / Treble:** ±12 dB on every channel.
 - **Reverb:** one shared reverb; each channel chooses how much it sends, 0–100%.
+- **Echo (0.8):** one shared karaoke echo that repeats the voice every 200 ms and fades out, without delaying it; each channel chooses how much it sends, 0–100%. Like volume, bass/treble and reverb it is shared with the phone and the web microphone (main device 0.8 or newer).
+- **Sound presets (0.8):** microphone channels: Natural, Warm, Bright, Room, Hall and Karaoke set bass, treble, reverb and echo in one tap; **Save as My sound** keeps your own on that device.
+- **Lower under voices (0.8):** music channels only, off by default: the music goes down 10 dB while someone sings or talks into a microphone and comes back about a second later; the channel shows **Lowered** meanwhile.
+- Settings are grouped in three tabs: **Sound** (tone, reverb, echo, key, presets), **Helpers** (pop & wind filter, feedback suppression, auto level, vocal removal, lower under voices) and **Device** (name, buffer, latency, disconnect/ban, reset, forget).
 - **Remove vocals:** stereo music channels only. Reduces vocals in the centre of the song while keeping the bass; works with songs whose vocals are centred.
 - **Pop & wind filter · Feedback suppression · Auto level:** microphone channels only. Softens p/b pops, catches howling when a mic is near the speaker and notches just that frequency (no added delay), and brings quiet and loud singers closer in level (Off / Light / Medium). On by default.
 - **Key:** music channels only. Move the key up or down ±6 semitones without changing the tempo; that channel gets about 20–35 ms of extra delay (microphone channels are not affected).

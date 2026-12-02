@@ -2,6 +2,51 @@
 
 ## [Unreleased]
 
+### [en] English
+
+- Channel settings are grouped in three tabs on the PC and Android: Sound (bass, treble, reverb, key), Helpers (pop filter, feedback suppression, auto level, vocal removal) and Device (name, buffer, latency, disconnect/ban, reset, forget). The Helpers tab is marked while feedback is being stopped.
+- PC main screen: one "Scan to connect" card holds the QR, the link, Built-in Wi-Fi (with its state) and the IP addresses. Desktop settings (low-latency mode, remembered devices) moved to the gear button in the header.
+- Karaoke echo: an Echo slider (0–100 %) next to Reverb for every channel on the main device (PC and Android). The repeats come 200 ms apart and fade out like a karaoke box, without delaying the voice. Phones and web microphones get the same slider in "Your voice" when the main device is 0.8 or newer; it is remembered per device.
+- Sound presets for microphones (Sound tab): Natural, Warm, Bright, Room, Hall and Karaoke set bass, treble, reverb and echo in one tap; "Save as My sound" keeps your own on this device.
+- "Lower under voices" for music channels (Helpers tab): the music goes down 10 dB while someone sings or talks into a microphone and comes back about a second after; the card shows Lowered meanwhile. Remembered per device.
+- Mute all mics on the main device (a break or an announcement): every microphone at once, music keeps playing; the same button unmutes them all.
+
+### [th] ไทย
+
+- หน้าตั้งค่าช่องแบ่งเป็น 3 แท็บ ทั้ง PC และ Android: เสียง (ทุ้ม แหลม เสียงก้อง คีย์) ตัวช่วย (กันลม กันเสียงหอน ปรับระดับอัตโนมัติ ตัดเสียงร้อง) และ เครื่อง (ชื่อ บัฟเฟอร์ ดีเลย์ ตัดการเชื่อมต่อ/แบน ล้างค่า ลืมเครื่อง) แท็บตัวช่วยมีเครื่องหมายขึ้นระหว่างที่กำลังกันหอน
+- หน้าหลัก PC: การ์ด "สแกนเพื่อเชื่อมต่อ" ใบเดียวมีทั้ง QR ลิงก์ Wi-Fi ในตัว (พร้อมสถานะ) และที่อยู่ IP ส่วนตั้งค่าโปรแกรม (โหมดหน่วงต่ำ เครื่องที่จำไว้) ย้ายไปที่ปุ่มเฟืองบนส่วนหัว
+- เอคโค่แบบคาราโอเกะ: มีแถบเลื่อน เอคโค่ (0–100 %) ต่อจาก เสียงก้อง ในทุกช่องบนเครื่องหลัก (PC และ Android) เสียงซ้ำห่างกัน 200 ms แล้วค่อยๆ จางแบบตู้คาราโอเกะ โดยเสียงร้องไม่ช้าลง มือถือและเว็บไมค์มีแถบเดียวกันใน "เสียงของคุณ" เมื่อเครื่องหลักเป็นรุ่น 0.8 ขึ้นไป และจำไว้แยกตามเครื่อง
+- เสียงสำเร็จรูปสำหรับไมค์ (แท็บเสียง): ธรรมชาติ อุ่น ใส ห้อง ฮอลล์ และคาราโอเกะ กดครั้งเดียวได้ทั้งทุ้ม แหลม เสียงก้อง และเอคโค่ กด "บันทึกเป็นเสียงของฉัน" เพื่อเก็บค่าของตัวเองไว้ในเครื่อง
+- "หรี่เพลงเมื่อมีคนร้อง/พูด" สำหรับช่องเพลง (แท็บตัวช่วย): เพลงเบาลง 10 dB ระหว่างที่มีคนร้องหรือพูดใส่ไมค์ แล้วกลับมาดังภายในประมาณ 1 วินาที การ์ดช่องขึ้นว่า หรี่อยู่ จำไว้แยกตามเครื่อง
+- ปุ่มปิดไมค์ทั้งหมดบนเครื่องหลัก (ช่วงพักหรือประกาศ): ปิดทุกไมค์พร้อมกัน เพลงยังเล่นต่อ กดปุ่มเดิมอีกครั้งเพื่อเปิดทั้งหมด
+
+### [zh-CN] 简体中文
+
+- 电脑和 Android 上的通道设置分为三个标签页：声音（低音、高音、混响、调号）、辅助（防喷/防风、防啸叫、自动音量、消除人声）和设备（名称、缓冲、延迟、断开/封禁、重置、忘记）。正在防啸叫时“辅助”标签页上会有标记。
+- 电脑主界面：一张“扫码连接”卡片包含二维码、链接、内置 Wi-Fi（含状态）和 IP 地址。桌面设置（低延迟模式、已记住的设备）移到页头的齿轮按钮。
+- 卡拉 OK 回声：主设备（电脑和 Android）上每个通道的“混响”旁新增“回声”滑块（0–100 %）。回声间隔 200 ms，像卡拉 OK 机一样逐渐减弱，人声不会变慢。主设备为 0.8 或更新版本时，手机和网页麦克风的“你的声音”中也有同样的滑块；按设备记住。
+- 麦克风音色预设（“声音”标签页）：自然、温暖、明亮、房间、大厅和卡拉 OK，一次设置低音、高音、混响和回声；“存为我的音色”可在本设备保存自己的设置。
+- 音乐通道的“人声时降低音乐”（“辅助”标签页）：有人对麦克风唱歌或说话时音乐降低 10 dB，停止约 1 秒后恢复；期间卡片显示“已降低”。按设备记住。
+- 主设备上的“全部麦克风静音”（休息或通知时）：一次静音所有麦克风，音乐继续播放；再按同一按钮全部取消静音。
+
+### [vi] Tiếng Việt
+
+- Cài đặt kênh trên PC và Android được chia thành ba thẻ: Âm thanh (trầm, cao, vang, tông), Hỗ trợ (lọc tiếng bụp & gió, chống hú, tự cân bằng âm lượng, loại bỏ giọng hát) và Thiết bị (tên, bộ đệm, độ trễ, ngắt kết nối/cấm, đặt lại, quên thiết bị). Thẻ Hỗ trợ có dấu hiệu khi đang chống hú.
+- Màn hình chính PC: một thẻ "Quét để kết nối" chứa mã QR, liên kết, Wi-Fi tích hợp (kèm trạng thái) và địa chỉ IP. Cài đặt ứng dụng (chế độ độ trễ thấp, thiết bị đã nhớ) chuyển sang nút bánh răng ở phần đầu.
+- Echo karaoke: thanh trượt Echo (0–100 %) cạnh Vang cho mọi kênh trên thiết bị chính (PC và Android). Các lần lặp cách nhau 200 ms và nhỏ dần như dàn karaoke, giọng hát không bị trễ. Điện thoại và micro web có cùng thanh trượt trong "Giọng của bạn" khi thiết bị chính là 0.8 trở lên; được ghi nhớ theo từng thiết bị.
+- Âm thanh có sẵn cho micrô (thẻ Âm thanh): Tự nhiên, Ấm, Sáng, Phòng, Hội trường và Karaoke đặt trầm, cao, vang và echo chỉ với một chạm; "Lưu thành Âm thanh của tôi" giữ thiết lập riêng trên thiết bị này.
+- "Giảm nhạc khi có giọng" cho kênh nhạc (thẻ Hỗ trợ): nhạc giảm 10 dB khi có người hát hoặc nói vào micrô và trở lại khoảng 1 giây sau; trong lúc đó thẻ kênh hiện Đang giảm. Được ghi nhớ theo từng thiết bị.
+- Tắt mọi micrô trên thiết bị chính (khi nghỉ hoặc thông báo): tắt tất cả micrô cùng lúc, nhạc vẫn phát; bấm lại cùng nút để bật lại tất cả.
+
+### [id] Bahasa Indonesia
+
+- Pengaturan kanal di PC dan Android dikelompokkan dalam tiga tab: Suara (bass, treble, gema, kunci nada), Alat bantu (filter pop & angin, peredam feedback, level otomatis, penghapus vokal) dan Perangkat (nama, buffer, latensi, putuskan/blokir, reset, lupakan). Tab Alat bantu diberi tanda saat feedback sedang diredam.
+- Layar utama PC: satu kartu "Pindai untuk terhubung" berisi kode QR, tautan, Wi-Fi bawaan (dengan statusnya) dan alamat IP. Pengaturan desktop (mode latensi rendah, perangkat yang diingat) pindah ke tombol roda gigi di bagian kepala.
+- Echo karaoke: penggeser Echo (0–100 %) di samping Gema untuk setiap kanal di perangkat utama (PC dan Android). Pengulangan berjarak 200 ms dan memudar seperti mesin karaoke, tanpa menunda suara. Ponsel dan mikrofon web mendapat penggeser yang sama di "Suara Anda" bila perangkat utama versi 0.8 atau lebih baru; diingat per perangkat.
+- Preset suara untuk mikrofon (tab Suara): Alami, Hangat, Cerah, Ruang, Aula, dan Karaoke mengatur bass, treble, gema, dan echo sekali ketuk; "Simpan sebagai Suara saya" menyimpan setelan Anda di perangkat ini.
+- "Kecilkan saat ada suara" untuk kanal musik (tab Alat bantu): musik turun 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon dan kembali sekitar 1 detik kemudian; kartu kanal menampilkan Dikecilkan. Diingat per perangkat.
+- Bisukan semua mik di perangkat utama (saat jeda atau pengumuman): semua mikrofon sekaligus, musik tetap diputar; tombol yang sama mengaktifkan semuanya lagi.
+
 ## [0.7.9] - 2026-12-02 04:42:32 +07:00
 
 ### [en] English

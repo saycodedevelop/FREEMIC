@@ -1,15 +1,15 @@
 //! Shared channel settings (docs/PROTOCOL.md "STATE / SET"): this PC is the authority and does
 //! all the processing; a sender (Android phone or web mic) only asks for changes and shows what
-//! this PC reports. Shared: mute, fader, bass, treble and reverb send.
+//! this PC reports. Shared: mute, fader, bass, treble, reverb send and echo send (0.8).
 //!
 //! - PC -> Android sender `KL1 STATE <session> <version> <ack> muted=0|1 gain=1.00 bass=0.0
-//!   treble=0.0 reverb=0.00` on every change (at most every [`MIN_GAP`]) and every [`PERIOD`]
+//!   treble=0.0 reverb=0.00 echo=0.00` on every change (at most every [`MIN_GAP`]) and every [`PERIOD`]
 //!   as a snapshot. `<version>` counts the snapshots sent, `<ack>` is the last SET applied.
 //! - Android sender -> PC `KL1 SET <session> <id> [key=value ...]`: the keys it changed that
 //!   this PC has not confirmed yet; `<id>` counts its requests (0 = none: it only announces that
 //!   it takes part). Repeated every 500 ms until a STATE has `ack >= id`.
 //! - Web mic: the page puts `"set": {"id": n, ...}` in its pings and this PC answers with
-//!   `"state": {"v", "ack", "muted", "gain", "bass", "treble", "reverb"}` in the pong when
+//!   `"state": {"v", "ack", "muted", "gain", "bass", "treble", "reverb", "echo"}` in the pong when
 //!   there is something new (a change, a SET to confirm, or the periodic snapshot).
 //!
 //! Senders that never send SET (older apps and pages, music senders) keep local-only controls.
@@ -33,6 +33,8 @@ pub struct SharedState {
     pub treble: f32,
     /// Reverb send 0..1.
     pub reverb: f32,
+    /// Echo send 0..1 (0.8; older senders skip the key).
+    pub echo: f32,
 }
 impl Default for SharedState {
     fn default() -> Self {
@@ -42,6 +44,7 @@ impl Default for SharedState {
             bass: 0.0,
             treble: 0.0,
             reverb: 0.0,
+            echo: 0.0,
         }
     }
 }
@@ -57,6 +60,7 @@ impl SharedState {
             bass: round(self.bass.clamp(-12.0, 12.0), 10.0),
             treble: round(self.treble.clamp(-12.0, 12.0), 10.0),
             reverb: round(self.reverb.clamp(0.0, 1.0), 100.0),
+            echo: round(self.echo.clamp(0.0, 1.0), 100.0),
         }
     }
 }
@@ -69,6 +73,7 @@ pub struct Changes {
     pub bass: Option<f32>,
     pub treble: Option<f32>,
     pub reverb: Option<f32>,
+    pub echo: Option<f32>,
 }
 impl Changes {
     /// A value for a known key, checked against its range; Err for a bad value.
@@ -88,6 +93,7 @@ impl Changes {
             "bass" => self.bass = Some(number(value, -12.0, 12.0)?),
             "treble" => self.treble = Some(number(value, -12.0, 12.0)?),
             "reverb" => self.reverb = Some(number(value, 0.0, 1.0)?),
+            "echo" => self.echo = Some(number(value, 0.0, 1.0)?),
             _ => {} // later versions may add keys
         }
         Ok(())
@@ -101,12 +107,13 @@ enum Value {
 pub fn state_message(session: u32, version: u32, ack: u32, state: SharedState) -> String {
     let s = state.normalized();
     format!(
-        "KL1 STATE {session} {version} {ack} muted={} gain={:.2} bass={:.1} treble={:.1} reverb={:.2}",
+        "KL1 STATE {session} {version} {ack} muted={} gain={:.2} bass={:.1} treble={:.1} reverb={:.2} echo={:.2}",
         u8::from(s.muted),
         s.gain,
         s.bass,
         s.treble,
-        s.reverb
+        s.reverb,
+        s.echo
     )
 }
 fn counter(text: &str) -> Option<u32> {
@@ -143,7 +150,7 @@ pub fn parse_set(parts: &[&str]) -> Option<(u32, u32, Changes)> {
                     .bytes()
                     .all(|b| b.is_ascii_digit() || b == b'.' || b == b'-')
             {
-                if ["gain", "bass", "treble", "reverb"].contains(&key) {
+                if ["gain", "bass", "treble", "reverb", "echo"].contains(&key) {
                     return None;
                 }
                 continue;
@@ -180,7 +187,7 @@ pub fn page_state(version: u32, ack: u32, state: SharedState) -> serde_json::Val
     let s = state.normalized();
     serde_json::json!({
         "v": version, "ack": ack, "muted": s.muted,
-        "gain": s.gain, "bass": s.bass, "treble": s.treble, "reverb": s.reverb,
+        "gain": s.gain, "bass": s.bass, "treble": s.treble, "reverb": s.reverb, "echo": s.echo,
     })
 }
 
@@ -303,19 +310,21 @@ mod tests {
             bass: -3.3,
             treble: 12.0,
             reverb: 0.2,
+            echo: 0.456,
         };
         assert_eq!(
             state_message(42, 7, 3, state),
-            "KL1 STATE 42 7 3 muted=1 gain=1.23 bass=-3.3 treble=12.0 reverb=0.20"
+            "KL1 STATE 42 7 3 muted=1 gain=1.23 bass=-3.3 treble=12.0 reverb=0.20 echo=0.46"
         );
         assert_eq!(
-            parse_set(&parts("KL1 SET 42 5 gain=0.80 reverb=1.00")),
+            parse_set(&parts("KL1 SET 42 5 gain=0.80 reverb=1.00 echo=0.35")),
             Some((
                 42,
                 5,
                 Changes {
                     gain: Some(0.8),
                     reverb: Some(1.0),
+                    echo: Some(0.35),
                     ..Changes::default()
                 }
             ))
@@ -345,6 +354,8 @@ mod tests {
             "KL1 SET 42 1 gain",
             "KL1 SET 42 1 =1",
             "KL1 SET 42 1 reverb=-0.1",
+            "KL1 SET 42 1 echo=1.5",
+            "KL1 SET 42 1 echo=x",
             "KL1 SET 42 1 bass=13",
             "KL1 SET 42 99999999999",
             "KL1 SET 42 2147483648",
@@ -354,7 +365,8 @@ mod tests {
     }
     #[test]
     fn page_set_and_state_json() {
-        let set = serde_json::json!({"id": 3, "muted": true, "gain": 1.5, "future": true});
+        let set =
+            serde_json::json!({"id": 3, "muted": true, "gain": 1.5, "echo": 0.3, "future": true});
         assert_eq!(
             parse_page_set(&set),
             Some((
@@ -362,6 +374,7 @@ mod tests {
                 Changes {
                     muted: Some(true),
                     gain: Some(1.5),
+                    echo: Some(0.3),
                     ..Changes::default()
                 }
             ))
@@ -371,6 +384,7 @@ mod tests {
             serde_json::json!({"id": -1}),
             serde_json::json!({"id": 1.5}),
             serde_json::json!({"id": 1, "gain": 3}),
+            serde_json::json!({"id": 1, "echo": -0.5}),
             serde_json::json!({"id": 1, "muted": 1}),
             serde_json::json!({"id": 1, "gain": "1"}),
             serde_json::json!({"id": 2147483648u64}),
@@ -380,7 +394,7 @@ mod tests {
         }
         assert_eq!(
             page_state(2, 1, SharedState::default()),
-            serde_json::json!({"v": 2, "ack": 1, "muted": false, "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0})
+            serde_json::json!({"v": 2, "ack": 1, "muted": false, "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0})
         );
     }
     #[test]

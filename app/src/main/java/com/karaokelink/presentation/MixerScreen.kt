@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +85,7 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
         RecordingControls(ui, actions)
         KlSwitchRow(stringResource(R.string.low_latency), ui.lowLatency, actions::setLowLatency, Modifier.testTag("low-latency"),
             detail = stringResource(R.string.low_latency_hint))
+        MuteAllMics(ui.session.channels, actions)
     }
     val channels = ui.session.channels
     SectionTitle(stringResource(R.string.channels_title, channels.size, HostSessions.MAX_MICROPHONES), Modifier.padding(top = 4.dp))
@@ -96,7 +98,7 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
                     row.forEach { (index, channel) ->
                         Box(Modifier.weight(1f)) {
                             if (channel == null) EmptyStrip(index + 1)
-                            else ChannelStrip(index + 1, channel, ui.session.latency, actions) { onSettings(channel.id, index + 1) }
+                            else ChannelStrip(index + 1, channel, ui.session.latency, ui.session.ducking, actions) { onSettings(channel.id, index + 1) }
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -107,9 +109,27 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
     CooldownList(ui.session.cooldowns, actions)
 }
 
+/** A sender's input at (nearly) full scale; the strip shows "Too loud" until 2 s after the last one. */
+internal const val CLIP_LEVEL = 0.97f
+private const val CLIP_HOLD_MS = 2000L
+
+/** Mutes every microphone at once (a break, an announcement); music keeps playing. When all are
+ *  muted the same button unmutes them all. */
+@Composable
+private fun MuteAllMics(channels: List<Channel>, actions: AppActions) {
+    val mics = channels.filter { it.kind == ChannelKind.MIC }
+    val all = mics.isNotEmpty() && mics.all { it.muted }
+    KlButton(stringResource(if (all) R.string.unmute_all_mics else R.string.mute_all_mics),
+        { mics.filter { it.muted == all }.forEach { actions.setChannelMuted(it.id, !all) } },
+        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("mute-mics"), if (all) ButtonVariant.SECONDARY else ButtonVariant.OUTLINE,
+        enabled = mics.isNotEmpty(), contentColor = if (all) Kl.warning else null)
+    Text(stringResource(R.string.mute_all_mics_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted,
+        modifier = Modifier.padding(top = 4.dp))
+}
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, actions: AppActions, onSettings: () -> Unit) {
+private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, ducking: Boolean, actions: AppActions, onSettings: () -> Unit) {
     val music = channel.kind == ChannelKind.MUSIC
     val kindName = stringResource(sourceName(channel.kind))
     val name = channelName(channel, number)
@@ -144,6 +164,9 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             // Feedback suppression has notches in use (they release slowly, so this stays a while).
             if (!music && channel.feedback && channel.feedbackActive > 0) KlBadge(stringResource(R.string.feedback_stopping),
                 Modifier.testTag("channel-feedback-${channel.id}"), color = Kl.warning, filled = true)
+            // "Lower under voices": turned down while a microphone is heard.
+            if (music && channel.duck && ducking && !channel.muted && !channel.banned) KlBadge(stringResource(R.string.duck_active),
+                Modifier.testTag("channel-ducked-${channel.id}"), filled = true)
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
             if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, keyLabel(channel.pitch)), Modifier.testTag("channel-key-${channel.id}"))
@@ -157,8 +180,14 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             style = MaterialTheme.typography.bodySmall, color = Kl.muted,
             modifier = Modifier.padding(top = 4.dp).testTag("channel-muted-here-${channel.id}"))
         val silent = channel.muted || channel.banned
+        // The sender's input reaches full scale (it clips before it gets here): red for 2 s after the last clip.
+        val loud = !silent && channel.level >= CLIP_LEVEL
+        var clipping by remember(channel.id) { mutableStateOf(false) }
+        LaunchedEffect(loud) { if (loud) clipping = true else { delay(CLIP_HOLD_MS); clipping = false } }
+        if (clipping) KlBadge(stringResource(R.string.too_loud), Modifier.padding(top = 6.dp).testTag("channel-clipping-${channel.id}"),
+            color = Kl.danger, filled = true)
         LevelMeter(if (silent) 0f else channel.level, Modifier.padding(top = 10.dp),
-            color = if (silent) Kl.subtle else Kl.live, description = stringResource(R.string.channel_level, number))
+            color = if (silent) Kl.subtle else if (clipping) Kl.danger else Kl.live, description = stringResource(R.string.channel_level, number))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             KlIcon(R.drawable.ic_volume, tint = Kl.muted, size = 18.dp)
             Box(Modifier.weight(1f).padding(horizontal = 8.dp).testTag("channel-gain-${channel.id}")) {

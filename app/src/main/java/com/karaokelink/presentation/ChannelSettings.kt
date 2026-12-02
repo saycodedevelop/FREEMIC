@@ -139,8 +139,16 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = modifier)
 }
 
-/** Main device: name, tone, reverb, vocal removal, pop filter, feedback suppression, auto level, key, buffer, latency,
- *  reset and forget for one channel. */
+/** Tabs of the channel sheet. Helpers holds the microphone processing, or for music "Lower under
+ *  voices" (and vocal removal on a stereo channel). */
+internal enum class ChannelTab(val key: String, val label: Int) {
+    SOUND("sound", R.string.channel_tab_sound), HELPERS("helpers", R.string.channel_tab_helpers), DEVICE("device", R.string.channel_tab_device)
+}
+@Suppress("UNUSED_PARAMETER")
+internal fun channelTabs(channel: Channel): List<ChannelTab> = ChannelTab.entries
+
+/** Main device: one channel's settings under Sound (tone, reverb, key), Helpers (vocal removal, pop filter, feedback
+ *  suppression, auto level) and Device (name, buffer, latency, disconnect/ban, reset, forget). */
 @Composable
 internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, latency: LatencyMeasurement?, actions: AppActions, onDismiss: () -> Unit) {
     var confirmForget by rememberSaveable(id) { mutableStateOf(false) }
@@ -154,59 +162,75 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
             if (mine != null) LatencyStatus(mine)
             return@KlSheet
         }
-        SectionTitle(stringResource(R.string.channel_name), detail = stringResource(R.string.channel_name_hint, Hello.MAX_NAME_CHARS))
-        NameEditor(channel.name, stringResource(R.string.channel_number, number), { actions.setChannelName(id, it) },
-            stringResource(R.string.channel_name_default), if (channel.customName) { { actions.setChannelName(id, null) } } else null, "channel-name")
+        val tabs = channelTabs(channel)
+        var chosen by rememberSaveable(id) { mutableStateOf(ChannelTab.SOUND) }
+        val tab = if (chosen in tabs) chosen else ChannelTab.SOUND
+        val howling = channel.kind == ChannelKind.MIC && channel.feedback && channel.feedbackActive > 0
+        KlTabs(tabs.map { stringResource(it.label) + if (it == ChannelTab.HELPERS && howling) " •" else "" }, tabs.indexOf(tab), { chosen = tabs[it] },
+            Modifier.padding(bottom = 16.dp).testTag("channel-tabs"), tabs.map { "channel-tab-${it.key}" })
+        when (tab) {
+            ChannelTab.SOUND -> {
+                if (channel.kind == ChannelKind.MIC) PresetControls(channel, actions)
+                SectionTitle(stringResource(R.string.channel_sound), detail = stringResource(R.string.channel_eq_hint))
+                LiveSlider(stringResource(R.string.bass), channel.bass, { actions.setChannelEq(id, it, channel.treble) }, -12f..12f, ::decibels,
+                    Modifier.testTag("channel-bass"), steps = 23)
+                LiveSlider(stringResource(R.string.treble), channel.treble, { actions.setChannelEq(id, channel.bass, it) }, -12f..12f, ::decibels,
+                    Modifier.testTag("channel-treble"), steps = 23)
+                LiveSlider(stringResource(R.string.channel_reverb), channel.reverb, { actions.setChannelReverb(id, it) }, 0f..1f, ::percent,
+                    Modifier.testTag("channel-reverb"))
+                LiveSlider(stringResource(R.string.channel_echo), channel.echo, { actions.setChannelEcho(id, it) }, 0f..1f, ::percent,
+                    Modifier.testTag("channel-echo"))
+                Hint(stringResource(R.string.channel_reverb_hint))
+                if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
+            }
+            ChannelTab.HELPERS -> {
+                // Music: turned down while someone sings or talks into a microphone (docs/MIXER.md "Music ducking").
+                if (channel.kind == ChannelKind.MUSIC) KlSwitchRow(stringResource(R.string.duck), channel.duck, { actions.setChannelDuck(id, it) },
+                    Modifier.testTag("channel-duck"), stringResource(R.string.duck_hint))
+                if (channel.stereo) KlSwitchRow(stringResource(R.string.vocal_removal), channel.vocalRemoval, { actions.setChannelVocalRemoval(id, it) },
+                    Modifier.testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
+                // Microphones: 80 Hz high-pass + plosive suppressor + safety soft clip (docs/MIXER.md).
+                if (channel.kind == ChannelKind.MIC) {
+                    KlSwitchRow(stringResource(R.string.pop_filter), channel.popFilter, { actions.setChannelPopFilter(id, it) },
+                        Modifier.testTag("channel-pop-filter"), stringResource(R.string.pop_filter_hint))
+                    // Howl detector + narrow notches on the howling frequency only (docs/MIXER.md).
+                    KlSwitchRow(stringResource(R.string.feedback_suppression), channel.feedback, { actions.setChannelFeedback(id, it) },
+                        Modifier.padding(top = 4.dp).testTag("channel-feedback"), stringResource(R.string.feedback_suppression_hint))
+                    if (howling) KlBadge(stringResource(R.string.feedback_stopping),
+                        Modifier.padding(top = 2.dp).testTag("channel-feedback-active").semantics { liveRegion = LiveRegionMode.Polite },
+                        color = Kl.warning, filled = true)
+                    AutoLevelControl(channel.autoLevel) { actions.setChannelAutoLevel(id, it) }
+                }
+            }
+            ChannelTab.DEVICE -> {
+                SectionTitle(stringResource(R.string.channel_name), detail = stringResource(R.string.channel_name_hint, Hello.MAX_NAME_CHARS))
+                NameEditor(channel.name, stringResource(R.string.channel_number, number), { actions.setChannelName(id, it) },
+                    stringResource(R.string.channel_name_default), if (channel.customName) { { actions.setChannelName(id, null) } } else null, "channel-name")
 
-        SectionTitle(stringResource(R.string.channel_sound), Modifier.padding(top = 20.dp), stringResource(R.string.channel_eq_hint))
-        LiveSlider(stringResource(R.string.bass), channel.bass, { actions.setChannelEq(id, it, channel.treble) }, -12f..12f, ::decibels,
-            Modifier.testTag("channel-bass"), steps = 23)
-        LiveSlider(stringResource(R.string.treble), channel.treble, { actions.setChannelEq(id, channel.bass, it) }, -12f..12f, ::decibels,
-            Modifier.testTag("channel-treble"), steps = 23)
-        LiveSlider(stringResource(R.string.channel_reverb), channel.reverb, { actions.setChannelReverb(id, it) }, 0f..1f, ::percent,
-            Modifier.testTag("channel-reverb"))
-        Hint(stringResource(R.string.channel_reverb_hint))
+                BufferControl(channel.bufferMode) { actions.setChannelBufferMode(id, it) }
 
-        if (channel.stereo) KlSwitchRow(stringResource(R.string.vocal_removal), channel.vocalRemoval, { actions.setChannelVocalRemoval(id, it) },
-            Modifier.padding(top = 12.dp).testTag("channel-vocal-removal"), stringResource(R.string.vocal_removal_hint))
+                if (channel.kind == ChannelKind.MIC) {
+                    SectionTitle(stringResource(R.string.latency_title), Modifier.padding(top = 20.dp), stringResource(R.string.latency_measure_hint))
+                    val busy = latencyRunning(latency)
+                    if (mine != null) LatencyStatus(mine)
+                    else if (busy) Hint(stringResource(R.string.latency_busy), Modifier.padding(bottom = 8.dp))
+                    if (mine != null && latencyRunning(mine))
+                        KlButton(stringResource(R.string.cancel), actions::cancelLatency, Modifier.fillMaxWidth().testTag("latency-cancel"), ButtonVariant.OUTLINE)
+                    else KlButton(stringResource(if (mine?.state == LatencyState.DONE || mine?.state == LatencyState.FAILED) R.string.latency_again else R.string.latency_start),
+                        { actions.measureLatency(id) }, Modifier.fillMaxWidth().testTag("channel-latency"), ButtonVariant.OUTLINE, enabled = !busy)
+                }
 
-        // Microphones: 80 Hz high-pass + plosive suppressor + safety soft clip (docs/MIXER.md).
-        if (channel.kind == ChannelKind.MIC) {
-            KlSwitchRow(stringResource(R.string.pop_filter), channel.popFilter, { actions.setChannelPopFilter(id, it) },
-                Modifier.padding(top = 12.dp).testTag("channel-pop-filter"), stringResource(R.string.pop_filter_hint))
-            // Howl detector + narrow notches on the howling frequency only (docs/MIXER.md).
-            KlSwitchRow(stringResource(R.string.feedback_suppression), channel.feedback, { actions.setChannelFeedback(id, it) },
-                Modifier.padding(top = 4.dp).testTag("channel-feedback"), stringResource(R.string.feedback_suppression_hint))
-            if (channel.feedback && channel.feedbackActive > 0) KlBadge(stringResource(R.string.feedback_stopping),
-                Modifier.padding(top = 2.dp).testTag("channel-feedback-active").semantics { liveRegion = LiveRegionMode.Polite },
-                color = Kl.warning, filled = true)
-            AutoLevelControl(channel.autoLevel) { actions.setChannelAutoLevel(id, it) }
-        }
+                // Disconnect (with an optional block) and Ban, like the strip's long-press menu.
+                ChannelAccessControls(channel, actions, onDismiss)
 
-        if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
-
-        BufferControl(channel.bufferMode) { actions.setChannelBufferMode(id, it) }
-
-        if (channel.kind == ChannelKind.MIC) {
-            SectionTitle(stringResource(R.string.latency_title), Modifier.padding(top = 20.dp), stringResource(R.string.latency_measure_hint))
-            val busy = latencyRunning(latency)
-            if (mine != null) LatencyStatus(mine)
-            else if (busy) Hint(stringResource(R.string.latency_busy), Modifier.padding(bottom = 8.dp))
-            if (mine != null && latencyRunning(mine))
-                KlButton(stringResource(R.string.cancel), actions::cancelLatency, Modifier.fillMaxWidth().testTag("latency-cancel"), ButtonVariant.OUTLINE)
-            else KlButton(stringResource(if (mine?.state == LatencyState.DONE || mine?.state == LatencyState.FAILED) R.string.latency_again else R.string.latency_start),
-                { actions.measureLatency(id) }, Modifier.fillMaxWidth().testTag("channel-latency"), ButtonVariant.OUTLINE, enabled = !busy)
-        }
-
-        // Disconnect (with an optional block) and Ban, like the strip's long-press menu.
-        ChannelAccessControls(channel, actions, onDismiss)
-
-        SectionTitle(stringResource(R.string.channel_reset), Modifier.padding(top = 20.dp), stringResource(R.string.channel_reset_hint))
-        KlButton(stringResource(R.string.channel_reset), { actions.resetChannel(id) }, Modifier.fillMaxWidth().testTag("channel-reset"), ButtonVariant.OUTLINE)
-        if (channel.deviceId.isNotEmpty()) {
-            Hint(stringResource(R.string.forget_device_hint), Modifier.padding(top = 12.dp, bottom = 6.dp))
-            KlButton(stringResource(R.string.forget_device), { confirmForget = true }, Modifier.fillMaxWidth().testTag("channel-forget"),
-                ButtonVariant.OUTLINE, contentColor = Kl.danger)
+                SectionTitle(stringResource(R.string.channel_reset), Modifier.padding(top = 20.dp), stringResource(R.string.channel_reset_hint))
+                KlButton(stringResource(R.string.channel_reset), { actions.resetChannel(id) }, Modifier.fillMaxWidth().testTag("channel-reset"), ButtonVariant.OUTLINE)
+                if (channel.deviceId.isNotEmpty()) {
+                    Hint(stringResource(R.string.forget_device_hint), Modifier.padding(top = 12.dp, bottom = 6.dp))
+                    KlButton(stringResource(R.string.forget_device), { confirmForget = true }, Modifier.fillMaxWidth().testTag("channel-forget"),
+                        ButtonVariant.OUTLINE, contentColor = Kl.danger)
+                }
+            }
         }
     }
     if (confirmForget && channel != null && channel.deviceId.isNotEmpty()) ForgetDialog(channelName(channel, number),
@@ -318,8 +342,8 @@ internal fun ForgetDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> 
 @Composable
 internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions) {
     var refresh by remember { mutableIntStateOf(0) }
-    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.vocalRemoval, it.pitch, it.bufferMode, it.popFilter,
-        it.feedback, it.autoLevel, it.banned) }
+    val key = channels.map { listOf(it.deviceId, it.name, it.gain, it.bass, it.treble, it.reverb, it.echo, it.vocalRemoval, it.pitch, it.bufferMode, it.popFilter,
+        it.feedback, it.autoLevel, it.banned, it.duck) }
     val devices = remember(key, refresh) { actions.rememberedDevices() }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     KlCard(Modifier.testTag("remembered-devices")) {
@@ -334,10 +358,12 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
                             color = Kl.danger, filled = true)
                     }
                     Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
+                        (if (device.echo > 0f) " · " + stringResource(R.string.channel_echo) + " " + percent(device.echo) else "") +
                         (if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "") +
                         (if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "") +
                         rememberedBuffer(device.bufferModeMic, ChannelKind.MIC) + rememberedBuffer(device.bufferModeMusic, ChannelKind.MUSIC) +
-                        (if (!device.popFilter) " · " + stringResource(R.string.pop_filter_off) else ""),
+                        (if (!device.popFilter) " · " + stringResource(R.string.pop_filter_off) else "") +
+                        (if (device.duck) " · " + stringResource(R.string.duck) else ""),
                         Modifier.testTag("remembered-summary-${device.deviceId}"))
                 }
                 if (device.banned) KlButton(stringResource(R.string.unban_device), { actions.setDeviceBanned(device.deviceId, false); refresh++ },

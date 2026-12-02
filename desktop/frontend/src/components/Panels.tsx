@@ -1,7 +1,8 @@
-import { Copy, History, Info, Languages, Laptop, RefreshCw } from 'lucide-react';
+import { Copy, History, Info, Languages, Laptop, RefreshCw, Settings } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -53,6 +54,9 @@ export function Header({ d }: { d: Dashboard }) {
           <NativeSelectOption value="system">{t('systemLanguage')}</NativeSelectOption>
           {languages.map((code) => <NativeSelectOption key={code} value={code}>{languageNames[code]}</NativeSelectOption>)}
         </NativeSelect>
+        <Button id="settings-open" variant="outline" size="icon-sm" aria-haspopup="dialog" aria-label={t('settingsTitle')} title={t('settingsTitle')} onClick={() => d.setSettingsOpen(true)}>
+          <Settings />
+        </Button>
         <Button id="help-open" variant="outline" size="sm" aria-haspopup="dialog" onClick={() => d.setHelpOpen(true)}>
           <Info />
           {t('helpButton')}
@@ -141,9 +145,11 @@ export function HostCard({ d }: { d: Dashboard }) {
   );
 }
 
-export function WebMicCard({ d }: { d: Dashboard }) {
+/** Everything a sender needs to join: the QR and link, the built-in Wi-Fi and the addresses. */
+export function ConnectCard({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   const status = m.status;
+  const addresses = (status.addresses || []).join(' / ');
   const webKey = !m.running ? 'webOff' : status.webState === 'ready' ? 'webReady' : status.webState === 'retrying' ? 'webRetry' : 'webPreparing';
   const hasQr = Boolean(m.running && status.webQrSvg && status.webUrl);
   // The iPhone relay is optional: when it is unreachable show a soft note, never an error state.
@@ -178,6 +184,12 @@ export function WebMicCard({ d }: { d: Dashboard }) {
       </Button>
       <p className="line-clamp-1 text-[11px] leading-snug text-muted-foreground" title={t('webInternet')}>{t('webInternet')}</p>
       {note && <p id="web-error" role="status" className="line-clamp-2 text-xs leading-snug text-warn select-text" title={note}>{note}</p>}
+      <Separator />
+      <HotspotButton d={d} />
+      <div className="min-w-0" data-slot="connect-addresses">
+        <p className="text-[11px] text-muted-foreground">{t('addresses')}</p>
+        <p id="addresses" className="line-clamp-2 font-mono text-xs break-all select-text" title={addresses}>{addresses || t('addressesEmpty')}</p>
+      </div>
     </Card>
   );
 }
@@ -189,31 +201,38 @@ function SettingRow({ id, label, help, checked, onChange }: { id: string; label:
         <label htmlFor={id} className="min-w-0 cursor-pointer text-sm leading-tight">{label}</label>
         <Switch id={id} checked={checked} onCheckedChange={onChange} className="data-[state=checked]:bg-live" />
       </div>
-      <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground short:hidden">{help}</p>
+      <p className="text-[11px] leading-snug text-muted-foreground">{help}</p>
     </div>
   );
 }
 
-export function SettingsCard({ d }: { d: Dashboard }) {
+/** Desktop settings (the gear in the header): low-latency mode and remembered devices. */
+export function SettingsDialog({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
-  const addresses = (m.status.addresses || []).join(' / ');
   return (
-    <Card className="shrink-0 gap-2 px-3.5 py-3 short:gap-1.5 short:px-3 short:py-2.5" data-section="settings">
-      <h2 className="truncate text-sm font-semibold">{t('settingsTitle')}</h2>
-      <SettingRow id="low-latency" label={t('lowLatency')} help={t('lowLatencyHelp')} checked={m.lowLatency} onChange={(value) => void d.setLowLatency(value)} />
-      <Separator />
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{t('addresses')}</p>
-        <p id="addresses" className="line-clamp-2 font-mono text-xs break-all select-text" title={addresses}>{addresses || t('addressesEmpty')}</p>
-      </div>
-      <div className="grid min-w-0 grid-cols-2 gap-1.5">
-        <Button id="remembered-open" variant="outline" size="xs" className="w-full min-w-0 justify-start gap-1.5 text-[11px]" aria-haspopup="dialog" title={t('rememberedButton')} onClick={() => d.setDevicesOpen(true)}>
-          <History />
-          <span className="min-w-0 truncate">{t('rememberedButton')}</span>
-        </Button>
-        <HotspotButton d={d} />
-      </div>
-    </Card>
+    <Dialog open={m.settingsOpen} onOpenChange={(open) => d.setSettingsOpen(open)}>
+      <DialogContent
+        id="settings-dialog"
+        showCloseButton={false}
+        className="flex max-h-(--dialog-max-h) w-[min(440px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+        data-section="settings"
+      >
+        <div className="flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3" data-slot="dialog-header">
+          <DialogTitle className="truncate text-base leading-tight">{t('settingsTitle')}</DialogTitle>
+          <DialogDescription className="sr-only">KaraokeLink</DialogDescription>
+          <Button id="settings-close" variant="outline" size="sm" onClick={() => d.setSettingsOpen(false)}>{t('close')}</Button>
+        </div>
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 py-3" data-slot="dialog-body">
+          <SettingRow id="low-latency" label={t('lowLatency')} help={t('lowLatencyHelp')} checked={m.lowLatency} onChange={(value) => void d.setLowLatency(value)} />
+          <Separator />
+          <Button id="remembered-open" variant="outline" size="sm" className="w-full min-w-0 justify-start" aria-haspopup="dialog" title={t('rememberedButton')}
+            onClick={() => { d.setSettingsOpen(false); d.setDevicesOpen(true); }}>
+            <History />
+            <span className="min-w-0 truncate">{t('rememberedButton')}</span>
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -3,7 +3,7 @@ use crate::{
     browser_audio::{BrowserShared, Event},
     devices::{ChannelTable, DeviceMemory},
     discovery,
-    mixer::{AutoLevel, BufferMode, LatencyPhase, Mixer},
+    mixer::{AutoLevel, BufferMode, DuckRole, LatencyPhase, Mixer},
     protocol::{
         kick_message, measure_message, Blocked, CooldownInfo, Cooldowns, Kind, Sessions,
         KICK_WINDOW, MAX_MICS, MONO_PACKET, STEREO_PACKET,
@@ -54,6 +54,8 @@ pub struct Status {
     /// Devices refused for a while after "Disconnect > Block N s", soonest to end first (filled
     /// by `host_status` from the app's list, also while the host is stopped).
     pub cooldowns: Vec<CooldownInfo>,
+    /// Music channels with "Lower under voices" are turned down right now (a microphone is heard).
+    pub ducking: bool,
 }
 /// `Status::latency` (contract: docs/MIXER.md).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -192,7 +194,7 @@ pub struct PeerInfo {
     pub muted: bool,
     /// `muted` because the sender asked for it with its own mute button: shown as "Mic off".
     pub muted_by_sender: bool,
-    /// The sender shows and changes this channel's mute, fader, bass/treble and reverb (0.7.5+
+    /// The sender shows and changes this channel's mute, fader, bass/treble, reverb and echo (0.7.5+
     /// Android microphones and web mics). False for older senders and music channels: the
     /// controls stay on this PC only.
     pub synced: bool,
@@ -210,6 +212,8 @@ pub struct PeerInfo {
     pub treble: f32,
     /// Send into the shared master reverb, 0..1 (default 0).
     pub reverb: f32,
+    /// Send into the shared karaoke echo, 0..1 (default 0).
+    pub echo: f32,
     /// Vocal removal active (stereo channels only; always false for mono ones).
     pub vocal_removal: bool,
     /// Key change in semitones, -6..6 (default 0; music channels only, always 0 for mics).
@@ -230,6 +234,9 @@ pub struct PeerInfo {
     /// The sender's device is banned (`set_device_banned`): connected, but its audio is never
     /// played and its requests are ignored (docs/MIXER.md "Disconnect and ban").
     pub banned: bool,
+    /// Music channel turned down while microphones are heard (`set_channel_duck`, 0.8); always
+    /// false for microphones.
+    pub duck: bool,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -279,6 +286,7 @@ fn peer_infos(
                 bass: dsp.bass,
                 treble: dsp.treble,
                 reverb: dsp.reverb,
+                echo: dsp.echo,
                 vocal_removal: stereo && dsp.vocal_removal,
                 pitch: if music { dsp.pitch } else { 0 },
                 buffer_mode: meta.map_or(BufferMode::Auto, |m| m.buffer_mode),
@@ -295,9 +303,18 @@ fn peer_infos(
                     mixer.channel_auto_level(slot)
                 },
                 banned: banned[slot],
+                duck: music && mixer.channel_duck(slot) == DuckRole::Lowered,
             })
         })
         .collect()
+}
+/// Music-only settings (ducking): "NOT_MUSIC|" for a microphone or an empty slot (0-based `slot`).
+pub fn require_music(mixer: &Mixer, table: &ChannelTable, slot: usize) -> Result<(), String> {
+    if mixer.channel_live(slot) && table.is_music(slot) {
+        Ok(())
+    } else {
+        Err("NOT_MUSIC|".into())
+    }
 }
 /// Microphone-only settings (pop & wind filter, feedback suppression, auto level): "NOT_MIC|" for a
 /// music channel or an empty slot (0-based `slot`).
@@ -318,6 +335,7 @@ fn shared_state(mixer: &Mixer, slot: usize, banned: bool) -> SharedState {
         bass: dsp.bass,
         treble: dsp.treble,
         reverb: dsp.reverb,
+        echo: dsp.echo,
     }
 }
 /// A sender's SET, applied like a dashboard change (and remembered for its device).
@@ -345,10 +363,14 @@ fn apply_request(
     if let Some(reverb) = changes.reverb {
         mixer.set_channel_reverb(slot, reverb);
     }
+    if let Some(echo) = changes.echo {
+        mixer.set_channel_echo(slot, echo);
+    }
     if changes.gain.is_some()
         || changes.bass.is_some()
         || changes.treble.is_some()
         || changes.reverb.is_some()
+        || changes.echo.is_some()
     {
         table.remember(slot, mixer, memory);
     }
@@ -956,6 +978,7 @@ pub fn start(
                         s.latency = latency_info(&worker_mixer);
                         s.recording = recording_info.lock().unwrap().clone();
                         s.output_buffer_ms = worker_mixer.callback_frames() as f32 / 48.0;
+                        s.ducking = worker_mixer.ducking();
                         s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
                         s.dropped = dropped;
@@ -1109,9 +1132,9 @@ mod tests {
                 "address": "192.168.1.22", "level": 0.0, "bufferMs": 0,
                 "gain": 1.5, "muted": false, "mutedBySender": false, "synced": false, "stereo": false,
                 "name": "", "customName": false, "deviceId": "",
-                "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false,
+                "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1192,7 +1215,7 @@ mod tests {
         assert_eq!(
             state_message(ids[0], version, ack, state),
             format!(
-                "KL1 STATE {} 1 1 muted=1 gain=1.50 bass=6.0 treble=0.0 reverb=0.00",
+                "KL1 STATE {} 1 1 muted=1 gain=1.50 bass=6.0 treble=0.0 reverb=0.00 echo=0.00",
                 ids[0]
             )
         );
@@ -1354,6 +1377,7 @@ mod tests {
             bass: 3.5,
             treble: -6.0,
             reverb: 0.25,
+            echo: 0.5,
             vocal_removal: true,
             pitch: 0,
         };
@@ -1375,11 +1399,11 @@ mod tests {
                 "address": "192.168.1.21", "level": 0.0, "bufferMs": 0,
                 "gain": 1.0, "muted": false, "mutedBySender": false, "synced": false, "stereo": false,
                 "name": "Phone A", "customName": false, "deviceId": device.device,
-                "bass": 3.5, "treble": -6.0, "reverb": 0.25,
+                "bass": 3.5, "treble": -6.0, "reverb": 0.25, "echo": 0.5,
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.

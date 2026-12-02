@@ -69,12 +69,12 @@ class BanTest {
         assertTrue(channels.setBanned(device, true))
         assertEquals(listOf("muted 7 true"), applied)
         assertTrue(channels.channels.single().banned); assertFalse(channels.channels.single().muted)
-        assertEquals("KL1 STATE 7 2 0 muted=1 gain=1.00 bass=0.0 treble=0.0 reverb=0.00", channels.syncMessages(1000).single().second)
+        assertEquals("KL1 STATE 7 2 0 muted=1 gain=1.00 bass=0.0 treble=0.0 reverb=0.00 echo=0.00", channels.syncMessages(1000).single().second)
         // The phone asks to unmute and raise its volume: confirmed (ack 3), nothing applied.
         applied.clear()
         channels.request(SyncMessage.Set(7, 3, SharedChanges(muted = false, gain = 2f)))
         assertTrue(applied.isEmpty())
-        assertEquals("KL1 STATE 7 2 3 muted=1 gain=1.00 bass=0.0 treble=0.0 reverb=0.00", channels.syncMessages(2000).single().second)
+        assertEquals("KL1 STATE 7 2 3 muted=1 gain=1.00 bass=0.0 treble=0.0 reverb=0.00 echo=0.00", channels.syncMessages(2000).single().second)
         // This device's own mute and fader still work, but the speaker stays silent.
         channels.setMuted(7, false); channels.setGain(7, 0.5f)
         assertEquals(listOf("muted 7 true", "gain 7 0.5"), applied)

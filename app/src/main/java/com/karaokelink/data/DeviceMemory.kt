@@ -8,7 +8,7 @@ import java.util.Base64
 
 /**
  * Settings the main device remembers per sender device ([Hello.deviceKey]): custom name, fader,
- * bass/treble, reverb send, vocal removal, key change, buffer mode, pop & wind filter, feedback
+ * bass/treble, reverb and echo sends, vocal removal, key change, buffer mode, pop & wind filter, feedback
  * suppression and auto level (never the mute), and (0.8) whether the device is banned. At most
  * [MAX_DEVICES], most recently used first; banned devices are never dropped for space. Changes are kept in memory and written by [flush] (the repository calls
  * it on its 500 ms tick and when the host stops), so dragging a slider does not write a file per
@@ -29,7 +29,8 @@ internal class DeviceMemory(
             if (listOf(device.gain, device.bass, device.treble, device.reverb).any { !it.isFinite() }) return null
             return device.copy(name = device.name?.let(Hello::cleanName), gain = device.gain.coerceIn(0f, 2f),
                 bass = device.bass.coerceIn(-12f, 12f), treble = device.treble.coerceIn(-12f, 12f),
-                reverb = device.reverb.coerceIn(0f, 1f), pitch = device.pitch.coerceIn(-6, 6))
+                reverb = device.reverb.coerceIn(0f, 1f), pitch = device.pitch.coerceIn(-6, 6),
+                echo = if (device.echo.isFinite()) device.echo.coerceIn(0f, 1f) else 0f)
         }
         fun encode(devices: List<RememberedDevice>): String = buildString {
             append(HEADER)
@@ -37,8 +38,11 @@ internal class DeviceMemory(
                 val name = d.name?.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray(Charsets.UTF_8)) } ?: ""
                 append('\n').append(listOf(d.deviceId, d.gain, d.bass, d.treble, d.reverb, if (d.vocalRemoval) 1 else 0, name, d.pitch, d.bufferModeMic.key, d.bufferModeMusic.key, if (d.popFilter) 1 else 0,
                     if (d.feedback) 1 else 0, d.autoLevel.key).joinToString("\t"))
-                // Only banned devices get field 14, so other lines stay readable by older apps.
-                if (d.banned) append("\t1")
+                // Only banned devices get field 14, only an echo field 15 and only "Lower under
+                // voices" field 16, so other lines stay readable by older apps.
+                if (d.banned || d.echo > 0f || d.duck) append("\t").append(if (d.banned) 1 else 0)
+                if (d.echo > 0f || d.duck) append("\t").append(d.echo)
+                if (d.duck) append("\t1")
             }
         }
         /** Damaged lines are skipped; an unknown header reads as empty. 0.6 lines have no 8th
@@ -48,14 +52,16 @@ internal class DeviceMemory(
          *  pop & wind filter as a microphone ("0" = off); older lines without it read as on. Fields
          *  12/13 (0.8) are feedback suppression ("0" = off, anything else or missing = on) and auto
          *  level ("off" / "light" / "medium"; missing or unknown = light), both as a microphone. Field 14
-         *  (0.8, only written for banned devices) is "1" for a banned device; missing = not banned. */
+         *  (0.8, only written for banned devices or with field 15) is "1" for a banned device; missing = not
+         *  banned. Field 15 (0.8, only written when it is on or with field 16) is the echo send; missing or
+         *  damaged = 0. Field 16 (0.8, only written when on) is "1" for "Lower under voices" as music. */
         fun decode(text: String?): List<RememberedDevice> {
             val lines = text?.split('\n') ?: return emptyList()
             if (lines.firstOrNull() != HEADER) return emptyList()
             val out = mutableListOf<RememberedDevice>()
             for (line in lines.drop(1)) {
                 val f = line.split('\t')
-                if (f.size !in 7..14) continue
+                if (f.size !in 7..16) continue
                 val name = if (f[6].isEmpty()) null else runCatching { String(Base64.getUrlDecoder().decode(f[6]), Charsets.UTF_8) }.getOrNull() ?: continue
                 val pitch = if (f.size >= 8) f[7].toIntOrNull() ?: continue else 0
                 val bufferMic = BufferMode.parse(f.getOrNull(8))
@@ -63,7 +69,8 @@ internal class DeviceMemory(
                 val device = RememberedDevice(f[0], name, f[1].toFloatOrNull() ?: continue, f[2].toFloatOrNull() ?: continue,
                     f[3].toFloatOrNull() ?: continue, f[4].toFloatOrNull() ?: continue, f[5] == "1", pitch, bufferMic, bufferMusic,
                     popFilter = f.getOrNull(10) != "0", feedback = f.getOrNull(11) != "0",
-                    autoLevel = AutoLevel.parse(f.getOrNull(12)), banned = f.getOrNull(13) == "1")
+                    autoLevel = AutoLevel.parse(f.getOrNull(12)), banned = f.getOrNull(13) == "1",
+                    echo = f.getOrNull(14)?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f, duck = f.getOrNull(15) == "1")
                 val clean = sanitize(device) ?: continue
                 if (out.none { it.deviceId == clean.deviceId } && out.size < MAX_DEVICES) out += clean
             }

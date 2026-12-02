@@ -4,12 +4,12 @@
 //! Android with `KL1 HELLO <session> <deviceId> <base64url(name)>` on the control port, the web
 //! microphone with `{"type":"hello","deviceId":..,"name":..}` on its data channel. The host
 //! never stores or shows the raw id: it keeps a short SHA-256 key ([`device_key`]). Per key it
-//! remembers the main device's custom name, fader, EQ, reverb send, vocal removal, key change and
+//! remembers the main device's custom name, fader, EQ, reverb and echo sends, vocal removal, key change and
 //! buffer mode (not the mute) and re-applies them when that device connects again (the key change
 //! only to a music channel; the buffer mode separately for the device as a microphone and as a
 //! music sender). At most [`MAX_DEVICES`] devices,
 //! most recently used first, in `devices.json` in the app data directory.
-use crate::mixer::{AutoLevel, BufferMode, ChannelDsp, Mixer, MAX_EQ_DB, MAX_PITCH};
+use crate::mixer::{AutoLevel, BufferMode, ChannelDsp, DuckRole, Mixer, MAX_EQ_DB, MAX_PITCH};
 use crate::protocol::MAX_MICS;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -126,6 +126,9 @@ pub struct DeviceSettings {
     pub bass: f32,
     pub treble: f32,
     pub reverb: f32,
+    /// Karaoke echo send (0.8; 0..1; absent or damaged = 0).
+    #[serde(default, deserialize_with = "lenient_send")]
+    pub echo: f32,
     pub vocal_removal: bool,
     /// Key change in semitones (-6..6) for when this device sends music (0.7; absent = 0).
     #[serde(default)]
@@ -152,6 +155,10 @@ pub struct DeviceSettings {
     /// its audio is never played and its requests are ignored. Absent or damaged = not banned.
     #[serde(default, deserialize_with = "lenient_flag_off")]
     pub banned: bool,
+    /// "Lower under voices" when this device sends music (0.8; absent or damaged = off;
+    /// microphones never use it).
+    #[serde(default, deserialize_with = "lenient_flag_off")]
+    pub duck: bool,
 }
 fn on() -> bool {
     true
@@ -165,6 +172,14 @@ fn lenient_flag_off<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::E
     Ok(serde_json::Value::deserialize(d)?
         .as_bool()
         .unwrap_or(false))
+}
+/// A missing or damaged send level reads as 0 (dry); others are clamped to 0..1.
+fn lenient_send<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(value
+        .as_f64()
+        .filter(|v| v.is_finite())
+        .map_or(0.0, |v| v.clamp(0.0, 1.0) as f32))
 }
 /// An unknown or damaged auto level reads as light (the default for microphones).
 fn lenient_auto_level<'de, D: serde::Deserializer<'de>>(d: D) -> Result<AutoLevel, D::Error> {
@@ -190,6 +205,7 @@ impl Default for DeviceSettings {
             bass: 0.0,
             treble: 0.0,
             reverb: 0.0,
+            echo: 0.0,
             vocal_removal: false,
             pitch: 0,
             buffer_mode_mic: BufferMode::Auto,
@@ -198,6 +214,7 @@ impl Default for DeviceSettings {
             feedback: true,
             auto_level: AutoLevel::Light,
             banned: false,
+            duck: false,
         }
     }
 }
@@ -213,6 +230,11 @@ impl DeviceSettings {
             bass: self.bass.clamp(-MAX_EQ_DB, MAX_EQ_DB),
             treble: self.treble.clamp(-MAX_EQ_DB, MAX_EQ_DB),
             reverb: self.reverb.clamp(0.0, 1.0),
+            echo: if self.echo.is_finite() {
+                self.echo.clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
             vocal_removal: self.vocal_removal,
             pitch: self.pitch.clamp(-MAX_PITCH, MAX_PITCH),
             buffer_mode_mic: self.buffer_mode_mic,
@@ -221,6 +243,7 @@ impl DeviceSettings {
             feedback: self.feedback,
             auto_level: self.auto_level,
             banned: self.banned,
+            duck: self.duck,
         })
     }
     /// The remembered buffer mode for the device as a music sender or as a microphone.
@@ -236,6 +259,7 @@ impl DeviceSettings {
             bass: self.bass,
             treble: self.treble,
             reverb: self.reverb,
+            echo: self.echo,
             vocal_removal: self.vocal_removal,
             pitch: self.pitch,
         }
@@ -464,6 +488,15 @@ impl ChannelTable {
                 AutoLevel::Off
             },
         );
+        // Microphones are the voices that lower the music; music starts without ducking.
+        mixer.set_channel_duck(
+            slot,
+            if microphone {
+                DuckRole::Voice
+            } else {
+                DuckRole::None
+            },
+        );
     }
     /// True when the slot holds a live microphone session (the pop & wind filter, feedback
     /// suppression and auto level apply).
@@ -539,6 +572,8 @@ impl ChannelTable {
             mixer.set_channel_pop_filter(slot, settings.pop_filter);
             mixer.set_channel_feedback(slot, settings.feedback);
             mixer.set_channel_auto_level(slot, settings.auto_level);
+        } else if settings.duck {
+            mixer.set_channel_duck(slot, DuckRole::Lowered);
         }
         // Remembered per kind: a phone set to Stable for music stays a low-latency microphone.
         meta.buffer_mode = settings.buffer_mode(meta.music);
@@ -564,6 +599,7 @@ impl ChannelTable {
             bass: dsp.bass,
             treble: dsp.treble,
             reverb: dsp.reverb,
+            echo: dsp.echo,
             vocal_removal: dsp.vocal_removal,
             pitch: if music { dsp.pitch } else { remembered.pitch },
             buffer_mode_mic: if music {
@@ -592,6 +628,11 @@ impl ChannelTable {
                 mixer.channel_auto_level(slot)
             },
             banned: remembered.banned,
+            duck: if music {
+                mixer.channel_duck(slot) == DuckRole::Lowered
+            } else {
+                remembered.duck
+            },
         }
     }
     /// After a dashboard change: remembers the slot's settings for its device (if identified).
@@ -722,6 +763,7 @@ mod tests {
             bass: 3.0,
             treble: -2.0,
             reverb: 0.25,
+            echo: 0.4,
             vocal_removal: true,
             pitch: -3,
             buffer_mode_mic: BufferMode::Low,
@@ -730,6 +772,7 @@ mod tests {
             feedback: false,
             auto_level: AutoLevel::Medium,
             banned: false,
+            duck: true,
         };
         for n in 0..70 {
             memory.remember(
@@ -757,13 +800,15 @@ mod tests {
             .get(&device_key("device-0069"))
             .is_none());
         let json = serde_json::json!({"version": 1, "devices": [
-            {"deviceId": "abcdefabcdef", "name": "A\u{0}B", "gain": 9.0, "bass": -40.0, "treble": 0.0, "reverb": 2.0, "vocalRemoval": false, "pitch": 9},
+            {"deviceId": "abcdefabcdef", "name": "A\u{0}B", "gain": 9.0, "bass": -40.0, "treble": 0.0, "reverb": 2.0, "echo": 7.5, "vocalRemoval": false, "pitch": 9},
             {"deviceId": "not-a-key", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false},
             {"deviceId": "abcdefabcde0", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0},
+            {"deviceId": "abcdefabcde9", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": "loud", "vocalRemoval": false},
         ]});
         std::fs::write(&path, json.to_string()).unwrap();
         let loaded = DeviceMemory::load(path.clone());
-        assert_eq!(loaded.list().len(), 1);
+        assert_eq!(loaded.list().len(), 2);
+        assert_eq!(loaded.get("abcdefabcde9").map(|d| d.echo), Some(0.0));
         assert_eq!(
             loaded.get("abcdefabcdef"),
             Some(&DeviceSettings {
@@ -772,6 +817,8 @@ mod tests {
                 bass: -12.0,
                 treble: 0.0,
                 reverb: 1.0,
+                // Clamped like the reverb send.
+                echo: 1.0,
                 vocal_removal: false,
                 pitch: 6,
                 buffer_mode_mic: BufferMode::Auto,
@@ -780,6 +827,7 @@ mod tests {
                 feedback: true,
                 auto_level: AutoLevel::Light,
                 banned: false,
+                duck: false,
             })
         );
         // A 0.6 file (no pitch) loads with the original key.
@@ -898,6 +946,7 @@ mod tests {
                 bass: 4.0,
                 treble: -3.0,
                 reverb: 0.5,
+                echo: 0.3,
                 vocal_removal: true,
                 pitch: -2,
             },
@@ -937,6 +986,7 @@ mod tests {
                 bass: 4.0,
                 treble: -3.0,
                 reverb: 0.5,
+                echo: 0.3,
                 vocal_removal: true,
                 pitch: -2
             }
@@ -1035,6 +1085,48 @@ mod tests {
         assert!(mixer.channel_pop_filter(3));
         table.reset(1, &mixer, &mut memory);
         assert!(!mixer.channel_pop_filter(1));
+    }
+    #[test]
+    fn ducking_roles_follow_the_kind_and_lowered_music_is_remembered_as_the_music_kind() {
+        let mixer = Mixer::new().unwrap();
+        let mut memory = DeviceMemory::default();
+        let mut table = ChannelTable::default();
+        let tablet = hello(ID, Some("Tablet")).unwrap();
+        // A microphone is a voice; music starts without ducking.
+        mixer.session(0, 10, false);
+        table.sync(0, 10, false);
+        table.start_session(0, &mixer);
+        mixer.session(1, 11, true);
+        table.sync(1, 11, true);
+        table.start_session(1, &mixer);
+        assert_eq!(mixer.channel_duck(0), DuckRole::Voice);
+        assert_eq!(mixer.channel_duck(1), DuckRole::None);
+        // Turned on for the music channel: remembered for the device as a music sender.
+        table.identify(1, 11, tablet.clone(), &mut memory, &mixer);
+        mixer.set_channel_duck(1, DuckRole::Lowered);
+        table.remember(1, &mixer, &mut memory);
+        assert_eq!(memory.get(&tablet.device).map(|s| s.duck), Some(true));
+        // The same device as a microphone stays a voice and keeps the music setting.
+        mixer.session(2, 12, false);
+        table.sync(2, 12, false);
+        table.start_session(2, &mixer);
+        table.identify(2, 12, tablet.clone(), &mut memory, &mixer);
+        assert_eq!(mixer.channel_duck(2), DuckRole::Voice);
+        table.remember(2, &mixer, &mut memory);
+        assert_eq!(memory.get(&tablet.device).map(|s| s.duck), Some(true));
+        // Music again: lowered from the HELLO on; reset turns it off.
+        mixer.session(3, 13, true);
+        table.sync(3, 13, true);
+        table.start_session(3, &mixer);
+        assert_eq!(mixer.channel_duck(3), DuckRole::None);
+        assert!(table.identify(3, 13, tablet.clone(), &mut memory, &mixer));
+        assert_eq!(mixer.channel_duck(3), DuckRole::Lowered);
+        table.reset(3, &mixer, &mut memory);
+        assert_eq!(mixer.channel_duck(3), DuckRole::None);
+        // Old files without "duck" (or damaged) load as off.
+        let json = serde_json::json!({"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "duck": "yes"});
+        let device: RememberedDevice = serde_json::from_value(json).unwrap();
+        assert!(!device.settings.duck);
     }
     #[test]
     fn feedback_and_auto_level_default_for_microphones_and_are_remembered_as_the_mic_kind() {

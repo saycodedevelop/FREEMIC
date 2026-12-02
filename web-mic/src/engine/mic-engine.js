@@ -45,8 +45,9 @@ export function createMicEngine(room) {
   let mutedByHost = false, pingTimer = 0;
   function channelMix() {
     if (!sync.supported()) return null;
-    const { gain, bass, treble, reverb } = sync.state();
-    return { gain, bass, treble, reverb };
+    const { gain, bass, treble, reverb, echo } = /** @type {Record<string, number>} */ (sync.state());
+    // echo: null when the PC has none (before 0.8): the page hides that control.
+    return { gain, bass, treble, reverb, echo: typeof echo === 'number' ? echo : null };
   }
   function ping() {
     clearTimeout(pingTimer); pingTimer = 0;
@@ -383,7 +384,7 @@ export function createMicEngine(room) {
     /** Display name sent to the main device; blank restores the default. Returns the name. */
     setName(name) { const result = setMicName(name); sendHello(true); emit(); return result; },
 
-    /** Ask the PC to change this channel: { gain 0..2, bass/treble -12..12 dB, reverb 0..1 }. */
+    /** Ask the PC to change this channel: { gain 0..2, bass/treble -12..12 dB, reverb 0..1, echo 0..1 }. */
     setChannel(changes) { if (status !== 'live' || !sync.supported()) return; sync.request(changes); emit(); pingSoon(); },
     /** fn(level 0..1) is called at most once per animation frame; null detaches. */
     setMeter(fn) { meter = fn; meter?.(0); },

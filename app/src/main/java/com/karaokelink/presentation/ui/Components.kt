@@ -222,9 +222,9 @@ fun KlTextField(value: String, onChange: (String) -> Unit, placeholder: String, 
     )
 }
 
-/** Segmented tabs (shadcn Tabs): a muted track with the selected tab raised. */
+/** Segmented tabs (shadcn Tabs): a muted track with the selected tab raised. [tags]: one test tag per tab. */
 @Composable
-fun KlTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun KlTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, tags: List<String> = emptyList()) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(Kl.radius)).background(Kl.raised).padding(4.dp)
             .semantics { isTraversalGroup = true }
@@ -235,7 +235,8 @@ fun KlTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier:
                 Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(Kl.radiusSmall))
                     .background(if (active) Kl.background else Color.Transparent)
                     .then(if (active) Modifier.border(1.dp, Kl.border, RoundedCornerShape(Kl.radiusSmall)) else Modifier)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) }),
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
+                    .then(tags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier),
                 contentAlignment = Alignment.Center
             ) {
                 Text(title, style = MaterialTheme.typography.labelLarge, color = if (active) Kl.foreground else Kl.muted,

@@ -136,6 +136,9 @@ class UiPreviewTest {
         activity.fake.state.value = activity.fake.state.value.copy(recording = Recording())
         rule.clickTag("channel-settings-101")
         save("$lang-channel-settings")
+        // 0.8: the tabs fit in every language.
+        for (tab in listOf("sound", "helpers", "device")) rule.assertTextFits("channel-tab-$tab", "channel-tabs")
+        rule.clickTag("channel-tab-helpers")
         rule.onNodeWithTag("channel-pop-filter").performScrollTo()
         save("$lang-channel-settings-pop-filter")
         // 0.8: feedback suppression (with its live status) and auto level under the pop filter.
@@ -145,6 +148,8 @@ class UiPreviewTest {
         for (mode in AutoLevel.entries) rule.assertTextFits("channel-auto-level-${mode.key}", "channel-auto-level")
         save("$lang-channel-settings-feedback-auto-level")
         activity.fake.state.value = activity.fake.state.value.copy(latency = LatencyMeasurement(101, LatencyState.FAILED, failure = LatencyFailure.QUIET))
+        rule.clickTag("channel-tab-device")
+        save("$lang-channel-settings-device")
         rule.onNodeWithTag("channel-latency").performScrollTo()
         save("$lang-channel-settings-latency-failed")
         rule.onNodeWithTag("channel-ban").performScrollTo()
@@ -154,6 +159,7 @@ class UiPreviewTest {
         save("$lang-channel-settings-stereo")
         rule.onNodeWithTag("channel-key").performScrollTo()
         save("$lang-channel-settings-key")
+        rule.clickTag("channel-tab-device")
         rule.onNodeWithTag("channel-buffer-hint").performScrollTo()
         save("$lang-channel-settings-buffer")
         rule.clickTag("channel-buffer-stable")

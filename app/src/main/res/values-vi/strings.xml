@@ -293,6 +293,12 @@
     <string name="update_error_storage">Không đủ dung lượng trống cho bản cập nhật.</string>
     <string name="update_error_installer">Không mở được trình cài đặt của Android.</string>
     <string name="channel_settings">Cài đặt kênh</string>
+    <string name="mute_all_mics">Tắt mọi micrô</string>
+    <string name="unmute_all_mics">Bật lại mọi micrô</string>
+    <string name="mute_all_mics_hint">Tắt mọi micrô cùng lúc khi nghỉ hoặc thông báo; nhạc vẫn phát. Điện thoại hiện Bị thiết bị chính tắt tiếng.</string>
+    <string name="channel_tab_sound">Âm thanh</string>
+    <string name="channel_tab_helpers">Hỗ trợ</string>
+    <string name="channel_tab_device">Thiết bị</string>
     <string name="channel_settings_for">Cài đặt cho %1$s</string>
     <string name="name_count">%1$d/%2$d</string>
     <string name="save">Lưu</string>
@@ -302,7 +308,19 @@
     <string name="channel_sound">Âm thanh</string>
     <string name="channel_eq_hint">0 dB là không chỉnh. Thay đổi mượt và được ghi nhớ cho điện thoại gửi.</string>
     <string name="channel_reverb">Độ vang</string>
-    <string name="channel_reverb_hint">Gửi kênh này vào bộ vang chung của máy chính.</string>
+    <string name="channel_echo">Echo</string>
+    <string name="channel_reverb_hint">Vang thêm không gian phòng; Echo lặp lại giọng hát như dàn karaoke. Cả hai là hiệu ứng chung của thiết bị chính.</string>
+    <string name="preset_title">Âm thanh có sẵn</string>
+    <string name="preset_natural">Tự nhiên</string>
+    <string name="preset_warm">Ấm</string>
+    <string name="preset_bright">Sáng</string>
+    <string name="preset_room">Phòng</string>
+    <string name="preset_hall">Hội trường</string>
+    <string name="preset_karaoke">Karaoke</string>
+    <string name="preset_mine">Âm thanh của tôi</string>
+    <string name="preset_save">Lưu thành Âm thanh của tôi</string>
+    <string name="preset_save_hint">Lưu trầm, cao, vang và echo của kênh này thành Âm thanh của tôi trên thiết bị này, dùng cho mọi micrô.</string>
+    <string name="preset_saved">Đã lưu thành Âm thanh của tôi</string>
     <string name="vocal_removal">Lọc giọng hát</string>
     <string name="vocal_removal_hint">Loại bỏ phần ở giữa bản nhạc stereo (thường là giọng hát chính) và giữ âm trầm. Hiệu quả nhất với bản thu phòng thu.</string>
     <string name="latency_title">Độ trễ</string>
@@ -364,7 +382,7 @@
     <string name="sender_name_hint">Hiển thị trên bàn trộn của máy chính. Tối đa %1$d ký tự.</string>
     <string name="sender_name_default">Dùng tên điện thoại</string>
     <string name="manual_channels_title">Cài đặt kênh, tên và độ trễ</string>
-    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): chạm vào, rồi đưa điện thoại lại gần loa trong 5 giây đếm ngược. Âm thử phát khoảng 10 giây trong khi kênh bị tắt tiếng; kết quả là độ trễ từ lúc hát đến lúc nghe lại giọng mình. Nếu thất bại, thông báo cho biết cần thay đổi gì (loa to hơn, phòng yên tĩnh hơn, bật tiếng điện thoại).\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.\n7. Lọc tiếng bụp &amp; gió (kênh micrô, bật sẵn): giảm tiếng bụp “p”/“b” và luồng hơi thở hoặc gió khi hát sát điện thoại. Chỉ tắt nếu giọng nghe mỏng; được ghi nhớ theo từng điện thoại.\n8. Chống hú (kênh micrô, bật sẵn): khi micrô ở gần loa bị hú/rít, tính năng này tìm đúng tần số đó và chỉ giảm dải hẹp ấy; giọng hát không đổi. Khi đang hoạt động, kênh hiện “Đang chống hú” và giữ thêm một lúc sau khi hết hú. Vẫn nên để điện thoại xa loa và không hướng vào loa. Được ghi nhớ theo từng điện thoại.\n9. Tự cân bằng âm lượng (kênh micrô, mặc định Nhẹ): giúp người hát nhỏ và hát to nghe đều nhau. Tắt: không điều chỉnh; Nhẹ: tự nhiên; Vừa: đều hơn và nâng nhẹ người hát nhỏ. Được ghi nhớ theo từng điện thoại.</string>
+    <string name="manual_channels" formatted="false">1. Trên máy chính, chạm vào một kênh (hoặc biểu tượng cài đặt) để mở Cài đặt kênh.\n2. Tên: đặt tên cho kênh, ví dụ tên người hát. Máy gửi tự gửi tên của nó (mặc định là tên điện thoại; đổi ở mục Tên của bạn trên máy chính trên máy gửi).\n3. Âm trầm, Âm cao (−12 đến +12 dB) và Độ vang (0–100%) chỉnh từng kênh. Lọc giọng hát có ở kênh nhạc stereo và loại bỏ giọng hát chính ở giữa để hát karaoke.\n4. Đo độ trễ (kênh micrô): chạm vào, rồi đưa điện thoại lại gần loa trong 5 giây đếm ngược. Âm thử phát khoảng 10 giây trong khi kênh bị tắt tiếng; kết quả là độ trễ từ lúc hát đến lúc nghe lại giọng mình. Nếu thất bại, thông báo cho biết cần thay đổi gì (loa to hơn, phòng yên tĩnh hơn, bật tiếng điện thoại).\n5. Âm lượng, âm thanh, độ vang, lọc giọng hát và tên được ghi nhớ theo từng điện thoại và khôi phục khi kết nối lại (không gồm tắt tiếng). Đặt lại kênh trả về mặc định; Quên thiết bị này hoặc Thiết bị đã ghi nhớ trong Cài đặt sẽ xóa cài đặt đã lưu.\n6. Bộ đệm: Tự động (micrô theo chế độ độ trễ thấp, nhạc dùng Ổn định), Độ trễ thấp (nhanh nhất, có thể ngắt quãng khi Wi-Fi yếu) hoặc Ổn định (khoảng 80 ms, không ngắt quãng — tốt nhất cho nhạc). Được ghi nhớ theo từng điện thoại; nhãn ≈ms trên kênh cho biết bộ đệm hiện tại.\n7. Lọc tiếng bụp &amp; gió (kênh micrô, bật sẵn): giảm tiếng bụp “p”/“b” và luồng hơi thở hoặc gió khi hát sát điện thoại. Chỉ tắt nếu giọng nghe mỏng; được ghi nhớ theo từng điện thoại.\n8. Chống hú (kênh micrô, bật sẵn): khi micrô ở gần loa bị hú/rít, tính năng này tìm đúng tần số đó và chỉ giảm dải hẹp ấy; giọng hát không đổi. Khi đang hoạt động, kênh hiện “Đang chống hú” và giữ thêm một lúc sau khi hết hú. Vẫn nên để điện thoại xa loa và không hướng vào loa. Được ghi nhớ theo từng điện thoại.\n9. Tự cân bằng âm lượng (kênh micrô, mặc định Nhẹ): giúp người hát nhỏ và hát to nghe đều nhau. Tắt: không điều chỉnh; Nhẹ: tự nhiên; Vừa: đều hơn và nâng nhẹ người hát nhỏ. Được ghi nhớ theo từng điện thoại.\n10. Cài đặt kênh có ba thẻ: Âm thanh, Hỗ trợ và Thiết bị. Trong Âm thanh, micrô có các mức có sẵn (Tự nhiên, Ấm, Sáng, Phòng, Hội trường, Karaoke) đặt trầm, cao, vang và echo chỉ với một chạm; Lưu thành Âm thanh của tôi giữ thiết lập riêng trên thiết bị này. Echo (0–100 %) lặp lại giọng mỗi 200 ms như dàn karaoke, không làm giọng bị trễ. Điện thoại và micro web có cùng thanh Echo khi thiết bị chính là 0.8 trở lên.\n11. Giảm nhạc khi có giọng (kênh nhạc, thẻ Hỗ trợ, mặc định tắt): nhạc giảm 10 dB khi có người hát hoặc nói vào micrô và trở lại khoảng 1 giây sau khi dừng; trong lúc đó kênh hiện Đang giảm. Được ghi nhớ theo từng thiết bị. Tắt mọi micrô (phía trên các kênh) tắt tất cả micrô cùng lúc khi nghỉ hoặc thông báo, nhạc vẫn phát; bấm lại cùng nút để bật lại tất cả.</string>
     <string name="channel_key">Tông</string>
     <string name="channel_key_hint">Đổi tông bài hát mà không đổi tốc độ. Chỉ kênh này bị trễ thêm một chút.</string>
     <string name="channel_key_down">Hạ tông</string>
@@ -391,6 +409,10 @@
     <string name="auto_level_light">Nhẹ</string>
     <string name="auto_level_medium">Vừa</string>
     <string name="auto_level_hint">Giúp người hát nhỏ và hát to nghe đều nhau. Nhẹ: tự nhiên; Vừa: đều hơn và nâng nhẹ người hát nhỏ.</string>
+    <string name="duck">Giảm nhạc khi có giọng</string>
+    <string name="duck_hint">Giảm nhạc này 10 dB khi có người hát hoặc nói vào micrô, rồi tăng lại khoảng 1 giây sau khi dừng.</string>
+    <string name="duck_active">Đang giảm</string>
+    <string name="too_loud">Quá to: cầm điện thoại xa miệng hơn một chút</string>
     <string name="record_start">Ghi âm</string>
     <string name="record_stop">Dừng</string>
     <string name="record_active">Đang ghi %1$s</string>

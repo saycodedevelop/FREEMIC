@@ -293,6 +293,12 @@
     <string name="update_error_storage">Não há espaço livre suficiente para a atualização.</string>
     <string name="update_error_installer">Não foi possível abrir o instalador do Android.</string>
     <string name="channel_settings">Configurações do canal</string>
+    <string name="mute_all_mics">Silenciar microfones</string>
+    <string name="unmute_all_mics">Ativar microfones</string>
+    <string name="mute_all_mics_hint">Silencia todos os microfones de uma vez, para uma pausa ou um anúncio; a música continua tocando. Os celulares mostram Silenciado pelo dispositivo principal.</string>
+    <string name="channel_tab_sound">Som</string>
+    <string name="channel_tab_helpers">Assistentes</string>
+    <string name="channel_tab_device">Dispositivo</string>
     <string name="channel_settings_for">Configurações de %1$s</string>
     <string name="name_count">%1$d/%2$d</string>
     <string name="save">Salvar</string>
@@ -302,7 +308,19 @@
     <string name="channel_sound">Som</string>
     <string name="channel_eq_hint">0 dB é neutro. As mudanças são suaves e lembradas para o celular transmissor.</string>
     <string name="channel_reverb">Reverb</string>
-    <string name="channel_reverb_hint">Envia este canal para o reverb compartilhado do dispositivo principal.</string>
+    <string name="channel_echo">Eco</string>
+    <string name="channel_reverb_hint">O reverb adiciona ambiência de sala; o eco repete a voz como uma máquina de karaokê. Os dois são efeitos compartilhados do dispositivo principal.</string>
+    <string name="preset_title">Predefinições de som</string>
+    <string name="preset_natural">Natural</string>
+    <string name="preset_warm">Quente</string>
+    <string name="preset_bright">Brilhante</string>
+    <string name="preset_room">Sala</string>
+    <string name="preset_hall">Auditório</string>
+    <string name="preset_karaoke">Karaokê</string>
+    <string name="preset_mine">Meu som</string>
+    <string name="preset_save">Salvar como Meu som</string>
+    <string name="preset_save_hint">Salva os graves, agudos, reverb e eco deste canal como Meu som neste dispositivo, para qualquer microfone.</string>
+    <string name="preset_saved">Salvo como Meu som</string>
     <string name="vocal_removal">Remover voz</string>
     <string name="vocal_removal_hint">Cancela o que está no centro de uma faixa estéreo (geralmente a voz principal) e mantém os graves. Funciona melhor com gravações de estúdio.</string>
     <string name="latency_title">Latência</string>
@@ -364,7 +382,7 @@
     <string name="sender_name_hint">Exibido no mixer do dispositivo principal. Até %1$d caracteres.</string>
     <string name="sender_name_default">Usar nome do celular</string>
     <string name="manual_channels_title">Configurações de canal, nomes e latência</string>
-    <string name="manual_channels" formatted="false">1. No dispositivo principal, toque em um canal (ou no ícone de configurações dele) para abrir Configurações do canal.\n2. Nome: dê um nome ao canal, como o do cantor. Os transmissores enviam o próprio nome (por padrão, o nome do celular; altere em Seu nome no dispositivo principal, no transmissor).\n3. Graves, Agudos (−12 a +12 dB) e Reverb (0–100%) moldam cada canal. Remover voz aparece em canais de música estéreo e cancela a voz principal centralizada para karaokê.\n4. Medir latência (canais de microfone): toque e aproxime o celular do alto-falante durante a contagem regressiva de 5 segundos. Os sons de teste tocam por cerca de 10 segundos com o canal sem som; o resultado é o atraso entre cantar e ouvir a própria voz. Se falhar, a mensagem diz o que mudar (alto-falante mais alto, ambiente mais silencioso, celular com som).\n5. Volume, som, reverb, remoção de voz e nome são lembrados por celular e restaurados quando ele reconecta (nunca o silenciamento). Redefinir canal volta ao padrão; Esquecer este aparelho, ou Aparelhos lembrados em Configurações, apaga as configurações salvas.\n6. Buffer: Automático (microfones seguem o modo de baixa latência, a música usa Estável), Baixa latência (o mais rápido, pode falhar com Wi-Fi fraco) ou Estável (cerca de 80 ms, sem falhas — ideal para música). É lembrado por celular; a etiqueta ≈ms do canal mostra o buffer atual.\n7. Filtro anti-pop e vento (canais de microfone, ligado por padrão): suaviza os estouros de “p”/“b” e os sopros de ar ou vento ao cantar perto do celular. Desligue só se a voz ficar fina; é lembrado por celular.\n8. Supressão de microfonia (canais de microfone, ligada por padrão): quando um microfone perto da caixa de som começa a apitar, ela encontra essa frequência e abaixa só essa faixa estreita; sua voz não muda. Enquanto atua, o canal mostra “Contendo microfonia”, que continua visível por um tempo depois do apito. Mesmo assim, mantenha os celulares longe da caixa de som e sem apontar para ela. É lembrada por celular.\n9. Nível automático (canais de microfone, Leve por padrão): equilibra quem canta baixo e quem canta alto. Desligado: sem ajuste; Leve: natural; Médio: mais uniforme e aumenta um pouco quem canta baixo. É lembrado por celular.</string>
+    <string name="manual_channels" formatted="false">1. No dispositivo principal, toque em um canal (ou no ícone de configurações dele) para abrir Configurações do canal.\n2. Nome: dê um nome ao canal, como o do cantor. Os transmissores enviam o próprio nome (por padrão, o nome do celular; altere em Seu nome no dispositivo principal, no transmissor).\n3. Graves, Agudos (−12 a +12 dB) e Reverb (0–100%) moldam cada canal. Remover voz aparece em canais de música estéreo e cancela a voz principal centralizada para karaokê.\n4. Medir latência (canais de microfone): toque e aproxime o celular do alto-falante durante a contagem regressiva de 5 segundos. Os sons de teste tocam por cerca de 10 segundos com o canal sem som; o resultado é o atraso entre cantar e ouvir a própria voz. Se falhar, a mensagem diz o que mudar (alto-falante mais alto, ambiente mais silencioso, celular com som).\n5. Volume, som, reverb, remoção de voz e nome são lembrados por celular e restaurados quando ele reconecta (nunca o silenciamento). Redefinir canal volta ao padrão; Esquecer este aparelho, ou Aparelhos lembrados em Configurações, apaga as configurações salvas.\n6. Buffer: Automático (microfones seguem o modo de baixa latência, a música usa Estável), Baixa latência (o mais rápido, pode falhar com Wi-Fi fraco) ou Estável (cerca de 80 ms, sem falhas — ideal para música). É lembrado por celular; a etiqueta ≈ms do canal mostra o buffer atual.\n7. Filtro anti-pop e vento (canais de microfone, ligado por padrão): suaviza os estouros de “p”/“b” e os sopros de ar ou vento ao cantar perto do celular. Desligue só se a voz ficar fina; é lembrado por celular.\n8. Supressão de microfonia (canais de microfone, ligada por padrão): quando um microfone perto da caixa de som começa a apitar, ela encontra essa frequência e abaixa só essa faixa estreita; sua voz não muda. Enquanto atua, o canal mostra “Contendo microfonia”, que continua visível por um tempo depois do apito. Mesmo assim, mantenha os celulares longe da caixa de som e sem apontar para ela. É lembrada por celular.\n9. Nível automático (canais de microfone, Leve por padrão): equilibra quem canta baixo e quem canta alto. Desligado: sem ajuste; Leve: natural; Médio: mais uniforme e aumenta um pouco quem canta baixo. É lembrado por celular.\n10. As configurações do canal têm três abas: Som, Assistentes e Dispositivo. Em Som, um microfone tem predefinições (Natural, Quente, Brilhante, Sala, Auditório, Karaokê) que definem graves, agudos, reverb e eco com um toque; Salvar como Meu som guarda o seu neste dispositivo. O eco (0–100 %) repete a voz a cada 200 ms como uma máquina de karaokê, sem atrasá-la. Celulares e microfones web têm o mesmo controle de eco quando o dispositivo principal é 0.8 ou mais novo.\n11. Abaixar sob as vozes (canais de música, aba Assistentes, desligado por padrão): a música abaixa 10 dB enquanto alguém canta ou fala no microfone e volta cerca de 1 segundo depois que a pessoa para; enquanto isso o canal mostra Abaixada. É lembrado por dispositivo. Silenciar microfones (acima dos canais) silencia todos os microfones de uma vez para uma pausa ou anúncio enquanto a música continua; o mesmo botão ativa todos de novo.</string>
     <string name="channel_key">Tom</string>
     <string name="channel_key_hint">Muda o tom da música sem mudar a velocidade. Adiciona um pequeno atraso só a este canal.</string>
     <string name="channel_key_down">Abaixar o tom</string>
@@ -391,6 +409,10 @@
     <string name="auto_level_light">Leve</string>
     <string name="auto_level_medium">Médio</string>
     <string name="auto_level_hint">Equilibra quem canta baixo e quem canta alto. Leve: natural; Médio: mais uniforme e aumenta um pouco quem canta baixo.</string>
+    <string name="duck">Abaixar sob as vozes</string>
+    <string name="duck_hint">Abaixa esta música em 10 dB enquanto alguém canta ou fala no microfone e volta cerca de 1 segundo depois que a pessoa para.</string>
+    <string name="duck_active">Abaixada</string>
+    <string name="too_loud">Alto demais: afaste um pouco o celular</string>
     <string name="record_start">Gravar</string>
     <string name="record_stop">Parar</string>
     <string name="record_active">Gravando %1$s</string>

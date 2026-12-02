@@ -87,6 +87,7 @@ class ChannelAccessTest {
         val controller = mixer()
         val fake = controller.get().fake
         rule.clickTag("channel-settings-1")
+        rule.clickTag("channel-tab-device")
         rule.onNodeWithTag("channel-ban").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals(listOf(device to true), fake.bans)
         rule.onNodeWithTag("channel-unban").performScrollTo().assertExists()

@@ -40,6 +40,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         PopFilter pop; // Pop & wind filter (mono microphones); off until the repository enables it.
         FeedbackSuppressor feedback; // Howl notches (mono microphones); off until the repository enables it.
         AutoLevel leveler; // Auto level (mono microphones); off until the repository sets the mode.
+        std::atomic<int> duck{0}; // kl::DuckRole (music ducking); None until the repository sets it.
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
@@ -72,10 +73,13 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     std::array<float, Rate/2+1> delayLeft{}, delayRight{};
     size_t delayPos=0;
     float smoothHostGain=1;
-    // Host only (created by start before the stream opens): shared master reverb (~108 KB)
+    // Host only (created by start before the stream opens): shared master reverb (~108 KB), echo (48 KB)
     // and the latency probe (1.8 MB capture on its first measurement, ~3.5 MB of FFT buffers
     // on the analyzer thread).
     std::unique_ptr<Reverb> reverb;
+    std::unique_ptr<Echo> echo;
+    Ducker ducker; // Lowers music channels while microphones are heard (audio callback only).
+    std::atomic<bool> ducking{false}; // Written by the callback, read by the repository's poll.
     std::unique_ptr<LatencyProbe> probe;
     std::atomic<uint32_t> probeSession{0}; // session id of the last measureLatency request
     // Runs the probe's FFT analysis during a measurement (not the audio callback, not the
@@ -174,7 +178,7 @@ public:
                bool stereoSource=false) {
         mic=isMic; external=isMic && externalSource; stereo=external && stereoSource; session=id;
         capture.session=id; capture.channels=stereo ? 2 : 1;
-        if (!mic) { reverb=std::make_unique<Reverb>(); probe=std::make_unique<LatencyProbe>(); }
+        if (!mic) { reverb=std::make_unique<Reverb>(); echo=std::make_unique<Echo>(); probe=std::make_unique<LatencyProbe>(); }
         socketFd=socket(AF_INET,SOCK_DGRAM,0);
         if (socketFd<0) return false;
         if (mic && network && android_setsocknetwork(network, socketFd) != 0) { stop(); return false; }
@@ -209,7 +213,7 @@ public:
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
             p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls();
-            p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0);
+            p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0); p.duck.store(int(DuckRole::None));
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
@@ -225,6 +229,9 @@ public:
     void peerMuted(uint32_t id, bool on) { if (auto* p=find(id)) p->control.setMuted(on); }
     void peerEq(uint32_t id, float bass, float treble) { if (auto* p=find(id)) p->strip.setEq(bass,treble); }
     void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
+    void peerEcho(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setEchoSend(send); }
+    void peerDuck(uint32_t id, int role) { if (auto* p=find(id)) p->duck.store(std::clamp(role,0,2)); }
+    bool isDucking() const { return ducking.load(std::memory_order_relaxed); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
     void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
     void peerPopFilter(uint32_t id, bool on) { if (auto* p=find(id)) p->pop.setEnabled(on); }
@@ -370,10 +377,11 @@ public:
             for (int i=0;i<frames;++i) {
                 // Stereo bus: mono channels centered (same sample both sides, 0.5.0 loudness),
                 // stereo music keeps L/R. Channel level = max of L/R (pre-DSP, pre-fader).
-                // Per channel: vocal removal + EQ, fader, post-fader send to the shared reverb;
+                // Per channel: vocal removal + EQ, fader, post-fader sends to the shared reverb and echo;
                 // microphones also pop & wind filter + feedback notches before the EQ and auto
                 // level after it (docs/MIXER.md "Channel DSP").
-                float left=0, right=0, send=0, probeInput=0;
+                float left=0, right=0, send=0, echoSend=0, voice=0, probeInput=0;
+                const float lowered=ducker.gain();
                 const float duck=ducked>=0 ? probe->duck() : 1.f;
                 for (size_t n=0;n<MaxPeers;++n) {
                     auto& p=peers[n];
@@ -389,16 +397,22 @@ public:
                     if (p.leveler.mono()) l=r=p.leveler.process(l,p.feedback.howling()); // auto level, pre-fader
                     float g=p.control.next();
                     if (static_cast<int>(n)==ducked) g*=duck;
+                    const int role=p.duck.load(std::memory_order_relaxed);
+                    if (role==int(DuckRole::Lowered)) g*=lowered; // music under voices
                     l*=g; r*=g;
                     // Post-fader safety soft clip (pop & wind filter or auto level on).
                     if (p.pop.active()) { l=p.pop.limit(l); r=p.pop.limit(r); }
                     else if (p.leveler.active()) { l=p.leveler.limit(l); r=p.leveler.limit(r); }
                     left+=l; right+=r;
                     send+=p.strip.sendGain()*(l+r);
+                    echoSend+=p.strip.echoGain()*(l+r);
+                    if (role==int(DuckRole::Voice)) voice+=0.5f*(l+r);
                 }
-                float wetL=0, wetR=0;
+                ducker.process(voice);
+                float wetL=0, wetR=0, echoL=0, echoR=0;
                 if (reverb) reverb->process(send,wetL,wetR);
-                left+=wetL; right+=wetR;
+                if (echo) echo->process(echoSend,echoL,echoR);
+                left+=wetL+echoL; right+=wetR+echoR;
                 smoothHostGain+=0.001f*(gain-smoothHostGain);
                 left*=smoothHostGain; right*=smoothHostGain;
                 delayLeft[delayPos]=left; delayRight[delayPos]=right;
@@ -422,6 +436,7 @@ public:
                 peak=std::max(peak,std::max(std::abs(left),std::abs(right)));
             }
             recorder.end();
+            ducking.store(ducker.ducking(),std::memory_order_relaxed);
             for (size_t n=0;n<MaxPeers;++n) {
                 auto& p=peers[n];
                 p.bufferMs.store(p.playingId ? p.playout.targetMs() : 0,std::memory_order_relaxed);
@@ -515,6 +530,15 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerEq(JNI
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerReverb(JNIEnv*,jobject,jint id,jfloat send) {
     if(engine) engine->peerReverb(static_cast<uint32_t>(id),send);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerEcho(JNIEnv*,jobject,jint id,jfloat send) {
+    if(engine) engine->peerEcho(static_cast<uint32_t>(id),send);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerDuck(JNIEnv*,jobject,jint id,jint role) {
+    if(engine) engine->peerDuck(static_cast<uint32_t>(id),role);
+}
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_ducking(JNIEnv*,jobject) {
+    return engine && engine->isDucking() ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerVocalRemoval(JNIEnv*,jobject,jint id,jboolean on) {
     if(engine) engine->peerVocalRemoval(static_cast<uint32_t>(id),on==JNI_TRUE);

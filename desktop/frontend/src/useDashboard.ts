@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
 import { channel, channels, cooldowns, EQ_DB, hotspot, invoke, listen, PITCH_MAX, recording, validPassword, validSsid, type AutoLevel, type BufferMode, type Channel, type Cooldown, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
 import { keys, load, remove, retiredKeys, save } from './storage';
+import { loadMyPreset, normalized, saveMyPreset, type SoundPreset } from './presets';
 
 export type HelpTab = 'about' | 'manual' | 'changelog';
 export const helpTabs: HelpTab[] = ['about', 'manual', 'changelog'];
@@ -19,7 +20,7 @@ export const DEBOUNCE_MS = 80;
 /** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
 export const NAME_MAX = 32;
 
-type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; feedback?: boolean; autoLevel?: AutoLevel; until: number };
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; echo?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; duck?: boolean; feedback?: boolean; autoLevel?: AutoLevel; until: number };
 /** Message after a take: saved (with its file), nothing recorded, or an error (a file when part of the take was kept). */
 export interface RecordingNotice { kind: 'saved' | 'empty' | 'error'; file: string; error: string }
 /** A saved/empty notice hides itself after this long; errors stay until closed. */
@@ -94,6 +95,10 @@ interface Model {
   latencyRequest: { slot: number; key: string; after: number } | null;
   latencyResults: Record<number, LatencyResult>;
   devicesOpen: boolean;
+  /** "My sound" preset saved on this PC (presets.ts), or null. */
+  myPreset: SoundPreset | null;
+  /** Desktop settings dialog (low-latency mode, remembered devices). */
+  settingsOpen: boolean;
   remembered: RememberedDevice[] | null;
   devicesError: string;
   update: UpdateModel;
@@ -148,6 +153,8 @@ function initialModel(): Model {
     latencyRequest: null,
     latencyResults: {},
     devicesOpen: false,
+    myPreset: loadMyPreset(),
+    settingsOpen: false,
     remembered: null,
     devicesError: '',
     update: { phase: 'idle', info: null, downloaded: 0, total: null, error: '', failed: null, dismissed: '', dialogOpen: false },
@@ -355,10 +362,12 @@ function createController(update: () => void) {
       bass: override.bass ?? channel.bass,
       treble: override.treble ?? channel.treble,
       reverb: override.reverb ?? channel.reverb,
+      echo: override.echo ?? channel.echo,
       vocalRemoval: channel.stereo && (override.vocalRemoval ?? channel.vocalRemoval),
       pitch: override.pitch ?? channel.pitch,
       bufferMode: override.bufferMode ?? channel.bufferMode,
       popFilter: channel.kind !== 'music' && (override.popFilter ?? channel.popFilter),
+      duck: channel.kind === 'music' && (override.duck ?? channel.duck),
       feedback: channel.kind !== 'music' && (override.feedback ?? channel.feedback),
       // Just switched off here: no "Stopping feedback" until the PC reports again.
       feedbackActive: override.feedback === false ? 0 : channel.feedbackActive,
@@ -537,6 +546,23 @@ function createController(update: () => void) {
       try { await invoke('set_channel_muted', { slot, muted }); }
       catch (error) { delete m.overrides[slot]; showError(error); }
     },
+    /** Every connected microphone is muted (music keeps playing), e.g. during a break. */
+    allMicsMuted() {
+      const mics = actions.channels().filter((channel) => channel.kind === 'mic');
+      return mics.length > 0 && mics.every((channel) => channel.muted);
+    },
+    /** Mutes every microphone, or unmutes them all when all are muted; music channels stay as they are. */
+    async toggleAllMics() {
+      const muted = !actions.allMicsMuted();
+      const targets = actions.channels().filter((channel) => channel.kind === 'mic' && channel.muted !== muted);
+      const until = Date.now() + OVERRIDE_MS;
+      for (const channel of targets) m.overrides[channel.slot] = { ...m.overrides[channel.slot], muted, until };
+      render();
+      await Promise.all(targets.map(async (channel) => {
+        try { await invoke('set_channel_muted', { slot: channel.slot, muted }); }
+        catch (error) { delete m.overrides[channel.slot]; showError(error); }
+      }));
+    },
     /** A measurement runs (this dashboard's request or one the PC reports). */
     latencyBusy() { return m.latencyRequest !== null || m.status.latency?.state === 'preparing' || m.status.latency?.state === 'measuring'; },
     /** The measurement running on this slot (this dashboard's request or one the PC reports). */
@@ -581,6 +607,31 @@ function createController(update: () => void) {
         catch (error) { dropOverride(slot, ['reverb']); channelFailure(error); await refresh(); }
       });
     },
+    /** One tap: bass, treble, reverb and echo of a preset (each debounced like its slider). */
+    applyPreset(slot: number, sound: SoundPreset) {
+      const value = normalized(sound);
+      actions.setChannelEq(slot, 'bass', value.bass);
+      actions.setChannelEq(slot, 'treble', value.treble);
+      actions.setChannelReverb(slot, value.reverb * 100);
+      actions.setChannelEcho(slot, value.echo * 100);
+    },
+    /** Saves the channel's current bass, treble, reverb and echo as "My sound" on this PC. */
+    saveMyPreset(slot: number) {
+      const channel = findChannel(slot);
+      if (!channel) return;
+      m.myPreset = saveMyPreset({ bass: channel.bass, treble: channel.treble, reverb: channel.reverb, echo: channel.echo });
+      channelDone('presetSaved');
+    },
+    /** Echo send in percent (0..100), debounced. */
+    setChannelEcho(slot: number, percent: number) {
+      const send = Math.max(0, Math.min(100, Math.round(percent))) / 100;
+      setOverride(slot, { echo: send });
+      debounce(`${slot}:echo`, async () => {
+        setOverride(slot, {});
+        try { await invoke('set_channel_echo', { slot, send }); }
+        catch (error) { dropOverride(slot, ['echo']); channelFailure(error); await refresh(); }
+      });
+    },
     async setVocalRemoval(slot: number, enabled: boolean) {
       setOverride(slot, { vocalRemoval: enabled });
       try { await invoke('set_channel_vocal_removal', { slot, enabled }); }
@@ -592,6 +643,14 @@ function createController(update: () => void) {
       try { await invoke('set_channel_pop_filter', { slot, enabled }); }
       catch (error) { dropOverride(slot, ['popFilter']); channelFailure(error); await refresh(); }
     },
+    /** "Lower under voices" of a music channel; shown at once, rolled back when the PC rejects it. */
+    async setDuck(slot: number, enabled: boolean) {
+      setOverride(slot, { duck: enabled });
+      try { await invoke('set_channel_duck', { slot, enabled }); }
+      catch (error) { dropOverride(slot, ['duck']); channelFailure(error); await refresh(); }
+    },
+    /** Music with "Lower under voices" is turned down right now. */
+    ducking() { return m.running && m.status.ducking === true; },
     /** Feedback suppression of a microphone channel; shown at once, rolled back when the PC rejects it. */
     async setFeedback(slot: number, enabled: boolean) {
       setOverride(slot, { feedback: enabled });
@@ -634,7 +693,7 @@ function createController(update: () => void) {
       cancelDebounce(slot);
       try {
         await invoke('reset_channel', { slot });
-        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter', 'feedback', 'autoLevel']);
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'echo', 'duck', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter', 'feedback', 'autoLevel']);
         channelDone('channelResetDone', { number: slot });
       } catch (error) { channelFailure(error); }
       await refresh();
@@ -779,6 +838,9 @@ function createController(update: () => void) {
     toggleHotspotReveal() { m.hotspotReveal = !m.hotspotReveal; render(); },
     async openFirewallSettings() {
       try { await invoke('hotspot_open_firewall'); } catch (error) { m.hotspotError = String(error); render(); }
+    },
+    setSettingsOpen(open: boolean) {
+      m.settingsOpen = open; render();
     },
     setDevicesOpen(open: boolean) {
       m.devicesOpen = open; render();

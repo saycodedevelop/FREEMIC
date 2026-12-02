@@ -247,7 +247,7 @@ private fun HostRow(host: Host, onConnect: () -> Unit) {
     }
 }
 
-/** "Your voice": this phone's channel on the main device (volume, bass, treble, reverb), set
+/** "Your voice": this phone's channel on the main device (volume, bass, treble, reverb, echo), set
  *  there with no added delay; hidden behind a hint when the main device does not share it. */
 @Composable
 private fun VoiceCard(session: SessionState, actions: AppActions) {
@@ -259,6 +259,8 @@ private fun VoiceCard(session: SessionState, actions: AppActions) {
             LiveSlider(stringResource(R.string.bass), mix.bass, { actions.setOwnChannel(bass = it) }, -12f..12f, ::decibels, Modifier.testTag("own-bass"))
             LiveSlider(stringResource(R.string.treble), mix.treble, { actions.setOwnChannel(treble = it) }, -12f..12f, ::decibels, Modifier.testTag("own-treble"))
             LiveSlider(stringResource(R.string.reverb), mix.reverb, { actions.setOwnChannel(reverb = it) }, 0f..1f, ::percent, Modifier.testTag("own-reverb"))
+            // A main device before 0.8 has no echo: no slider.
+            mix.echo?.let { echo -> LiveSlider(stringResource(R.string.channel_echo), echo, { actions.setOwnChannel(echo = it) }, 0f..1f, ::percent, Modifier.testTag("own-echo")) }
         }
     }
 }

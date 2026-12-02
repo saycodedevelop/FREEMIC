@@ -31,6 +31,7 @@ const CONTROLS = [
   { key: 'bass', min: -12, max: 12, step: 0.5, format: decibels },
   { key: 'treble', min: -12, max: 12, step: 0.5, format: decibels },
   { key: 'reverb', min: 0, max: 1, step: 0.01, format: percent },
+  { key: 'echo', min: 0, max: 1, step: 0.01, format: percent },
 ] as const;
 const DOT = { live: 'bg-live', warning: 'bg-warning', danger: 'bg-danger', idle: 'bg-muted-foreground' } as const;
 const RING = { live: 'border-live', warning: 'border-warning', danger: 'border-danger', idle: 'border-border' } as const;
@@ -127,13 +128,14 @@ export function App({ engine }: { engine: MicEngine }) {
               // This channel's settings on the PC (processed there): shown and changed here.
               <div id="channel" className="grid w-full gap-3 pt-1">
                 <p id="channel-hint" className="text-muted-foreground text-left text-xs leading-relaxed">{t(state.channel ? 'channelHint' : 'adjustOnMain')}</p>
-                {state.channel ? CONTROLS.map(({ key, min, max, step, format }) => (
+                {/* A PC before 0.8 has no echo (null): that control is left out. */}
+                {state.channel ? CONTROLS.filter(({ key }) => state.channel![key] !== null).map(({ key, min, max, step, format }) => (
                   <div key={key} className="grid gap-2">
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="text-muted-foreground" id={key + '-label'}>{t(key)}</span>
-                      <output id={key + '-value'} className="tabular-nums">{format(state.channel![key])}</output>
+                      <output id={key + '-value'} className="tabular-nums">{format(state.channel![key]!)}</output>
                     </div>
-                    <Slider id={key} min={min} max={max} step={step} value={[state.channel![key]]} aria-label={t(key)}
+                    <Slider id={key} min={min} max={max} step={step} value={[state.channel![key]!]} aria-label={t(key)}
                       onValueChange={([value]) => engine.setChannel({ [key]: value })} />
                   </div>
                 )) : null}

@@ -14,7 +14,7 @@ export interface PeerInfo {
   muted?: boolean;
   /** `muted` because the phone or web mic muted itself ("Mic off"). */
   mutedBySender?: boolean;
-  /** The sender shows and changes this channel's mute, volume, bass/treble and reverb (STATE / SET);
+  /** The sender shows and changes this channel's mute, volume, bass/treble, reverb and echo (STATE / SET);
    *  false for older senders and music: the controls stay on this PC only. */
   synced?: boolean;
   /** Music channel that negotiated stereo (984-byte packets). */
@@ -30,6 +30,8 @@ export interface PeerInfo {
   treble?: number;
   /** Reverb send 0..1 (set_channel_reverb). */
   reverb?: number;
+  /** Karaoke echo send 0..1 (set_channel_echo; absent from 0.7 hosts = 0). */
+  echo?: number;
   /** Vocal removal active (stereo channels only; set_channel_vocal_removal). */
   vocalRemoval?: boolean;
   /** Key change in semitones, -6..6 (music channels only; set_channel_pitch). */
@@ -46,6 +48,8 @@ export interface PeerInfo {
   autoLevel?: AutoLevel | string;
   /** The sender's device is banned (set_device_banned): connected, never played (0.8). */
   banned?: boolean;
+  /** "Lower under voices" (music channels; always false for microphones; set_channel_duck, 0.8). */
+  duck?: boolean;
 }
 
 /** Per-channel playout buffer: auto (microphones follow Low-latency mode, music is stable), low, stable. */
@@ -85,7 +89,7 @@ export interface LatencyStatus {
 }
 
 /** One entry of `remembered_devices`. */
-export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; vocalRemoval: boolean; pitch?: number;
+export interface RememberedDevice { deviceId: string; name?: string | null; gain: number; bass: number; treble: number; reverb: number; echo?: number; vocalRemoval: boolean; pitch?: number;
   /** Buffer mode for when the device connects as a microphone / as music (absent = auto). */
   bufferModeMic?: BufferMode | string; bufferModeMusic?: BufferMode | string;
   /** Pop & wind filter of the device's microphone (absent = on). */
@@ -93,7 +97,9 @@ export interface RememberedDevice { deviceId: string; name?: string | null; gain
   /** Feedback suppression (absent = on) and auto level (absent or unknown = light) of the device's microphone. */
   feedback?: boolean; autoLevel?: AutoLevel | string;
   /** Banned on this PC (0.8; absent = not banned). */
-  banned?: boolean }
+  banned?: boolean;
+  /** "Lower under voices" when the device sends music (0.8; absent = off). */
+  duck?: boolean }
 
 /** Cooldown choices of "Disconnect" in seconds (0 = may rejoin at once). */
 export const BLOCK_SECONDS: readonly number[] = [5, 10, 30, 60];
@@ -150,6 +156,8 @@ export interface HostStatus {
   recording?: RecordingStatus | null;
   /** Devices refused for a while (0.8, "Disconnect ▸ Block N s"), soonest to end first. */
   cooldowns?: CooldownStatus[];
+  /** Music with "Lower under voices" is turned down right now: a microphone is heard (0.8). */
+  ducking?: boolean;
 }
 
 
@@ -208,6 +216,8 @@ export interface Channel {
   treble: number;
   /** Reverb send 0..1. */
   reverb: number;
+  /** Echo send 0..1. */
+  echo: number;
   /** Always false for mono channels. */
   vocalRemoval: boolean;
   /** Key change in whole semitones, -6..6; always 0 for microphones and browser channels. */
@@ -223,6 +233,8 @@ export interface Channel {
   autoLevel: AutoLevel;
   /** The device is banned: its audio is never played (only with a deviceId). */
   banned: boolean;
+  /** "Lower under voices"; always false for microphones. */
+  duck: boolean;
 }
 
 export const EQ_DB = 12;
@@ -253,6 +265,7 @@ export function channels(status: HostStatus): Channel[] {
       bass: finite(peer.bass, 0, -EQ_DB, EQ_DB),
       treble: finite(peer.treble, 0, -EQ_DB, EQ_DB),
       reverb: finite(peer.reverb, 0, 0, 1),
+      echo: finite(peer.echo, 0, 0, 1),
       vocalRemoval: stereo && peer.vocalRemoval === true,
       pitch: peer.kind === 'music' && peer.transport !== 'browser' ? Math.round(finite(peer.pitch, 0, -PITCH_MAX, PITCH_MAX)) : 0,
       bufferMode: bufferMode(peer.bufferMode),
@@ -261,6 +274,7 @@ export function channels(status: HostStatus): Channel[] {
       feedbackActive: peer.kind === 'music' ? 0 : Math.round(finite(peer.feedbackActive, 0, 0, FEEDBACK_NOTCHES)),
       autoLevel: peer.kind === 'music' ? 'off' : autoLevel(peer.autoLevel),
       banned: peer.banned === true,
+      duck: peer.kind === 'music' && peer.duck === true,
     };
   });
 }

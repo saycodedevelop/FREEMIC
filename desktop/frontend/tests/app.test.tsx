@@ -127,11 +127,15 @@ describe('speaker and settings', () => {
   test('low-latency defaults on, is applied before Host starts, live-toggles and is remembered', async () => {
     const first = await boot();
     expect(first.host.commands('set_low_latency').map((call) => call.args!.enabled)).toEqual([true]);
+    // Desktop settings is the gear in the header.
+    expect(byId('settings-open')).toHaveAttribute('aria-label', messages.th.settingsTitle);
+    await first.user.click(byId('settings-open'));
+    expect(await screen.findByRole('dialog', { name: messages.th.settingsTitle })).toBeInTheDocument();
     expect(byId('low-latency')).toHaveAttribute('aria-checked', 'true');
     const before = first.host.calls.length;
     await first.user.click(byId('low-latency'));
     expect(localStorage.getItem('karaokelink.lowLatency')).toBe('0');
-    expect(first.host.calls.slice(before).filter((call) => call.command !== 'host_status')).toEqual([{ command: 'set_low_latency', args: { enabled: false } }]);
+    expect(first.host.calls.slice(before).filter((call) => !['host_status', 'hotspot_status'].includes(call.command))).toEqual([{ command: 'set_low_latency', args: { enabled: false } }]);
   });
 
   test('a saved stable mode is sent before the automatic start', async () => {
@@ -140,7 +144,8 @@ describe('speaker and settings', () => {
     const order = host.calls.map((call) => call.command);
     expect(order.indexOf('set_low_latency')).toBeLessThan(order.indexOf('start_host'));
     expect(host.commands('set_low_latency')[0].args).toEqual({ enabled: false });
-    expect(byId('low-latency')).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(byId('settings-open'));
+    await waitFor(() => expect(byId('low-latency')).toHaveAttribute('aria-checked', 'false'));
   });
 });
 

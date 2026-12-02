@@ -231,10 +231,13 @@ class DeviceMemoryTest {
         assertEquals(BufferMode.STABLE to BufferMode.LOW, modes("\t3\tstable\tlow"))
         assertEquals(BufferMode.AUTO to BufferMode.STABLE, modes("\t3\tturbo\tstable"))
         assertEquals(auto, modes("\t3\tturbo"))
-        // 0.8: field 14 is the ban ("1"); anything else reads as not banned, a 15th field is damage.
+        // 0.8: field 14 is the ban ("1"); anything else reads as not banned. Field 15 is the echo (a
+        // damaged one reads as 0), field 16 "Lower under voices"; a 17th field is damage.
         assertFalse(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\textra").single().banned)
         assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1").single().banned)
-        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\textra").isEmpty())
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\textra").single().let { it.banned && it.echo == 0f })
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\t0.2\textra").single().let { it.echo == 0.2f && !it.duck })
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\t0.2\t1\textra").isEmpty())
         assertEquals(BufferMode.STABLE, BufferMode.parse("stable")); assertEquals(BufferMode.AUTO, BufferMode.parse(null))
     }
     @Test fun popFilterIsOnForMicrophonesRememberedAndReset() {
@@ -290,6 +293,39 @@ class DeviceMemoryTest {
         assertTrue(pop("\t3\tlow\tstable"))
         assertFalse(pop("\t3\tlow\tstable\t0"))
         assertTrue(pop("\t3\tlow\tstable\t1"))
+    }
+    @Test fun storedEchoIsVersionTolerant() {
+        val dry = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false)
+        // No echo: the line stays as 0.7 wrote it (13 fields), readable by older apps.
+        assertEquals(13, DeviceMemory.encode(listOf(dry)).lines()[1].split('\t').size)
+        val wet = dry.copy(echo = 0.35f)
+        val text = DeviceMemory.encode(listOf(wet))
+        assertTrue(text.endsWith("\tlight\t0\t0.35"))
+        assertEquals(listOf(wet), DeviceMemory.decode(text))
+        assertEquals(listOf(wet.copy(banned = true)), DeviceMemory.decode(DeviceMemory.encode(listOf(wet.copy(banned = true)))))
+        // Missing, damaged or out-of-range echo fields.
+        val echo = { line: String -> DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t0\tauto\tauto\t1\t1\tlight$line").single().echo }
+        assertEquals(0f, echo(""))
+        assertEquals(0f, echo("\t1"))
+        assertEquals(0f, echo("\t0\tloud"))
+        assertEquals(0f, echo("\t0\tNaN"))
+        assertEquals(1f, echo("\t0\t7.5"))
+        assertEquals(0.2f, echo("\t1\t0.2"))
+    }
+    @Test fun storedDuckIsVersionTolerant() {
+        val dry = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false)
+        val ducked = dry.copy(duck = true)
+        val text = DeviceMemory.encode(listOf(ducked))
+        assertTrue(text.endsWith("\tlight\t0\t0.0\t1"))
+        assertEquals(listOf(ducked), DeviceMemory.decode(text))
+        assertEquals(listOf(ducked.copy(echo = 0.2f, banned = true)), DeviceMemory.decode(DeviceMemory.encode(listOf(ducked.copy(echo = 0.2f, banned = true)))))
+        val duck = { line: String -> DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t0\tauto\tauto\t1\t1\tlight$line").single().duck }
+        assertFalse(duck(""))
+        assertFalse(duck("\t0\t0.0"))
+        assertFalse(duck("\t0\t0.0\tyes"))
+        assertTrue(duck("\t0\t0.0\t1"))
+        // A 17th field is damage.
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t0\tauto\tauto\t1\t1\tlight\t0\t0.0\t1\tx").isEmpty())
     }
     @Test fun feedbackAndAutoLevelAreOnForMicrophonesRememberedAndReset() {
         val calls = mutableListOf<String>()

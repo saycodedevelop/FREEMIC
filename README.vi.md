@@ -132,6 +132,7 @@ Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.gi
 - **Loa đầu ra:** mọi kênh của bộ trộn phát qua loa này (được ghi nhớ). Nhấn **Làm mới thiết bị** sau khi cắm loa USB. Loa phải hỗ trợ âm thanh 48 kHz. Có thể đổi trong lúc đang nhận; âm thanh có thể ngắt quãng giây lát.
 - **Bộ trộn 8 kênh:** thẻ của mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ), nguồn (Android hoặc Trình duyệt), IP, đồng hồ mức, bộ đệm, thanh âm lượng 0–200% và nút tắt tiếng.
 - **Âm lượng tổng** chỉnh toàn bộ bản trộn. Tắt công tắc **Toàn bộ âm thanh** để tắt tiếng mọi kênh trên PC ngay lập tức mà không ngắt kết nối ai; âm thanh luôn bật lại sau khi khởi động lại ứng dụng.
+- **Tắt mọi micrô (0.8)** tắt tất cả micrô cùng lúc khi nghỉ hoặc thông báo, nhạc vẫn phát; cùng nút đó bật lại tất cả. Trên PC, Cài đặt ứng dụng (chế độ độ trễ thấp, thiết bị đã nhớ) là nút bánh răng ở phần đầu; thẻ **Quét để kết nối** chứa mã QR, Wi-Fi tích hợp và địa chỉ IP.
 - **Nhạc:** PC không có trình phát tích hợp. Phát nhạc bằng bất kỳ ứng dụng hay trình duyệt nào trên PC (Windows sẽ trộn), hoặc gửi từ điện thoại dưới dạng Nhạc/nhạc cụ.
 - **Các nút cửa sổ:** **–** thu nhỏ xuống thanh tác vụ, **Ẩn vào khay** ẩn cửa sổ nhưng vẫn nhận âm thanh (nhấp biểu tượng ở khay để mở lại), **□** phóng to, **×** thoát ứng dụng, hỏi trước nếu có máy gửi âm thanh đang kết nối hoặc đang ghi âm.
 - **Chỉ một phiên bản:** mở KaraokeLink lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở bản thứ hai.
@@ -158,6 +159,10 @@ Nhấn nút cài đặt trên một kênh trong bộ trộn của thiết bị c
 - **Tên:** thiết bị gửi tự gửi tên (đổi tên của bạn trong ứng dụng Android hoặc micro web). Thiết bị chính có thể đổi tên kênh, tối đa 32 ký tự.
 - **Âm trầm / Âm cao:** ±12 dB cho mọi kênh.
 - **Vang:** một bộ vang dùng chung; mỗi kênh chọn mức gửi vào 0–100%.
+- **Echo (0.8):** một bộ echo karaoke dùng chung, lặp lại giọng mỗi 200 ms rồi nhỏ dần, không làm giọng bị trễ; mỗi kênh chọn mức gửi vào 0–100%. Giống âm lượng, trầm/cao và vang, nó được dùng chung với điện thoại và micro web (máy chính 0.8 trở lên).
+- **Âm thanh có sẵn (0.8):** chỉ kênh micrô: Tự nhiên, Ấm, Sáng, Phòng, Hội trường và Karaoke đặt trầm, cao, vang và echo chỉ với một chạm; **Lưu thành Âm thanh của tôi** giữ thiết lập riêng trên thiết bị đó.
+- **Giảm nhạc khi có giọng (0.8):** chỉ kênh nhạc, mặc định tắt: nhạc giảm 10 dB khi có người hát hoặc nói vào micrô và trở lại khoảng 1 giây sau; trong lúc đó kênh hiện **Đang giảm**.
+- Cài đặt được chia thành ba thẻ: **Âm thanh** (trầm/cao, vang, echo, tông, âm thanh có sẵn), **Hỗ trợ** (lọc tiếng bụp & gió, chống hú, tự cân bằng âm lượng, loại bỏ giọng hát, giảm nhạc khi có giọng) và **Thiết bị** (tên, bộ đệm, độ trễ, ngắt kết nối/cấm, đặt lại, quên).
 - **Loại bỏ giọng hát:** chỉ cho kênh nhạc stereo. Giảm giọng hát ở giữa bài nhưng giữ âm trầm; hiệu quả với bài có giọng hát ở giữa.
 - **Lọc gió/tiếng bụp · Chống hú · Tự cân mức:** chỉ cho kênh micro. Giảm tiếng bụp p/b, phát hiện tiếng hú khi micro gần loa và chỉ hạ đúng tần số đó (không thêm độ trễ), và đưa người hát nhỏ và hát to về mức gần nhau (Tắt / Nhẹ / Vừa). Mặc định bật.
 - **Tông:** chỉ cho kênh nhạc. Nâng/hạ ±6 nửa cung mà không đổi tốc độ; kênh đó trễ thêm khoảng 20–35 ms (kênh micro không bị ảnh hưởng).

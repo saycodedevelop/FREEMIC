@@ -8,6 +8,7 @@ import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.domain.AutoLevel
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
+import com.karaokelink.domain.DuckRole
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -97,6 +98,7 @@ class HostChannelsTest {
             override fun muted(id: Int, muted: Boolean) { applied += "muted $id $muted" }
             override fun eq(id: Int, bass: Float, treble: Float) { applied += "eq $id $bass $treble" }
             override fun reverb(id: Int, send: Float) { applied += "reverb $id $send" }
+            override fun echo(id: Int, send: Float) { applied += "echo $id $send" }
         }, memory)
         shared.update(listOf(mic.copy(device = "abcdef012345"), music), null)
         assertFalse(shared.channels[0].synced)
@@ -104,14 +106,14 @@ class HostChannelsTest {
         // The phone announces itself, then mutes itself and raises its volume and bass.
         assertTrue(shared.request(SyncMessage.Set(11, 0, SharedChanges())))
         assertTrue(shared.channels[0].synced)
-        assertEquals(listOf(11 to "KL1 STATE 11 1 0 muted=0 gain=1.00 bass=0.0 treble=0.0 reverb=0.00"), shared.syncMessages(0))
+        assertEquals(listOf(11 to "KL1 STATE 11 1 0 muted=0 gain=1.00 bass=0.0 treble=0.0 reverb=0.00 echo=0.00"), shared.syncMessages(0))
         shared.request(SyncMessage.Set(11, 1, SharedChanges(muted = true, gain = 1.5f, bass = 6f)))
         assertEquals(listOf("muted 11 true", "gain 11 1.5", "eq 11 6.0 0.0"), applied)
         val c = shared.channels[0]
         assertTrue(c.muted && c.mutedBySender && c.gain == 1.5f && c.bass == 6f)
         assertEquals(1.5f, memory.get("abcdef012345")!!.gain) // remembered like a change made here
         assertTrue(shared.syncWaiting()) // 100 ms limit
-        assertEquals(listOf(11 to "KL1 STATE 11 2 1 muted=1 gain=1.50 bass=6.0 treble=0.0 reverb=0.00"), shared.syncMessages(100))
+        assertEquals(listOf(11 to "KL1 STATE 11 2 1 muted=1 gain=1.50 bass=6.0 treble=0.0 reverb=0.00 echo=0.00"), shared.syncMessages(100))
         // A repeat of the same request changes nothing but is confirmed again.
         applied.clear()
         shared.request(SyncMessage.Set(11, 1, SharedChanges(muted = true, gain = 1.5f, bass = 6f)))
@@ -119,13 +121,52 @@ class HostChannelsTest {
         assertEquals(1, shared.syncMessages(200).size)
         // Unmuted and reverb changed on this device: one STATE, the mute is no longer the phone's.
         shared.setMuted(11, false); shared.setReverb(11, 0.4f)
-        assertEquals(listOf(11 to "KL1 STATE 11 3 1 muted=0 gain=1.50 bass=6.0 treble=0.0 reverb=0.40"), shared.syncMessages(400))
+        assertEquals(listOf(11 to "KL1 STATE 11 3 1 muted=0 gain=1.50 bass=6.0 treble=0.0 reverb=0.40 echo=0.00"), shared.syncMessages(400))
         shared.setMuted(11, true)
         assertFalse(shared.channels[0].mutedBySender)
+        // 0.8: the phone asks for echo; applied, remembered and confirmed.
+        applied.clear()
+        shared.request(SyncMessage.Set(11, 2, SharedChanges(echo = 0.3f)))
+        assertEquals(listOf("echo 11 0.3"), applied)
+        assertEquals(0.3f, shared.channels[0].echo)
+        assertEquals(0.3f, memory.get("abcdef012345")!!.echo)
+        assertEquals(listOf(11 to "KL1 STATE 11 4 2 muted=1 gain=1.50 bass=6.0 treble=0.0 reverb=0.40 echo=0.30"), shared.syncMessages(1000))
+        // Reset clears it.
+        applied.clear()
+        shared.reset(11)
+        assertTrue("echo 11 0.0" in applied)
+        assertEquals(0f, shared.channels[0].echo)
         // A new session for the slot starts unmuted and not shared (the mute is never remembered).
         shared.update(listOf(music), null)
         shared.update(listOf(mic.copy(id = 12), music), null)
         assertFalse(shared.channels[0].muted || shared.channels[0].synced)
+    }
+    @Test fun duckingRolesFollowTheKindAndLoweredMusicIsRemembered() {
+        val roles = mutableListOf<String>()
+        val memory = DeviceMemory()
+        val host = HostChannels(object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) {}
+            override fun muted(id: Int, muted: Boolean) {}
+            override fun duck(id: Int, role: Int) { roles += "$id $role" }
+        }, memory)
+        host.update(listOf(mic, music.copy(device = "abcdef012345")), null)
+        assertEquals(listOf("11 ${DuckRole.VOICE}", "22 ${DuckRole.NONE}"), roles)
+        assertFalse(host.channels[1].duck)
+        // Only music can be lowered; it is remembered for the device.
+        assertFalse(host.setDuck(11, true))
+        assertTrue(host.setDuck(22, true))
+        assertEquals("22 ${DuckRole.LOWERED}", roles.last())
+        assertTrue(host.channels[1].duck)
+        assertTrue(memory.get("abcdef012345")!!.duck)
+        // The device reconnects with a new session: lowered again after its HELLO.
+        roles.clear()
+        host.update(listOf(mic), null)
+        host.update(listOf(mic, music.copy(id = 23, device = "abcdef012345")), null)
+        assertEquals(listOf("23 ${DuckRole.NONE}", "23 ${DuckRole.LOWERED}"), roles)
+        // Reset turns it off.
+        host.reset(23)
+        assertEquals("23 ${DuckRole.NONE}", roles.last())
+        assertFalse(host.channels.single { it.id == 23 }.duck)
     }
     @Test fun olderSendersAndMusicKeepLocalControls() {
         channels.update(listOf(mic, music), null)

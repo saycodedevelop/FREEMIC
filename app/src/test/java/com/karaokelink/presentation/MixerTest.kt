@@ -51,6 +51,27 @@ class MixerTest {
         rule.waitForIdle()
     }
 
+    @Test fun muteAllMicsLeavesMusicAndUnmutesThemAllAgain() {
+        val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21"), Channel(2, ChannelKind.MUSIC, "192.168.1.22"),
+            Channel(3, ChannelKind.MIC, "192.168.1.23", muted = true))
+        val controller = mixer(channels)
+        val fake = controller.get().fake
+        rule.onNodeWithTag("mute-mics").performScrollTo().assertTextEquals(s(R.string.mute_all_mics))
+        rule.clickTag("mute-mics")
+        // Only the microphone that was still on; music untouched.
+        assertEquals(listOf(1 to true), fake.channelMutes)
+        rule.onNodeWithTag("mute-mics").assertTextEquals(s(R.string.unmute_all_mics))
+        rule.clickTag("mute-mics")
+        assertEquals(listOf(1 to true, 1 to false, 3 to false), fake.channelMutes)
+        rule.onNodeWithTag("mute-mics").assertTextEquals(s(R.string.mute_all_mics))
+        controller.pause().stop().destroy()
+    }
+    @Test fun aSenderAtFullScaleShowsTooLoud() {
+        val controller = mixer(listOf(Channel(1, ChannelKind.MIC, "192.168.1.21", level = 0.99f), Channel(2, ChannelKind.MIC, "192.168.1.22", level = 0.5f)))
+        rule.onNodeWithTag("channel-clipping-1").performScrollTo().assertExists()
+        rule.onNodeWithTag("channel-clipping-2").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
     @Test fun stereoMusicChannelsAreMarked() {
         val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21"),
             Channel(2, ChannelKind.MUSIC, "192.168.1.22", stereo = true), Channel(3, ChannelKind.MUSIC, "192.168.1.23"))

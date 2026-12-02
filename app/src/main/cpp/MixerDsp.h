@@ -1,7 +1,8 @@
 #pragma once
 // Main-device mixer DSP shared by Android (Engine.cpp) and Windows (desktop/native/mixer.cpp):
-// per-channel vocal removal + bass/treble EQ + reverb send (ChannelStrip), one shared stereo
-// reverb on the master bus (Reverb); the round-trip latency probe is in LatencyProbe.h.
+// per-channel vocal removal + bass/treble EQ + reverb and echo sends (ChannelStrip), one shared
+// stereo reverb (Reverb) and one shared karaoke echo (Echo) on the master bus; the round-trip
+// latency probe is in LatencyProbe.h.
 // Contract: docs/MIXER.md. Audio-thread methods never lock, allocate or call the OS.
 #include "AudioCore.h"
 #include "LatencyProbe.h"
@@ -65,8 +66,8 @@ private:
 
 /**
  * One main-device channel's processing between the playout buffer and its fader:
- * vocal removal (stereo channels only) -> bass and treble shelves. The reverb send level is
- * smoothed here and applied by the mixer to the post-fader signal.
+ * vocal removal (stereo channels only) -> bass and treble shelves. The reverb and echo send
+ * levels are smoothed here and applied by the mixer to the post-fader signal.
  *
  * Shelves: first-order bilinear shelving filters (a Baxandall-style tone control) with the
  * half-gain point fixed at 120 Hz (bass) and 6 kHz (treble) for every setting, +-12 dB:
@@ -75,7 +76,7 @@ private:
  * (g = 10^(dB/20); cutoffs prewarped). The linear gains move toward their targets by at most
  * 1/480 per sample (0 -> +12 dB in 30 ms), cutoffs follow every ControlInterval samples, and the
  * one-pole states never jump, so slider moves are zipper- and click-free. At 0 dB the output is
- * bit-exact. Vocal removal crossfades over 20 ms and the send over 10 ms.
+ * bit-exact. Vocal removal crossfades over 20 ms and the sends over 10 ms.
  *
  * Control threads write the atomics (any time); the audio callback alone owns the rest.
  */
@@ -96,16 +97,21 @@ public:
     void setReverbSend(float value) {
         if (std::isfinite(value)) send.store(std::clamp(value, 0.f, 1.f), std::memory_order_relaxed);
     }
+    void setEchoSend(float value) {
+        if (std::isfinite(value)) echo.store(std::clamp(value, 0.f, 1.f), std::memory_order_relaxed);
+    }
     /** Only stereo sessions remove vocals; the flag is kept but ignored for mono ones. */
     void setVocalRemoval(bool on) { vocal.store(on, std::memory_order_relaxed); }
     float bassValue() const { return bass.load(std::memory_order_relaxed); }
     float trebleValue() const { return treble.load(std::memory_order_relaxed); }
     float sendValue() const { return send.load(std::memory_order_relaxed); }
+    float echoValue() const { return echo.load(std::memory_order_relaxed); }
     bool vocalRemovalValue() const { return vocal.load(std::memory_order_relaxed); }
     /** Control thread: back to defaults (flat, dry, vocals kept) for a new session. */
     void resetControls() {
         bass.store(0.f, std::memory_order_relaxed); treble.store(0.f, std::memory_order_relaxed);
-        send.store(0.f, std::memory_order_relaxed); vocal.store(false, std::memory_order_relaxed);
+        send.store(0.f, std::memory_order_relaxed); echo.store(0.f, std::memory_order_relaxed);
+        vocal.store(false, std::memory_order_relaxed);
     }
 
     // Audio thread.
@@ -119,12 +125,14 @@ public:
         cross1.reset(); cross2.reset();
         vocalMix = vocalTarget;
         sendLevel = sendTarget;
+        echoLevel = echoTarget;
         countdown = ControlInterval;
     }
     /** Processes one frame in place (a mono channel arrives as l == r and stays so). */
     void process(float& l, float& r) {
         if (--countdown <= 0) { countdown = ControlInterval; targets(); design(); }
         sendLevel = approach(sendLevel, sendTarget, 1.f / SendFadeFrames);
+        echoLevel = approach(echoLevel, echoTarget, 1.f / SendFadeFrames);
         if (vocalMix > 0.f || vocalTarget > 0.f) {
             vocalMix = approach(vocalMix, vocalTarget, 1.f / VocalFadeFrames);
             // L = M + S, R = M - S. Removing the centre above the crossover keeps the sides and
@@ -142,6 +150,8 @@ public:
     }
     /** Smoothed reverb send (0..1) for the frame just processed. */
     float sendGain() const { return sendLevel; }
+    /** Smoothed echo send (0..1) for the frame just processed. */
+    float echoGain() const { return echoLevel; }
     bool isStereo() const { return stereo; }
 private:
     float shelve(float x, OnePole& low, OnePole& high) const {
@@ -153,6 +163,7 @@ private:
         trebleTarget = std::pow(10.f, trebleValue() / 20.f);
         vocalTarget = (stereo && vocalRemovalValue()) ? 1.f : 0.f;
         sendTarget = sendValue();
+        echoTarget = echoValue();
     }
     void design() {
         constexpr double bassWarp = 0.007854143128983589; // tan(pi * BassHz / Rate)
@@ -160,7 +171,7 @@ private:
         bassCoefficient = OnePole::coefficient(bassWarp / std::sqrt(double(bassGain)));
         trebleCoefficient = OnePole::coefficient(trebleWarp * std::sqrt(double(trebleGain)));
     }
-    std::atomic<float> bass{0.f}, treble{0.f}, send{0.f};
+    std::atomic<float> bass{0.f}, treble{0.f}, send{0.f}, echo{0.f};
     std::atomic<bool> vocal{false};
     // Audio thread only.
     const BiquadCoeffs crossover = biquad::lowPass(CrossoverHz, 0.70710678); // x2 = LR4
@@ -168,7 +179,7 @@ private:
     OnePole bassL, bassR, trebleL, trebleR;
     float bassGain = 1.f, trebleGain = 1.f, bassTarget = 1.f, trebleTarget = 1.f;
     float bassCoefficient = 0.f, trebleCoefficient = 0.f;
-    float vocalMix = 0.f, vocalTarget = 0.f, sendLevel = 0.f, sendTarget = 0.f;
+    float vocalMix = 0.f, vocalTarget = 0.f, sendLevel = 0.f, sendTarget = 0.f, echoLevel = 0.f, echoTarget = 0.f;
     bool stereo = false;
     int countdown = 0;
 };
@@ -250,6 +261,89 @@ private:
     std::array<float, freeverb::poolSize()> pool{};
     std::array<std::array<Line, CombCount>, 2> combs{};
     std::array<std::array<Line, AllpassCount>, 2> allpasses{};
+};
+
+/**
+ * One shared karaoke echo on the master bus: a 200 ms delay with 40 % feedback (the repeats fall
+ * by 8 dB each, about five are audible), band-limited inside the loop by a one-pole high-pass at
+ * 250 Hz and low-pass at 3.5 kHz, so every repeat is a little thinner and darker (like a classic
+ * karaoke box) and low rumble never builds up. Input gain 0.35 on the summed send (L+R of every
+ * channel times its echo send): at full send the first repeat is about 3 dB below the dry voice.
+ * The right side reads the line 12 ms later than the left (a little width, mono-compatible).
+ * One preallocated 250 ms mono line (48 KB); every stored value is flushed, so the tail ends in
+ * exact zeros instead of subnormals. No allocation, locking or OS call (audio thread only).
+ */
+class Echo {
+public:
+    static constexpr int DelayFrames = 9600;  // 200 ms
+    static constexpr int SpreadFrames = 576;  // 12 ms
+    static constexpr int Size = 12000;        // 250 ms > DelayFrames + SpreadFrames
+    static constexpr float Feedback = 0.4f, InputGain = 0.35f;
+    static constexpr double LowPassHz = 3500.0, HighPassHz = 250.0;
+    Echo()
+        : lowCoefficient(OnePole::coefficient(std::tan(biquad::Pi * LowPassHz / Rate))),
+          highCoefficient(OnePole::coefficient(std::tan(biquad::Pi * HighPassHz / Rate))) {}
+    /** Audio thread. [in] is the summed send. */
+    void process(float in, float& outL, float& outR) {
+        const float delayed = line[index(DelayFrames)];
+        outL = delayed;
+        outR = line[index(DelayFrames + SpreadFrames)];
+        // Band-limit what goes into the line: the first repeat and every later one.
+        const float x = in * InputGain + delayed * Feedback;
+        const float low = lowPass.lowpass(lowCoefficient, x);
+        line[position] = undenormal(low - highPass.lowpass(highCoefficient, low));
+        if (++position == Size) position = 0;
+    }
+    /** Largest stored magnitude (tests). */
+    float peakState() const {
+        float peak = 0.f;
+        for (float v : line) peak = std::max(peak, std::abs(v));
+        return peak;
+    }
+private:
+    int index(int back) const { const int i = position - back; return i < 0 ? i + Size : i; }
+    const float lowCoefficient, highCoefficient;
+    OnePole lowPass, highPass;
+    std::array<float, Size> line{};
+    int position = 0;
+};
+
+/** A channel's part in music ducking (set by the host per session; a new session starts at None). */
+enum class DuckRole : int { None = 0, Voice = 1, Lowered = 2 };
+
+/**
+ * Music ducking (0.8): while someone sings or talks into a microphone, the music channels with
+ * "Lower under voices" on ([DuckRole::Lowered]) are turned down by 10 dB, and come back once the
+ * voices stop. Detector: the summed post-fader microphones ([DuckRole::Voice]; a muted one counts
+ * as silent), mean square smoothed with a 10 ms attack and a 150 ms release, above -40 dBFS
+ * (singing or speaking near the phone; the senders' noise gate keeps a quiet room far below).
+ * The music falls within 80 ms, holds 400 ms after the last voice (no pumping between words) and
+ * rises back over 1 s. One instance on the master bus; audio thread only, no allocation.
+ */
+class Ducker {
+public:
+    static constexpr float DuckDb = -10.f, ThresholdDb = -40.f;
+    static constexpr int HoldFrames = Rate * 2 / 5; // 400 ms
+    static constexpr float FallSeconds = 0.08f, RiseSeconds = 1.f;
+    Ducker()
+        : low(std::pow(10.f, DuckDb / 20.f)), threshold(std::pow(10.f, ThresholdDb / 10.f)),
+          attack(1.f - std::exp(-1.f / (0.010f * Rate))), release(1.f - std::exp(-1.f / (0.150f * Rate))),
+          fall((1.f - low) / (FallSeconds * Rate)), rise((1.f - low) / (RiseSeconds * Rate)) {}
+    /** [voice]: this frame's summed microphones (mono). Updates [gain] for the next frame. */
+    void process(float voice) {
+        const float power = voice * voice;
+        meanSquare = undenormal(meanSquare + (power > meanSquare ? attack : release) * (power - meanSquare));
+        if (meanSquare > threshold) hold = HoldFrames;
+        else if (hold > 0) --hold;
+        level = hold > 0 ? approach(level, low, fall) : approach(level, 1.f, rise);
+    }
+    /** Gain for the lowered music channels (1 = not ducked). */
+    float gain() const { return level; }
+    bool ducking() const { return level < 0.999f; }
+private:
+    const float low, threshold, attack, release, fall, rise;
+    float meanSquare = 0.f, level = 1.f;
+    int hold = 0;
 };
 
 } // namespace kl

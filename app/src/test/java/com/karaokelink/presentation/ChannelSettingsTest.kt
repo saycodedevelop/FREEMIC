@@ -37,6 +37,7 @@ class ChannelSettingsTest {
     }
     private val fake get() = SharedActivity.shared
     private fun slider(tag: String) = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag(tag)))
+    private fun tab(name: String) = rule.clickTag("channel-tab-$name")
     private fun drag(tag: String, value: Float) {
         slider(tag).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
         rule.waitForIdle()
@@ -56,6 +57,10 @@ class ChannelSettingsTest {
         rule.onNodeWithTag("channel-sheet").assertDoesNotExist()
         rule.clickTag("channel-header-12")
         rule.onNodeWithTag("channel-sheet").assertExists()
+        // Sound opens first; vocal removal is under Helpers.
+        rule.onNodeWithTag("channel-tab-sound").assertIsSelected()
+        rule.onNodeWithTag("channel-bass").assertExists()
+        tab("helpers")
         rule.onNodeWithTag("channel-vocal-removal").assertExists()
         controller.pause().stop().destroy()
     }
@@ -74,17 +79,75 @@ class ChannelSettingsTest {
         assertEquals(0.4f, fake.reverbs.last().second, 0.001f)
         assertEquals(0.4f, fake.state.value.channels.single().reverb, 0.001f)
         rule.onNodeWithText("40%").assertExists()
+        drag("channel-echo", 0.3f)
+        assertEquals(11, fake.echoes.last().first)
+        assertEquals(0.3f, fake.echoes.last().second, 0.001f)
+        assertEquals(0.3f, fake.state.value.channels.single().echo, 0.001f)
+        rule.onNodeWithText("30%").assertExists()
         controller.pause().stop().destroy()
     }
 
+    @Test fun presetsSetToneReverbAndEchoInOneTapAndMySoundIsKept() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-11")
+        rule.onNodeWithTag("channel-preset-natural").assertIsSelected()
+        rule.onNodeWithTag("channel-preset-mine").assertDoesNotExist()
+        rule.clickTag("channel-preset-karaoke")
+        assertEquals(Triple(11, 2f, 3f), fake.eqs.last())
+        assertEquals(11 to 0.25f, fake.reverbs.last())
+        assertEquals(11 to 0.35f, fake.echoes.last())
+        rule.onNodeWithTag("channel-preset-karaoke").assertIsSelected()
+        rule.onNodeWithTag("channel-preset-natural").assertIsNotSelected()
+        // Tweak and keep it as My sound: a new chip, selected; saved on this phone.
+        drag("channel-reverb", 0.4f)
+        rule.onNodeWithTag("channel-preset-karaoke").assertIsNotSelected()
+        rule.clickTag("channel-preset-save")
+        rule.onNodeWithTag("channel-preset-mine").assertIsSelected()
+        rule.onNodeWithTag("channel-preset-save").assertIsNotEnabled()
+        rule.onNodeWithTag("channel-preset-hint").assertTextEquals(s(R.string.preset_saved))
+        assertEquals(SoundPreset(2f, 3f, 0.4f, 0.35f), MyPresetStore.load(RuntimeEnvironment.getApplication()))
+        // Music channels have no presets.
+        rule.clickText(s(R.string.done))
+        rule.clickTag("channel-settings-12")
+        rule.onNodeWithTag("channel-presets").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+    @Test fun lowerUnderVoicesIsAMusicSwitchAndTheStripShowsWhenItIsLowered() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-12")
+        tab("helpers")
+        rule.onNodeWithTag("channel-duck").assertIsOff()
+        rule.onNodeWithText(s(R.string.duck_hint)).assertExists()
+        rule.clickTag("channel-duck")
+        assertEquals(12 to true, fake.ducks.last())
+        rule.onNodeWithTag("channel-duck").assertIsOn()
+        rule.clickText(s(R.string.done))
+        // The main device ducks: the music strip says so (not while the switch is off).
+        rule.onNodeWithTag("channel-ducked-12").assertDoesNotExist()
+        fake.state.value = fake.state.value.copy(ducking = true); rule.waitForIdle()
+        rule.onNodeWithTag("channel-ducked-12").performScrollTo().assertExists()
+        rule.onNodeWithTag("channel-ducked-11").assertDoesNotExist()
+        // Microphones have no such switch.
+        rule.clickTag("channel-settings-11")
+        tab("helpers")
+        rule.onNodeWithTag("channel-duck").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
     @Test fun vocalRemovalOnlyForStereoAndLatencyOnlyForMicrophones() {
         val controller = mixer(mic, stereo, mono)
         rule.clickTag("channel-settings-13")
+        // Mono music: Helpers holds "Lower under voices" only.
+        tab("helpers")
+        rule.onNodeWithTag("channel-duck").assertExists()
         rule.onNodeWithTag("channel-vocal-removal").assertDoesNotExist()
+        tab("device")
+        rule.onNodeWithTag("channel-buffer").assertExists()
         rule.onNodeWithTag("channel-latency").assertDoesNotExist()
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-12")
+        tab("device")
         rule.onNodeWithTag("channel-latency").assertDoesNotExist()
+        tab("helpers")
         rule.onNodeWithText(s(R.string.vocal_removal_hint)).assertExists()
         rule.clickTag("channel-vocal-removal")
         assertEquals(12 to true, fake.vocalRemovals.last())
@@ -94,7 +157,9 @@ class ChannelSettingsTest {
         assertEquals(12 to false, fake.vocalRemovals.last())
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-11")
+        tab("helpers")
         rule.onNodeWithTag("channel-vocal-removal").assertDoesNotExist()
+        tab("device")
         rule.onNodeWithTag("channel-latency").assertExists()
         controller.pause().stop().destroy()
     }
@@ -102,6 +167,7 @@ class ChannelSettingsTest {
     @Test fun latencyPreparesCountsDownMeasuresAndShowsEveryFailureHint() {
         val controller = mixer(mic, Channel(14, ChannelKind.MIC, "192.168.1.24"))
         rule.clickTag("channel-settings-11")
+        tab("device")
         rule.onNodeWithText(s(R.string.latency_measure_hint)).assertExists()
         rule.clickTag("channel-latency")
         assertEquals(listOf(11), fake.latencyRequests)
@@ -165,6 +231,7 @@ class ChannelSettingsTest {
     @Test fun renameRestoreAndReset() {
         val controller = mixer(mic)
         rule.clickTag("channel-settings-11")
+        tab("device")
         rule.onNodeWithTag("channel-name-default").assertDoesNotExist()
         rule.onNodeWithTag("channel-name-save").assertIsNotEnabled()
         rule.onNodeWithTag("channel-name-input").performTextReplacement("  นักร้องนำ  ")
@@ -180,7 +247,9 @@ class ChannelSettingsTest {
         assertEquals(11 to null, fake.names.last())
         rule.onNodeWithTag("channel-name-11", useUnmergedTree = true).assertTextEquals(s(R.string.channel_number, 1))
 
+        tab("sound")
         drag("channel-bass", 4f)
+        tab("device")
         rule.clickTag("channel-reset")
         assertEquals(listOf(11), fake.resets)
         assertEquals(0f, fake.state.value.channels.single().bass)
@@ -190,9 +259,11 @@ class ChannelSettingsTest {
     @Test fun forgetOnlyWithDeviceIdAndAfterConfirmation() {
         val controller = mixer(mic, stereo)
         rule.clickTag("channel-settings-12")
+        tab("device")
         rule.onNodeWithTag("channel-forget").assertDoesNotExist()
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-11")
+        tab("device")
         rule.clickTag("channel-forget")
         rule.onNodeWithText(s(R.string.forget_device_title)).assertExists()
         rule.clickText(s(R.string.cancel))
@@ -209,6 +280,7 @@ class ChannelSettingsTest {
     @Test fun bufferModeIsASegmentedChoiceWithAHintPerOption() {
         val controller = mixer(mic, stereo)
         rule.clickTag("channel-settings-11")
+        tab("device")
         rule.onNodeWithTag("channel-buffer").performScrollTo().assertExists()
         rule.onNodeWithText(s(R.string.buffer_title)).assertExists()
         // Auto is selected for a new channel; each choice shows its own one-line hint.
@@ -229,6 +301,7 @@ class ChannelSettingsTest {
         // Music channels have the same control.
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-12")
+        tab("device")
         rule.onNodeWithTag("channel-buffer-stable").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(12 to BufferMode.STABLE, fake.bufferModes.last())
@@ -238,6 +311,7 @@ class ChannelSettingsTest {
     @Test fun popFilterSwitchOnlyForMicrophonesOnByDefault() {
         val controller = mixer(mic, stereo)
         rule.clickTag("channel-settings-11")
+        tab("helpers")
         rule.onNodeWithTag("channel-pop-filter").performScrollTo().assertIsOn()
         rule.onNodeWithText(s(R.string.pop_filter)).assertExists()
         rule.onNodeWithText(s(R.string.pop_filter_hint)).assertExists()
@@ -249,11 +323,14 @@ class ChannelSettingsTest {
         rule.onNodeWithTag("channel-pop-filter").assertIsOn()
         // Reset turns it back on.
         rule.clickTag("channel-pop-filter")
+        tab("device")
         rule.clickTag("channel-reset")
+        tab("helpers")
         rule.onNodeWithTag("channel-pop-filter").performScrollTo().assertIsOn()
         // Music channels have no pop filter.
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-12")
+        tab("helpers")
         rule.onNodeWithTag("channel-pop-filter").assertDoesNotExist()
         assertEquals(3, fake.popFilters.size)
         controller.pause().stop().destroy()
@@ -266,6 +343,9 @@ class ChannelSettingsTest {
         rule.onNode(hasText(s(R.string.feedback_stopping)) and hasAnyAncestor(hasTestTag("channel-feedback-11")), useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("channel-feedback-12").assertDoesNotExist()
         rule.clickTag("channel-settings-11")
+        // The Helpers tab is marked while a howl is being notched.
+        rule.onNode(hasTestTag("channel-tab-helpers") and hasText(s(R.string.channel_tab_helpers) + " •")).assertExists()
+        tab("helpers")
         rule.onNodeWithTag("channel-feedback").performScrollTo().assertIsOn()
         rule.onNodeWithText(s(R.string.feedback_suppression)).assertExists()
         rule.onNodeWithText(s(R.string.feedback_suppression_hint)).assertExists()
@@ -286,12 +366,15 @@ class ChannelSettingsTest {
         assertEquals(11 to AutoLevel.OFF, fake.autoLevels.last())
         rule.onNodeWithTag("channel-auto-level-light").assertIsNotSelected()
         // Reset: suppression on and Light again.
+        tab("device")
         rule.clickTag("channel-reset")
+        tab("helpers")
         rule.onNodeWithTag("channel-feedback").performScrollTo().assertIsOn()
         rule.onNodeWithTag("channel-auto-level-light").performScrollTo().assertIsSelected()
         // Music channels have neither.
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-12")
+        tab("helpers")
         rule.onNodeWithTag("channel-feedback").assertDoesNotExist()
         rule.onNodeWithTag("channel-auto-level").assertDoesNotExist()
         assertEquals(1, fake.feedbacks.size)
@@ -327,9 +410,11 @@ class ChannelSettingsTest {
     @Test fun recreationKeepsTheOpenSheet() {
         val controller = mixer(mic, stereo)
         rule.clickTag("channel-settings-12")
+        tab("helpers")
         val selections = fake.selections
         controller.recreate(); rule.waitForIdle()
         rule.onNodeWithTag("channel-sheet").assertExists()
+        // The chosen tab survives too.
         rule.onNodeWithTag("channel-vocal-removal").assertExists()
         assertEquals(selections, fake.selections)
         controller.pause().stop().destroy()

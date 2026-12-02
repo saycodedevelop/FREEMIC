@@ -293,6 +293,12 @@
     <string name="update_error_storage">Nicht genug freier Speicher für das Update.</string>
     <string name="update_error_installer">Der Android-Installer konnte nicht geöffnet werden.</string>
     <string name="channel_settings">Kanaleinstellungen</string>
+    <string name="mute_all_mics">Alle Mikros stumm</string>
+    <string name="unmute_all_mics">Alle Mikros an</string>
+    <string name="mute_all_mics_hint">Schaltet alle Mikrofone auf einmal stumm, für eine Pause oder Ansage; die Musik läuft weiter. Handys zeigen Vom Hauptgerät stummgeschaltet.</string>
+    <string name="channel_tab_sound">Klang</string>
+    <string name="channel_tab_helpers">Helfer</string>
+    <string name="channel_tab_device">Gerät</string>
     <string name="channel_settings_for">Einstellungen für %1$s</string>
     <string name="name_count">%1$d/%2$d</string>
     <string name="save">Speichern</string>
@@ -302,7 +308,19 @@
     <string name="channel_sound">Klang</string>
     <string name="channel_eq_hint">0 dB ist neutral. Änderungen sind weich und werden für das sendende Handy gespeichert.</string>
     <string name="channel_reverb">Hall</string>
-    <string name="channel_reverb_hint">Schickt diesen Kanal in den gemeinsamen Hall des Hauptgeräts.</string>
+    <string name="channel_echo">Echo</string>
+    <string name="channel_reverb_hint">Hall fügt Raumklang hinzu; Echo wiederholt die Stimme wie eine Karaoke-Anlage. Beides sind gemeinsame Effekte des Hauptgeräts.</string>
+    <string name="preset_title">Klang-Voreinstellungen</string>
+    <string name="preset_natural">Natürlich</string>
+    <string name="preset_warm">Warm</string>
+    <string name="preset_bright">Hell</string>
+    <string name="preset_room">Raum</string>
+    <string name="preset_hall">Saal</string>
+    <string name="preset_karaoke">Karaoke</string>
+    <string name="preset_mine">Mein Klang</string>
+    <string name="preset_save">Als Mein Klang speichern</string>
+    <string name="preset_save_hint">Speichert Bass, Höhen, Hall und Echo dieses Kanals als Mein Klang auf diesem Gerät, für jedes Mikrofon.</string>
+    <string name="preset_saved">Als Mein Klang gespeichert</string>
     <string name="vocal_removal">Gesang entfernen</string>
     <string name="vocal_removal_hint">Löscht, was in der Mitte einer Stereospur liegt (meist der Leadgesang), und behält den Bass. Funktioniert am besten mit Studioaufnahmen.</string>
     <string name="latency_title">Latenz</string>
@@ -364,7 +382,7 @@
     <string name="sender_name_hint">Wird im Mixer des Hauptgeräts angezeigt. Bis zu %1$d Zeichen.</string>
     <string name="sender_name_default">Handyname nutzen</string>
     <string name="manual_channels_title">Kanaleinstellungen, Namen und Latenz</string>
-    <string name="manual_channels" formatted="false">1. Tippe auf dem Hauptgerät auf einen Kanal (oder sein Einstellungssymbol), um die Kanaleinstellungen zu öffnen.\n2. Name: Gib dem Kanal einen Namen, z. B. den des Sängers. Sender schicken ihren eigenen Namen (standardmäßig den Handynamen; änderbar unter „Dein Name auf dem Hauptgerät“ auf dem Sender).\n3. Bass, Höhen (−12 bis +12 dB) und Hall (0–100%) formen jeden Kanal. „Gesang entfernen“ erscheint bei Stereo-Musikkanälen und löscht den mittigen Leadgesang für Karaoke.\n4. Latenz messen (Mikrofonkanäle): antippen und während des 5-Sekunden-Countdowns das Handy an den Lautsprecher halten. Etwa 10 Sekunden lang laufen Testtöne, der Kanal ist dabei stumm; das Ergebnis ist die Verzögerung vom Singen bis zum Hören der eigenen Stimme. Schlägt sie fehl, sagt die Meldung, was zu ändern ist (lauterer Lautsprecher, ruhigerer Raum, Handy nicht stumm).\n5. Lautstärke, Klang, Hall, Gesangsentfernung und Name werden pro Handy gespeichert und beim erneuten Verbinden wiederhergestellt (nie die Stummschaltung). „Kanal zurücksetzen“ stellt die Standardwerte her; „Dieses Gerät vergessen“ oder „Gespeicherte Geräte“ in den Einstellungen löscht die gespeicherten Einstellungen.\n6. Puffer: Automatisch (Mikrofone folgen „Niedrige Latenz“, Musik nutzt Stabil), Niedrige Latenz (am schnellsten, kann bei schwachem Wi-Fi aussetzen) oder Stabil (etwa 80 ms, keine Aussetzer – ideal für Musik). Wird pro Handy gespeichert; das ≈ms-Abzeichen am Kanal zeigt den aktuellen Puffer.\n7. Pop- &amp; Windfilter (Mikrofonkanäle, standardmäßig an): dämpft „p“/„b“-Plopps und Atem- oder Windstöße, wenn nah am Handy gesungen wird. Nur ausschalten, wenn die Stimme dünn klingt; wird pro Handy gespeichert.\n8. Feedback-Unterdrückung (Mikrofonkanäle, standardmäßig an): Beginnt ein Mikrofon nahe am Lautsprecher zu pfeifen oder zu heulen, findet sie diese Frequenz und senkt nur dieses schmale Band ab; die Stimme bleibt unverändert. Solange sie eingreift, zeigt der Kanal „Unterdrückt Feedback“, auch noch eine Weile nach dem Pfeifen. Handys trotzdem vom Lautsprecher fernhalten und nicht auf ihn richten. Wird pro Handy gespeichert.\n9. Automatischer Pegel (Mikrofonkanäle, standardmäßig Leicht): gleicht leise und laute Sänger an. Aus: keine Anpassung; Leicht: natürlich; Mittel: gleichmäßiger und hebt leise Stimmen etwas an. Wird pro Handy gespeichert.</string>
+    <string name="manual_channels" formatted="false">1. Tippe auf dem Hauptgerät auf einen Kanal (oder sein Einstellungssymbol), um die Kanaleinstellungen zu öffnen.\n2. Name: Gib dem Kanal einen Namen, z. B. den des Sängers. Sender schicken ihren eigenen Namen (standardmäßig den Handynamen; änderbar unter „Dein Name auf dem Hauptgerät“ auf dem Sender).\n3. Bass, Höhen (−12 bis +12 dB) und Hall (0–100%) formen jeden Kanal. „Gesang entfernen“ erscheint bei Stereo-Musikkanälen und löscht den mittigen Leadgesang für Karaoke.\n4. Latenz messen (Mikrofonkanäle): antippen und während des 5-Sekunden-Countdowns das Handy an den Lautsprecher halten. Etwa 10 Sekunden lang laufen Testtöne, der Kanal ist dabei stumm; das Ergebnis ist die Verzögerung vom Singen bis zum Hören der eigenen Stimme. Schlägt sie fehl, sagt die Meldung, was zu ändern ist (lauterer Lautsprecher, ruhigerer Raum, Handy nicht stumm).\n5. Lautstärke, Klang, Hall, Gesangsentfernung und Name werden pro Handy gespeichert und beim erneuten Verbinden wiederhergestellt (nie die Stummschaltung). „Kanal zurücksetzen“ stellt die Standardwerte her; „Dieses Gerät vergessen“ oder „Gespeicherte Geräte“ in den Einstellungen löscht die gespeicherten Einstellungen.\n6. Puffer: Automatisch (Mikrofone folgen „Niedrige Latenz“, Musik nutzt Stabil), Niedrige Latenz (am schnellsten, kann bei schwachem Wi-Fi aussetzen) oder Stabil (etwa 80 ms, keine Aussetzer – ideal für Musik). Wird pro Handy gespeichert; das ≈ms-Abzeichen am Kanal zeigt den aktuellen Puffer.\n7. Pop- &amp; Windfilter (Mikrofonkanäle, standardmäßig an): dämpft „p“/„b“-Plopps und Atem- oder Windstöße, wenn nah am Handy gesungen wird. Nur ausschalten, wenn die Stimme dünn klingt; wird pro Handy gespeichert.\n8. Feedback-Unterdrückung (Mikrofonkanäle, standardmäßig an): Beginnt ein Mikrofon nahe am Lautsprecher zu pfeifen oder zu heulen, findet sie diese Frequenz und senkt nur dieses schmale Band ab; die Stimme bleibt unverändert. Solange sie eingreift, zeigt der Kanal „Unterdrückt Feedback“, auch noch eine Weile nach dem Pfeifen. Handys trotzdem vom Lautsprecher fernhalten und nicht auf ihn richten. Wird pro Handy gespeichert.\n9. Automatischer Pegel (Mikrofonkanäle, standardmäßig Leicht): gleicht leise und laute Sänger an. Aus: keine Anpassung; Leicht: natürlich; Mittel: gleichmäßiger und hebt leise Stimmen etwas an. Wird pro Handy gespeichert.\n10. Die Kanaleinstellungen haben drei Tabs: Klang, Helfer und Gerät. Unter Klang hat ein Mikrofon Voreinstellungen (Natürlich, Warm, Hell, Raum, Saal, Karaoke), die Bass, Höhen, Hall und Echo mit einem Tipp setzen; Als Mein Klang speichern behält Ihre eigene auf diesem Gerät. Echo (0–100 %) wiederholt die Stimme alle 200 ms wie eine Karaoke-Anlage, ohne sie zu verzögern. Handys und Web-Mikrofone haben denselben Echo-Regler, wenn das Hauptgerät 0.8 oder neuer ist.\n11. Bei Stimmen leiser (Musikkanäle, Tab Helfer, standardmäßig aus): Die Musik wird um 10 dB leiser, solange jemand ins Mikrofon singt oder spricht, und kommt etwa eine Sekunde danach zurück; der Kanal zeigt dann Leiser. Wird pro Gerät gespeichert. Alle Mikros stumm (über den Kanälen) schaltet für eine Pause oder Ansage alle Mikrofone auf einmal stumm, die Musik läuft weiter; dieselbe Taste schaltet alle wieder an.</string>
     <string name="channel_key">Tonart</string>
     <string name="channel_key_hint">Ändert die Tonart des Songs, ohne das Tempo zu ändern. Nur dieser Kanal wird etwas verzögert.</string>
     <string name="channel_key_down">Tonart senken</string>
@@ -391,6 +409,10 @@
     <string name="auto_level_light">Leicht</string>
     <string name="auto_level_medium">Mittel</string>
     <string name="auto_level_hint">Gleicht leise und laute Sänger an. Leicht: natürlich; Mittel: gleichmäßiger und hebt leise Stimmen etwas an.</string>
+    <string name="duck">Bei Stimmen leiser</string>
+    <string name="duck_hint">Senkt diese Musik um 10 dB, solange jemand ins Mikrofon singt oder spricht, und hebt sie etwa eine Sekunde danach wieder an.</string>
+    <string name="duck_active">Leiser</string>
+    <string name="too_loud">Zu laut: Handy etwas weiter weg halten</string>
     <string name="record_start">Aufnehmen</string>
     <string name="record_stop">Stopp</string>
     <string name="record_active">Aufnahme %1$s</string>

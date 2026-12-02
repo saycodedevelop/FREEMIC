@@ -25,6 +25,18 @@ class ChannelSyncTest {
                 "KL1 SET 42 1 gain=1e1", "KL1 SET 42 1 muted=2", "KL1 SET 42 1 gain=1 gain=1", "KL1 SET 42 1 gain", "KL1 SET 42 1 =1",
                 "KL1 SET 42 1 reverb=-0.1", "KL1 SET 42 1 bass=13", "KL1 SET 42 99999999999"))
             assertNull(bad, SyncMessage.parseSet(parts(bad)))
+        // 0.8: the echo send, optional (a 0.7 main device leaves it out: null, the phone hides its slider).
+        val withEcho = SyncMessage.state(42, 8, 3, s.copy(echo = 0.456f))
+        assertEquals("KL1 STATE 42 8 3 muted=1 gain=1.23 bass=-3.3 treble=12.0 reverb=0.20 echo=0.46", withEcho)
+        assertEquals(0.46f, SyncMessage.parseState(parts(withEcho), 42)!!.state.echo)
+        assertNull(SyncMessage.parseState(parts(state), 42)!!.state.echo)
+        assertEquals("KL1 SET 42 6 echo=0.30", SyncMessage.set(42, 6, SharedChanges(echo = 0.3f)))
+        assertEquals(SharedChanges(echo = 0.3f), SyncMessage.parseSet(parts("KL1 SET 42 6 echo=0.30"))?.changes)
+        for (bad in listOf("KL1 SET 42 1 echo=1.5", "KL1 SET 42 1 echo=-0.1", "KL1 SET 42 1 echo=x"))
+            assertNull(bad, SyncMessage.parseSet(parts(bad)))
+        // Without echo in the request the main device's echo is kept.
+        assertEquals(0.5f, SharedChanges(gain = 1f).applyTo(SharedState(echo = 0.5f)).echo)
+        assertEquals(SharedChanges(echo = 0.2f), SharedChanges.between(SharedState(echo = 0.1f), SharedState(echo = 0.2f)))
         // A STATE must carry all five values.
         assertNull(SyncMessage.parseState(parts("KL1 STATE 42 1 0 muted=0 gain=1.00 bass=0.0 treble=0.0"), 42))
         assertNull(SyncMessage.parseState(parts("KL1 STATE 42 1 0 muted=0 gain=1.00 bass=0.0 treble=0.0 reverb=x"), 42))

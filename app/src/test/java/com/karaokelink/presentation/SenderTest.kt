@@ -88,9 +88,19 @@ class SenderTest {
         rule.onNodeWithTag("mic-controls").performScrollTo()
         rule.onNodeWithText(app.getString(com.karaokelink.R.string.adjust_on_main)).assertExists()
         rule.onNodeWithTag("own-gain").assertDoesNotExist()
-        // A main device that shares the channel: its values, changed from here.
+        // A 0.7 main device shares the channel but has no echo: no echo slider.
         fake.state.value = fake.state.value.copy(ownChannel = ChannelMix(gain = 1.5f, bass = 3f, treble = -2f, reverb = 0.25f))
         rule.waitForIdle()
+        rule.onNodeWithTag("own-echo").assertDoesNotExist()
+        // A 0.8 main device: the echo too.
+        fake.state.value = fake.state.value.copy(ownChannel = ChannelMix(gain = 1.5f, bass = 3f, treble = -2f, reverb = 0.25f, echo = 0.1f))
+        rule.waitForIdle()
+        rule.onNodeWithTag("own-echo").performScrollTo().assertExists()
+        rule.onNodeWithText("10%").assertExists()
+        val echo = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag("own-echo")))
+        echo.performSemanticsAction(SemanticsActions.SetProgress) { it(0.45f) }
+        rule.waitForIdle()
+        assertEquals(0.45f, fake.ownEchoes.last(), 0.01f)
         rule.onNodeWithText(app.getString(com.karaokelink.R.string.own_channel_hint)).assertExists()
         rule.onNodeWithText("150%").assertExists()
         rule.onNodeWithText("25%").assertExists()

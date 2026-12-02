@@ -155,6 +155,7 @@ describe('channel settings and remembered devices', () => {
     const { host, user } = await boot('fr');
     await user.click(strip(1).querySelector('[data-slot=channel-settings]') as HTMLElement);
     const dialog = await screen.findByRole('dialog');
+    await user.click(byId('channel-tab-device'));
     expect(within(dialog).getByRole('heading', { name: messages.fr.accessTitle })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: messages.fr.banDevice }));
     await waitFor(() => expect(host.commands('set_device_banned')).toHaveLength(1));
@@ -173,6 +174,7 @@ describe('channel settings and remembered devices', () => {
     const { user } = await boot();
     await user.click(strip(4).querySelector('[data-slot=channel-settings]') as HTMLElement);
     const dialog = await screen.findByRole('dialog');
+    await user.click(byId('channel-tab-device'));
     expect(within(dialog).getByRole('button', { name: messages.en.banDevice })).toBeDisabled();
     expect(byId('channel-access-help')).toHaveTextContent(messages.en.banNeedsDevice);
   });
@@ -184,6 +186,8 @@ describe('channel settings and remembered devices', () => {
         { deviceId: 'a1b2c3d4e5f6', name: 'Galaxy A54', gain: 1, bass: 0, treble: 0, reverb: 0, vocalRemoval: false },
       ],
     });
+    await user.click(byId('settings-open'));
+    await waitFor(() => expect(byId('remembered-open')).not.toBeNull());
     await user.click(byId('remembered-open'));
     const dialog = await screen.findByRole('dialog');
     const banned = dialog.querySelector('[data-device=ffeeddccbbaa]') as HTMLElement;

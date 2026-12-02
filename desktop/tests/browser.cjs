@@ -193,9 +193,9 @@ function layoutFailures() {
     if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
   }
   // Texts that must never be cut off in any language.
-  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, #window-title, label[for=low-latency], label[for=output-device], #uptime')];
+  const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, #window-title, label[for=output-device], #uptime')];
   for (const channel of document.querySelectorAll('[data-slot=channel][data-state=empty]')) full.push(channel.querySelector('span.truncate'));
-  full.push(...document.querySelectorAll('[data-slot=channel-latency], #remembered-open, [data-slot=channel-key], [data-slot=channel-feedback], #record, #record-stop, #record-elapsed, #hotspot-open'));
+  full.push(...document.querySelectorAll('[data-slot=channel-latency], #hotspot-row-state > span:first-child, [data-slot=channel-key], [data-slot=channel-feedback], #record, #record-stop, #record-elapsed, #hotspot-open'));
   // Disconnect and ban: the "Banned" badge, and the blocked device's countdown and Allow back now under the mixer.
   full.push(...document.querySelectorAll('[data-slot=channel-banned], #cooldowns [role=timer], [data-state=blocked] [role=timer]'));
   if (!document.querySelector('#channel-6 [data-slot=channel-banned]')) failures.push('no banned badge');
@@ -261,7 +261,7 @@ function layoutFailures() {
     const shell = document.querySelector('[data-slot=app-shell]').getBoundingClientRect();
     if (shell.top < b.bottom - 0.5) failures.push('dashboard under the title bar');
   }
-  for (const id of ['host-switch', 'master-sound', 'output-device', 'refresh-outputs', 'master-gain', 'copy-web', 'web-qr', 'low-latency', 'help-open', 'language', 'hotspot-open', 'window-minimize', 'window-tray', 'window-maximize', 'window-close']) {
+  for (const id of ['host-switch', 'master-sound', 'output-device', 'refresh-outputs', 'master-gain', 'copy-web', 'web-qr', 'addresses', 'settings-open', 'mute-mics', 'help-open', 'language', 'hotspot-open', 'window-minimize', 'window-tray', 'window-maximize', 'window-close']) {
     const el = document.getElementById(id);
     const r = el ? el.getBoundingClientRect() : null;
     if (!r || r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight || r.height < 1) failures.push(id + ':outside');
@@ -369,10 +369,32 @@ function hotspotFailures() {
   return failures;
 }
 
-async function openChannelSettings(page, slot) {
+async function openChannelSettings(page, slot, tab) {
   await page.click(`#channel-${slot} [data-slot=channel-settings]`);
   await page.waitForSelector('#channel-settings');
   await page.waitForTimeout(250);
+  if (tab) await showChannelTab(page, tab);
+}
+async function showChannelTab(page, tab) {
+  await page.click(`#channel-tab-${tab}`);
+  await page.waitForSelector(`#channel-tab-${tab}[data-state=active]`);
+}
+// Desktop settings (the gear): inside the window, nothing cut.
+function settingsDialogFailures() {
+  const failures = [];
+  const dialog = document.getElementById('settings-dialog');
+  if (!dialog) return ['no dialog'];
+  const box = dialog.getBoundingClientRect();
+  if (box.x < 0 || box.y < 32 /* below the title bar */ || box.right > innerWidth || box.bottom > innerHeight) failures.push('dialog outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
+  const body = dialog.querySelector('[data-slot=dialog-body]');
+  if (body.scrollHeight > body.clientHeight + 1) failures.push('body scrolls ' + body.scrollHeight + '/' + body.clientHeight);
+  for (const el of dialog.querySelectorAll('button, label, p, h2')) {
+    const r = el.getBoundingClientRect();
+    if (r.height < 1 || el.classList.contains('sr-only')) continue;
+    if (r.x < box.x - 0.5 || r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5) failures.push('outside ' + (el.id || el.tagName) + ':' + el.textContent.slice(0, 30));
+    if (el.matches('button, label') && el.scrollWidth > el.clientWidth + 1) failures.push('cut ' + (el.id || el.tagName) + ':' + el.textContent.slice(0, 30));
+  }
+  return failures;
 }
 // Which points drag the window: the rule of Tauri 2's drag script (tauri/src/window/scripts/drag.js,
 // isDragRegion), applied to the element under each point. Tauri injects that script only in the app.
@@ -399,15 +421,16 @@ function dragRegionFailures() {
   const center = (selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const bar = document.querySelector('[data-slot=title-bar]').getBoundingClientRect();
   const header = document.querySelector('[data-slot=app-header]').getBoundingClientRect();
-  const help = document.getElementById('help-open').getBoundingClientRect();
+  const language = document.getElementById('language').getBoundingClientRect();
   const expected = {
     'title text': [center('#window-title'), true],
     'title bar empty space': [[document.getElementById('window-minimize').getBoundingClientRect().left - 20, bar.top + bar.height / 2], true],
     'header title': [center('[data-slot=app-header] h1'), true],
     'header logo': [center('[data-slot=app-header] svg'), true],
-    'header empty space': [[help.left - 220, header.top + 3], true],
+    'header empty space': [[language.left - 60, header.top + 3], true],
     'language select': [center('#language'), false],
     'help button': [center('#help-open'), false],
+    'settings button': [center('#settings-open'), false],
     'minimize': [center('#window-minimize'), false],
     'hide to tray': [center('#window-tray'), false],
     'maximize': [center('#window-maximize'), false],
@@ -490,7 +513,7 @@ async function closeDialog(page) {
       await page.selectOption('#language', 'en');
       // Language picker order: System, English, Thai, then the other eleven.
       assert.deepEqual(await page.$$eval('#language option', (options) => options.map((option) => option.value)), ['system', ...languages]);
-      await openChannelSettings(page, 1);
+      await openChannelSettings(page, 1, 'device');
       await page.click('#channel-latency-measure');
       await page.waitForSelector('#channel-latency-status[data-state=preparing]');
       assert.match(await page.textContent('#channel-latency-status'), /near the speaker/);
@@ -634,44 +657,50 @@ async function closeDialog(page) {
         assert.deepEqual(updateFailures, [], `${size.width}x${size.height}/${language}/update`);
         await page.keyboard.press('Escape');
         await page.waitForSelector('[role=dialog]', { state: 'detached' });
-        // Channel settings: a microphone with a measured latency and a device (tallest), stereo music
+        // Channel settings, every tab: a microphone with a measured latency and a device, stereo music
         // with vocal removal, and an unnamed microphone without a device id (no Forget button).
         for (const slot of [1, 3, 4]) {
           await openChannelSettings(page, slot);
-          const failures = await page.evaluate(channelSettingsFailures);
-          const name = `${size.width}x${size.height}/${language}/channel-${slot}`;
-          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-fail.png') });
-          assert.deepEqual(failures, [], name);
-          assert.equal(Boolean(await page.$('#channel-vocal-removal')), slot === 3, name + ' vocal removal only for stereo');
-          assert.equal(Boolean(await page.$('#channel-latency-measure')), slot !== 3, name + ' latency only for microphones');
-          assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
-          assert.equal(Boolean(await page.$('#channel-key-up')), slot === 3, name + ' key only for music channels');
-          if (slot === 3) assert.equal(await page.textContent('#channel-key-value'), '+2');
-          // Pop & wind filter: microphones only, on by default, with its hint.
-          assert.equal(Boolean(await page.$('#channel-pop-filter')), slot !== 3, name + ' pop filter only for microphones');
-          if (slot !== 3) {
-            assert.equal(await page.getAttribute('#channel-pop-filter', 'aria-checked'), 'true', name + ' pop filter on');
-            assert.ok((await page.textContent('#channel-pop-filter-help')).trim().length > 0, name + ' pop filter hint');
+          assert.deepEqual(await page.$$eval('#channel-settings [role=tab]', (tabs) => tabs.map((tab) => tab.dataset.tab)), ['sound', 'helpers', 'device']);
+          for (const tab of ['sound', 'helpers', 'device']) {
+            if (tab !== 'sound') await showChannelTab(page, tab);
+            const failures = await page.evaluate(channelSettingsFailures);
+            const name = `${size.width}x${size.height}/${language}/channel-${slot}/${tab}`;
+            if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-fail.png') });
+            assert.deepEqual(failures, [], name);
+            if (tab === 'sound') {
+              assert.ok(await page.$('#channel-bass'), name + ' tone');
+              assert.equal(Boolean(await page.$('#channel-key-up')), slot === 3, name + ' key only for music channels');
+              if (slot === 3) assert.equal(await page.textContent('#channel-key-value'), '+2');
+              // A howl being notched marks the Helpers tab (slot 1).
+              assert.equal(Boolean(await page.$('#channel-tab-helpers [data-slot=channel-tab-howl]')), slot === 1, name + ' howl mark');
+            } else if (tab === 'helpers') {
+              assert.equal(Boolean(await page.$('#channel-vocal-removal')), slot === 3, name + ' vocal removal only for stereo');
+              // Pop & wind filter, feedback suppression (on) and auto level (light, three radios): microphones only, with hints.
+              for (const id of ['channel-pop-filter', 'channel-feedback', 'channel-autolevel']) assert.equal(Boolean(await page.$('#' + id)), slot !== 3, name + ' ' + id);
+              if (slot !== 3) {
+                assert.equal(await page.getAttribute('#channel-pop-filter', 'aria-checked'), 'true', name + ' pop filter on');
+                assert.equal(await page.getAttribute('#channel-feedback', 'aria-checked'), 'true', name + ' feedback on');
+                for (const id of ['channel-pop-filter-help', 'channel-feedback-help', 'channel-autolevel-help']) assert.ok((await page.textContent('#' + id)).trim().length > 0, name + ' ' + id);
+                assert.equal(await page.$$eval('#channel-autolevel [role=radio]', (radios) => radios.length), 3, name + ' auto level radios');
+                assert.equal(await page.getAttribute('#channel-autolevel-light', 'aria-checked'), 'true', name + ' auto level light');
+              }
+              // "Stopping feedback" next to the switch while notches are in use (slot 1).
+              assert.equal(Boolean(await page.$('#channel-feedback-status')), slot === 1, name + ' feedback status');
+            } else {
+              assert.equal(Boolean(await page.$('#channel-latency-measure')), slot !== 3, name + ' latency only for microphones');
+              assert.equal(Boolean(await page.$('#channel-forget')), slot !== 4, name + ' forget only with a device id');
+              assert.ok(await page.$('#channel-name'), name + ' name');
+              assert.ok(await page.$('#channel-disconnect'), name + ' disconnect');
+              // Buffer mode on every channel: three radios, the current one checked, its hint shown.
+              assert.equal(await page.$$eval('#channel-buffer [role=radio]', (radios) => radios.length), 3, name + ' buffer radios');
+              assert.equal(await page.getAttribute('#channel-buffer-auto', 'aria-checked'), 'true', name + ' buffer auto');
+              assert.ok((await page.textContent('#channel-buffer-help')).trim().length > 0, name + ' buffer hint');
+              if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 (ms|мс)/);
+            }
+            await page.mouse.move(0, 0);
+            await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}-${tab}.png`) });
           }
-          // Feedback suppression (on, with its hint) and auto level (light, three radios, hint): microphones only.
-          assert.equal(Boolean(await page.$('#channel-feedback')), slot !== 3, name + ' feedback only for microphones');
-          assert.equal(Boolean(await page.$('#channel-autolevel')), slot !== 3, name + ' auto level only for microphones');
-          if (slot !== 3) {
-            assert.equal(await page.getAttribute('#channel-feedback', 'aria-checked'), 'true', name + ' feedback on');
-            assert.ok((await page.textContent('#channel-feedback-help')).trim().length > 0, name + ' feedback hint');
-            assert.equal(await page.$$eval('#channel-autolevel [role=radio]', (radios) => radios.length), 3, name + ' auto level radios');
-            assert.equal(await page.getAttribute('#channel-autolevel-light', 'aria-checked'), 'true', name + ' auto level light');
-            assert.ok((await page.textContent('#channel-autolevel-help')).trim().length > 0, name + ' auto level hint');
-          }
-          // "Stopping feedback" next to the switch while notches are in use (slot 1).
-          assert.equal(Boolean(await page.$('#channel-feedback-status')), slot === 1, name + ' feedback status');
-          // Buffer mode on every channel: three radios, the current one checked, its hint shown.
-          assert.equal(await page.$$eval('#channel-buffer [role=radio]', (radios) => radios.length), 3, name + ' buffer radios');
-          assert.equal(await page.getAttribute('#channel-buffer-auto', 'aria-checked'), 'true', name + ' buffer auto');
-          assert.ok((await page.textContent('#channel-buffer-help')).trim().length > 0, name + ' buffer hint');
-          if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 (ms|мс)/);
-          await page.mouse.move(0, 0);
-          await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}.png`) });
           await closeDialog(page);
         }
         // Channel context menu (right-click on the card) with the Disconnect submenu.
@@ -689,8 +718,20 @@ async function closeDialog(page) {
         await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
         await page.waitForSelector('[role=menu]', { state: 'detached' });
-        // Remembered devices dialog (Desktop settings).
+        // Desktop settings (the gear): low-latency mode and Remembered devices.
+        await page.click('#settings-open');
+        await page.waitForSelector('#settings-dialog');
+        await page.waitForTimeout(200);
+        {
+          const failures = await page.evaluate(settingsDialogFailures);
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
+          assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/settings`);
+          assert.equal(await page.getAttribute('#low-latency', 'aria-checked'), 'true');
+          if (size.width === 900) await page.screenshot({ path: path.join(shots, `desktop-settings-900-${language}.png`) });
+        }
+        // Remembered devices dialog (from Desktop settings, which closes).
         await page.click('#remembered-open');
+        await page.waitForSelector('#settings-dialog', { state: 'detached' });
         await page.waitForSelector('#remembered-list [data-device]');
         const devicesFailures = await page.evaluate(() => {
           const result = [];
@@ -846,8 +887,6 @@ async function closeDialog(page) {
     await page.focus('#channel-reverb'); await page.keyboard.press('End');
     await page.waitForFunction(() => window.qa.reverb.length === 1);
     assert.deepEqual(await page.evaluate(() => window.qa.reverb), [[3, 1]]);
-    await page.click('#channel-vocal-removal');
-    await page.waitForFunction(() => window.qa.vocal.length === 1);
     // Key stepper: debounced commands; the card badge follows.
     await page.click('#channel-key-up'); await page.click('#channel-key-up');
     await page.waitForFunction(() => window.qa.pitch.length > 0 && window.qa.pitch.at(-1)[1] === 4);
@@ -855,7 +894,11 @@ async function closeDialog(page) {
     await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-key]').textContent === '♯+4');
     await page.mouse.move(0, 0); await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-key.png') });
+    await showChannelTab(page, 'helpers');
+    await page.click('#channel-vocal-removal');
+    await page.waitForFunction(() => window.qa.vocal.length === 1);
     // Buffer: Low latency on the music channel; the card's ≈ms follows on the next poll.
+    await showChannelTab(page, 'device');
     await page.click('#channel-buffer-low');
     await page.waitForFunction(() => window.qa.buffer.length === 1);
     assert.deepEqual(await page.evaluate(() => window.qa.buffer), [[3, 'low']]);
@@ -868,14 +911,16 @@ async function closeDialog(page) {
     await page.waitForFunction(() => document.querySelector('#channel-3 [data-slot=channel-buffer]').textContent === '≈80 ms');
     await page.mouse.move(0, 0); await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-buffer.png') });
+    await showChannelTab(page, 'sound');
     await page.click('#channel-key-reset');
     await page.waitForFunction(() => window.qa.pitch.at(-1)[1] === 0);
     await page.waitForSelector('#channel-3 [data-slot=channel-key]', { state: 'detached' });
     assert.deepEqual(await page.evaluate(() => window.qa.vocal), [[3, false]]);
+    await showChannelTab(page, 'device');
     await page.click('#channel-name-default');
     await page.waitForFunction(() => window.qa.names.length === 1);
     await closeDialog(page);
-    await openChannelSettings(page, 4);
+    await openChannelSettings(page, 4, 'helpers');
     await page.click('#channel-feedback');
     await page.waitForFunction(() => window.qa.feedback.length === 1);
     assert.equal(await page.getAttribute('#channel-feedback', 'aria-checked'), 'false');
@@ -890,6 +935,7 @@ async function closeDialog(page) {
     assert.deepEqual(await page.evaluate(channelSettingsFailures), [], 'feedback off, auto level off');
     await page.mouse.move(0, 0); await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(shots, 'desktop-channel-settings-voice.png') });
+    await showChannelTab(page, 'device');
     await page.fill('#channel-name', '  Lead   singer ');
     await page.press('#channel-name', 'Enter');
     await page.waitForFunction(() => window.qa.names.length === 2);
@@ -898,10 +944,11 @@ async function closeDialog(page) {
     await page.click('#channel-reset');
     await page.waitForFunction(() => window.qa.resets.length === 1);
     // Reset: feedback suppression on and auto level light again.
+    await showChannelTab(page, 'helpers');
     await page.waitForFunction(() => document.getElementById('channel-feedback').getAttribute('aria-checked') === 'true');
     await page.waitForFunction(() => document.getElementById('channel-autolevel-light').getAttribute('aria-checked') === 'true');
     await closeDialog(page);
-    await openChannelSettings(page, 1);
+    await openChannelSettings(page, 1, 'device');
     await page.click('#channel-forget');
     await page.waitForSelector('#channel-forget-confirm');
     assert.deepEqual(await page.evaluate(() => window.qa.forgotten), []);
@@ -1009,7 +1056,7 @@ async function closeDialog(page) {
       await page.keyboard.press('Escape');
       await page.waitForSelector('[role=menu]', { state: 'detached' });
       // Ban from Channel settings, then unban from the card's menu.
-      await openChannelSettings(page, 1);
+      await openChannelSettings(page, 1, 'device');
       await page.click('#channel-ban');
       await page.waitForSelector('#channel-unban');
       assert.ok(await page.$('#channel-1[data-banned=true]'));

@@ -37,6 +37,12 @@ class NativeAudio {
     external fun setPeerEq(id: Int, bass: Float, treble: Float)
     /** Host: post-fader send 0..1 into the shared master reverb. */
     external fun setPeerReverb(id: Int, send: Float)
+    /** Host: post-fader send 0..1 into the shared karaoke echo. */
+    external fun setPeerEcho(id: Int, send: Float)
+    /** Host: music ducking role by session id ([com.karaokelink.domain.DuckRole]); a new session starts at NONE. */
+    external fun setPeerDuck(id: Int, role: Int)
+    /** Host: the lowered music channels are turned down right now (a microphone is heard). */
+    external fun ducking(): Boolean
     /** Host: vocal removal (applied to stereo sessions only). */
     external fun setPeerVocalRemoval(id: Int, enabled: Boolean)
     /** Host: key change in semitones (clamped to -6..6; 0 = bit-exact bypass). Music channels only. */

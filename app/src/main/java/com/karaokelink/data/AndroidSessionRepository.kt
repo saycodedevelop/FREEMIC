@@ -93,6 +93,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         override fun muted(id: Int, muted: Boolean) = native.setPeerMuted(id, muted)
         override fun eq(id: Int, bass: Float, treble: Float) = native.setPeerEq(id, bass, treble)
         override fun reverb(id: Int, send: Float) = native.setPeerReverb(id, send)
+        override fun echo(id: Int, send: Float) = native.setPeerEcho(id, send)
+        override fun duck(id: Int, role: Int) = native.setPeerDuck(id, role)
         override fun vocalRemoval(id: Int, enabled: Boolean) = native.setPeerVocalRemoval(id, enabled)
         override fun pitch(id: Int, semitones: Int) = native.setPeerPitch(id, semitones)
         override fun bufferMode(id: Int, request: Int) = native.setPeerBufferMode(id, request)
@@ -294,7 +296,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             return
         }
         val blocked = if (host) cooldowns.list() else emptyList()
-        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked,
+        val ducking = host && native.ducking()
+        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked, ducking = ducking,
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
             engineError = m[3] != 0f, channels = hostChannels, latency = latency, recording = recording) }
@@ -375,16 +378,18 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         mutable.update { it.copy(micMuted = muted, micMutedByHost = false, vu = if (muted) 0f else it.vu) }
         if (session != 0 && kind == ChannelKind.MIC) { senderSync.request(SharedChanges(muted = muted)); sendSync() }
     }
-    /** Sender: the volume/bass/treble/reverb sliders for this phone's channel on the main device. */
-    override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?) {
+    /** Sender: the volume/bass/treble/reverb/echo sliders for this phone's channel on the main device
+     *  (the echo only when the main device has it). */
+    override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?, echo: Float?) {
         if (state.value.mode != Mode.MIC || session == 0 || kind != ChannelKind.MIC || !senderSync.supported) return
         val current = senderSync.state
-        val wanted = SharedState(current.muted, gain ?: current.gain, bass ?: current.bass, treble ?: current.treble, reverb ?: current.reverb)
+        val wanted = SharedState(current.muted, gain ?: current.gain, bass ?: current.bass, treble ?: current.treble, reverb ?: current.reverb,
+            if (current.echo != null) echo ?: current.echo else null)
         senderSync.request(SharedChanges.between(current, wanted))
         mutable.update { it.copy(ownChannel = senderSync.state.mix()) }
         sendSync()
     }
-    private fun SharedState.mix() = ChannelMix(gain, bass, treble, reverb)
+    private fun SharedState.mix() = ChannelMix(gain, bass, treble, reverb, echo)
     /** Sender: sends the SET now, or once the 100 ms limit has passed (a slider drag sends at
      *  most 10 per second, and always its final value). */
     private fun sendSync() {
@@ -430,6 +435,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     }
     override fun setChannelEq(id: Int, bass: Float, treble: Float) = channelChange { setEq(id, bass, treble) }
     override fun setChannelReverb(id: Int, send: Float) = channelChange { setReverb(id, send) }
+    override fun setChannelEcho(id: Int, send: Float) = channelChange { setEcho(id, send) }
+    override fun setChannelDuck(id: Int, enabled: Boolean) = channelChange { setDuck(id, enabled) }
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = channelChange { setVocalRemoval(id, enabled) }
     override fun setChannelPitch(id: Int, semitones: Int) = channelChange { setPitch(id, semitones) }
     override fun setChannelBufferMode(id: Int, mode: BufferMode) = channelChange { setBufferMode(id, mode) }
