@@ -91,7 +91,7 @@
     <string name="close">ปิดหน้าต่าง</string>
     <string name="done">เสร็จแล้ว</string>
     <string name="setup_prepare">เตรียมก่อนเริ่ม</string>
-    <string name="setup_title">เครื่องหลัก 1 เครื่อง เครื่องส่งเสียงหลายเครื่อง</string>
+    <string name="setup_title">เริ่มต้นใช้งาน</string>
     <string name="setup_detail">เครื่องหลักเล่นเสียงออกลำโพง เครื่องส่งเสียงส่งเสียงร้องหรือเพลงไปให้</string>
     <string name="setup_wifi">ต่อมือถือทั้งสองเครื่องเข้ากับ Wi-Fi เดียวกัน</string>
     <string name="setup_speaker">ต่อลำโพงกับเครื่องหลัก (สายหรือ USB ดีที่สุด)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">พื้นที่เก็บข้อมูลไม่พอสำหรับอัปเดต</string>
     <string name="update_error_installer">เปิดตัวติดตั้งของ Android ไม่ได้</string>
     <string name="channel_settings">ตั้งค่าช่อง</string>
+    <string name="setup_step_of">ขั้นที่ %1$d จาก %2$d</string>
+    <string name="setup_speaker_title">เลือกลำโพง</string>
+    <string name="setup_speaker_help">เสียงร้องและเพลงจะออกที่ไหน: ลำโพงของเครื่องนี้ สายต่อเข้าแอมป์หรือมิกเซอร์ หรือบลูทูธ (บลูทูธทำให้เสียงช้าลงจนรู้สึกได้ ต่อสายดีที่สุดสำหรับการร้อง)</string>
+    <string name="setup_wifi_title">Wi-Fi สำหรับมือถือ</string>
+    <string name="setup_wifi_help">มือถือต้องต่อ Wi-Fi วงเดียวกับเครื่องนี้ ถ้าเราเตอร์อยู่ไกลจากห้องหรือสัญญาณอ่อน ให้เปิด Wi-Fi ในตัว เครื่องนี้จะสร้าง Wi-Fi ของตัวเองให้มือถือเข้ามาต่อ</string>
+    <string name="setup_connect_title">ให้มือถือเชื่อมต่อ</string>
+    <string name="setup_connect_help">สแกน QR ด้วยแอป KaraokeLink (ปุ่ม สแกน QR) หรือกล้องมือถือ แล้วร้องได้เลย QR อยู่ที่หน้าหลักเสมอ</string>
+    <string name="setup_back">ย้อนกลับ</string>
+    <string name="setup_next">ถัดไป</string>
+    <string name="setup_done">เริ่มร้องเลย</string>
+    <string name="setup_skip">ข้าม</string>
+    <string name="setup_open">คู่มือเริ่มต้นใช้งาน</string>
     <string name="mute_all_mics">ปิดไมค์ทั้งหมด</string>
     <string name="unmute_all_mics">เปิดไมค์ทั้งหมด</string>
     <string name="mute_all_mics_hint">ปิดไมค์ทุกช่องพร้อมกัน ใช้ตอนพักหรือประกาศ เพลงยังเล่นต่อ มือถือจะขึ้นว่า ปิดเสียงโดยเครื่องหลัก</string>

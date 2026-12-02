@@ -91,7 +91,7 @@
     <string name="close">닫기</string>
     <string name="done">완료</string>
     <string name="setup_prepare">시작하기 전에</string>
-    <string name="setup_title">메인 기기 하나, 송신 기기 여러 대</string>
+    <string name="setup_title">시작하기</string>
     <string name="setup_detail">메인 기기는 스피커로 재생하고, 송신 기기는 목소리나 음악을 메인 기기로 보냅니다.</string>
     <string name="setup_wifi">두 휴대폰을 같은 Wi-Fi에 연결하세요</string>
     <string name="setup_speaker">메인 기기에 스피커를 연결하세요(유선 또는 USB 권장)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">업데이트할 저장 공간이 부족합니다.</string>
     <string name="update_error_installer">Android 설치 프로그램을 열 수 없습니다.</string>
     <string name="channel_settings">채널 설정</string>
+    <string name="setup_step_of">%2$d단계 중 %1$d단계</string>
+    <string name="setup_speaker_title">스피커 선택</string>
+    <string name="setup_speaker_help">노래와 음악이 나올 곳: 이 기기의 스피커, 앰프나 믹서에 연결한 케이블, 또는 블루투스(블루투스는 눈에 띄게 늦어지므로 노래할 때는 케이블이 가장 좋습니다).</string>
+    <string name="setup_wifi_title">휴대폰용 Wi-Fi</string>
+    <string name="setup_wifi_help">휴대폰은 이 기기와 같은 Wi-Fi에 있어야 합니다. 공유기가 방에서 멀거나 신호가 약하면 내장 Wi-Fi를 켜세요. 이 기기가 자체 Wi-Fi를 만들고 휴대폰이 거기에 연결합니다.</string>
+    <string name="setup_connect_title">휴대폰 연결</string>
+    <string name="setup_connect_help">KaraokeLink 앱(QR 코드 스캔)이나 휴대폰 카메라로 QR 코드를 스캔하고 노래하세요. QR 코드는 언제든 메인 화면에 있습니다.</string>
+    <string name="setup_back">이전</string>
+    <string name="setup_next">다음</string>
+    <string name="setup_done">노래 시작</string>
+    <string name="setup_skip">건너뛰기</string>
+    <string name="setup_open">설정 안내</string>
     <string name="mute_all_mics">모든 마이크 음소거</string>
     <string name="unmute_all_mics">모든 마이크 음소거 해제</string>
     <string name="mute_all_mics_hint">쉬는 시간이나 안내 방송 때 모든 마이크를 한 번에 음소거합니다. 음악은 계속 재생됩니다. 휴대폰에는 메인 기기가 음소거함으로 표시됩니다.</string>

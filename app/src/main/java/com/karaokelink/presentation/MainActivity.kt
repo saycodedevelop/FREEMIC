@@ -61,7 +61,7 @@ open class MainActivity : ComponentActivity(), AppActions {
     private var installAfterPermission = false
     private val hotspot by lazy { SessionRuntime.hotspot(applicationContext) }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
-    private val preferences by lazy { getSharedPreferences("karaokelink-ui", MODE_PRIVATE) }
+    protected val preferences by lazy { getSharedPreferences("karaokelink-ui", MODE_PRIVATE) }
     private var hotspotState by mutableStateOf(HotspotState())
     private var shareInternetOn by mutableStateOf(false)
     /** (interface name, IPv4) of this device and its station Wi-Fi interfaces, refreshed while the main device runs. */
@@ -114,6 +114,13 @@ open class MainActivity : ComponentActivity(), AppActions {
     /** content:// URI the package installer reads the verified APK from (res/xml/update_paths.xml). */
     protected open fun updateUri(file: java.io.File): Uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
     protected open fun automaticWelcome(): Boolean = !preferences.getBoolean("welcomeComplete", false)
+    /** The main device's "Get started" card: only on a fresh install (people updating already know
+     *  the app) until it is finished or skipped. */
+    protected open fun automaticHostSetup(): Boolean {
+        if (preferences.getBoolean("hostSetupDone", false)) return false
+        val info = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull() ?: return false
+        return info.firstInstallTime == info.lastUpdateTime
+    }
     /** Shows Android's screen/audio sharing consent; tests replace it. */
     protected open fun requestCaptureConsent(intent: Intent) = captureConsent.launch(intent)
     /** "Scan QR code": opens [QrScanScreen] (CameraX + zxing, offline); tests replace it. */
@@ -417,6 +424,8 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun openLink(url: String) = AppInfo.open(this, url)
     override fun selectLanguage(tag: String) = AppLanguage.select(this, tag)
     override fun guideCompleted() { preferences.edit().putBoolean("welcomeComplete", true).apply() }
+    override fun hostSetupPending() = automaticHostSetup()
+    override fun hostSetupDone() { preferences.edit().putBoolean("hostSetupDone", true).apply() }
     override fun checkUpdate() = updater.check()
     override fun downloadUpdate() = updater.download()
     override fun cancelUpdate() = updater.cancel()

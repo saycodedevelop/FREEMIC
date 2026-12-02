@@ -69,6 +69,23 @@ describe('0.6 channel fields', () => {
 });
 
 describe('clip light', () => {
+  test('a sender leaving and rejoining its slot renders cleanly (no React hook errors)', async () => {
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')); original(...args); };
+    try {
+      const { host } = await boot('en');
+      const first = host.state.peers![0];
+      host.state.peers = host.state.peers!.filter((peer) => peer.slot !== 1);
+      await waitFor(() => expect(strip(1)).toHaveAttribute('data-state', 'empty'), { timeout: POLL });
+      host.state.peers = [first, ...host.state.peers!];
+      await waitFor(() => expect(strip(1)).toHaveAttribute('data-state', 'connected'), { timeout: POLL });
+      expect(strip(1).querySelector('[data-slot=meter]')).not.toBeNull();
+    } finally {
+      console.error = original;
+    }
+    expect(errors.filter((text) => /hook|static flag/i.test(text))).toEqual([]);
+  });
   test('a sender at full scale turns its meter red with "Too loud" until 2 s after the last clip', async () => {
     const peers = namedPeers();
     peers[0].level = 0.99;

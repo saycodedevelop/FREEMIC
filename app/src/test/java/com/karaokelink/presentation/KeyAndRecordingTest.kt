@@ -190,7 +190,8 @@ class RecordingFolderTest {
             "equals" -> proxy === args?.get(0)
             "hashCode" -> System.identityHashCode(proxy)
             "toString" -> "actions"
-            else -> null
+            // Boolean questions (e.g. hostSetupPending) answer no.
+            else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
         }
     } as AppActions
 

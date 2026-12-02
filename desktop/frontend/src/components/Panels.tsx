@@ -1,4 +1,4 @@
-import { Copy, History, Info, Languages, Laptop, RefreshCw, Settings } from 'lucide-react';
+import { Copy, History, Info, Languages, Laptop, RefreshCw, Settings, Wand2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -66,6 +66,27 @@ export function Header({ d }: { d: Dashboard }) {
   );
 }
 
+/** The speaker choices: the system default, every output (unsupported ones disabled) and a saved
+ *  one that is missing now. Shared by the host card and the setup guide. */
+export function OutputOptions({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  return (
+    <>
+      <NativeSelectOption value="">{t('defaultOutput')}</NativeSelectOption>
+      {m.devices.map((device) => (
+        <NativeSelectOption key={device.id} value={device.id} disabled={!device.supported}>
+          {device.supported ? device.name : `${device.name} (${t('outputUnsupportedSuffix')})`}
+        </NativeSelectOption>
+      ))}
+      {m.selectedOutput && !m.devices.some((device) => device.id === m.selectedOutput) && (
+        <NativeSelectOption value={m.selectedOutput} disabled>
+          {t('outputMissing', { name: m.selectedOutput.slice(m.selectedOutput.indexOf(':') + 1) })}
+        </NativeSelectOption>
+      )}
+    </>
+  );
+}
+
 export function HostCard({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   const notice = d.notificationText();
@@ -101,17 +122,7 @@ export function HostCard({ d }: { d: Dashboard }) {
             disabled={m.busy || m.loadingOutputs}
             onChange={(event) => void d.selectOutput(event.target.value)}
           >
-            <NativeSelectOption value="">{t('defaultOutput')}</NativeSelectOption>
-            {m.devices.map((device) => (
-              <NativeSelectOption key={device.id} value={device.id} disabled={!device.supported}>
-                {device.supported ? device.name : `${device.name} (${t('outputUnsupportedSuffix')})`}
-              </NativeSelectOption>
-            ))}
-            {m.selectedOutput && !m.devices.some((device) => device.id === m.selectedOutput) && (
-              <NativeSelectOption value={m.selectedOutput} disabled>
-                {t('outputMissing', { name: m.selectedOutput.slice(m.selectedOutput.indexOf(':') + 1) })}
-              </NativeSelectOption>
-            )}
+            <OutputOptions d={d} />
           </NativeSelect>
         </div>
         <Button id="refresh-outputs" variant="outline" size="sm" disabled={m.busy || m.loadingOutputs} onClick={() => void d.refreshOutputs()}>
@@ -229,6 +240,11 @@ export function SettingsDialog({ d }: { d: Dashboard }) {
             onClick={() => { d.setSettingsOpen(false); d.setDevicesOpen(true); }}>
             <History />
             <span className="min-w-0 truncate">{t('rememberedButton')}</span>
+          </Button>
+          <Button id="setup-open" variant="outline" size="sm" className="w-full min-w-0 justify-start" aria-haspopup="dialog" title={t('setupOpen')}
+            onClick={() => d.openSetup()}>
+            <Wand2 />
+            <span className="min-w-0 truncate">{t('setupOpen')}</span>
           </Button>
         </div>
       </DialogContent>

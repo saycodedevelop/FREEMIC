@@ -45,7 +45,10 @@ internal fun MixerScreen(ui: AppUiState, actions: AppActions, onStop: () -> Unit
         MixerStatus(ui, copy)
         KlTabs(listOf(stringResource(R.string.tab_mixer), stringResource(R.string.tab_connect), stringResource(R.string.tab_settings)), tab, { tab = it })
         when (tab) {
-            0 -> MixerTab(ui, actions) { id, number -> settingsFor = id; settingsNumber = number }
+            0 -> {
+                HostSetupCard(ui, actions) { tab = it }
+                MixerTab(ui, actions) { id, number -> settingsFor = id; settingsNumber = number }
+            }
             1 -> ConnectTab(ui, actions)
             else -> SettingsTab(ui, actions, onBluetooth)
         }
@@ -107,6 +110,36 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
         }
     }
     CooldownList(ui.session.cooldowns, actions)
+}
+
+/**
+ * Main device, first use (0.8.1): the three things to do before singing, each with a button to the
+ * tab where it is done. Gone for good once the first phone connects, or on Skip.
+ */
+@Composable
+private fun HostSetupCard(ui: AppUiState, actions: AppActions, openTab: (Int) -> Unit) {
+    var pending by rememberSaveable { mutableStateOf(actions.hostSetupPending()) }
+    val connected = ui.session.channels.isNotEmpty()
+    LaunchedEffect(pending, connected) { if (pending && connected) { actions.hostSetupDone(); pending = false } }
+    if (!pending || connected) return
+    KlCard(Modifier.testTag("host-setup")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.setup_title), Modifier.weight(1f))
+            KlButton(stringResource(R.string.setup_skip), { actions.hostSetupDone(); pending = false }, Modifier.testTag("host-setup-skip"), ButtonVariant.GHOST)
+        }
+        listOf(
+            Triple(R.string.setup_speaker_title, R.string.setup_speaker_help, 2),
+            Triple(R.string.setup_wifi_title, R.string.setup_wifi_help, 1),
+            Triple(R.string.setup_connect_title, R.string.setup_connect_help, 1),
+        ).forEachIndexed { index, (title, help, target) ->
+            Column(Modifier.padding(top = 10.dp).testTag("host-setup-${index + 1}")) {
+                Text("${index + 1}. " + stringResource(title), style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
+                Text(stringResource(help), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 2.dp))
+                KlButton(stringResource(if (target == 2) R.string.tab_settings else R.string.tab_connect), { openTab(target) },
+                    Modifier.padding(top = 4.dp).testTag("host-setup-go-${index + 1}"), ButtonVariant.OUTLINE)
+            }
+        }
+    }
 }
 
 /** A sender's input at (nearly) full scale; the strip shows "Too loud" until 2 s after the last one. */

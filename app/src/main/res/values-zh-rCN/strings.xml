@@ -91,7 +91,7 @@
     <string name="close">关闭窗口</string>
     <string name="done">完成</string>
     <string name="setup_prepare">开始之前</string>
-    <string name="setup_title">一台主设备，多台发送设备</string>
+    <string name="setup_title">开始使用</string>
     <string name="setup_detail">主设备通过音箱播放，发送设备把歌声或音乐发送给它。</string>
     <string name="setup_wifi">将两部手机连接到同一 Wi-Fi</string>
     <string name="setup_speaker">把音箱连接到主设备（有线或 USB 最好）</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">存储空间不足，无法更新。</string>
     <string name="update_error_installer">无法打开 Android 安装程序。</string>
     <string name="channel_settings">声道设置</string>
+    <string name="setup_step_of">第 %1$d 步，共 %2$d 步</string>
+    <string name="setup_speaker_title">选择扬声器</string>
+    <string name="setup_speaker_help">歌声和音乐从哪里播放：本设备的扬声器、连接功放或调音台的线缆，或蓝牙（蓝牙会带来明显延迟，唱歌时最好用线缆）。</string>
+    <string name="setup_wifi_title">手机的 Wi-Fi</string>
+    <string name="setup_wifi_help">手机必须与本设备连接同一个 Wi-Fi。如果路由器离房间远或信号弱，请打开“内置 Wi-Fi”：本设备会创建自己的 Wi-Fi，供手机加入。</string>
+    <string name="setup_connect_title">连接手机</string>
+    <string name="setup_connect_help">用 KaraokeLink 应用（扫描二维码）或手机相机扫描二维码，然后开唱。主界面上随时都能找到二维码。</string>
+    <string name="setup_back">上一步</string>
+    <string name="setup_next">下一步</string>
+    <string name="setup_done">开始唱歌</string>
+    <string name="setup_skip">跳过</string>
+    <string name="setup_open">设置向导</string>
     <string name="mute_all_mics">全部麦克风静音</string>
     <string name="unmute_all_mics">取消全部静音</string>
     <string name="mute_all_mics_hint">一次将所有麦克风静音，适合休息或通知时使用；音乐继续播放。手机会显示“已被主设备静音”。</string>

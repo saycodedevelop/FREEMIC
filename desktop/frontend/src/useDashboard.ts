@@ -99,6 +99,9 @@ interface Model {
   myPreset: SoundPreset | null;
   /** Desktop settings dialog (low-latency mode, remembered devices). */
   settingsOpen: boolean;
+  /** First-run setup guide (0.8.1): open, and its step 0 speaker, 1 Wi-Fi, 2 connect. */
+  setupOpen: boolean;
+  setupStep: number;
   remembered: RememberedDevice[] | null;
   devicesError: string;
   update: UpdateModel;
@@ -155,6 +158,8 @@ function initialModel(): Model {
     devicesOpen: false,
     myPreset: loadMyPreset(),
     settingsOpen: false,
+    setupOpen: firstRun(),
+    setupStep: 0,
     remembered: null,
     devicesError: '',
     update: { phase: 'idle', info: null, downloaded: 0, total: null, error: '', failed: null, dismissed: '', dialogOpen: false },
@@ -176,6 +181,14 @@ declare global {
 
 /** All dashboard state and Tauri calls. A mutable model plus explicit re-render keeps async
  * flows (startup, polling, Host switch) free of stale closures, like the 0.4 dashboard. */
+/** The setup guide opens by itself only on the very first start: not after it was finished or
+ *  skipped, and not for people upgrading from an older version (they already saved a setting). */
+function firstRun(): boolean {
+  if (load(keys.setupDone, '') === '1') return false;
+  if ([keys.language, keys.output, keys.lowLatency].some((key) => load(key, '') !== '')) { save(keys.setupDone, '1'); return false; }
+  return true;
+}
+
 export function useDashboard() {
   const ref = useRef<ReturnType<typeof createController> | null>(null);
   const [, rerender] = useReducer((value: number) => value + 1, 0);
@@ -838,6 +851,17 @@ function createController(update: () => void) {
     toggleHotspotReveal() { m.hotspotReveal = !m.hotspotReveal; render(); },
     async openFirewallSettings() {
       try { await invoke('hotspot_open_firewall'); } catch (error) { m.hotspotError = String(error); render(); }
+    },
+    /** Opens the setup guide at its first step (Desktop settings > Setup guide). */
+    openSetup() {
+      m.settingsOpen = false; m.setupOpen = true; m.setupStep = 0; render();
+    },
+    setSetupStep(step: number) {
+      m.setupStep = Math.max(0, Math.min(2, step)); render();
+    },
+    /** Finished or skipped: not shown again at startup. */
+    closeSetup() {
+      m.setupOpen = false; save(keys.setupDone, '1'); render();
     },
     setSettingsOpen(open: boolean) {
       m.settingsOpen = open; render();

@@ -91,7 +91,7 @@
     <string name="close">Fechar</string>
     <string name="done">Concluído</string>
     <string name="setup_prepare">Antes de começar</string>
-    <string name="setup_title">Um dispositivo principal, vários transmissores</string>
+    <string name="setup_title">Primeiros passos</string>
     <string name="setup_detail">O dispositivo principal toca na caixa de som. Os transmissores enviam vozes ou música para ele.</string>
     <string name="setup_wifi">Conecte os dois celulares à mesma Wi-Fi</string>
     <string name="setup_speaker">Ligue uma caixa de som ao dispositivo principal (com fio ou USB é melhor)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">Não há espaço livre suficiente para a atualização.</string>
     <string name="update_error_installer">Não foi possível abrir o instalador do Android.</string>
     <string name="channel_settings">Configurações do canal</string>
+    <string name="setup_step_of">Etapa %1$d de %2$d</string>
+    <string name="setup_speaker_title">Escolha a caixa de som</string>
+    <string name="setup_speaker_help">Onde o canto e a música saem: o alto-falante deste dispositivo, um cabo para um amplificador ou mesa de som, ou Bluetooth (o Bluetooth adiciona um atraso perceptível; para cantar, o cabo é melhor).</string>
+    <string name="setup_wifi_title">Wi-Fi para os celulares</string>
+    <string name="setup_wifi_help">Os celulares precisam estar no mesmo Wi-Fi que este dispositivo. Se o roteador estiver longe ou o sinal fraco, ative o Wi-Fi integrado: este dispositivo cria o próprio Wi-Fi e os celulares entram nele.</string>
+    <string name="setup_connect_title">Conecte os celulares</string>
+    <string name="setup_connect_help">Escaneie o QR code com o app KaraokeLink (Escanear QR code) ou a câmera do celular e cante. O QR fica sempre na tela principal.</string>
+    <string name="setup_back">Voltar</string>
+    <string name="setup_next">Próximo</string>
+    <string name="setup_done">Começar a cantar</string>
+    <string name="setup_skip">Pular</string>
+    <string name="setup_open">Guia de configuração</string>
     <string name="mute_all_mics">Silenciar microfones</string>
     <string name="unmute_all_mics">Ativar microfones</string>
     <string name="mute_all_mics_hint">Silencia todos os microfones de uma vez, para uma pausa ou um anúncio; a música continua tocando. Os celulares mostram Silenciado pelo dispositivo principal.</string>

@@ -91,7 +91,7 @@
     <string name="close">Cerrar</string>
     <string name="done">Listo</string>
     <string name="setup_prepare">Antes de empezar</string>
-    <string name="setup_title">Un dispositivo principal, muchos emisores</string>
+    <string name="setup_title">Primeros pasos</string>
     <string name="setup_detail">El dispositivo principal reproduce en el altavoz. Los emisores le envían voces o música.</string>
     <string name="setup_wifi">Conecta ambos teléfonos a la misma Wi-Fi</string>
     <string name="setup_speaker">Conecta un altavoz al dispositivo principal (mejor con cable o USB)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">No hay suficiente espacio libre para la actualización.</string>
     <string name="update_error_installer">No se pudo abrir el instalador de Android.</string>
     <string name="channel_settings">Ajustes del canal</string>
+    <string name="setup_step_of">Paso %1$d de %2$d</string>
+    <string name="setup_speaker_title">Elige el altavoz</string>
+    <string name="setup_speaker_help">Dónde suenan el canto y la música: el altavoz de este dispositivo, un cable a un amplificador o mezclador, o Bluetooth (Bluetooth añade un retardo notable; para cantar, mejor por cable).</string>
+    <string name="setup_wifi_title">Wi-Fi para los teléfonos</string>
+    <string name="setup_wifi_help">Los teléfonos deben estar en la misma Wi-Fi que este dispositivo. Si el router está lejos o la señal es débil, activa la Wi-Fi integrada: este dispositivo crea su propia Wi-Fi y los teléfonos se conectan a ella.</string>
+    <string name="setup_connect_title">Conecta los teléfonos</string>
+    <string name="setup_connect_help">Escanea el código QR con la app KaraokeLink (Escanear código QR) o la cámara del teléfono y canta. El QR siempre está en la pantalla principal.</string>
+    <string name="setup_back">Atrás</string>
+    <string name="setup_next">Siguiente</string>
+    <string name="setup_done">A cantar</string>
+    <string name="setup_skip">Omitir</string>
+    <string name="setup_open">Guía de configuración</string>
     <string name="mute_all_mics">Silenciar micrófonos</string>
     <string name="unmute_all_mics">Activar micrófonos</string>
     <string name="mute_all_mics_hint">Silencia todos los micrófonos a la vez, para una pausa o un anuncio; la música sigue sonando. Los teléfonos muestran Silenciado por el dispositivo principal.</string>

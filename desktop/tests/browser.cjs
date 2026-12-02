@@ -497,6 +497,8 @@ async function closeDialog(page) {
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await page.addInitScript(mockTauri, changelogText);
+    // A returning user: the first-run setup guide (checked on its own below) stays closed.
+    await page.addInitScript(() => localStorage.setItem('karaokelink.setupDone', '1'));
     // The dashboard area of 1100x720 and 900x600 plus the 32 px title bar (tauri.conf.json).
     for (const size of [{ width: 1100, height: 752 }, { width: 900, height: 632 }]) {
       await page.setViewportSize(size);

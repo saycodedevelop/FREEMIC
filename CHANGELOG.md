@@ -4,6 +4,38 @@
 
 ### [en] English
 
+- PC: fixed the dashboard possibly stopping with an error when a phone connects to or leaves a channel (from the new "Too loud" light in 0.8.0).
+- PC: a setup guide on the first start: choose the speaker, Wi-Fi for the phones (Built-in Wi-Fi when the router is far), then the QR to scan. Skip closes it; Desktop settings > Setup guide opens it again. People upgrading do not see it by itself.
+- Android main device: on a fresh install a "Get started" card on the Mixer tab shows the same three steps, each with a button to the tab where it is done; it goes away for good once the first phone connects, or with Skip.
+
+### [th] ไทย
+
+- PC: แก้ปัญหาหน้าโปรแกรมอาจหยุดทำงานพร้อมข้อผิดพลาดเมื่อมือถือเชื่อมต่อเข้าหรือออกจากช่อง (เกิดจากไฟ "ดังเกินไป" ที่เพิ่มใน 0.8.0)
+- PC: คู่มือเริ่มต้นใช้งานตอนเปิดครั้งแรก: เลือกลำโพง, Wi-Fi สำหรับมือถือ (เปิด Wi-Fi ในตัวเมื่อเราเตอร์อยู่ไกล) แล้วแสดง QR ให้สแกน กด ข้าม เพื่อปิด และเปิดใหม่ได้ที่ ตั้งค่าโปรแกรม > คู่มือเริ่มต้นใช้งาน คนที่อัปเดตจากรุ่นเก่าจะไม่เห็นขึ้นมาเอง
+- เครื่องหลัก Android: เมื่อติดตั้งใหม่ แท็บมิกเซอร์มีการ์ด "เริ่มต้นใช้งาน" บอก 3 ขั้นเดียวกัน แต่ละขั้นมีปุ่มพาไปแท็บที่ต้องตั้งค่า การ์ดจะหายไปถาวรเมื่อมือถือเครื่องแรกเชื่อมต่อ หรือเมื่อกด ข้าม
+
+### [zh-CN] 简体中文
+
+- 电脑：修复手机连接或离开声道时界面可能因错误而停止的问题（由 0.8.0 新增的“太响”提示引起）。
+- 电脑：首次启动时的设置向导：选择扬声器、手机的 Wi-Fi（路由器较远时使用内置 Wi-Fi），然后显示二维码。“跳过”可关闭；在“桌面设置 > 设置向导”中可再次打开。从旧版本升级的用户不会自动看到。
+- Android 主设备：全新安装时，“混音器”标签页上会出现“开始使用”卡片，列出同样的三步，每一步都有按钮跳到对应的标签页；第一部手机连接后或点“跳过”后永久消失。
+
+### [vi] Tiếng Việt
+
+- PC: sửa lỗi giao diện có thể dừng với thông báo lỗi khi điện thoại kết nối vào hoặc rời một kênh (do đèn "Quá to" mới trong 0.8.0).
+- PC: hướng dẫn thiết lập ở lần mở đầu tiên: chọn loa, Wi-Fi cho điện thoại (Wi-Fi tích hợp khi router ở xa), rồi mã QR để quét. Bỏ qua để đóng; mở lại ở Cài đặt ứng dụng > Hướng dẫn thiết lập. Người nâng cấp từ bản cũ sẽ không tự thấy nó.
+- Thiết bị chính Android: khi mới cài đặt, thẻ Bộ trộn có thẻ "Bắt đầu" với ba bước tương tự, mỗi bước có nút đến đúng thẻ cần thiết lập; thẻ biến mất hẳn khi điện thoại đầu tiên kết nối hoặc khi bấm Bỏ qua.
+
+### [id] Bahasa Indonesia
+
+- PC: memperbaiki tampilan yang bisa berhenti dengan galat saat ponsel tersambung ke atau keluar dari saluran (dari lampu "Terlalu keras" baru di 0.8.0).
+- PC: panduan pengaturan saat pertama kali dibuka: pilih speaker, Wi-Fi untuk ponsel (Wi-Fi bawaan bila router jauh), lalu kode QR untuk dipindai. Lewati untuk menutup; buka lagi di Pengaturan desktop > Panduan pengaturan. Pengguna yang memperbarui dari versi lama tidak melihatnya otomatis.
+- Perangkat utama Android: pada instalasi baru, tab Mixer menampilkan kartu "Mulai" dengan tiga langkah yang sama, masing-masing dengan tombol ke tab tempat mengaturnya; kartu hilang selamanya setelah ponsel pertama tersambung, atau dengan Lewati.
+
+## [0.8.1] - 2026-12-02 13:55:50 +07:00
+
+### [en] English
+
 - Sound presets on the singer’s side too: phones (Your voice) and the web microphone show the same presets (Natural, Warm, Bright, Room, Hall, Karaoke) and My sound when the main device is 0.8 or newer. One tap asks the main device for bass, treble, reverb and echo together; the main device still applies them and remembers them per device.
 
 ### [th] ไทย

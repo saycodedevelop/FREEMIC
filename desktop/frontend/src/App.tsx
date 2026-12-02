@@ -7,6 +7,7 @@ import { MixerCard } from '@/components/Mixer';
 import { QuitDialog, TitleBar } from '@/components/TitleBar';
 import { ConnectCard, Footer, Header, HostCard, SettingsDialog } from '@/components/Panels';
 import { UpdateDialog } from '@/components/Update';
+import { SetupDialog } from '@/components/Setup';
 import { useDashboard } from '@/useDashboard';
 
 export function App() {
@@ -36,6 +37,7 @@ export function App() {
       </div>
       <HelpDialog d={d} />
       <SettingsDialog d={d} />
+      <SetupDialog d={d} />
       <UpdateDialog d={d} />
       <ChannelSettingsDialog d={d} />
       <RememberedDevicesDialog d={d} />

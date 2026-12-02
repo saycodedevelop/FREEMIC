@@ -72,6 +72,35 @@ class MixerTest {
         rule.onNodeWithTag("channel-clipping-2").assertDoesNotExist()
         controller.pause().stop().destroy()
     }
+    @Test fun getStartedCardGuidesTheFirstUseAndGoesAwayForGood() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).create()
+        controller.get().hostSetup = true
+        controller.start().resume().visible(); rule.waitForIdle()
+        rule.clickText(s(R.string.start_main))
+        rule.onNodeWithTag("host-setup").performScrollTo().assertExists()
+        for (n in 1..3) rule.onNodeWithTag("host-setup-$n").assertExists()
+        // Speaker: to the Settings tab, and back to the card on the Mixer tab.
+        rule.clickTag("host-setup-go-1")
+        rule.onNodeWithTag("host-setup").assertDoesNotExist()
+        rule.clickText(s(R.string.tab_mixer))
+        // The first phone connects: done, never again.
+        val fake = controller.get().fake
+        fake.state.value = fake.state.value.copy(peers = 1, channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21")))
+        rule.waitForIdle()
+        rule.onNodeWithTag("host-setup").assertDoesNotExist()
+        assertFalse(controller.get().hostSetupPending())
+        controller.pause().stop().destroy()
+    }
+    @Test fun getStartedCardSkip() {
+        val controller = Robolectric.buildActivity(TestActivity::class.java).create()
+        controller.get().hostSetup = true
+        controller.start().resume().visible(); rule.waitForIdle()
+        rule.clickText(s(R.string.start_main))
+        rule.clickTag("host-setup-skip")
+        rule.onNodeWithTag("host-setup").assertDoesNotExist()
+        assertFalse(controller.get().hostSetupPending())
+        controller.pause().stop().destroy()
+    }
     @Test fun stereoMusicChannelsAreMarked() {
         val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21"),
             Channel(2, ChannelKind.MUSIC, "192.168.1.22", stereo = true), Channel(3, ChannelKind.MUSIC, "192.168.1.23"))

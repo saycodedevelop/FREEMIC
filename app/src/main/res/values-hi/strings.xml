@@ -91,7 +91,7 @@
     <string name="close">बंद करें</string>
     <string name="done">हो गया</string>
     <string name="setup_prepare">शुरू करने से पहले</string>
-    <string name="setup_title">एक मुख्य डिवाइस, कई भेजने वाले</string>
+    <string name="setup_title">शुरू करें</string>
     <string name="setup_detail">मुख्य डिवाइस स्पीकर पर बजाता है। भेजने वाले डिवाइस उसे आवाज़ या संगीत भेजते हैं।</string>
     <string name="setup_wifi">दोनों फ़ोन एक ही Wi-Fi से जोड़ें</string>
     <string name="setup_speaker">मुख्य डिवाइस से स्पीकर जोड़ें (वायर्ड या USB सबसे अच्छा)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">अपडेट के लिए पर्याप्त खाली स्टोरेज नहीं है।</string>
     <string name="update_error_installer">Android इंस्टॉलर नहीं खुल सका।</string>
     <string name="channel_settings">चैनल सेटिंग</string>
+    <string name="setup_step_of">चरण %1$d / %2$d</string>
+    <string name="setup_speaker_title">स्पीकर चुनें</string>
+    <string name="setup_speaker_help">गाना और संगीत कहाँ से निकलेगा: इस डिवाइस का स्पीकर, एम्पलीफ़ायर या मिक्सर से जुड़ी केबल, या ब्लूटूथ (ब्लूटूथ से साफ़ देरी होती है; गाने के लिए केबल सबसे अच्छी है)।</string>
+    <string name="setup_wifi_title">फ़ोन के लिए Wi-Fi</string>
+    <string name="setup_wifi_help">फ़ोन इसी डिवाइस वाले Wi-Fi पर होने चाहिए। अगर राउटर कमरे से दूर है या सिग्नल कमज़ोर है, तो बिल्ट-इन Wi-Fi चालू करें: यह डिवाइस अपना Wi-Fi बनाता है और फ़ोन उससे जुड़ते हैं।</string>
+    <string name="setup_connect_title">फ़ोन जोड़ें</string>
+    <string name="setup_connect_help">KaraokeLink ऐप (QR कोड स्कैन करें) या फ़ोन कैमरे से QR कोड स्कैन करें, फिर गाइए। QR कोड हमेशा मुख्य स्क्रीन पर रहता है।</string>
+    <string name="setup_back">पीछे</string>
+    <string name="setup_next">आगे</string>
+    <string name="setup_done">गाना शुरू करें</string>
+    <string name="setup_skip">छोड़ें</string>
+    <string name="setup_open">सेटअप गाइड</string>
     <string name="mute_all_mics">सभी माइक म्यूट</string>
     <string name="unmute_all_mics">सभी माइक चालू</string>
     <string name="mute_all_mics_hint">ब्रेक या घोषणा के लिए सभी माइक एक साथ म्यूट करता है; संगीत चलता रहता है। फ़ोन पर मुख्य डिवाइस ने म्यूट किया दिखता है।</string>

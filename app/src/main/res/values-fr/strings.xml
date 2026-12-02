@@ -91,7 +91,7 @@
     <string name="close">Fermer</string>
     <string name="done">Terminé</string>
     <string name="setup_prepare">Avant de commencer</string>
-    <string name="setup_title">Un appareil principal, plusieurs émetteurs</string>
+    <string name="setup_title">Premiers pas</string>
     <string name="setup_detail">L’appareil principal joue sur l’enceinte. Les émetteurs lui envoient voix ou musique.</string>
     <string name="setup_wifi">Connectez les téléphones au même Wi-Fi</string>
     <string name="setup_speaker">Reliez une enceinte à l’appareil principal (filaire ou USB idéalement)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">Espace de stockage insuffisant pour la mise à jour.</string>
     <string name="update_error_installer">Impossible d’ouvrir l’installateur Android.</string>
     <string name="channel_settings">Réglages du canal</string>
+    <string name="setup_step_of">Étape %1$d sur %2$d</string>
+    <string name="setup_speaker_title">Choisissez l’enceinte</string>
+    <string name="setup_speaker_help">Où sortent le chant et la musique : le haut-parleur de cet appareil, un câble vers un ampli ou une table de mixage, ou le Bluetooth (le Bluetooth ajoute un retard sensible ; pour chanter, le câble est préférable).</string>
+    <string name="setup_wifi_title">Wi-Fi pour les téléphones</string>
+    <string name="setup_wifi_help">Les téléphones doivent être sur le même Wi-Fi que cet appareil. Si le routeur est loin ou le signal faible, activez le Wi-Fi intégré : cet appareil crée son propre Wi-Fi et les téléphones le rejoignent.</string>
+    <string name="setup_connect_title">Connectez les téléphones</string>
+    <string name="setup_connect_help">Scannez le QR code avec l’app KaraokeLink (Scanner un QR code) ou l’appareil photo du téléphone, puis chantez. Le QR est toujours sur l’écran principal.</string>
+    <string name="setup_back">Retour</string>
+    <string name="setup_next">Suivant</string>
+    <string name="setup_done">À vous de chanter</string>
+    <string name="setup_skip">Passer</string>
+    <string name="setup_open">Guide de configuration</string>
     <string name="mute_all_mics">Couper tous les micros</string>
     <string name="unmute_all_mics">Réactiver les micros</string>
     <string name="mute_all_mics_hint">Coupe tous les micros d’un coup, pour une pause ou une annonce ; la musique continue. Les téléphones affichent Coupé par l’appareil principal.</string>

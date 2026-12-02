@@ -91,7 +91,7 @@
     <string name="close">Close</string>
     <string name="done">Done</string>
     <string name="setup_prepare">Before you start</string>
-    <string name="setup_title">One main device, many senders</string>
+    <string name="setup_title">Get started</string>
     <string name="setup_detail">The main device plays to the speaker. Senders send voices or music to it.</string>
     <string name="setup_wifi">Connect both phones to the same Wi-Fi</string>
     <string name="setup_speaker">Connect a speaker to the main device (wired or USB is best)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">Not enough free storage for the update.</string>
     <string name="update_error_installer">Could not open the Android installer.</string>
     <string name="channel_settings">Channel settings</string>
+    <string name="setup_step_of">Step %1$d of %2$d</string>
+    <string name="setup_speaker_title">Choose the speaker</string>
+    <string name="setup_speaker_help">Where the singing and music come out: this device’s speaker, a cable to an amplifier or mixer, or Bluetooth (Bluetooth adds a noticeable delay; a cable is best for singing).</string>
+    <string name="setup_wifi_title">Wi-Fi for the phones</string>
+    <string name="setup_wifi_help">The phones must be on the same Wi-Fi as this device. If the router is far from the room or the signal is weak, turn on Built-in Wi-Fi: this device creates its own Wi-Fi and the phones join it.</string>
+    <string name="setup_connect_title">Connect the phones</string>
+    <string name="setup_connect_help">Scan the QR code with the KaraokeLink app (Scan QR code) or a phone camera, then sing. You can always find the QR on the main screen.</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_done">Start singing</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_open">Setup guide</string>
     <string name="mute_all_mics">Mute all mics</string>
     <string name="unmute_all_mics">Unmute all mics</string>
     <string name="mute_all_mics_hint">Mutes every microphone at once, for a break or an announcement; music keeps playing. Phones show Muted by the main device.</string>

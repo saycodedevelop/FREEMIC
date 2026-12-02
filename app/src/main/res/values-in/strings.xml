@@ -91,7 +91,7 @@
     <string name="close">Tutup</string>
     <string name="done">Selesai</string>
     <string name="setup_prepare">Sebelum memulai</string>
-    <string name="setup_title">Satu perangkat utama, banyak pengirim</string>
+    <string name="setup_title">Mulai</string>
     <string name="setup_detail">Perangkat utama memutar ke speaker. Pengirim mengirim suara atau musik kepadanya.</string>
     <string name="setup_wifi">Hubungkan kedua ponsel ke Wi-Fi yang sama</string>
     <string name="setup_speaker">Hubungkan speaker ke perangkat utama (kabel atau USB paling baik)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">Penyimpanan tidak cukup untuk pembaruan.</string>
     <string name="update_error_installer">Tidak dapat membuka penginstal Android.</string>
     <string name="channel_settings">Pengaturan kanal</string>
+    <string name="setup_step_of">Langkah %1$d dari %2$d</string>
+    <string name="setup_speaker_title">Pilih speaker</string>
+    <string name="setup_speaker_help">Ke mana suara nyanyian dan musik keluar: speaker perangkat ini, kabel ke amplifier atau mixer, atau Bluetooth (Bluetooth menambah jeda yang terasa; kabel paling baik untuk bernyanyi).</string>
+    <string name="setup_wifi_title">Wi-Fi untuk ponsel</string>
+    <string name="setup_wifi_help">Ponsel harus berada di Wi-Fi yang sama dengan perangkat ini. Jika router jauh dari ruangan atau sinyal lemah, nyalakan Wi-Fi bawaan: perangkat ini membuat Wi-Fi sendiri untuk diikuti ponsel.</string>
+    <string name="setup_connect_title">Hubungkan ponsel</string>
+    <string name="setup_connect_help">Pindai kode QR dengan aplikasi KaraokeLink (Pindai kode QR) atau kamera ponsel, lalu bernyanyi. Kode QR selalu ada di layar utama.</string>
+    <string name="setup_back">Kembali</string>
+    <string name="setup_next">Lanjut</string>
+    <string name="setup_done">Mulai bernyanyi</string>
+    <string name="setup_skip">Lewati</string>
+    <string name="setup_open">Panduan pengaturan</string>
     <string name="mute_all_mics">Bisukan semua mik</string>
     <string name="unmute_all_mics">Aktifkan semua mik</string>
     <string name="mute_all_mics_hint">Membisukan semua mikrofon sekaligus saat jeda atau pengumuman; musik tetap diputar. Ponsel menampilkan Dibisukan oleh perangkat utama.</string>

@@ -42,6 +42,12 @@ function Meter({ level, muted, clipping, label, className }: { level: number; mu
     </div>
   );
 }
+/** A channel's meter, red with "Too loud" from a clip until CLIP_HOLD_MS after the last one. Its own
+ *  component: the hook must not follow the channel card's early returns. */
+function ClipMeter({ d, channel, muted }: { d: Dashboard; channel: Channel; muted: boolean }) {
+  const clipping = useClipping(!channel.muted && !channel.banned && channel.level >= CLIP_LEVEL);
+  return <Meter level={channel.level} muted={muted} clipping={clipping} label={clipping ? d.t('tooLoud') : undefined} className="min-w-0 flex-1" />;
+}
 /** True from a clip until CLIP_HOLD_MS after the last one. */
 function useClipping(loud: boolean) {
   const [clipping, setClipping] = useState(false);
@@ -164,7 +170,6 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0 && !channel.muted && !channel.banned;
   // A music channel with "Lower under voices" while a microphone is heard.
   const ducked = channel.kind === 'music' && channel.duck && d.ducking() && !channel.muted && !channel.banned;
-  const clipping = useClipping(!channel.muted && !channel.banned && channel.level >= CLIP_LEVEL);
   return (
     <ChannelMenu d={d} slot={slot} channel={channel}>
     <div
@@ -243,7 +248,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
         {address}
       </p>
       <div className="flex min-w-0 items-center gap-2">
-        <Meter level={channel.level} muted={muted} clipping={clipping} label={clipping ? t('tooLoud') : undefined} className="min-w-0 flex-1" />
+        <ClipMeter d={d} channel={channel} muted={muted} />
         {buffer && (
           <span
             className={cn('shrink-0 text-[11px] leading-none tabular-nums', channel.bufferMode === 'auto' ? 'text-muted-foreground' : 'text-foreground/80')}

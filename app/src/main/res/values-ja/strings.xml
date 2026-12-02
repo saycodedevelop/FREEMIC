@@ -91,7 +91,7 @@
     <string name="close">閉じる</string>
     <string name="done">完了</string>
     <string name="setup_prepare">始める前に</string>
-    <string name="setup_title">メインデバイス1台、送信デバイスは複数</string>
+    <string name="setup_title">はじめに</string>
     <string name="setup_detail">メインデバイスがスピーカーで再生し、送信デバイスが声や音楽を送ります。</string>
     <string name="setup_wifi">両方のスマホを同じ Wi-Fi に接続</string>
     <string name="setup_speaker">メインデバイスにスピーカーを接続（有線または USB が最適）</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">アップデートに必要な空き容量が足りません。</string>
     <string name="update_error_installer">Android のインストーラーを開けませんでした。</string>
     <string name="channel_settings">チャンネル設定</string>
+    <string name="setup_step_of">ステップ %1$d/%2$d</string>
+    <string name="setup_speaker_title">スピーカーを選ぶ</string>
+    <string name="setup_speaker_help">歌とおんがくを出す先：この端末のスピーカー、アンプやミキサーへのケーブル、または Bluetooth（Bluetooth ははっきり遅れます。歌うならケーブルがおすすめ）。</string>
+    <string name="setup_wifi_title">スマホの Wi-Fi</string>
+    <string name="setup_wifi_help">スマホはこの端末と同じ Wi-Fi につなぐ必要があります。ルーターが部屋から遠い、または電波が弱い場合は、内蔵 Wi-Fi をオンにすると、この端末が自分の Wi-Fi を作り、スマホがそれに参加します。</string>
+    <string name="setup_connect_title">スマホをつなぐ</string>
+    <string name="setup_connect_help">KaraokeLink アプリ（QR コードをスキャン）かスマホのカメラで QR コードを読み取れば、もう歌えます。QR コードはいつでもメイン画面にあります。</string>
+    <string name="setup_back">戻る</string>
+    <string name="setup_next">次へ</string>
+    <string name="setup_done">歌い始める</string>
+    <string name="setup_skip">スキップ</string>
+    <string name="setup_open">セットアップガイド</string>
     <string name="mute_all_mics">マイクを全部ミュート</string>
     <string name="unmute_all_mics">マイクのミュートを解除</string>
     <string name="mute_all_mics_hint">休憩やアナウンスのときにすべてのマイクを一度にミュートします。音楽は流れ続けます。スマホには「メイン端末がミュート」と表示されます。</string>

@@ -91,7 +91,7 @@
     <string name="close">Đóng</string>
     <string name="done">Xong</string>
     <string name="setup_prepare">Trước khi bắt đầu</string>
-    <string name="setup_title">Một máy chính, nhiều máy gửi</string>
+    <string name="setup_title">Bắt đầu</string>
     <string name="setup_detail">Máy chính phát ra loa. Các máy gửi gửi giọng hát hoặc nhạc đến nó.</string>
     <string name="setup_wifi">Kết nối hai điện thoại với cùng Wi-Fi</string>
     <string name="setup_speaker">Nối loa với máy chính (dây hoặc USB là tốt nhất)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">Không đủ dung lượng trống cho bản cập nhật.</string>
     <string name="update_error_installer">Không mở được trình cài đặt của Android.</string>
     <string name="channel_settings">Cài đặt kênh</string>
+    <string name="setup_step_of">Bước %1$d/%2$d</string>
+    <string name="setup_speaker_title">Chọn loa</string>
+    <string name="setup_speaker_help">Tiếng hát và nhạc phát ra ở đâu: loa của thiết bị này, dây nối vào ampli hoặc bàn trộn, hoặc Bluetooth (Bluetooth gây trễ rõ rệt; dùng dây là tốt nhất khi hát).</string>
+    <string name="setup_wifi_title">Wi-Fi cho điện thoại</string>
+    <string name="setup_wifi_help">Điện thoại phải dùng cùng Wi-Fi với thiết bị này. Nếu router ở xa phòng hoặc sóng yếu, hãy bật Wi-Fi tích hợp: thiết bị này tự tạo Wi-Fi để điện thoại tham gia.</string>
+    <string name="setup_connect_title">Kết nối điện thoại</string>
+    <string name="setup_connect_help">Quét mã QR bằng ứng dụng KaraokeLink (Quét mã QR) hoặc camera điện thoại rồi hát. Mã QR luôn có trên màn hình chính.</string>
+    <string name="setup_back">Quay lại</string>
+    <string name="setup_next">Tiếp</string>
+    <string name="setup_done">Bắt đầu hát</string>
+    <string name="setup_skip">Bỏ qua</string>
+    <string name="setup_open">Hướng dẫn thiết lập</string>
     <string name="mute_all_mics">Tắt mọi micrô</string>
     <string name="unmute_all_mics">Bật lại mọi micrô</string>
     <string name="mute_all_mics_hint">Tắt mọi micrô cùng lúc khi nghỉ hoặc thông báo; nhạc vẫn phát. Điện thoại hiện Bị thiết bị chính tắt tiếng.</string>

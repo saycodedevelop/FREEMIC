@@ -166,6 +166,9 @@ open class TestActivity : MainActivity() {
     var consentRequests = 0
     override fun createRepository(): SessionRepository = fake
     override fun automaticWelcome() = false
+    /** The main device's "Get started" card: off unless a test turns it on. */
+    var hostSetup = false
+    override fun automaticHostSetup() = hostSetup && !preferences.getBoolean("hostSetupDone", false)
     override fun requestCaptureConsent(intent: Intent) { consentRequests++ }
     /** Fake "Scan QR code": every scan returns [nextScan]. */
     var scans = 0

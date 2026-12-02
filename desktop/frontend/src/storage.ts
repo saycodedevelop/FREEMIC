@@ -12,6 +12,8 @@ export const keys = {
   language: 'karaokelink.language',
   output: 'karaokelink.output',
   lowLatency: 'karaokelink.lowLatency',
+  /** The first-run setup guide was finished or skipped (0.8.1). */
+  setupDone: 'karaokelink.setupDone',
 } as const;
 /** Settings of older versions that no longer exist: "Close / minimize to system tray" (0.4–0.7.6;
  *  the title bar now has separate Minimize, Hide to tray and Close buttons). Removed at startup. */

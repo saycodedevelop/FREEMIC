@@ -129,6 +129,10 @@ internal interface AppActions {
     fun openLink(url: String)
     fun selectLanguage(tag: String)
     fun guideCompleted()
+    /** Main device (0.8.1): the "Get started" card is still to show (a fresh install, not finished or skipped). */
+    fun hostSetupPending(): Boolean
+    /** Finished (the first phone connected) or skipped: never shown again. */
+    fun hostSetupDone()
     fun checkUpdate()
     fun downloadUpdate()
     fun cancelUpdate()

@@ -91,7 +91,7 @@
     <string name="close">Закрыть</string>
     <string name="done">Готово</string>
     <string name="setup_prepare">Перед началом</string>
-    <string name="setup_title">Одно основное устройство, много передатчиков</string>
+    <string name="setup_title">Начало работы</string>
     <string name="setup_detail">Основное устройство выводит звук на колонку. Передатчики отправляют ему голос или музыку.</string>
     <string name="setup_wifi">Подключите оба телефона к одной сети Wi-Fi</string>
     <string name="setup_speaker">Подключите колонку к основному устройству (лучше по проводу или USB)</string>
@@ -293,6 +293,18 @@
     <string name="update_error_storage">Недостаточно свободного места для обновления.</string>
     <string name="update_error_installer">Не удалось открыть установщик Android.</string>
     <string name="channel_settings">Настройки канала</string>
+    <string name="setup_step_of">Шаг %1$d из %2$d</string>
+    <string name="setup_speaker_title">Выберите колонку</string>
+    <string name="setup_speaker_help">Куда выводятся пение и музыка: динамик этого устройства, кабель к усилителю или микшеру или Bluetooth (Bluetooth даёт заметную задержку; для пения лучше кабель).</string>
+    <string name="setup_wifi_title">Wi-Fi для телефонов</string>
+    <string name="setup_wifi_help">Телефоны должны быть в той же сети Wi-Fi, что и это устройство. Если роутер далеко или сигнал слабый, включите встроенный Wi-Fi: устройство создаст свою сеть, к которой подключатся телефоны.</string>
+    <string name="setup_connect_title">Подключите телефоны</string>
+    <string name="setup_connect_help">Отсканируйте QR-код приложением KaraokeLink («Сканировать QR-код») или камерой телефона — и пойте. QR-код всегда есть на главном экране.</string>
+    <string name="setup_back">Назад</string>
+    <string name="setup_next">Далее</string>
+    <string name="setup_done">Петь!</string>
+    <string name="setup_skip">Пропустить</string>
+    <string name="setup_open">Мастер настройки</string>
     <string name="mute_all_mics">Выкл. все микрофоны</string>
     <string name="unmute_all_mics">Вкл. все микрофоны</string>
     <string name="mute_all_mics_hint">Выключает все микрофоны сразу — на перерыв или объявление; музыка продолжает играть. Телефоны покажут «Выключено главным устройством».</string>
