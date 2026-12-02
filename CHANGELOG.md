@@ -4,6 +4,28 @@
 
 ### [en] English
 
+- Web microphone: the mute button keeps its short label in Russian and Portuguese (Brazil), so it fits on narrow phones (0.8.10 made it too long for the button).
+
+### [th] ไทย
+
+- เว็บไมค์: ปุ่มปิด/เปิดเสียงกลับมาใช้คำสั้นในภาษารัสเซียและโปรตุเกส (บราซิล) ให้พอดีปุ่มบนมือถือจอแคบ (0.8.10 ทำให้คำยาวเกินปุ่ม)
+
+### [zh-CN] 简体中文
+
+- 网页麦克风：静音按钮在俄语和葡萄牙语（巴西）中恢复简短文字，在窄屏手机上也能完整显示（0.8.10 的文字对按钮来说过长）。
+
+### [vi] Tiếng Việt
+
+- Micrô web: nút tắt tiếng giữ nhãn ngắn trong tiếng Nga và tiếng Bồ Đào Nha (Brazil) để vừa trên điện thoại màn hình hẹp (0.8.10 làm nhãn quá dài so với nút).
+
+### [id] Bahasa Indonesia
+
+- Mikrofon web: tombol bisu kembali memakai label pendek dalam bahasa Rusia dan Portugis (Brasil) agar muat di ponsel berlayar sempit (0.8.10 membuat labelnya terlalu panjang untuk tombol).
+
+## [0.8.10] - 2026-12-03 01:46:22 +07:00
+
+### [en] English
+
 - The Android app, the PC app and the web microphone now use the same words for the same buttons and settings in every language (about 350 texts aligned across the 12 translations; for example Chinese now calls a mixer channel 通道 everywhere, German says WLAN everywhere, Portuguese says dispositivo). The READMEs follow the apps' wording.
 
 ### [th] ไทย
