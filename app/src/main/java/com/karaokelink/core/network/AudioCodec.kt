@@ -30,7 +30,9 @@ data class Codec(val kbps: Int, val ms: Int = 5) {
     companion object { val PCM = Codec(0) }
 }
 object CodecMessage {
-    fun announce(session: Int) = "KL1 CODECS $session OPUS"
+    /** 0.8.5 adds RESEND: this sender sends missing PCM packets again on request (older main
+     *  devices skip the word). */
+    fun announce(session: Int) = "KL1 CODECS $session OPUS RESEND"
     /** `KL1 CODEC <session> PCM` or `KL1 CODEC <session> OPUS <ms> <kbps>` for [session]; null otherwise. */
     fun parse(parts: List<String>, session: Int): Codec? {
         if (parts.size < 4 || parts[0] != "KL1" || parts[1] != "CODEC" || session == 0 || parts[2].toIntOrNull() != session) return null

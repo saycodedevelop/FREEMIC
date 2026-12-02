@@ -4,6 +4,38 @@
 
 ### [en] English
 
+- Music plays through Wi-Fi hiccups: the Stable buffer of music channels can now grow to 400 ms, and after a Wi-Fi stall it could not cover it grows at once to that length, so the next one plays through. It still starts at 80 ms and shrinks back slowly.
+- Lost packets are sent again: the main device (PC and Android) asks the phone for missing uncompressed packets and the phone resends them before their turn, so short Wi-Fi losses are no longer heard. Needs the 0.8.5 app on the phones; compressed (Opus) channels and the web microphone are unchanged.
+- The signal light now says why a channel drops out and what to do: Wi-Fi losing packets, Wi-Fi holding packets up, the phone pausing (battery saver, app in the background) or its weak Wi-Fi. On the PC its tooltip also lists the last 10 seconds (dropouts, lost and resent packets, late packets, phone pauses).
+
+### [th] ไทย
+
+- เพลงเล่นผ่านช่วงที่ Wi-Fi สะดุดได้: บัฟเฟอร์แบบเสถียรของช่องเพลงขยายได้ถึง 400 ms และหลัง Wi-Fi ค้างนานเกินบัฟเฟอร์ จะขยายทันทีให้พอดีกับช่วงนั้น ครั้งต่อไปจึงไม่สะดุด ยังเริ่มที่ 80 ms และค่อย ๆ ลดลงเหมือนเดิม
+- ส่งแพ็กเก็ตที่หายซ้ำ: เครื่องหลัก (PC และ Android) ขอแพ็กเก็ตเสียงที่หาย (แบบไม่บีบอัด) จากมือถือ และมือถือส่งให้ใหม่ก่อนถึงคิวเล่น เสียงขาดจาก Wi-Fi ทำแพ็กเก็ตหายสั้น ๆ จึงไม่ได้ยินแล้ว มือถือต้องใช้แอป 0.8.5 ช่องที่บีบอัด (Opus) และเว็บไมค์ยังเหมือนเดิม
+- ไฟสัญญาณบอกแล้วว่าช่องเสียงขาดเพราะอะไรและควรแก้อย่างไร: Wi-Fi ทำแพ็กเก็ตหาย, Wi-Fi ส่งช้าเป็นช่วง, มือถือหยุดส่ง (ประหยัดแบต หรือแอปอยู่เบื้องหลัง) หรือสัญญาณ Wi-Fi ของมือถืออ่อน บน PC ชี้ที่ไฟจะเห็นตัวเลข 10 วินาทีล่าสุดด้วย (เสียงขาด, แพ็กเก็ตหายและส่งซ้ำได้, มาช้า, มือถือหยุดส่ง)
+
+### [zh-CN] 简体中文
+
+- 音乐能挺过 Wi-Fi 卡顿：音乐声道的“稳定”缓冲现在最多可增至 400 ms；在一次缓冲未能覆盖的 Wi-Fi 停顿之后，会立即增至该长度，下一次就能顺畅播放。仍从 80 ms 开始，并会慢慢减回。
+- 丢失的数据包会重发：主设备（电脑和 Android）向手机请求缺失的未压缩数据包，手机在轮到播放前重新发送，短暂的 Wi-Fi 丢包不再被听到。手机需安装 0.8.5 应用；压缩（Opus）声道和网页麦克风不变。
+- 信号灯现在会说明声道为何断续以及该怎么做：Wi-Fi 丢包、Wi-Fi 延迟数据包、手机暂停发送（省电模式、应用在后台）或手机 Wi-Fi 信号弱。在电脑上，其提示还会列出最近 10 秒的情况（断续、丢失与重发的数据包、迟到的数据包、手机暂停）。
+
+### [vi] Tiếng Việt
+
+- Nhạc phát qua được những lúc Wi-Fi chập chờn: bộ đệm Ổn định của kênh nhạc nay có thể tăng tới 400 ms, và sau một lần Wi-Fi khựng mà bộ đệm không che được, nó tăng ngay bằng độ dài đó để lần sau phát trơn tru. Vẫn bắt đầu ở 80 ms và giảm lại từ từ.
+- Gói bị mất được gửi lại: thiết bị chính (PC và Android) xin điện thoại các gói không nén bị thiếu và điện thoại gửi lại trước khi đến lượt phát, nên mất gói Wi-Fi ngắn không còn nghe thấy. Điện thoại cần ứng dụng 0.8.5; kênh nén (Opus) và micro web không đổi.
+- Đèn tín hiệu nay cho biết vì sao kênh bị ngắt và cách khắc phục: Wi-Fi làm mất gói, Wi-Fi giữ gói lại, điện thoại tạm dừng gửi (tiết kiệm pin, ứng dụng chạy nền) hoặc sóng Wi-Fi của điện thoại yếu. Trên PC, chú thích của đèn còn liệt kê 10 giây qua (số lần ngắt, gói mất và gửi lại, gói trễ, lần điện thoại tạm dừng).
+
+### [id] Bahasa Indonesia
+
+- Musik tetap jalan saat Wi-Fi tersendat: buffer Stabil saluran musik kini bisa membesar hingga 400 ms, dan setelah Wi-Fi macet yang tidak tertutup buffer, ia langsung membesar sepanjang itu sehingga berikutnya terputar mulus. Tetap mulai dari 80 ms dan mengecil lagi perlahan.
+- Paket yang hilang dikirim ulang: perangkat utama (PC dan Android) meminta paket tanpa kompresi yang hilang ke ponsel dan ponsel mengirimnya lagi sebelum gilirannya diputar, sehingga paket Wi-Fi yang hilang sebentar tidak lagi terdengar. Ponsel perlu aplikasi 0.8.5; saluran terkompresi (Opus) dan mikrofon web tidak berubah.
+- Lampu sinyal kini memberi tahu mengapa saluran putus dan apa yang harus dilakukan: Wi-Fi menghilangkan paket, Wi-Fi menahan paket, ponsel berhenti mengirim (penghemat baterai, aplikasi di latar belakang) atau sinyal Wi-Fi ponsel lemah. Di PC, tooltip-nya juga menampilkan 10 detik terakhir (putus, paket hilang dan dikirim ulang, paket terlambat, jeda dari ponsel).
+
+## [0.8.4] - 2026-12-02 18:09:05 +07:00
+
+### [en] English
+
 - A phone that loses the main device (Wi-Fi dropped, out of range) reconnects by itself for up to 2 minutes, showing "Reconnecting…", instead of stopping after 4 seconds. Its channel comes back with its settings, and the old slot is freed.
 - Steadier sound on busy Wi-Fi: phones mark their audio as voice traffic (Wi-Fi voice priority, DSCP EF) and keep Wi-Fi power saving off while sending (low-latency Wi-Fi on Android 10+).
 - Signal light on every channel of the main device (PC and Android): green, yellow "Signal unstable" or red "Signal poor" from its dropouts in the last 10 seconds, with what to do about a poor signal. The phone that sends warns when its own Wi-Fi signal is weak.

@@ -150,6 +150,10 @@
     <string name="signal_fair">Signal instable</string>
     <string name="signal_poor">Signal mauvais</string>
     <string name="signal_poor_hint">Le son de ce canal coupe souvent : rapprochez le téléphone du routeur Wi-Fi ou choisissez Économie Wi-Fi dans les réglages.</string>
+    <string name="signal_cause_wifi_lost">Cause : le Wi-Fi perd des paquets de ce téléphone. Rapprochez-le du routeur, utilisez le Wi-Fi 5 GHz ou coupez le Bluetooth de ce téléphone.</string>
+    <string name="signal_cause_wifi_late">Cause : le Wi-Fi retarde les paquets (Wi-Fi chargé ou téléphone qui recherche des réseaux). Utilisez le Wi-Fi 5 GHz et désactivez la recherche Wi-Fi dans les réglages de localisation de ce téléphone.</string>
+    <string name="signal_cause_phone">Cause : le téléphone a interrompu l’envoi. Gardez KaraokeLink ouvert à l’écran et désactivez l’économiseur de batterie.</string>
+    <string name="signal_cause_weak_wifi">Cause : le signal Wi-Fi du téléphone est faible (%1$d dBm). Rapprochez-le du routeur.</string>
     <string name="latency_tips">Pour un retard minimal : délai ajouté 0, un Wi-Fi proche et peu chargé (5 GHz si possible) ou le point d’accès de l’appareil principal.</string>
     <string name="hotspot_qr_label">Scannez pour rejoindre le Wi-Fi de l’appareil principal</string>
     <string name="hotspot_qr_hint">Sur chaque émetteur, ouvrez les réglages Wi-Fi et scannez ce code, puis revenez dans KaraokeLink et choisissez cet appareil principal. Si on vous le demande, restez connecté sans Internet.</string>

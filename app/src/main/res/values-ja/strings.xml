@@ -150,6 +150,10 @@
     <string name="signal_fair">電波が不安定</string>
     <string name="signal_poor">電波が悪い</string>
     <string name="signal_poor_hint">このチャンネルの音がよく途切れます。スマホを Wi-Fi ルーターに近づけるか、設定で「Wi-Fi節約」を選んでください。</string>
+    <string name="signal_cause_wifi_lost">原因：Wi-Fi でこのスマホのパケットが失われています。ルーターに近づけるか、5 GHz の Wi-Fi を使うか、そのスマホの Bluetooth をオフにしてください。</string>
+    <string name="signal_cause_wifi_late">原因：Wi-Fi でパケットが遅れています（Wi-Fi の混雑、またはスマホのネットワークスキャン）。5 GHz の Wi-Fi を使い、そのスマホの位置情報設定で Wi-Fi スキャンをオフにしてください。</string>
+    <string name="signal_cause_phone">原因：スマホが送信を一時停止しました。KaraokeLink を画面に開いたままにし、省電力モードをオフにしてください。</string>
+    <string name="signal_cause_weak_wifi">原因：スマホの Wi-Fi 電波が弱いです（%1$d dBm）。ルーターに近づけてください。</string>
     <string name="latency_tips">遅延を最小にするには: 追加遅延 0、近くの混雑していない Wi-Fi（できれば 5 GHz）またはメインデバイスのホットスポットを使います。</string>
     <string name="hotspot_qr_label">スキャンしてメインデバイスの Wi-Fi に接続</string>
     <string name="hotspot_qr_hint">各送信デバイスで Wi-Fi 設定を開いてこのコードをスキャンし、KaraokeLink に戻ってこのメインデバイスを選びます。確認された場合はインターネットなしで接続を維持してください。</string>

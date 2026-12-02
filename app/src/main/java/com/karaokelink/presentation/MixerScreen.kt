@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.dp
 import com.karaokelink.R
 import com.karaokelink.core.network.ConnectQr
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.LinkCause
 import com.karaokelink.core.network.LinkQuality
+import com.karaokelink.core.network.WifiSignal
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.LatencyMeasurement
@@ -243,8 +245,11 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
                 KlBadge(text, Modifier.testTag("channel-latency-${channel.id}"), color = color, filled = true)
             }
         }
-        if (channel.signal == LinkQuality.POOR) Text(stringResource(R.string.signal_poor_hint), style = MaterialTheme.typography.bodySmall,
-            color = Kl.danger, modifier = Modifier.padding(top = 4.dp).testTag("channel-signal-hint-${channel.id}"))
+        // Yellow or red light: its main cause and what to do (0.8.5), else the general advice when red.
+        signalHint(channel)?.let { (text, color) ->
+            Text(text, style = MaterialTheme.typography.bodySmall, color = color,
+                modifier = Modifier.padding(top = 4.dp).testTag("channel-signal-hint-${channel.id}"))
+        }
         // An older sender cannot be muted from here: only this device's speaker is silent.
         if (channel.muted && !channel.synced && !music) Text(stringResource(R.string.channel_muted_here_only),
             style = MaterialTheme.typography.bodySmall, color = Kl.muted,
@@ -272,6 +277,22 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
                 if (channel.muted) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY)
         }
     }
+}
+
+/** What a yellow or red light means for this channel (0.8.5): its main cause, or the general
+ *  advice for a red light without one; null while green. */
+@Composable
+private fun signalHint(channel: Channel): Pair<String, androidx.compose.ui.graphics.Color>? {
+    if (channel.signal == LinkQuality.GOOD) return null
+    val color = if (channel.signal == LinkQuality.POOR) Kl.danger else Kl.warning
+    val text = when (channel.signalCause) {
+        LinkCause.WIFI_LOST -> stringResource(R.string.signal_cause_wifi_lost)
+        LinkCause.WIFI_LATE -> stringResource(R.string.signal_cause_wifi_late)
+        LinkCause.PHONE -> stringResource(R.string.signal_cause_phone)
+        LinkCause.WEAK_WIFI -> stringResource(R.string.signal_cause_weak_wifi, channel.link.rssi ?: WifiSignal.WEAK_DBM)
+        null -> if (channel.signal == LinkQuality.POOR) stringResource(R.string.signal_poor_hint) else return null
+    }
+    return text to color
 }
 
 /** Signal light (0.8.4): green, yellow or red from the channel's dropouts in the last 10 s. */

@@ -150,6 +150,10 @@
     <string name="signal_fair">สัญญาณไม่นิ่ง</string>
     <string name="signal_poor">สัญญาณแย่</string>
     <string name="signal_poor_hint">เสียงจากช่องนี้ขาดบ่อย: ให้มือถือเครื่องนั้นขยับเข้าใกล้เราเตอร์ Wi-Fi หรือเลือก «ประหยัด Wi-Fi» ในการตั้งค่า</string>
+    <string name="signal_cause_wifi_lost">สาเหตุ: Wi-Fi ทำแพ็กเก็ตของมือถือเครื่องนี้หาย ขยับเข้าใกล้เราเตอร์ ใช้ Wi-Fi 5 GHz หรือปิด Bluetooth ของมือถือเครื่องนั้น</string>
+    <string name="signal_cause_wifi_late">สาเหตุ: Wi-Fi ส่งแพ็กเก็ตช้าเป็นช่วง ๆ (Wi-Fi มีคนใช้เยอะ หรือมือถือกำลังสแกนหาเครือข่าย) ใช้ Wi-Fi 5 GHz และปิดการสแกน Wi-Fi ในการตั้งค่าตำแหน่งของมือถือเครื่องนั้น</string>
+    <string name="signal_cause_phone">สาเหตุ: มือถือหยุดส่งเสียงเป็นช่วง ๆ เปิดแอป KaraokeLink ค้างไว้บนจอ และปิดโหมดประหยัดแบต</string>
+    <string name="signal_cause_weak_wifi">สาเหตุ: สัญญาณ Wi-Fi ของมือถืออ่อน (%1$d dBm) ขยับเข้าใกล้เราเตอร์</string>
     <string name="latency_tips">เพื่อให้หน่วงน้อยที่สุด: ตั้งดีเลย์เพิ่มเป็น 0 ใช้ Wi-Fi ที่อยู่ใกล้และไม่แออัด (5 GHz ถ้ามี) หรือ Hotspot ของเครื่องหลัก</string>
     <string name="hotspot_qr_label">สแกนเพื่อต่อ Wi-Fi ของเครื่องหลัก</string>
     <string name="hotspot_qr_hint">บนเครื่องส่งเสียง เปิดการตั้งค่า Wi-Fi แล้วสแกนรหัสนี้ จากนั้นกลับมาที่ KaraokeLink แล้วเลือกเครื่องหลักนี้ ถ้าถูกถาม ให้เชื่อมต่อต่อไปแม้ไม่มีอินเทอร์เน็ต</string>

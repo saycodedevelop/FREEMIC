@@ -189,8 +189,27 @@ pub struct Peer {
     pub kind: Kind,
     /// Negotiated stereo music: sends 984-byte packets only.
     pub stereo: bool,
+    /// `KL1 HEALTH` (0.8.5): 5 ms blocks missing from pauses in what the sender sent so far, and its
+    /// Wi-Fi signal in dBm (the signal light's cause).
+    pub paused: u32,
+    pub rssi: Option<i32>,
     nonce: String,
     seen: Instant,
+}
+/// `paused=<blocks>` and `rssi=<dBm>` of a `KL1 HEALTH` (at most 8 keys; bad values are ignored).
+fn parse_health(fields: &[&str]) -> (Option<u32>, Option<i32>) {
+    let mut paused = None;
+    let mut rssi = None;
+    for field in fields.iter().take(8) {
+        match field.split_once('=') {
+            Some(("paused", value)) => paused = value.parse::<u32>().ok(),
+            Some(("rssi", value)) => {
+                rssi = value.parse::<i32>().ok().filter(|r| (-126..0).contains(r))
+            }
+            _ => {}
+        }
+    }
+    (paused, rssi)
 }
 #[derive(Default)]
 pub struct Sessions {
@@ -200,9 +219,9 @@ pub struct Sessions {
     /// `KL1 SET` from microphone senders since the last [`Sessions::take_set_requests`]:
     /// slot, session, request id, changes (docs/PROTOCOL.md "STATE / SET").
     set_requests: Vec<(usize, u32, u32, crate::sync::Changes)>,
-    /// `KL1 CODECS <session> OPUS` (0.8.3) since the last [`Sessions::take_codec_announcements`]:
-    /// slot, session.
-    codecs: Vec<(usize, u32)>,
+    /// `KL1 CODECS <session> OPUS [RESEND]` (0.8.3, RESEND 0.8.5) since the last
+    /// [`Sessions::take_codec_announcements`]: slot, session, the sender resends missing packets.
+    codecs: Vec<(usize, u32, bool)>,
     /// Devices refused for a while (shared with the dashboard commands and later host runs).
     pub cooldowns: Arc<Mutex<Cooldowns>>,
     kicked: Vec<Kicked>,
@@ -300,6 +319,8 @@ impl Sessions {
                     address: source,
                     kind,
                     stereo,
+                    paused: 0,
+                    rssi: None,
                     nonce: parts[2].into(),
                     seen: now,
                 });
@@ -355,8 +376,18 @@ impl Sessions {
                 && parts[3..].contains(&"OPUS")
                 && self.codecs.len() < 4 * MAX_MICS
             {
-                self.codecs.push((slot, id));
+                self.codecs.push((slot, id, parts[3..].contains(&"RESEND")));
             }
+            None
+        } else if parts[1] == "HEALTH" {
+            // 0.8.5: `KL1 HEALTH <session> paused=<blocks> [rssi=<dBm>]` every 2 s; unknown keys
+            // are skipped (later versions may add more).
+            let (paused, rssi) = parse_health(&parts[3..]);
+            let peer = self.peers[slot].as_mut()?;
+            if let Some(paused) = paused {
+                peer.paused = paused;
+            }
+            peer.rssi = rssi;
             None
         } else if parts[1] == "SET" {
             // Shared channel settings (0.7.5+ microphones; 0.7.4 hosts drop it below: neither
@@ -379,8 +410,9 @@ impl Sessions {
     pub fn take_hellos(&mut self) -> Vec<(usize, u32, Hello)> {
         std::mem::take(&mut self.hellos)
     }
-    /// Opus announcements received since the previous call (the host worker answers them).
-    pub fn take_codec_announcements(&mut self) -> Vec<(usize, u32)> {
+    /// Opus announcements received since the previous call (the host worker answers them):
+    /// slot, session, the sender also resends missing packets (RESEND, 0.8.5).
+    pub fn take_codec_announcements(&mut self) -> Vec<(usize, u32, bool)> {
         std::mem::take(&mut self.codecs)
     }
     /// MUTED reports received since the previous call, oldest first.
@@ -817,6 +849,48 @@ mod tests {
     fn old_sender_sees_full(reply: &str, nonce: &str) -> bool {
         let p: Vec<_> = reply.split(' ').collect();
         p.len() >= 3 && p[0] == "KL1" && p[1] == "FULL" && p[2] == nonce
+    }
+    #[test]
+    fn codecs_announce_resend_and_health_reports_pauses_and_wifi() {
+        let mut s = Sessions::default();
+        let now = Instant::now();
+        let id = session_id(&s.receive("KL1 CONNECT a", address(1), now).unwrap());
+        let other = session_id(&s.receive("KL1 CONNECT b", address(2), now).unwrap());
+        // 0.8.3 senders announce OPUS only; 0.8.5 senders add RESEND (any order, unknown words skipped).
+        s.receive(&format!("KL1 CODECS {id} OPUS"), address(1), now);
+        s.receive(
+            &format!("KL1 CODECS {other} AAC RESEND OPUS"),
+            address(2),
+            now,
+        );
+        s.receive(&format!("KL1 CODECS {other} RESEND"), address(2), now); // no OPUS: ignored
+        assert_eq!(
+            s.take_codec_announcements(),
+            vec![(0, id, false), (1, other, true)]
+        );
+        // HEALTH: pauses and the phone's Wi-Fi signal; no answer, old values kept on bad input.
+        assert_eq!(
+            s.receive(
+                &format!("KL1 HEALTH {id} paused=12 rssi=-71"),
+                address(1),
+                now
+            ),
+            None
+        );
+        let peer = s.peers[0].as_ref().unwrap();
+        assert_eq!((peer.paused, peer.rssi), (12, Some(-71)));
+        s.receive(
+            &format!("KL1 HEALTH {id} paused=x rssi=5 later=1"),
+            address(1),
+            now,
+        );
+        let peer = s.peers[0].as_ref().unwrap();
+        assert_eq!((peer.paused, peer.rssi), (12, None));
+        // Only from the session's own address.
+        s.receive(&format!("KL1 HEALTH {id} paused=99"), address(9), now);
+        assert_eq!(s.peers[0].as_ref().unwrap().paused, 12);
+        assert_eq!(parse_health(&["rssi=-127", "paused=4"]), (Some(4), None));
+        assert_eq!(parse_health(&["rssi=-126"]), (None, Some(-126)));
     }
     #[test]
     fn kick_frees_the_slot_and_answers_the_old_session_with_kick() {

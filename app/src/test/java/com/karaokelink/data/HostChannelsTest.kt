@@ -3,7 +3,9 @@ package com.karaokelink.data
 import com.karaokelink.core.audio.PeerStats
 import com.karaokelink.core.audio.parsePeerStats
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.LinkCause
 import com.karaokelink.core.network.LinkQuality
+import com.karaokelink.core.network.LinkStats
 import com.karaokelink.core.network.SharedChanges
 import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.domain.AutoLevel
@@ -66,12 +68,15 @@ class HostChannelsTest {
         assertTrue(channels.channels.isEmpty())
     }
     @Test fun nativePeerStatsDecodeSkipsEmptySlots() {
-        // Stride 6: id, level float bits, buffer ms, feedback notches in use, format, concealed blocks.
-        val raw = intArrayOf(0, 0, 0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 2, 31, 0, 0, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0, 1, 0)
-        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2, 2, 31), PeerStats(7, 0f, 30, 0, 1)), parsePeerStats(raw))
-        assertTrue(parsePeerStats(IntArray(48)).isEmpty())
-        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99, 0, 0)).single().feedbackNotches)
-        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1, 9, -4)).single().let { it.feedbackNotches + it.format + it.missing })
+        // Stride 9: id, level float bits, buffer ms, feedback notches in use, format, concealed blocks,
+        // and (0.8.5) lost, recovered and late packets.
+        val raw = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 2, 31, 9, 7, 3,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0, 1, 0, 0, 0, 0)
+        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2, 2, 31, 9, 7, 3), PeerStats(7, 0f, 30, 0, 1)), parsePeerStats(raw))
+        assertTrue(parsePeerStats(IntArray(72)).isEmpty())
+        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99, 0, 0, 0, 0, 0)).single().feedbackNotches)
+        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1, 9, -4, -1, -2, -3)).single().let {
+            it.feedbackNotches + it.format + it.missing + it.lost + it.recovered + it.late })
     }
     @Test fun feedbackActivityComesFromPeerStatsForMicrophonesOnly() {
         channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 3), PeerStats(22, 0.5f, 15, 2)))
@@ -219,5 +224,18 @@ class HostChannelsTest {
         // A new session of the same slot id starts green.
         rated.update(listOf(music), null)
         time = 12_000; assertEquals(LinkQuality.GOOD, rated.update(listOf(mic), listOf(PeerStats(11, 0f, 10, missing = 200))).single().signal)
+        // 0.8.5: the cause and the counts of the window, with the phone's KL1 HEALTH.
+        val reporting = mic.copy(paused = 0, rssi = -64)
+        time = 30_000; rated.update(listOf(reporting), listOf(PeerStats(11, 0f, 10, missing = 200, lost = 10, recovered = 10, late = 0)))
+        time = 31_000
+        val late = rated.update(listOf(reporting), listOf(PeerStats(11, 0f, 10, missing = 220, lost = 14, recovered = 12, late = 30))).single()
+        assertEquals(LinkQuality.FAIR, late.signal); assertEquals(LinkCause.WIFI_LATE, late.signalCause)
+        assertEquals(LinkStats(dropouts = 20, lost = 4, recovered = 2, late = 30, paused = 0, rssi = -64), late.link)
+        time = 32_000
+        val paused = rated.update(listOf(reporting.copy(paused = 40)), listOf(PeerStats(11, 0f, 10, missing = 290, lost = 14, recovered = 12, late = 40))).single()
+        assertEquals(LinkQuality.POOR, paused.signal); assertEquals(LinkCause.PHONE, paused.signalCause)
+        // A setting change keeps them.
+        rated.setGain(11, 0.7f)
+        assertEquals(LinkCause.PHONE, rated.channels.single().signalCause); assertEquals(40, rated.channels.single().link.paused)
     }
 }

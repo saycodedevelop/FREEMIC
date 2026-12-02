@@ -35,11 +35,13 @@ internal class HostSessions(
         fun blockedMessage(nonce: String, seconds: Int) = "KL1 FULL $nonce BLOCKED $seconds"
     }
     private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind,
-                            val stereo: Boolean, var seen: Long, var device: String? = null, var name: String? = null)
+                            val stereo: Boolean, var seen: Long, var device: String? = null, var name: String? = null,
+                            var paused: Int = 0, var rssi: Int? = null)
     /** A live channel as the mixer UI needs it. [stereo]: music that negotiated stereo.
-     *  [device] ([Hello.deviceKey]) and [name] once the sender sent HELLO (0.6+). */
+     *  [device] ([Hello.deviceKey]) and [name] once the sender sent HELLO (0.6+). [paused] and [rssi]
+     *  from its `KL1 HEALTH` (0.8.5): blocks missing from pauses in what it sent, its Wi-Fi signal. */
     data class Session(val id: Int, val kind: ChannelKind, val address: String, val stereo: Boolean = false,
-                       val device: String? = null, val name: String? = null)
+                       val device: String? = null, val name: String? = null, val paused: Int = 0, val rssi: Int? = null)
     private val peers = mutableListOf<Peer>()
     /** Sessions removed with KICK: their PING/SET/HELLO is answered with KICK until [answerUntil]. */
     private data class Kicked(val id: Int, val ip: InetAddress, val port: Int, val device: String?, val answerUntil: Long)
@@ -49,9 +51,11 @@ internal class HostSessions(
     private val setRequests = mutableListOf<SyncMessage.Set>()
     /** Sessions that announced Opus (`KL1 CODECS <id> OPUS`, 0.8.3) since [takeCodecAnnouncements]. */
     private val codecAnnouncements = mutableListOf<Int>()
+    /** Of those, the sessions that also resend missing packets (`... RESEND`, 0.8.5). */
+    private val resendAnnouncements = mutableListOf<Int>()
     val size get() = peers.size
     /** Live channels in connection order. */
-    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo, it.device, it.name) }
+    val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo, it.device, it.name, it.paused, it.rssi) }
 
     fun receive(parts: List<String>, ip: InetAddress, port: Int) {
         if (parts.size < 3 || parts[0] != "KL1") return
@@ -106,6 +110,13 @@ internal class HostSessions(
             else if (parts[1] == "CODECS" && parts.size in 4..8 && "OPUS" in parts.drop(3) && codecAnnouncements.size < 4 * MAX_MICROPHONES) {
                 // The sender can send Opus (docs/PROTOCOL.md "CODECS / CODEC"); other names are skipped.
                 codecAnnouncements += id
+                if ("RESEND" in parts.drop(3)) resendAnnouncements += id
+            }
+            else if (parts[1] == "HEALTH") {
+                // 0.8.5: pauses in what the sender sent and its Wi-Fi signal (the signal light's cause).
+                val (paused, rssi) = HealthMessage.parse(parts.drop(3))
+                paused?.let { peer.paused = it }
+                peer.rssi = rssi
             }
             else if (parts[1] == "SET" && peer.kind == ChannelKind.MIC && setRequests.size < 4 * MAX_MICROPHONES) {
                 // Shared channel settings (0.7.5+ microphones). Older hosts drop it here: neither PING nor BYE.
@@ -139,6 +150,8 @@ internal class HostSessions(
     }
     /** Opus announcements received since the previous call (session ids). */
     fun takeCodecAnnouncements(): List<Int> = codecAnnouncements.toList().also { codecAnnouncements.clear() }
+    /** Sessions that announced RESEND since the previous call (0.8.5). */
+    fun takeResendAnnouncements(): List<Int> = resendAnnouncements.toList().also { resendAnnouncements.clear() }
     /** SET requests received since the previous call, oldest first. */
     fun takeSetRequests(): List<SyncMessage.Set> = setRequests.toList().also { setRequests.clear() }
     /** Sends [message] to the control address of session [id] (e.g. KL1 MEASURE); false if unknown. */
@@ -151,5 +164,5 @@ internal class HostSessions(
         peers.filter { time - it.seen > TIMEOUT_MS }.toList().forEach { remove(it.id); peers.remove(it) }
         kicked.removeAll { it.answerUntil <= time }
     }
-    fun clear() { peers.clear(); setRequests.clear(); kicked.clear() }
+    fun clear() { peers.clear(); setRequests.clear(); kicked.clear(); codecAnnouncements.clear(); resendAnnouncements.clear() }
 }

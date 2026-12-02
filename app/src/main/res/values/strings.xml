@@ -150,6 +150,10 @@
     <string name="signal_fair">Signal unstable</string>
     <string name="signal_poor">Signal poor</string>
     <string name="signal_poor_hint">Sound from this channel keeps dropping out: move the phone closer to the Wi-Fi router, or choose Save Wi-Fi in Settings.</string>
+    <string name="signal_cause_wifi_lost">Cause: Wi-Fi is losing this phone\'s packets. Move it closer to the router, use 5 GHz Wi-Fi, or turn off Bluetooth on that phone.</string>
+    <string name="signal_cause_wifi_late">Cause: Wi-Fi is holding packets up (busy Wi-Fi, or the phone scanning for networks). Use 5 GHz Wi-Fi and turn off Wi-Fi scanning in that phone\'s location settings.</string>
+    <string name="signal_cause_phone">Cause: the phone paused sending. Keep KaraokeLink open on its screen and turn off battery saver.</string>
+    <string name="signal_cause_weak_wifi">Cause: the phone\'s Wi-Fi signal is weak (%1$d dBm). Move it closer to the router.</string>
     <string name="latency_tips">For the lowest delay: added delay 0, a nearby uncongested Wi-Fi (5 GHz if possible) or the main device hotspot.</string>
     <string name="hotspot_qr_label">Scan to connect to the main device Wi-Fi</string>
     <string name="hotspot_qr_hint">On each sender, open Wi-Fi settings and scan this code, then return to KaraokeLink and choose this main device. If asked, stay connected without Internet.</string>

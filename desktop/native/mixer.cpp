@@ -6,8 +6,13 @@
 #include "PitchShift.h"
 #include "RecordTap.h"
 #include "OpusTransport.h"
+#include "Resend.h"
+#include <chrono>
 #include <new>
 namespace {
+int64_t nowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 struct Peer {
     kl::Queue<256> queue;
     kl::PlayoutBuffer playout;
@@ -26,10 +31,14 @@ struct Peer {
     kl::OpusReceiver opus; // Opus packets of the session (kl_desktop_push's thread only)
     std::atomic<int> format{0}; // last packet's format (kl::FormatPcm16 / FormatOpus; 0 = none yet), for status
     float decodedPeak = 0.f; // peak of the Opus audio decoded since the last kl_desktop_take_peak (push thread)
+    // 0.8.5: sequence gaps of the session's packets and resend requests (kl_desktop_push's thread only).
+    kl::ResendRequests resend;
+    bool resendOn = false; // the sender announced RESEND (push thread)
+    std::atomic<uint32_t> lost{0}, recovered{0}, late{0}; // for the signal light's cause
     uint32_t current = 0; // audio callback only
 };
-// Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
-// so 8 peers stay ~2.5 MB with or without stereo music (blocks hold PCM16, see AudioCore.h);
+// Must equal protocol::MAX_MICS (checked by Mixer::new). ~385 KB per peer (queue + 640 ms playout ring
+// for the 400 ms stable reserve), so 8 peers stay ~3 MB with or without stereo music (blocks hold PCM16, see AudioCore.h);
 // the callback only reads peers with a live session. The shared reverb adds ~108 KB, the echo 48 KB, the
 // latency probe 1.8 MB on its first use (plus ~3.5 MB of FFT buffers on the host worker), the recording tap 1 MB on the first recording; each
 // peer's pitch shifter keeps 48 KB of history.
@@ -80,6 +89,8 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     peer.duck.store(int(kl::DuckRole::None), std::memory_order_relaxed);
     peer.format.store(0, std::memory_order_relaxed);
     peer.buffer.store(int(kl::BufferRequest::FollowGlobal), std::memory_order_relaxed);
+    peer.resendOn = false; peer.resend.reset(id);
+    peer.lost.store(0, std::memory_order_relaxed); peer.recovered.store(0, std::memory_order_relaxed);
     peer.desired.store(id, std::memory_order_release);
 }
 void kl_desktop_channel_gain(void* p, unsigned slot, float gain) {
@@ -221,7 +232,12 @@ bool kl_desktop_push(void* p, unsigned slot, const uint8_t* bytes, size_t length
         info.session != peer.desired.load(std::memory_order_acquire) ||
         info.channels != peer.channels.load(std::memory_order_relaxed)) return false;
     peer.format.store(info.format, std::memory_order_relaxed);
-    if (info.format == kl::FormatPcm16) {
+    // 0.8.5: sequence gaps (lost / recovered); missing PCM packets are asked for (kl_desktop_resend_request).
+    const bool pcm = info.format == kl::FormatPcm16;
+    peer.resend.arrived(info.session, info.sequence, pcm ? 1 : info.frames / kl::Frames, nowMs(), pcm);
+    peer.lost.store(peer.resend.lostPackets(), std::memory_order_relaxed);
+    peer.recovered.store(peer.resend.recoveredPackets(), std::memory_order_relaxed);
+    if (pcm) {
         kl::Block block;
         return kl::decode(bytes, static_cast<int>(length), block) && peer.queue.push(block);
     }
@@ -247,6 +263,29 @@ float kl_desktop_take_peak(void* p, unsigned slot) {
 uint32_t kl_desktop_channel_missing(void* p, unsigned slot) {
     return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].missing.load(std::memory_order_relaxed) : 0;
 }
+// 0.8.5, kl_desktop_push's thread: the slot's sender announced RESEND (KL1 CODECS ... RESEND), so
+// missing PCM packets are asked for again. A new session starts without it.
+void kl_desktop_set_resend(void* p, unsigned slot, bool on) {
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].resendOn = on;
+}
+// kl_desktop_push's thread: the next resend request due for the slot (kl::ResendBytes into out), or
+// 0. The caller sends it to the address the slot's audio comes from; call until 0 (retries are due
+// every 20 ms, also without new packets).
+size_t kl_desktop_resend_request(void* p, unsigned slot, uint8_t* out, size_t capacity) {
+    if (slot >= MaxPeers || capacity < size_t(kl::ResendBytes)) return 0;
+    auto& peer = static_cast<Mixer*>(p)->peers[slot];
+    if (!peer.resendOn || !peer.desired.load(std::memory_order_relaxed)) return 0;
+    return static_cast<size_t>(peer.resend.request(out, nowMs()));
+}
+// The slot's session so far (0.8.5): packets lost on the way, recovered (resent or reordered), and
+// arrived too late to play, into out[0..2].
+void kl_desktop_channel_link(void* p, unsigned slot, uint32_t* out) {
+    if (slot >= MaxPeers) { out[0] = out[1] = out[2] = 0; return; }
+    auto& peer = static_cast<Mixer*>(p)->peers[slot];
+    out[0] = peer.lost.load(std::memory_order_relaxed);
+    out[1] = peer.recovered.load(std::memory_order_relaxed);
+    out[2] = peer.late.load(std::memory_order_relaxed);
+}
 // Last packet format of the slot's session: 1 PCM, 2 Opus, 0 none yet.
 int kl_desktop_channel_format(void* p, unsigned slot) {
     return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].format.load(std::memory_order_relaxed) : 0;
@@ -271,6 +310,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             if (id && block.session == id) peer.playout.push(block);
         peer.bufferMs.store(id ? peer.playout.targetMs() : 0, std::memory_order_relaxed);
         peer.missing.store(id ? peer.playout.underruns() : 0, std::memory_order_relaxed);
+        peer.late.store(id ? peer.playout.latePackets() : 0, std::memory_order_relaxed);
     }
     auto& probe = mixer.probe;
     const bool measuring = probe.block([&](int slot) { return mixer.peers[static_cast<size_t>(slot)].current; });

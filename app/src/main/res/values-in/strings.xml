@@ -150,6 +150,10 @@
     <string name="signal_fair">Sinyal tidak stabil</string>
     <string name="signal_poor">Sinyal buruk</string>
     <string name="signal_poor_hint">Suara saluran ini sering putus: dekatkan ponselnya ke router Wi-Fi, atau pilih Hemat Wi-Fi di Pengaturan.</string>
+    <string name="signal_cause_wifi_lost">Penyebab: Wi-Fi menghilangkan paket ponsel ini. Dekatkan ke router, gunakan Wi-Fi 5 GHz, atau matikan Bluetooth di ponsel itu.</string>
+    <string name="signal_cause_wifi_late">Penyebab: Wi-Fi menahan paket (Wi-Fi ramai, atau ponsel sedang memindai jaringan). Gunakan Wi-Fi 5 GHz dan matikan pemindaian Wi-Fi di pengaturan lokasi ponsel itu.</string>
+    <string name="signal_cause_phone">Penyebab: ponsel berhenti mengirim sesaat. Biarkan KaraokeLink terbuka di layarnya dan matikan penghemat baterai.</string>
+    <string name="signal_cause_weak_wifi">Penyebab: sinyal Wi-Fi ponsel lemah (%1$d dBm). Dekatkan ke router.</string>
     <string name="latency_tips">Untuk jeda terendah: jeda tambahan 0, gunakan Wi-Fi terdekat yang tidak padat (5 GHz jika ada) atau hotspot perangkat utama.</string>
     <string name="hotspot_qr_label">Pindai untuk terhubung ke Wi-Fi perangkat utama</string>
     <string name="hotspot_qr_hint">Di setiap pengirim, buka pengaturan Wi-Fi dan pindai kode ini, lalu kembali ke KaraokeLink dan pilih perangkat utama ini. Jika ditanya, tetap terhubung tanpa Internet.</string>

@@ -24,6 +24,10 @@ extern "C" {
     fn kl_desktop_ducking(p: *mut c_void) -> bool;
     fn kl_desktop_channel_format(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_channel_missing(p: *mut c_void, slot: u32) -> u32;
+    fn kl_desktop_set_resend(p: *mut c_void, slot: u32, on: bool);
+    fn kl_desktop_resend_request(p: *mut c_void, slot: u32, out: *mut u8, capacity: usize)
+        -> usize;
+    fn kl_desktop_channel_link(p: *mut c_void, slot: u32, out: *mut u32);
     fn kl_desktop_take_peak(p: *mut c_void, slot: u32) -> f32;
     fn kl_desktop_channel_vocal(p: *mut c_void, slot: u32, enabled: bool);
     fn kl_desktop_channel_dsp(p: *mut c_void, slot: u32, out: *mut f32);
@@ -50,6 +54,8 @@ extern "C" {
     fn kl_desktop_push(p: *mut c_void, slot: u32, bytes: *const u8, length: usize) -> bool;
     fn kl_desktop_render(p: *mut c_void, output: *mut f32, frames: usize, channels: usize);
 }
+/// Size of a resend request packet (`KLR1`, kl::ResendBytes in app/src/main/cpp/Resend.h).
+pub const RESEND_BYTES: usize = 16;
 /// Bass/treble shelves (dB, -12..12, half-gain points 120 Hz / 6 kHz), reverb and echo sends
 /// (0..1) and vocal removal of one channel (kl::ChannelStrip in app/src/main/cpp/MixerDsp.h), and its key
 /// change (kl::PitchShifter in app/src/main/cpp/PitchShift.h).
@@ -324,6 +330,42 @@ impl Mixer {
         }
         unsafe { kl_desktop_channel_missing(self.0.as_ptr(), slot as u32) }
     }
+    /// 0.8.5, host worker (the thread that pushes): the slot's sender announced RESEND
+    /// (`KL1 CODECS ... RESEND`), so its missing PCM packets are asked for again. A new session
+    /// starts without it.
+    pub fn set_resend(&self, slot: usize, on: bool) {
+        if slot < MAX_MICS {
+            unsafe { kl_desktop_set_resend(self.0.as_ptr(), slot as u32, on) }
+        }
+    }
+    /// Host worker: the next resend request due for the slot (`KLR1`, docs/PROTOCOL.md "Resend"),
+    /// for the caller to send to where the slot's audio comes from; `None` when nothing is due.
+    /// Retries fall due every 20 ms, also without new packets.
+    pub fn resend_request(&self, slot: usize) -> Option<[u8; RESEND_BYTES]> {
+        if slot >= MAX_MICS {
+            return None;
+        }
+        let mut request = [0u8; RESEND_BYTES];
+        let length = unsafe {
+            kl_desktop_resend_request(
+                self.0.as_ptr(),
+                slot as u32,
+                request.as_mut_ptr(),
+                request.len(),
+            )
+        };
+        (length == RESEND_BYTES).then_some(request)
+    }
+    /// The slot's session so far: packets lost on the way, recovered (resent or reordered), and
+    /// arrived too late to play (0.8.5, the signal light's cause).
+    pub fn channel_link(&self, slot: usize) -> (u32, u32, u32) {
+        if slot >= MAX_MICS {
+            return (0, 0, 0);
+        }
+        let mut out = [0u32; 3];
+        unsafe { kl_desktop_channel_link(self.0.as_ptr(), slot as u32, out.as_mut_ptr()) };
+        (out[0], out[1], out[2])
+    }
     /// The lowered music channels are turned down right now (a microphone is heard).
     pub fn ducking(&self) -> bool {
         unsafe { kl_desktop_ducking(self.0.as_ptr()) }
@@ -548,6 +590,37 @@ mod tests {
             pcm.copy_from_slice(&8192i16.to_be_bytes());
         }
         b
+    }
+    #[test]
+    fn missing_pcm_packets_are_asked_for_again_when_the_sender_can_resend() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 42);
+        for seq in [0, 1, 2, 4, 5, 8] {
+            assert!(m.push(0, &packet(42, seq)));
+        }
+        // Counted always; asked for only once the sender announced RESEND.
+        assert_eq!(m.channel_link(0), (3, 0, 0));
+        assert_eq!(m.resend_request(0), None);
+        m.set_resend(0, true);
+        let request = m.resend_request(0).expect("a request for 3, 6 and 7");
+        assert_eq!(&request[..4], b"KLR1");
+        assert_eq!(u32::from_be_bytes(request[4..8].try_into().unwrap()), 42);
+        assert_eq!(u32::from_be_bytes(request[8..12].try_into().unwrap()), 3);
+        assert_eq!(
+            u32::from_be_bytes(request[12..16].try_into().unwrap()),
+            0b1100
+        ); // 6 and 7
+        assert_eq!(m.resend_request(0), None); // retried after 20 ms
+                                               // The resent packet fills the gap: recovered.
+        assert!(m.push(0, &packet(42, 3)));
+        assert_eq!(m.channel_link(0), (3, 1, 0));
+        // A new session starts over, without resend.
+        m.peer(0, 43);
+        assert!(m.push(0, &packet(43, 0)));
+        assert!(m.push(0, &packet(43, 2)));
+        assert_eq!(m.channel_link(0), (1, 0, 0));
+        assert_eq!(m.resend_request(0), None);
+        assert_eq!(m.resend_request(MAX_MICS), None);
     }
     #[test]
     fn android_pcm_plays_and_disconnect_silences() {

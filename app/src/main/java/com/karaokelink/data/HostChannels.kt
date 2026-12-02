@@ -4,6 +4,7 @@ import com.karaokelink.core.audio.PeerStats
 import com.karaokelink.core.network.ChannelSync
 import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.LinkCounters
 import com.karaokelink.core.network.LinkMeter
 import com.karaokelink.core.network.LinkQuality
 import com.karaokelink.core.network.SharedState
@@ -125,8 +126,13 @@ internal class HostChannels(
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
                 bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0,
                 opus = if (measured != null) stat?.format == 2 else old?.opus ?: false,
-                signal = if (stat != null) meters.getOrPut(session.id) { LinkMeter() }.observe(stat.missing, time)
-                    else old?.signal ?: LinkQuality.GOOD)
+                signal = old?.signal ?: LinkQuality.GOOD, signalCause = old?.signalCause, link = old?.link ?: com.karaokelink.core.network.LinkStats()).let { channel ->
+                    // Signal light and its cause (0.8.4 / 0.8.5): the last 10 s of this session.
+                    if (stat == null) channel
+                    else meters.getOrPut(session.id) { LinkMeter() }.observe(
+                        LinkCounters(stat.missing, stat.lost, stat.recovered, stat.late, session.paused), session.rssi, time)
+                        .let { channel.copy(signal = it.quality, signalCause = it.cause, link = it.stats) }
+                }
         }
         return channels
     }
@@ -193,7 +199,8 @@ internal class HostChannels(
         val updated = change(controls[id] ?: Controls())
         controls[id] = updated
         channels = channels.map {
-            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs, opus = it.opus, signal = it.signal) else it
+            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs, opus = it.opus, signal = it.signal,
+                signalCause = it.signalCause, link = it.link) else it
         }
         val device = updated.device
         val music = session.kind == ChannelKind.MUSIC

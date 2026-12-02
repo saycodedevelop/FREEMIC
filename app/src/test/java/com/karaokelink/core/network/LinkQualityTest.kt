@@ -18,6 +18,31 @@ class LinkQualityTest {
         assertEquals(LinkQuality.GOOD, meter.observe(2, 17_500))
         assertEquals(LinkQuality.FAIR, meter.observe(15, 18_000))
     }
+    /** 0.8.5: the main cause of a yellow or red light, from the same window. */
+    @Test fun theCauseIsWhatHappenedMostInTheWindow() {
+        fun report(counts: LinkCounters, rssi: Int? = null): LinkReport {
+            val meter = LinkMeter()
+            meter.observe(LinkCounters(), null, 0)
+            return meter.observe(counts, rssi, 5_000)
+        }
+        val lost = report(LinkCounters(missing = 20, lost = 40, recovered = 25, late = 5), -60)
+        assertEquals(LinkQuality.FAIR, lost.quality); assertEquals(LinkCause.WIFI_LOST, lost.cause)
+        assertEquals(LinkStats(20, 40, 25, 5, 0, -60), lost.stats)
+        val late = LinkCounters(missing = 70, late = 50)
+        assertEquals(LinkCause.WIFI_LATE, report(late).cause)
+        // A pause in what the phone sent explains the late burst after it.
+        assertEquals(LinkCause.PHONE, report(late.copy(paused = 30)).cause)
+        // A weak signal on the phone, when the phone did not pause.
+        assertEquals(LinkCause.WEAK_WIFI, report(late, -80).cause)
+        // Lost packets that a resend recovered do not count; nothing else: no cause.
+        assertNull(report(LinkCounters(missing = 12, lost = 30, recovered = 30)).cause)
+        // Green: never a cause.
+        assertNull(report(LinkCounters(missing = 3), -90).cause)
+        // Any counter that starts over (a new sender) starts the window over.
+        val meter = LinkMeter()
+        meter.observe(LinkCounters(missing = 50, paused = 40), null, 0)
+        assertEquals(0, meter.observe(LinkCounters(missing = 60, paused = 2), null, 1_000).stats.dropouts)
+    }
     @Test fun weakWifiHasHysteresisAndIgnoresBadReadings() {
         val wifi = WifiSignal()
         assertFalse(wifi.update(-60))

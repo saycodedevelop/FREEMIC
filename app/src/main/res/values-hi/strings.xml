@@ -150,6 +150,10 @@
     <string name="signal_fair">सिग्नल अस्थिर</string>
     <string name="signal_poor">सिग्नल खराब</string>
     <string name="signal_poor_hint">इस चैनल की आवाज़ बार-बार कट रही है: फ़ोन को Wi-Fi राउटर के पास लाएँ, या सेटिंग में Wi-Fi बचत चुनें।</string>
+    <string name="signal_cause_wifi_lost">कारण: Wi-Fi इस फ़ोन के पैकेट खो रहा है। इसे राउटर के पास लाएँ, 5 GHz Wi-Fi इस्तेमाल करें, या उस फ़ोन का Bluetooth बंद करें।</string>
+    <string name="signal_cause_wifi_late">कारण: Wi-Fi पैकेट देर से पहुँचा रहा है (Wi-Fi व्यस्त है या फ़ोन नेटवर्क स्कैन कर रहा है)। 5 GHz Wi-Fi इस्तेमाल करें और उस फ़ोन की लोकेशन सेटिंग में Wi-Fi स्कैनिंग बंद करें।</string>
+    <string name="signal_cause_phone">कारण: फ़ोन ने भेजना कुछ देर रोका। KaraokeLink को उसकी स्क्रीन पर खुला रखें और बैटरी सेवर बंद करें।</string>
+    <string name="signal_cause_weak_wifi">कारण: फ़ोन का Wi-Fi सिग्नल कमज़ोर है (%1$d dBm)। इसे राउटर के पास लाएँ।</string>
     <string name="latency_tips">सबसे कम देरी के लिए: जोड़ी गई देरी 0, पास का कम भीड़ वाला Wi-Fi (हो सके तो 5 GHz) या मुख्य डिवाइस का हॉटस्पॉट।</string>
     <string name="hotspot_qr_label">मुख्य डिवाइस के Wi-Fi से जुड़ने के लिए स्कैन करें</string>
     <string name="hotspot_qr_hint">हर भेजने वाले डिवाइस पर Wi-Fi सेटिंग खोलकर यह कोड स्कैन करें, फिर KaraokeLink पर लौटकर यह मुख्य डिवाइस चुनें। पूछे जाने पर बिना इंटरनेट जुड़े रहें।</string>

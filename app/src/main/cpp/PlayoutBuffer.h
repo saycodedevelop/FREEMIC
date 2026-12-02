@@ -5,7 +5,9 @@ namespace kl {
 /** Playout profile of one channel (docs/MIXER.md "Buffer mode").
  *  Normal: 30 ms minimum reserve, grows to 60 ms on loss, shrinks one block per 5 s clean.
  *  LowLatency: 15 ms minimum, grows to 60 ms, shrinks per 2 s (backs off to 5 s on recurring bursts).
- *  Stable: 80 ms minimum, grows to 160 ms, shrinks one block per 30 s clean. */
+ *  Stable: 80 ms minimum, grows to 400 ms (0.8.5; 160 ms before), shrinks one block per 30 s clean.
+ *  After an outage (a gap the reserve could not cover, shorter than 1 s) it grows at once by the
+ *  part it could not cover, so the next gap of that length is absorbed (Wi-Fi scans, bursts). */
 enum class BufferProfile : int { Normal = 0, LowLatency = 1, Stable = 2 };
 /** A channel's buffer mode as the mixer receives it: FollowGlobal (a microphone in "auto": the
  *  main device's Low latency switch picks LowLatency or Normal), Low, Stable. The control layer
@@ -21,10 +23,10 @@ inline BufferProfile resolveProfile(int request, bool globalLowLatency) {
 /** Audio-thread-owned, bounded reorder/playout buffer. Network enters via the SPSC queue.
  * Adaptive reserve per BufferProfile (15/30/80 ms minimum), short loss concealment, and fractional clock correction.
  * Mono (microphones) or stereo (music) per session; packets of the other layout are refused.
- * The slots hold PCM16 blocks, so stereo support does not grow the 64-slot ring.
+ * The slots hold PCM16 blocks (128 x 976 bytes = 640 ms), room for the 400 ms stable reserve.
  */
 class PlayoutBuffer {
-    static constexpr int Slots = 64;
+    static constexpr int Slots = 128;
     static constexpr int StableDecayBlocks = 1000, LowLatencyDecayBlocks = 400;
     /** Minimum reserve (blocks), callback margin (blocks above one callback), reserve cap after
      *  losses, clean blocks per one-block shrink (LowLatency: adaptive, see decayBlocks) and the
@@ -32,7 +34,7 @@ class PlayoutBuffer {
     struct Params { int floor, margin, cap, decay, backlog; };
     static constexpr Params params(BufferProfile p) {
         return p == BufferProfile::LowLatency ? Params{3, 1, 12, LowLatencyDecayBlocks, 6}
-             : p == BufferProfile::Stable ? Params{16, 3, 32, 6000, 20}
+             : p == BufferProfile::Stable ? Params{16, 3, 80, 6000, 24}
              : Params{6, 2, 12, StableDecayBlocks, 12};
     }
     struct Slot { Block block{}; bool valid = false; };
@@ -47,7 +49,11 @@ class PlayoutBuffer {
     // more often than in the stable profile; 30 quiet seconds restore the fast decay.
     static constexpr int LossBurstBlocks = 400, QuietBlocks = 6000;
     int decayBlocks = LowLatencyDecayBlocks, sinceLoss = QuietBlocks;
-    uint32_t missing = 0;
+    uint32_t missing = 0, late = 0;
+    /** An outage started (4 blocks concealed, then empty): frames read since, until the next packet. */
+    bool outage = false;
+    int starvedFrames = 0;
+    static constexpr int LearnFrames = Rate; // longer gaps: nothing was sent (a pause), not Wi-Fi
     bool based = false, primed = false, interpolating = false;
     bool trim = false; // a smaller profile was configured: drop the surplus once (crossfaded)
     // Per channel (index 1 unused for mono sessions).
@@ -89,6 +95,7 @@ class PlayoutBuffer {
                     // A real interruption: fade out and prime from the next arriving packet.
                     clearPackets(); based = false; primed = false;
                     playing.fill(0);
+                    outage = true; starvedFrames = 0;
                 }
             }
             ++nextSequence; offset = 0;
@@ -107,7 +114,8 @@ public:
     /** New session (0 = idle). [layout] 2 for a stereo music session, otherwise mono. */
     void reset(uint32_t id, int layout = 1) {
         clearPackets(); session = id; channels = layout == 2 ? 2 : 1; based = primed = interpolating = trim = false;
-        offset = Frames; target = minimum = params(profile).floor; losses = stable = 0; missing = 0;
+        offset = Frames; target = minimum = params(profile).floor; losses = stable = 0; missing = late = 0;
+        outage = false; starvedFrames = 0;
         decayBlocks = LowLatencyDecayBlocks; sinceLoss = QuietBlocks;
         a.fill(0); b.fill(0); output.fill(0); previousSource.fill(0); blendFrom.fill(0);
         fraction = 0; speed = 1; fillError = clockEstimate = 0; blend = 0;
@@ -128,9 +136,23 @@ public:
     BufferProfile currentProfile() const { return profile; }
     bool push(const Block& block) {
         if (!session || block.session != session || block.channels != channels) return false;
-        if (!based) { nextSequence = block.sequence; based = true; }
+        if (!based) {
+            // Stable: the first packet after an outage. When the stream resumes where it stopped, the
+            // packets were held up (a Wi-Fi scan or burst), not lost: grow by what the reserve could not
+            // cover, so the next delay of this length plays through (the prime waits for the new
+            // target). Lost packets (the sequence jumped ahead) need resend, not a larger reserve.
+            if (outage && profile == BufferProfile::Stable && starvedFrames < LearnFrames) {
+                const int starved = (starvedFrames + Frames - 1) / Frames;
+                if (static_cast<int32_t>(block.sequence - nextSequence) < starved / 2)
+                    target = std::min(std::max(params(profile).cap, minimum), target + starved);
+            }
+            outage = false;
+            nextSequence = block.sequence; based = true;
+        }
         const int32_t distance = static_cast<int32_t>(block.sequence - nextSequence);
         if (distance < 0) {
+            // Already played (or concealed): it came too late. Counted for the signal light's cause.
+            if (primed && distance > -Slots) ++late;
             if (primed || distance <= -Slots) return false;
             nextSequence = block.sequence;
         } else if (distance >= Slots) {
@@ -147,6 +169,7 @@ public:
     /** One output frame. Mono sessions return the same sample on both sides (centered). */
     void read(float& left, float& right) {
         if (!primed) {
+            if (outage && starvedFrames < LearnFrames) ++starvedFrames;
             if (!based || count < target) {
                 output[0] *= 0.99f; output[1] *= 0.99f;
                 left = output[0]; right = output[channels - 1]; return;
@@ -188,5 +211,7 @@ public:
     int queuedFrames() const { return count * Frames + (offset < Frames ? Frames - offset : 0); }
     int targetMs() const { return target * 5; }
     uint32_t underruns() const { return missing; }
+    /** Packets that arrived after their place was played (too late), since the session started. */
+    uint32_t latePackets() const { return late; }
 };
 } // namespace kl

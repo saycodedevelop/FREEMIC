@@ -26,6 +26,7 @@ import com.karaokelink.core.network.Cooldowns
 import com.karaokelink.core.network.SenderRejoin
 import com.karaokelink.core.network.SenderReconnect
 import com.karaokelink.core.network.WifiSignal
+import com.karaokelink.core.network.HealthMessage
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
 import com.karaokelink.data.recording.AndroidRecordingTarget
@@ -75,6 +76,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private var lastReply = 0L
     private var lastConnect = 0L
     private var pendingPing = ""
+    /** Sender (0.8.5): when the last `KL1 HEALTH` went out. */
+    private var lastHealth = 0L
     /** Main device: devices refused for a while after "Disconnect ▸ Block" (in memory only; kept
      *  across host restarts such as an output change, cleared when the app process ends). */
     private val cooldowns = Cooldowns(::now)
@@ -316,6 +319,11 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 if (kind == ChannelKind.MIC) senderSync.outgoing(session, time, repeat = true)?.let { lan.command(it, target!!) }
                 hello.tick()?.let { lan.command(it, target!!) }
                 senderCodec.tick(session, time)?.let { lan.command(it, target!!) }
+                // 0.8.5: pauses in what this phone sent and its Wi-Fi signal, for the main device's signal light.
+                if (time - lastHealth >= HealthMessage.EVERY_MS) {
+                    lastHealth = time
+                    lan.command(HealthMessage.of(session, native.senderPaused(), lan.wifiRssi()), target!!)
+                }
             } else if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
         }
         val m = native.metrics()
@@ -505,6 +513,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         val live = peers.sessions
         hostCodecs.keys.retainAll(live.map { it.id }.toSet())
         for (id in peers.takeCodecAnnouncements()) hostCodecs.getOrPut(id) { HostCodec() }.announce()
+        // 0.8.5: senders that resend missing PCM packets are asked for them (native, per session).
+        for (id in peers.takeResendAnnouncements()) if (live.any { it.id == id }) native.setPeerResend(id, true)
         val byId = stats.associateBy { it.id }
         for (session in live) {
             val codec = hostCodecs[session.id] ?: continue

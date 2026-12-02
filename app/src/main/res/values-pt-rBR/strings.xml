@@ -150,6 +150,10 @@
     <string name="signal_fair">Sinal instável</string>
     <string name="signal_poor">Sinal ruim</string>
     <string name="signal_poor_hint">O som deste canal falha com frequência: aproxime o celular do roteador ou escolha Economizar Wi-Fi nas Configurações.</string>
+    <string name="signal_cause_wifi_lost">Causa: o Wi-Fi está perdendo pacotes deste celular. Aproxime-o do roteador, use Wi-Fi de 5 GHz ou desligue o Bluetooth desse celular.</string>
+    <string name="signal_cause_wifi_late">Causa: o Wi-Fi está atrasando os pacotes (Wi-Fi congestionado ou o celular procurando redes). Use Wi-Fi de 5 GHz e desligue a busca de Wi-Fi nas configurações de localização desse celular.</string>
+    <string name="signal_cause_phone">Causa: o celular pausou o envio. Deixe o KaraokeLink aberto na tela e desligue a economia de bateria.</string>
+    <string name="signal_cause_weak_wifi">Causa: o sinal de Wi-Fi do celular está fraco (%1$d dBm). Aproxime-o do roteador.</string>
     <string name="latency_tips">Para o menor atraso: atraso extra 0, uma Wi-Fi próxima e pouco congestionada (5 GHz se possível) ou o ponto de acesso do dispositivo principal.</string>
     <string name="hotspot_qr_label">Escaneie para conectar à Wi-Fi do dispositivo principal</string>
     <string name="hotspot_qr_hint">Em cada transmissor, abra as configurações de Wi-Fi e escaneie este código; depois volte ao KaraokeLink e escolha este dispositivo principal. Se perguntado, continue conectado sem internet.</string>

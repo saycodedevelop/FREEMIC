@@ -280,6 +280,73 @@ static void stereoPlayout() {
     for (int i=0;i<Frames;++i) lossy.read(left,right);
     assert(std::abs(left-0.3f)<0.01f && left==right);
 }
+/** 0.8.5: the stable profile grows to cover a delay it could not play through (up to 400 ms), so
+ *  the next one of that length plays through. Lost packets (the stream skips ahead) and pauses of
+ *  seconds (nothing sent) teach nothing: a larger reserve would not help them. */
+static void stableLearnsOutages() {
+    PlayoutBuffer buffer; buffer.configure(BufferProfile::Stable); buffer.reset(7); buffer.reserveForCallback(192);
+    uint32_t sequence=0;
+    std::vector<Block> held;
+    enum Link { Send, Hold, Lose, Pause };
+    // [ms] of 1 ms steps, a packet every 5 ms: sent, held up (delivered at once by release()), lost,
+    // or not made at all (a pause); 48 frames read per ms.
+    auto run=[&](int ms, Link link) {
+        for (int t=0;t<ms;++t) {
+            if (t%5==0 && link!=Pause) {
+                const Block b=block(sequence++);
+                if (link==Send) buffer.push(b); else if (link==Hold) held.push_back(b);
+            }
+            for (int i=0;i<48;++i) { const float sample=buffer.read(); assert(std::isfinite(sample)); }
+        }
+    };
+    auto release=[&] { for (const auto& b:held) buffer.push(b); held.clear(); };
+    run(3000,Send);
+    assert(buffer.targetMs()==80 && buffer.underruns()==0);
+    run(200,Hold); release(); run(2000,Send);
+    const uint32_t first=buffer.underruns();
+    std::cout<<"stable: a 200 ms delay at 80 ms: "<<first<<" dropouts, then "<<buffer.targetMs()<<" ms";
+    assert(first>=4 && buffer.targetMs()>=190 && buffer.targetMs()<=400);
+    run(200,Hold); release(); run(2000,Send);
+    const uint32_t second=buffer.underruns()-first;
+    std::cout<<"; the same delay again: "<<second<<" dropouts\n";
+    assert(second==0);
+    // Never above 400 ms, whatever the delay.
+    run(380,Hold); release(); run(2000,Send); run(380,Hold); release(); run(2000,Send);
+    assert(buffer.targetMs()<=400);
+    // Lost packets and a pause of seconds: no growth beyond the concealed blocks.
+    PlayoutBuffer lossy; lossy.configure(BufferProfile::Stable); lossy.reset(7); lossy.reserveForCallback(192);
+    sequence=0;
+    auto play=[&](int ms, Link link) {
+        for (int t=0;t<ms;++t) {
+            if (t%5==0 && link!=Pause) { const Block b=block(sequence++); if (link==Send) lossy.push(b); }
+            for (int i=0;i<48;++i) lossy.read();
+        }
+    };
+    play(3000,Send); play(200,Lose); play(2000,Send);
+    assert(lossy.underruns()>=4 && lossy.targetMs()<=100);
+    play(3000,Pause); play(2000,Send);
+    assert(lossy.targetMs()<=120);
+    // Other profiles never learn delays.
+    PlayoutBuffer normal; normal.reset(7); normal.reserveForCallback(192);
+    sequence=0;
+    for (int t=0;t<3000;++t) {
+        if (t%5==0) { const Block b=block(sequence++); if (t<1000) normal.push(b); else if (t<1200) held.push_back(b); else { if (t==1200) { for (const auto& h:held) normal.push(h); held.clear(); } normal.push(b); } }
+        for (int i=0;i<48;++i) normal.read();
+    }
+    assert(normal.targetMs()<=60);
+}
+/** Packets that arrive after their place was played are counted as late (not duplicates). */
+static void latePacketsAreCounted() {
+    PlayoutBuffer buffer; buffer.reset(7);
+    for (uint32_t s=0;s<6;++s) assert(buffer.push(block(s)));
+    for (int i=0;i<3*Frames;++i) buffer.read();
+    assert(buffer.latePackets()==0);
+    assert(!buffer.push(block(0))); // played long ago
+    assert(!buffer.push(block(5))); // still queued: a duplicate, not late
+    assert(buffer.latePackets()==1);
+    buffer.reset(7);
+    assert(buffer.latePackets()==0);
+}
 int main() {
     reordered(); stereoPlayout(); lossAndRestart(); fastStartupAndSwitching(); decayAfterJitter(true); decayAfterJitter(false);
     simulatedWifi(0); simulatedWifi(-1500); simulatedWifi(1500); simulatedWifi(-1500,1920); simulatedWifi(1500,1920);
@@ -288,5 +355,6 @@ int main() {
     simulatedWifi(0,48,false,true,2); simulatedWifi(-1500,1920,false,true,2); simulatedWifi(1500,192,true,true,2);
     simulatedWifi(-1500,192,true,false,2);
     stableOnSimulatedWifi(); burstyJitterLowVersusStable(); profileSwitchingIsSmooth();
-    std::cout<<"Stereo playout (sides, layout rejection, concealment, restart, drift), reordering, duplicate/session rejection, wraparound, loss concealment, restart and 60-second clock drift simulations and jitter-reserve decay (2 s fast, 5 s stable), stable buffer profile (no underruns, bursty jitter vs low latency, smooth switching) passed\n";
+    stableLearnsOutages(); latePacketsAreCounted();
+    std::cout<<"Stereo playout (sides, layout rejection, concealment, restart, drift), reordering, duplicate/session rejection, wraparound, loss concealment, restart and 60-second clock drift simulations and jitter-reserve decay (2 s fast, 5 s stable), stable buffer profile (no underruns, bursty jitter vs low latency, smooth switching, outage learning up to 400 ms), late packet count passed\n";
 }

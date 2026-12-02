@@ -116,12 +116,19 @@ class MixerTest {
     @Test fun signalLightShowsEachChannelsDropouts() {
         val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21"),
             Channel(2, ChannelKind.MIC, "192.168.1.22", signal = com.karaokelink.core.network.LinkQuality.FAIR),
-            Channel(3, ChannelKind.MUSIC, "192.168.1.23", signal = com.karaokelink.core.network.LinkQuality.POOR))
+            Channel(3, ChannelKind.MUSIC, "192.168.1.23", signal = com.karaokelink.core.network.LinkQuality.POOR),
+            // 0.8.5: a known cause replaces the general advice, also for a yellow light.
+            Channel(4, ChannelKind.MUSIC, "192.168.1.24", signal = com.karaokelink.core.network.LinkQuality.FAIR,
+                signalCause = com.karaokelink.core.network.LinkCause.WIFI_LATE),
+            Channel(5, ChannelKind.MIC, "192.168.1.25", signal = com.karaokelink.core.network.LinkQuality.POOR,
+                signalCause = com.karaokelink.core.network.LinkCause.WEAK_WIFI, link = com.karaokelink.core.network.LinkStats(rssi = -81)))
         val controller = mixer(channels)
         rule.onNodeWithTag("channel-signal-1").performScrollTo().assertContentDescriptionEquals(s(R.string.signal_good))
         rule.onNodeWithTag("channel-signal-2").performScrollTo().assertContentDescriptionEquals(s(R.string.signal_fair))
         rule.onNodeWithTag("channel-signal-3").performScrollTo().assertContentDescriptionEquals(s(R.string.signal_poor))
         rule.onNodeWithTag("channel-signal-hint-3").performScrollTo().assertTextEquals(s(R.string.signal_poor_hint))
+        rule.onNodeWithTag("channel-signal-hint-4").performScrollTo().assertTextEquals(s(R.string.signal_cause_wifi_late))
+        rule.onNodeWithTag("channel-signal-hint-5").performScrollTo().assertTextEquals(s(R.string.signal_cause_weak_wifi, -81))
         rule.onNodeWithTag("channel-signal-hint-1").assertDoesNotExist()
         rule.onNodeWithTag("channel-signal-hint-2").assertDoesNotExist()
         controller.pause().stop().destroy()

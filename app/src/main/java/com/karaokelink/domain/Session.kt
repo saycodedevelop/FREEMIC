@@ -106,6 +106,10 @@ data class Channel(
     val opus: Boolean = false,
     /** Signal quality (0.8.4): dropouts of this channel in the last 10 s ([com.karaokelink.core.network.LinkMeter]). */
     val signal: com.karaokelink.core.network.LinkQuality = com.karaokelink.core.network.LinkQuality.GOOD,
+    /** Main cause of a yellow or red [signal] (0.8.5); null while green or when nothing explains it. */
+    val signalCause: com.karaokelink.core.network.LinkCause? = null,
+    /** What happened in the last 10 s (0.8.5): dropouts, lost / recovered / late packets, the phone's pauses and signal. */
+    val link: com.karaokelink.core.network.LinkStats = com.karaokelink.core.network.LinkStats(),
     /** Vocal removal active (stereo channels only; always false for mono ones). */
     val vocalRemoval: Boolean = false,
     /** Key change in semitones, -6..6 (default 0 = original key). Music channels only (always 0

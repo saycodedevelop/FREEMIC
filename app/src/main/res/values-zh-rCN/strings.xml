@@ -150,6 +150,10 @@
     <string name="signal_fair">信号不稳定</string>
     <string name="signal_poor">信号差</string>
     <string name="signal_poor_hint">此声道的声音经常断续：请让该手机靠近 Wi-Fi 路由器，或在设置中选择“节省 Wi-Fi”。</string>
+    <string name="signal_cause_wifi_lost">原因：Wi-Fi 丢失了这部手机的数据包。请靠近路由器、使用 5 GHz Wi-Fi，或关闭该手机的蓝牙。</string>
+    <string name="signal_cause_wifi_late">原因：Wi-Fi 延迟了数据包（Wi-Fi 繁忙，或手机正在扫描网络）。请使用 5 GHz Wi-Fi，并在该手机的位置设置中关闭 Wi-Fi 扫描。</string>
+    <string name="signal_cause_phone">原因：手机暂停了发送。请让 KaraokeLink 保持在屏幕上打开，并关闭省电模式。</string>
+    <string name="signal_cause_weak_wifi">原因：手机的 Wi-Fi 信号弱（%1$d dBm）。请靠近路由器。</string>
     <string name="latency_tips">想要最低延迟：附加延迟设为 0，使用附近且不拥挤的 Wi-Fi（尽量 5 GHz）或主设备热点。</string>
     <string name="hotspot_qr_label">扫码连接主设备 Wi-Fi</string>
     <string name="hotspot_qr_hint">在每台发送设备上打开 Wi-Fi 设置并扫描此码，然后回到 KaraokeLink 选择此主设备。如有提示，请保持连接（无互联网）。</string>

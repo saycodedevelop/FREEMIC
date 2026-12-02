@@ -38,6 +38,7 @@ Sender -> Host  KL1 SET <session-id> <id> [key=value ...]   # 0.7.5+, shared cha
 Host -> Sender  KL1 STATE <session-id> <version> <ack> muted=0|1 gain=G bass=B treble=T reverb=R [echo=E]   # 0.7.5+ (echo 0.8+)
 Host -> Sender  KL1 KICK <session-id> <seconds>      # 0.8+, the main device removed this sender (0 = may rejoin at once)
 Host -> Sender  KL1 FULL <nonce> BLOCKED <seconds>   # 0.8+, refused: this device is in a cooldown (old senders read it as FULL)
+Sender -> Host  KL1 HEALTH <session-id> paused=<blocks> [rssi=<dBm>]   # 0.8.5+, every 2 s, no reply
 ```
 
 - CONNECT is retried about every 500 ms with the same nonce, for up to 4 s. A retry from the same source IP/port with the same nonce, kind and stereo flag gets the same session, so a lost ACCEPT does no harm.
@@ -159,6 +160,26 @@ Host -> Sender  KL1 CODEC <session-id> OPUS <ms> <kbps>   # send Opus (format 2)
   - It sends `CODEC` on a change and repeats it every 500 ms (at most 20 times) while the channel's packets are not yet in the wanted format (it sees byte 23 of each packet), so a lost `CODEC` costs at most 500 ms.
 - Compatibility: older main devices ignore `CODECS` (unknown word), so the sender stays on PCM; senders that never announce (older apps, the web microphone) are never asked and stay on PCM. A main device never sends Opus-only messages to a sender that did not announce.
 - Cost (UDP payload, without IP/UDP headers): a 5 ms PCM microphone packet is 504 bytes; Opus at 64 kbit/s is 24 + ~40 bytes per 5 ms or 24 + ~80 per 10 ms. Opus 10 ms halves the packet rate (100/s instead of 200/s), which is what helps a crowded Wi-Fi most, at about 7.5 ms more delay (5 ms of collecting + 2.5 ms codec look-ahead); Opus 5 ms adds only the 2.5 ms look-ahead.
+
+### Resend (0.8.5)
+
+A sender that can resend says so in its codec announcement: `KL1 CODECS <session-id> OPUS RESEND` (0.8.3/0.8.4 main devices skip the extra word). The main device then asks it, **on the audio port**, for PCM packets missing from a sequence gap:
+
+| Offset | Bytes | Field |
+|---:|---:|---|
+| 0 | 4 | ASCII `KLR1` |
+| 4 | 4 | Session id |
+| 8 | 4 | First wanted sequence |
+| 12 | 4 | Mask: bit i set = sequence first + 1 + i is wanted too (up to 33 packets per request) |
+
+- **Main device** (`kl::ResendRequests` in `app/src/main/cpp/Resend.h`; Android `Engine.cpp`, PC `kl_desktop_push` / `kl_desktop_resend_request` with the host worker sending): when a packet arrives ahead of the next expected one, the packets in between count as lost; for a PCM session of a sender that announced RESEND it asks for them at once, from its audio socket (UDP 40102) to the address the session's audio comes from, and again every 20 ms (at most 3 times, never after 200 ms). Gaps longer than 48 packets (240 ms) are an outage: counted, not asked for. A missing packet that still arrives counts as recovered. Opus packets are never asked for (their decoder conceals at once); their gaps are only counted.
+- **Sender** (`kl::ResendHistory`): keeps its last 128 PCM packets (640 ms) and answers a request from the main device's address with the same bytes (same sequence), each packet at most 3 times. The playout buffer takes a resent packet if its turn has not been played yet and drops it otherwise, so nothing else changes.
+- Cost: nothing without loss; per lost packet one 16-byte request and one resent packet. On a link with 3 % random loss and a 4 ms one-way delay, the Stable buffer goes from ~180 dropouts in 30 s to none (`tests/resend_test.cpp`).
+- Older senders never announce RESEND and are never asked; older main devices never ask. The web microphone does not resend.
+
+### HEALTH: why a channel drops out (0.8.5)
+
+`KL1 HEALTH <session-id> paused=<blocks> [rssi=<dBm>]`, sent every 2 s by Android senders while live, no reply. `paused` counts the 5 ms blocks missing from pauses in what the phone sent since its session started (a gap between two packets longer than 50 ms and shorter than 2 s, minus a 20 ms capture chunk: `kl::SendPauses`); `rssi` is the phone's Wi-Fi signal (−126..−1 dBm; left out when unknown). The main device shows the main cause of a yellow or red signal light from it (docs/MIXER.md "Signal light"). Unknown keys are skipped (at most 8 are read); older main devices ignore the word (neither PING nor BYE).
 
 ## Audio packet (`KLA1`)
 

@@ -14,7 +14,7 @@ A switch on the Android and Windows main devices, **on by default**. It sets the
 | Good for | Nearby, quiet Wi-Fi or the main device hotspot | Congested Wi-Fi, crackling or dropouts |
 
 - The reserve also grows when the output callback is large, and shrinks again after clean playback (by one 5 ms block every 2 s with Low latency on, backing off to 5 s if loss bursts recur within 30 s; every 5 s with it off).
-- Music channels in Auto use the **Stable** profile (80 ms minimum, up to 160 ms) regardless of this switch.
+- Music channels in Auto use the **Stable** profile (80 ms minimum, up to 400 ms since 0.8.5, grown at once after a Wi-Fi delay it could not cover) regardless of this switch.
 - Each channel can override this in Channel settings → Buffer (**Low latency** / **Stable**). Full table: [MIXER.md "Buffer mode"](MIXER.md#buffer-mode-07-every-channel).
 - The ≈ms on each channel strip is the current playout reserve.
 

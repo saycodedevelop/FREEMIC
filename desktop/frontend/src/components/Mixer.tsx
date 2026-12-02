@@ -9,7 +9,7 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { BLOCK_SECONDS, type Channel, type Cooldown, type Signal } from '@/tauri';
+import { BLOCK_SECONDS, type Channel, type Cooldown, type Signal, type SignalCause } from '@/tauri';
 import { translateError, type MessageKey } from '@/i18n';
 import { formatElapsed, type useDashboard } from '@/useDashboard';
 import { bufferLabel, canChangeKey, channelLabel, formatKey } from './ChannelSettings';
@@ -130,15 +130,31 @@ function BlockedStrip({ d, slot, cooldown }: { d: Dashboard; slot: number; coold
 }
 
 const SIGNAL_LABELS: Record<Signal, MessageKey> = { good: 'signalGood', fair: 'signalFair', poor: 'signalPoor' };
+const CAUSE_LABELS: Record<Exclude<SignalCause, ''>, MessageKey> = {
+  'wifi-lost': 'signalCauseWifiLost', 'wifi-late': 'signalCauseWifiLate', phone: 'signalCausePhone', 'weak-wifi': 'signalCauseWeakWifi',
+};
 
-/** Signal light (0.8.4): green, yellow or red from the channel's dropouts in the last 10 s; what to
- *  do about a poor signal is in its tooltip. */
-function SignalLight({ signal, label }: { signal: Signal; label: string }) {
+/** What the signal light says (0.8.5): the light, its main cause with what to do (else the general
+ *  advice of a red light), and the counts of the last 10 s on a second line of the tooltip. */
+export function signalText(d: Dashboard, channel: Channel): { label: string; title: string } {
+  const { t } = d;
+  const cause = channel.signalCause;
+  const label = cause === ''
+    ? t(SIGNAL_LABELS[channel.signal])
+    : `${t(channel.signal === 'poor' ? 'signalPoorShort' : 'signalFair')} ${t(CAUSE_LABELS[cause], { rssi: channel.link.rssi ?? -75 })}`;
+  const { dropouts, lost, recovered, late, paused } = channel.link;
+  const stats = t('signalStats', { dropouts, lost, recovered, late, paused });
+  return { label, title: `${label}\n${stats}` };
+}
+
+/** Signal light (0.8.4): green, yellow or red from the channel's dropouts in the last 10 s; the
+ *  cause, what to do and the counts are in its tooltip (0.8.5). */
+function SignalLight({ signal, label, title }: { signal: Signal; label: string; title: string }) {
   return (
     <span
       role="img"
       aria-label={label}
-      title={label}
+      title={title}
       data-slot="channel-signal"
       data-signal={signal}
       className={cn('size-2 shrink-0 rounded-full', signal === 'poor' ? 'bg-danger' : signal === 'fair' ? 'bg-warn' : 'bg-live')}
@@ -209,7 +225,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       <div className="flex min-w-0 items-center gap-1">
         <KindIcon className={cn('size-3.5 shrink-0 narrow:hidden', channel.mutedBySender && 'text-warn')} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]" data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
-        <SignalLight signal={channel.signal} label={t(SIGNAL_LABELS[channel.signal])} />
+        <SignalLight signal={channel.signal} {...signalText(d, channel)} />
         {/* Icon-only transport badge: the channel name gets the room; the word stays for screen readers and as a tooltip. */}
         <Badge variant="outline" className="h-5 shrink-0 px-1 text-muted-foreground" data-slot="channel-transport" data-transport={channel.transport} title={transport}>
           <TransportIcon aria-hidden="true" />

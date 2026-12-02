@@ -4,7 +4,7 @@ use crate::{
     codec::{CodecTable, TransportSettings},
     devices::{ChannelTable, DeviceMemory},
     discovery,
-    link::{LinkMeter, LinkQuality},
+    link::{LinkCause, LinkCounters, LinkMeter, LinkQuality, LinkStats},
     mixer::{AutoLevel, BufferMode, DuckRole, LatencyPhase, Mixer},
     protocol::{
         kick_message, measure_message, Blocked, CooldownInfo, Cooldowns, Kind, Sessions,
@@ -243,6 +243,12 @@ pub struct PeerInfo {
     pub duck: bool,
     /// Signal light (0.8.4): "good", "fair" or "poor" from the channel's dropouts in the last 10 s.
     pub signal: LinkQuality,
+    /// Main cause of a "fair" or "poor" light (0.8.5): "wifi-lost", "wifi-late", "phone",
+    /// "weak-wifi" or "" (green, or nothing explains it).
+    pub signal_cause: LinkCause,
+    /// What happened in the last 10 s (0.8.5): dropouts, packets lost / recovered / late, blocks
+    /// the phone paused, and its Wi-Fi signal (dBm) when it reports one.
+    pub link: LinkStats,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -315,7 +321,9 @@ fn peer_infos(
                     2 => "opus",
                     _ => "",
                 },
-                signal: meta.map_or(LinkQuality::Good, |m| m.signal),
+                signal: meta.map_or(LinkQuality::Good, |m| m.link.quality),
+                signal_cause: meta.map_or(LinkCause::None, |m| m.link.cause),
+                link: meta.map_or(LinkStats::default(), |m| m.link.stats),
             })
         })
         .collect()
@@ -661,6 +669,8 @@ pub fn start(
             let mut codecs = CodecTable::default();
             // Signal light per slot (0.8.4).
             let mut meters: [LinkMeter; MAX_MICS] = Default::default();
+            // Where each slot's audio comes from (session, address), for resend requests (0.8.5).
+            let mut audio_from: [Option<(u32, SocketAddr)>; MAX_MICS] = [None; MAX_MICS];
             // Slots whose device is banned (looked up every loop: a ban applies at once).
             let mut banned = [false; MAX_MICS];
             let mut bytes = [0u8; 2048];
@@ -934,8 +944,13 @@ pub fn start(
                     {
                         // Audio transport: answer Opus announcements and tell each such sender its
                         // format (PCM / Opus 10 ms) until its packets follow.
-                        for (slot, id) in sessions.take_codec_announcements() {
+                        for (slot, id, resend) in sessions.take_codec_announcements() {
                             codecs.slots[slot].announce(id);
+                            // 0.8.5: the sender resends missing PCM packets on request.
+                            let current = sessions.peers[slot].as_ref().map(|p| p.id);
+                            if resend && current == Some(id) {
+                                worker_mixer.set_resend(slot, true);
+                            }
                         }
                         let settings = *transport.lock().unwrap();
                         let now = Instant::now();
@@ -969,11 +984,32 @@ pub fn start(
                                 packets += 1;
                                 let level = peak(packet).max(worker_mixer.take_peak(slot));
                                 levels[slot] = levels[slot].max(level);
+                                let id = sessions.peers[slot].as_ref().map_or(0, |p| p.id);
+                                audio_from[slot] = Some((id, source));
                             } else {
                                 dropped += 1;
                             }
                         } else {
                             dropped += 1;
+                        }
+                    }
+                    // Resend (0.8.5): ask the senders for missing PCM packets, at once and every
+                    // 20 ms, at the address their audio comes from.
+                    for (slot, peer) in sessions.peers.iter().enumerate() {
+                        let Some(peer) = peer else {
+                            continue;
+                        };
+                        let Some((id, address)) = audio_from[slot] else {
+                            continue;
+                        };
+                        if id != peer.id {
+                            continue;
+                        }
+                        for _ in 0..4 {
+                            let Some(request) = worker_mixer.resend_request(slot) else {
+                                break;
+                            };
+                            let _ = pcm.send_to(&request, address);
                         }
                     }
                     // Latency analysis: at most one FFT pair per loop, never on the audio thread.
@@ -1003,7 +1039,7 @@ pub fn start(
                     }
                     if updated.elapsed() >= Duration::from_millis(200) {
                         {
-                            // Signal light: each channel's dropouts in the last 10 s.
+                            // Signal light: each channel's last 10 s, and the main cause (0.8.5).
                             let now = Instant::now();
                             let mut table = worker_channels.lock().unwrap();
                             for (slot, peer) in sessions.peers.iter().enumerate() {
@@ -1013,12 +1049,19 @@ pub fn start(
                                     continue;
                                 };
                                 meter.sync(peer.id);
-                                let quality =
-                                    meter.observe(worker_mixer.channel_missing(slot), now);
+                                let (lost, recovered, late) = worker_mixer.channel_link(slot);
+                                let counts = LinkCounters {
+                                    missing: worker_mixer.channel_missing(slot),
+                                    lost,
+                                    recovered,
+                                    late,
+                                    paused: peer.paused,
+                                };
+                                let report = meter.observe(counts, peer.rssi, now);
                                 if let Some(meta) =
                                     table.slots.get_mut(slot).filter(|m| m.session == peer.id)
                                 {
-                                    meta.signal = quality;
+                                    meta.link = report;
                                 }
                             }
                         }
@@ -1198,7 +1241,7 @@ mod tests {
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good"
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1468,7 +1511,7 @@ mod tests {
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good"
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.

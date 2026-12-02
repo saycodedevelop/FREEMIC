@@ -7,6 +7,7 @@
 #include "PitchShift.h"
 #include "RecordTap.h"
 #include "OpusTransport.h"
+#include "Resend.h"
 #include <oboe/Oboe.h>
 #include <jni.h>
 #include <arpa/inet.h>
@@ -26,11 +27,15 @@ using namespace kl;
 static_assert(std::atomic<float>::is_always_lock_free, "audio controls must be lock free");
 
 // Microphone mixer slots. Keep equal to HostSessions.MAX_MICROPHONES (Kotlin).
-// ~125 KB per slot (inbound queue + playout buffer), heap-allocated with the Engine; stereo
+// ~190 KB per slot (inbound queue + 640 ms playout ring), heap-allocated with the Engine; stereo
 // music sessions use the same blocks (PCM16, see AudioCore.h), so the size is unchanged.
 static constexpr size_t MaxPeers = 8;
-/** Values per slot in peerStats(): id, peak bits, playout ms, notches, format, concealed blocks. */
-static constexpr size_t PeerStatsStride = 6;
+/** Values per slot in peerStats(): id, peak bits, playout ms, notches, format, concealed blocks,
+ *  and (0.8.5) lost, recovered and late packets. */
+static constexpr size_t PeerStatsStride = 9;
+static int64_t nowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
     struct Peer {
@@ -48,6 +53,12 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         OpusReceiver opus; // Opus packets of the session (network thread only).
         std::atomic<int> format{0}; // Last packet's format (FormatPcm16 / FormatOpus; 0 = none yet).
         std::atomic<uint32_t> missing{0}; // Concealed blocks of the session (audio callback), for the Auto transport.
+        // 0.8.5: sequence gaps of the session's packets and resend requests (network thread only).
+        ResendRequests resend;
+        std::atomic<bool> resendOn{false}; // The sender announced RESEND: ask it for missing PCM packets.
+        sockaddr_in audioFrom{}; // Where the session's audio comes from (network thread only).
+        uint32_t fromId=0; // Session of audioFrom (network thread only).
+        std::atomic<uint32_t> lost{0}, recovered{0}, late{0}; // For the signal light's cause.
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
@@ -90,6 +101,10 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     OpusSender opus; // Network thread only.
     int appliedCodec=0;
     bool opusActive=false;
+    // Sender (0.8.5): PCM packets kept for resend requests, and pauses in what was sent (network thread).
+    ResendHistory history;
+    SendPauses pauses;
+    std::atomic<uint32_t> pausedBlocks{0};
     Ducker ducker; // Lowers music channels while microphones are heard (audio callback only).
     std::atomic<bool> ducking{false}; // Written by the callback, read by the repository's poll.
     std::unique_ptr<LatencyProbe> probe;
@@ -150,16 +165,32 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                 while (budget-- && captured.pop(b)) {
                     int length=opusActive ? opus.push(b, bytes.data()) : 0;
                     if (opusActive && length==0) continue; // collecting a 10 ms packet
-                    if (length<=0) length=encode(b, bytes.data()); // PCM: 504 mono, 984 stereo
+                    const bool pcm=length<=0;
+                    if (pcm) length=encode(b, bytes.data()); // PCM: 504 mono, 984 stereo
                     sendto(socketFd, bytes.data(), length, MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&destination), sizeof(destination));
+                    if (pcm) history.sent(b.sequence, bytes.data(), length);
+                    pauses.sent(nowMs());
+                    pausedBlocks.store(pauses.pausedBlocks(), std::memory_order_relaxed);
+                }
+                // Resend requests from the main device (0.8.5): the same packets again.
+                std::array<uint8_t,64> request{};
+                for (int n=0;n<8;++n) {
+                    sockaddr_in from{}; socklen_t fromLength=sizeof(from);
+                    const int count=recvfrom(socketFd, request.data(), request.size(), MSG_DONTWAIT,
+                        reinterpret_cast<sockaddr*>(&from), &fromLength);
+                    if (count<0) break;
+                    if (from.sin_addr.s_addr!=destination.sin_addr.s_addr) continue;
+                    history.answer(request.data(), count, [this](const uint8_t* packet, int length) {
+                        sendto(socketFd, packet, length, MSG_DONTWAIT, reinterpret_cast<sockaddr*>(&destination), sizeof(destination));
+                    });
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             } else {
                 pollfd fd{socketFd, POLLIN, 0};
-                if (poll(&fd,1,10)<=0) continue;
+                const bool ready=poll(&fd,1,10)>0;
                 // Drain a bounded burst per wake-up: up to MaxPeers mics each send 200 packets/s.
-                for (int budget=4*int(MaxPeers); budget>0; --budget) {
+                for (int budget=ready ? 4*int(MaxPeers) : 0; budget>0; --budget) {
                     sockaddr_in from{}; socklen_t length=sizeof(from);
                     int count=recvfrom(socketFd, bytes.data(), bytes.size(), MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&from), &length);
@@ -172,6 +203,12 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                         // Stereo packets only from sessions that negotiated STEREO, mono otherwise.
                         if (info.channels!=peer.channels.load(std::memory_order_relaxed)) break;
                         peer.format.store(info.format,std::memory_order_relaxed);
+                        // 0.8.5: sequence gaps (lost / recovered) and where to ask for missing PCM packets.
+                        const bool pcm=info.format==FormatPcm16;
+                        peer.resend.arrived(id, info.sequence, pcm ? 1 : info.frames/Frames, nowMs(), pcm);
+                        peer.audioFrom=from; peer.fromId=id;
+                        peer.lost.store(peer.resend.lostPackets(),std::memory_order_relaxed);
+                        peer.recovered.store(peer.resend.recoveredPackets(),std::memory_order_relaxed);
                         if (info.format==FormatPcm16) {
                             Block block;
                             if (decode(bytes.data(),count,block)) peer.queue.push(block); // Reorder and conceal on the audio consumer.
@@ -184,7 +221,20 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                         break;
                     }
                 }
+                // Missing PCM packets: ask at once, retries every 20 ms (also without new packets).
+                for (auto& peer:peers) askResend(peer);
             }
+        }
+    }
+    /** Host, network thread: sends the resend requests that are due for one channel (0.8.5). */
+    void askResend(Peer& peer) {
+        const auto id=peer.id.load(std::memory_order_acquire);
+        if (!id || peer.fromId!=id || !peer.resendOn.load(std::memory_order_relaxed)) return;
+        std::array<uint8_t,ResendBytes> request{};
+        for (int n=0;n<4;++n) {
+            const int length=peer.resend.request(request.data(), nowMs());
+            if (!length) break;
+            sendto(socketFd, request.data(), length, MSG_DONTWAIT, reinterpret_cast<sockaddr*>(&peer.audioFrom), sizeof(peer.audioFrom));
         }
     }
     void preparePeer(Peer& p) {
@@ -207,6 +257,7 @@ public:
     bool start(bool isMic, const char* ip, uint32_t id, int deviceId, uint64_t network=0, bool externalSource=false,
                bool stereoSource=false) {
         mic=isMic; external=isMic && externalSource; stereo=external && stereoSource; session=id;
+        history.reset(isMic ? id : 0); pauses.reset(); pausedBlocks.store(0);
         capture.session=id; capture.channels=stereo ? 2 : 1;
         if (!mic) { reverb=std::make_unique<Reverb>(); echo=std::make_unique<Echo>(); probe=std::make_unique<LatencyProbe>(); }
         socketFd=socket(AF_INET,SOCK_DGRAM,0);
@@ -249,6 +300,7 @@ public:
             p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls();
             p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0); p.duck.store(int(DuckRole::None)); p.format.store(0);
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
+            p.resendOn.store(false); p.lost.store(0); p.recovered.store(0); p.late.store(0);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -271,6 +323,10 @@ public:
         codecVersion.fetch_add(1, std::memory_order_release);
     }
     void peerDuck(uint32_t id, int role) { if (auto* p=find(id)) p->duck.store(std::clamp(role,0,2)); }
+    /** 0.8.5: the sender announced RESEND (KL1 CODECS ... RESEND): ask it for missing PCM packets. */
+    void peerResend(uint32_t id, bool on) { if (auto* p=find(id)) p->resendOn.store(on); }
+    /** Sender (0.8.5): 5 ms blocks missing from pauses in what this phone sent (KL1 HEALTH paused=). */
+    uint32_t senderPaused() const { return pausedBlocks.load(std::memory_order_relaxed); }
     bool isDucking() const { return ducking.load(std::memory_order_relaxed); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
     void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
@@ -327,7 +383,8 @@ public:
                 static_cast<int32_t>(std::lround(r.progress*1000))};
     }
     /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms,
-     *  feedback notches in use, last packet format (0.8.3) and concealed blocks of the session. */
+     *  feedback notches in use, last packet format (0.8.3), concealed blocks of the session, and
+     *  (0.8.5) its lost, recovered and late packets. */
     std::array<int32_t,MaxPeers*PeerStatsStride> peerStats() {
         std::array<int32_t,MaxPeers*PeerStatsStride> out{};
         for (size_t i=0;i<MaxPeers;++i) {
@@ -339,6 +396,7 @@ public:
             int32_t* o=out.data()+i*PeerStatsStride;
             o[0]=static_cast<int32_t>(id); o[1]=bits; o[2]=p.bufferMs.load();
             o[3]=p.feedback.activeNotches(); o[4]=p.format.load(); o[5]=static_cast<int32_t>(p.missing.load());
+            o[6]=static_cast<int32_t>(p.lost.load()); o[7]=static_cast<int32_t>(p.recovered.load()); o[8]=static_cast<int32_t>(p.late.load());
         }
         return out;
     }
@@ -482,6 +540,7 @@ public:
                 auto& p=peers[n];
                 p.bufferMs.store(p.playingId ? p.playout.targetMs() : 0,std::memory_order_relaxed);
                 p.missing.store(p.playingId ? p.playout.underruns() : 0,std::memory_order_relaxed);
+                p.late.store(p.playingId ? p.playout.latePackets() : 0,std::memory_order_relaxed);
                 // Peak-hold until the UI poll takes it (exchange); a lost race only drops one peak.
                 if (p.playingId && peaks[n]>p.level.load(std::memory_order_relaxed)) p.level.store(peaks[n],std::memory_order_relaxed);
             }
@@ -582,6 +641,13 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setSenderCode
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerDuck(JNIEnv*,jobject,jint id,jint role) {
     if(engine) engine->peerDuck(static_cast<uint32_t>(id),role);
+}
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerResend(JNIEnv*,jobject,jint id,jboolean on) {
+    if(engine) engine->peerResend(static_cast<uint32_t>(id),on==JNI_TRUE);
+}
+JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_senderPaused(JNIEnv*,jobject) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    return engine ? static_cast<jint>(engine->senderPaused()) : 0;
 }
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_ducking(JNIEnv*,jobject) {
     return engine && engine->isDucking() ? JNI_TRUE : JNI_FALSE;

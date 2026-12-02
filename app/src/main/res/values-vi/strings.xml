@@ -150,6 +150,10 @@
     <string name="signal_fair">Tín hiệu chập chờn</string>
     <string name="signal_poor">Tín hiệu kém</string>
     <string name="signal_poor_hint">Âm thanh kênh này hay bị ngắt: hãy đưa điện thoại lại gần bộ phát Wi-Fi, hoặc chọn Tiết kiệm Wi-Fi trong Cài đặt.</string>
+    <string name="signal_cause_wifi_lost">Nguyên nhân: Wi-Fi làm mất gói của điện thoại này. Hãy lại gần bộ phát, dùng Wi-Fi 5 GHz hoặc tắt Bluetooth trên điện thoại đó.</string>
+    <string name="signal_cause_wifi_late">Nguyên nhân: Wi-Fi giữ gói lại (Wi-Fi đông, hoặc điện thoại đang quét mạng). Hãy dùng Wi-Fi 5 GHz và tắt quét Wi-Fi trong cài đặt vị trí của điện thoại đó.</string>
+    <string name="signal_cause_phone">Nguyên nhân: điện thoại tạm dừng gửi. Hãy để KaraokeLink mở trên màn hình và tắt tiết kiệm pin.</string>
+    <string name="signal_cause_weak_wifi">Nguyên nhân: sóng Wi-Fi của điện thoại yếu (%1$d dBm). Hãy lại gần bộ phát.</string>
     <string name="latency_tips">Để độ trễ thấp nhất: độ trễ thêm 0, dùng Wi-Fi gần và ít nghẽn (5 GHz nếu có) hoặc điểm phát của máy chính.</string>
     <string name="hotspot_qr_label">Quét để kết nối Wi-Fi máy chính</string>
     <string name="hotspot_qr_hint">Trên mỗi máy gửi, mở cài đặt Wi-Fi và quét mã này, rồi quay lại KaraokeLink và chọn máy chính này. Nếu được hỏi, hãy giữ kết nối dù không có Internet.</string>

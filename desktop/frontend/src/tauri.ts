@@ -54,11 +54,29 @@ export interface PeerInfo {
   codec?: string;
   /** Signal light (0.8.4): "good", "fair" or "poor" from the channel's dropouts in the last 10 s. */
   signal?: string;
+  /** Main cause of a "fair" or "poor" light (0.8.5): "wifi-lost", "wifi-late", "phone", "weak-wifi" or "". */
+  signalCause?: string;
+  /** The last 10 s (0.8.5): dropouts, packets lost / recovered / late, blocks the phone paused, its Wi-Fi (dBm). */
+  link?: { dropouts?: number; lost?: number; recovered?: number; late?: number; paused?: number; rssi?: number | null };
 }
 
 /** Signal light of a channel (0.8.4). */
 export type Signal = 'good' | 'fair' | 'poor';
 export function signal(value: unknown): Signal { return value === 'fair' || value === 'poor' ? value : 'good'; }
+/** Main cause of a yellow or red light (0.8.5); '' while green or when nothing explains it. */
+export type SignalCause = '' | 'wifi-lost' | 'wifi-late' | 'phone' | 'weak-wifi';
+const SIGNAL_CAUSES: readonly SignalCause[] = ['wifi-lost', 'wifi-late', 'phone', 'weak-wifi'];
+export function signalCause(value: unknown): SignalCause { return SIGNAL_CAUSES.find((cause) => cause === value) ?? ''; }
+/** What happened in the last 10 s (0.8.5). */
+export interface LinkStats { dropouts: number; lost: number; recovered: number; late: number; paused: number; rssi: number | null }
+const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
+export function linkStats(value: PeerInfo['link']): LinkStats {
+  const rssi = value?.rssi;
+  return {
+    dropouts: count(value?.dropouts), lost: count(value?.lost), recovered: count(value?.recovered), late: count(value?.late), paused: count(value?.paused),
+    rssi: typeof rssi === 'number' && Number.isFinite(rssi) && rssi < 0 && rssi > -127 ? Math.round(rssi) : null,
+  };
+}
 
 /** Audio transport (set_transport, 0.8.3): Auto, Lowest latency (PCM) or Save Wi-Fi (Opus). */
 export type TransportMode = 'auto' | 'low' | 'save';
@@ -256,6 +274,10 @@ export interface Channel {
   opus: boolean;
   /** Dropouts in the last 10 s: green, yellow or red light. */
   signal: Signal;
+  /** Main cause of a yellow or red light (0.8.5). */
+  signalCause: SignalCause;
+  /** The last 10 s (0.8.5). */
+  link: LinkStats;
 }
 
 export const EQ_DB = 12;
@@ -298,6 +320,8 @@ export function channels(status: HostStatus): Channel[] {
       duck: peer.kind === 'music' && peer.duck === true,
       opus: peer.codec === 'opus',
       signal: signal(peer.signal),
+      signalCause: signal(peer.signal) === 'good' ? '' : signalCause(peer.signalCause),
+      link: linkStats(peer.link),
     };
   });
 }
