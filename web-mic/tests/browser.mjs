@@ -115,6 +115,9 @@ const lanHost = () => {
     if (options.headers?.Authorization !== 'Bearer ' + 'b'.repeat(64)) qa.invalid = true;
     if (String(url).endsWith('/health')) return new Response(JSON.stringify({ ok: true, protocol: 'KaraokeLink/1' }));
     if (options.method === 'POST') {
+      // The PC unreachable for a while (0.8.5 reconnect): pairings fail like a lost Wi-Fi.
+      if (qa.refuse) { qa.refused = (qa.refused || 0) + 1; throw new TypeError('Failed to fetch'); }
+      qa.quiet = false;
       qa.connects = (qa.connects || 0) + 1;
       receiver = new RTCPeerConnection({ iceServers: [] });
       receiver.ondatachannel = event => {
@@ -134,7 +137,8 @@ const lanHost = () => {
               if (qa.pc && value.set.id > qa.pc.ack) { const { id, ...changes } = value.set; qa.pc = { ...qa.pc, ...changes, ack: id, v: qa.pc.v + 1 }; }
             }
             const state = qa.pc ? { state: { ...qa.pc } } : {};
-            if (value?.type === 'ping' && typeof value.t === 'number') { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t, ...(qa.measure ? { measure: true } : {}), ...state })); }
+            // qa.quiet: the PC stops answering (a dead link that stays open, 0.8.5).
+            if (value?.type === 'ping' && typeof value.t === 'number' && !qa.quiet) { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t, ...(qa.measure ? { measure: true } : {}), ...state })); }
             if (value?.type === 'bye') qa.byes = (qa.byes || 0) + 1;
             if (value?.type === 'hello') (qa.hellos ||= []).push(value);
             return;
@@ -415,6 +419,65 @@ try {
     await page.close();
   }
 
+  // 0.8.5: the link drops while live (the PC stops answering, then cannot be reached for a while):
+  // the microphone stays open, "Reconnecting", the old pairing is freed, the page keeps trying and
+  // pairs again by itself; the mute carries over and sound flows again. Stop while reconnecting ends
+  // the retries.
+  {
+    const { page, errors } = await newPage(browser, lanHost);
+    await page.goto(pageUrl);
+    await page.waitForSelector('#start:not([disabled])');
+    await page.click('#start');
+    await page.waitForFunction(live => document.getElementById('status').textContent === live, messages.en.live, { timeout: 30000 });
+    await page.waitForFunction(() => qa.audible > 10 && qa.pings > 1, null, { timeout: 10000 });
+    const tracks = await page.evaluate(() => qa.tracks.length);
+    await page.click('#mute');
+    await page.evaluate(() => { qa.quiet = true; qa.refuse = true; });
+    await page.waitForFunction(text => document.getElementById('status').textContent === text, messages.en.reconnecting, { timeout: 8000 });
+    assert.equal(await text(page, '#reconnect-hint'), messages.en.reconnectHint);
+    assert.equal(await page.isDisabled('#mute'), true, 'nothing to mute while reconnecting');
+    assert.equal(await page.isDisabled('#stop'), false);
+    assert.equal(await page.$('#message.sr-only') !== null, true, 'no error shown');
+    await page.waitForFunction(() => qa.deleted >= 1, null, { timeout: 5000 });
+    await page.waitForFunction(() => qa.refused >= 2, null, { timeout: 10000 });
+    assert.equal(await page.getAttribute('#level', 'aria-valuenow'), '0', 'the meter rests while nothing is sent');
+    if (shots) await page.screenshot({ path: path.join(shots, 'web-mic-en-reconnecting.png'), fullPage: true });
+    await page.evaluate(() => { qa.refuse = false; });
+    await page.waitForFunction(muted => document.getElementById('status').textContent === muted, messages.en.muted, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => qa.connects), 2);
+    assert.equal(await page.evaluate(() => qa.tracks.length), tracks, 'the microphone was not opened again');
+    assert.ok(await page.evaluate(() => qa.tracks.every(track => track.readyState === 'live')));
+    await page.waitForFunction(() => qa.lastSet?.muted === true, null, { timeout: 3000 });
+    assert.ok(await page.evaluate(() => qa.hellos.length >= 2), 'hello again: the PC restores the settings');
+    await page.click('#mute');
+    const audible = await page.evaluate(() => qa.audible);
+    await page.waitForFunction(before => qa.audible > before + 10, audible, { timeout: 10000 });
+    // Again, then the wording in every language (no overflow), then Stop.
+    await page.evaluate(() => { qa.quiet = true; qa.refuse = true; });
+    await page.waitForSelector('#reconnect-hint', { timeout: 8000 });
+    for (const language of LANGUAGES) {
+      await page.selectOption('#language', language);
+      await page.waitForFunction(language => document.documentElement.lang === language, language);
+      assert.equal(await text(page, '#status'), messages[language].reconnecting, language);
+      assert.equal(await text(page, '#reconnect-hint'), messages[language].reconnectHint);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-slot=badge], #reconnect-hint, button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': reconnecting clipped or overflowing');
+      if (shots && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, 'web-mic-' + language + '-reconnecting.png'), fullPage: true });
+    }
+    await page.selectOption('#language', 'en');
+    await page.click('#stop');
+    await page.waitForFunction(stopped => document.getElementById('status').textContent === stopped, messages.en.stopped, { timeout: 5000 });
+    await page.waitForFunction(() => qa.tracks.every(track => track.readyState === 'ended'));
+    assert.equal(await page.$('#reconnect-hint'), null);
+    const refused = await page.evaluate(() => qa.refused);
+    await page.evaluate(() => { qa.refuse = false; });
+    await page.waitForTimeout(2500);
+    assert.equal(await page.evaluate(() => qa.connects), 2, 'Stop ends the retries: no pairing afterwards');
+    assert.equal(await page.evaluate(() => qa.refused), refused);
+    assert.equal(await page.evaluate(() => qa.invalid), undefined);
+    await noViolations(page); assert.deepEqual(errors, []);
+    await page.close();
+  }
+
   // Every language: no horizontal scroll on the main screen, in the name editor or in the sheets
   // (with a long 32-character name).
   await mic.click('#name-edit'); await mic.fill('#name-input', 'Ｗ'.repeat(32)); await mic.click('#name-save');
@@ -625,7 +688,7 @@ try {
   await noViolations(mic);
   assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
   await mic.close(); await host.close();
-  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; kicked by the PC: countdown, automatic re-pairing with the same capture, 0 = at once, Stop while waiting; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; privacy/terms pages (?lang=, browser language, switcher, Thai font, no requests leaving the site); no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; kicked by the PC: countdown, automatic re-pairing with the same capture, 0 = at once, Stop while waiting; a dropped link (no pongs, PC unreachable): reconnecting with the same capture and mute, re-paired by itself, Stop while reconnecting; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; privacy/terms pages (?lang=, browser language, switcher, Thai font, no requests leaving the site); no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

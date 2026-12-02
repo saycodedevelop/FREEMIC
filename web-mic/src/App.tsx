@@ -20,7 +20,7 @@ import { LANGUAGES, useI18n } from '@/i18n';
 // Status colours only for state (docs/MIXER.md): live green, muted/connecting amber, error red.
 function tone(state: MicState) {
   if (state.status === 'live') return state.muted ? 'warning' : 'live';
-  if (state.status === 'connecting' || state.status === 'rejoin') return 'warning';
+  if (state.status === 'connecting' || state.status === 'rejoin' || state.status === 'reconnecting') return 'warning';
   if (state.status === 'offline') return 'danger';
   return 'idle';
 }
@@ -103,7 +103,7 @@ export function App({ engine }: { engine: MicEngine }) {
           <CardContent className="flex flex-col items-center gap-4 px-5 text-center">
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Badge variant="outline" className="h-auto min-h-7 max-w-full gap-2 rounded-2xl px-3 py-1 text-center text-sm leading-snug font-normal whitespace-normal">
-                <span className={cn('size-2 shrink-0 rounded-full', DOT[kind], kind === 'warning' && state.status === 'connecting' && 'animate-pulse')} aria-hidden="true" />
+                <span className={cn('size-2 shrink-0 rounded-full', DOT[kind], kind === 'warning' && (state.status === 'connecting' || state.status === 'reconnecting') && 'animate-pulse')} aria-hidden="true" />
                 <span id="status">{statusText}</span>
               </Badge>
               <Badge variant="secondary" className="h-auto min-h-7 max-w-full rounded-2xl px-3 py-1 text-center text-xs leading-snug font-normal whitespace-normal">{t('roleSender') + ' · ' + t('roleMic')}</Badge>
@@ -131,6 +131,13 @@ export function App({ engine }: { engine: MicEngine }) {
             {state.status === 'rejoin' ? (
               <p id="rejoin-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
                 {t('rejoinHint')}
+              </p>
+            ) : null}
+
+            {/* 0.8.5: the link to the PC dropped; the page pairs again by itself for up to 2 minutes. */}
+            {state.status === 'reconnecting' ? (
+              <p id="reconnect-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+                {t('reconnectHint')}
               </p>
             ) : null}
 

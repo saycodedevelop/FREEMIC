@@ -79,6 +79,7 @@ export function ManualSheet() {
       <p>{t('manualName')}</p>
       <p>{t('manualMute')}</p>
       <p>{t('manualRejoin')}</p>
+      <p>{t('manualReconnect')}</p>
       <p>{t('manualSound')}</p>
       <p>{t('manualIphone')}</p>
       <h3 className="text-foreground mt-2 text-base font-semibold">{t('troubleTitle')}</h3>

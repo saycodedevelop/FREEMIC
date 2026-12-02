@@ -3,11 +3,14 @@
 // diagnostics. Framework-agnostic: it never touches the DOM. The UI subscribes to coarse state
 // changes (status/problem/active/muted, a handful per session) and registers a meter sink that
 // is called at most once per animation frame; the per-packet path (200/s) does no UI work.
+// Status: ready/scan/appQr -> connecting -> live; rejoin (kicked by the PC, counting down);
+// reconnecting (0.8.5: the live link dropped, pairing again by itself); stopped/offline.
 import { KaraokeRelay } from './relay.js';
 import { helloMessage, micName, setMicName } from './identity.js';
 import { createMeasure } from './measure.js';
 import { createChannelSync } from './channel-sync.js';
 import { createCountdown, parseKick } from './rejoin.js';
+import { createLinkWatch, createRetryWindow, RETRY_MS } from './reconnect.js';
 
 export const ERROR_KEYS = ['full', 'offline', 'timeout', 'unsupported', 'localNetwork', 'relay', 'relayTimeout'];
 
@@ -27,6 +30,9 @@ export function createMicEngine(room) {
   let link = 0, rejoinTimer = 0;
   // The PC disconnected this microphone: seconds until it lets this browser in again.
   const countdown = createCountdown();
+  // 0.8.5: the live link's pongs and state, and the 2-minute retry window after it dropped.
+  const watch = createLinkWatch();
+  const retry = createRetryWindow();
   let media, context, processor, worker, peer, channel, interval, abort, wake, identity, relay;
   // Diagnostics (shown on demand): the capture path and per-second transport/capture timings.
   // encode() only updates these counters; the UI reads a snapshot once a second while open.
@@ -139,7 +145,7 @@ export function createMicEngine(room) {
   }
   function stopCountdown() { countdown.stop(); clearInterval(rejoinTimer); rejoinTimer = 0; }
   async function stop(reason = '') {
-    generation++; active = false; stopCountdown();
+    generation++; active = false; stopCountdown(); retry.stop();
     dropLink(true);
     media?.getTracks().forEach((track) => track.stop()); processor?.disconnect();
     worker?.terminate(); worker = null;
@@ -171,6 +177,29 @@ export function createMicEngine(room) {
     try { await pair(epoch); if (epoch !== generation) return; await connectLink(epoch); }
     catch (error) { if (epoch === generation) await stop(reasonOf(error)); }
   }
+  // The link to the PC dropped (0.8.5). While live: keep the microphone (and its mute) and pair
+  // again by itself (reconnect). While reconnecting: that attempt's link died, the loop tries
+  // again. Otherwise (a first connection): stop as before.
+  function lost(epoch) {
+    if (epoch !== generation || !active) return;
+    if (status === 'live') {
+      dropLink(false);
+      status = 'reconnecting'; problem = ''; retry.start(); emit();
+      reconnect(epoch);
+    } else if (status === 'reconnecting') dropLink(false);
+    else if (status !== 'rejoin') stop('connection');
+  }
+  // Pairs again every RETRY_MS until a new session is live, the PC disconnects this microphone
+  // (kicked: its countdown takes over), Stop, or RECONNECT_MS run out.
+  async function reconnect(epoch) {
+    while (epoch === generation && status === 'reconnecting') {
+      try { if (await pair(epoch) && epoch === generation && status === 'reconnecting') await connectLink(epoch); } catch {}
+      if (epoch !== generation || status !== 'reconnecting') { if (status === 'live') retry.stop(); return; }
+      dropLink(false);
+      if (retry.expired()) { await stop('connection'); return; }
+      await sleep(RETRY_MS);
+    }
+  }
   // Per-second snapshot of the counters encode() keeps, taken by the ping timer.
   function rollDiag() {
     const age = diag.ageCount > 0;
@@ -187,7 +216,7 @@ export function createMicEngine(room) {
     // The microphone as it is: volume, tone and reverb are applied on the PC.
     const gain = 1;
     for (const value of samples) peak = Math.max(peak, Math.abs(value * gain));
-    showLevel(muted || status === 'rejoin' ? 0 : peak);
+    showLevel(muted || status === 'rejoin' || status === 'reconnecting' ? 0 : peak);
     const seq = sequence++ >>> 0, clock = timestamp >>> 0; timestamp = (timestamp + 240) >>> 0;
     if (!session || channel?.readyState !== 'open') return;
     // Drop instead of queueing once 8 packets (40 ms) wait in the browser's send buffer, so a
@@ -312,11 +341,13 @@ export function createMicEngine(room) {
     const mine = () => epoch === generation && current === link;
     const connection = peer = new RTCPeerConnection({ iceServers: [] });
     const data = channel = connection.createDataChannel('pcm', { ordered: false, maxRetransmits: 0 }); data.binaryType = 'arraybuffer';
+    watch.reset();
     data.onmessage = (event) => {
       if (!mine() || typeof event.data !== 'string') return;
       let value; try { value = JSON.parse(event.data); } catch { return; }
       // Newer hosts echo the ping time back; older ones never answer, which shows as "—".
       if (value.type === 'pong') {
+        watch.pong();
         const rtt = performance.now() - value.t; if (rtt >= 0 && rtt < 10000) { diag.rtt = rtt; diag.rttMin = Math.min(rtt, diag.rttMin >= 0 ? diag.rttMin : Infinity); }
         // "measure": true while the PC measures this channel's latency (older hosts never send it).
         if (measure.pong(value)) { measuring = measure.active(); emit(); }
@@ -341,9 +372,10 @@ export function createMicEngine(room) {
         emit(); awake(); sendHello(); ping();
       }
     };
-    data.onopen = () => { if (mine()) interval = setInterval(() => { rollDiag(); ping(); }, 1000); };
-    data.onclose = () => { if (mine()) stop('connection'); };
-    connection.onconnectionstatechange = () => { if (mine() && connection.connectionState === 'failed') stop('connection'); };
+    // A live link that goes silent (no pong for 4 s) or stays "disconnected" is lost (0.8.5).
+    data.onopen = () => { if (mine()) interval = setInterval(() => { rollDiag(); ping(); if (mine() && status === 'live' && watch.lost(connection.connectionState)) lost(epoch); }, 1000); };
+    data.onclose = () => { if (mine()) lost(epoch); };
+    connection.onconnectionstatechange = () => { if (mine() && connection.connectionState === 'failed') lost(epoch); };
     await connection.setLocalDescription(await connection.createOffer()); await gather(connection);
     if (!mine()) return;
     identity.created = true;

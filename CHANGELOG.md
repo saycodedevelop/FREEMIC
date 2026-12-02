@@ -4,6 +4,28 @@
 
 ### [en] English
 
+- The web microphone reconnects by itself: when its link to the PC drops (Wi-Fi lost, out of range, no answer for 4 seconds) it keeps the microphone open, shows "Reconnecting to PC…" and pairs again every 2 seconds for up to 2 minutes; the PC restores its settings and a mute carries over. Stop ends the retries.
+
+### [th] ไทย
+
+- เว็บไมค์เชื่อมต่อใหม่เองแล้ว: เมื่อการเชื่อมต่อกับ PC หลุด (Wi-Fi หลุด ออกนอกระยะ หรือไม่มีการตอบกลับ 4 วินาที) จะเปิดไมค์ค้างไว้ ขึ้นว่า "กำลังเชื่อมต่อ PC ใหม่…" และลองจับคู่ใหม่ทุก 2 วินาทีนานสุด 2 นาที PC จะคืนการตั้งค่าให้ และการปิดเสียงยังคงอยู่ แตะ «หยุด» เพื่อเลิกลอง
+
+### [zh-CN] 简体中文
+
+- 网页麦克风会自动重新连接：与电脑的连接中断时（Wi-Fi 断开、走出范围、4 秒无响应），它会保持麦克风开启，显示“正在重新连接电脑…”，并每 2 秒重新配对一次，最多 2 分钟；电脑会恢复其设置，静音状态保持不变。点按“停止”结束重试。
+
+### [vi] Tiếng Việt
+
+- Micro web tự kết nối lại: khi mất kết nối với PC (rớt Wi-Fi, ra ngoài vùng phủ, 4 giây không phản hồi), nó giữ micrô mở, hiện "Đang kết nối lại với PC…" và ghép đôi lại mỗi 2 giây trong tối đa 2 phút; PC khôi phục cài đặt và trạng thái tắt tiếng được giữ. Chạm Dừng để thôi thử.
+
+### [id] Bahasa Indonesia
+
+- Mikrofon web tersambung lagi sendiri: saat koneksi ke PC terputus (Wi-Fi hilang, keluar jangkauan, tidak ada jawaban 4 detik), mikrofon tetap terbuka, muncul "Menyambung ulang ke PC…" dan dipasangkan lagi setiap 2 detik hingga 2 menit; PC memulihkan pengaturannya dan status bisu tetap. Ketuk Hentikan untuk berhenti mencoba.
+
+## [0.8.5] - 2026-12-02 19:00:10 +07:00
+
+### [en] English
+
 - Music plays through Wi-Fi hiccups: the Stable buffer of music channels can now grow to 400 ms, and after a Wi-Fi stall it could not cover it grows at once to that length, so the next one plays through. It still starts at 80 ms and shrinks back slowly.
 - Lost packets are sent again: the main device (PC and Android) asks the phone for missing uncompressed packets and the phone resends them before their turn, so short Wi-Fi losses are no longer heard. Needs the 0.8.5 app on the phones; compressed (Opus) channels and the web microphone are unchanged.
 - The signal light now says why a channel drops out and what to do: Wi-Fi losing packets, Wi-Fi holding packets up, the phone pausing (battery saver, app in the background) or its weak Wi-Fi. On the PC its tooltip also lists the last 10 seconds (dropouts, lost and resent packets, late packets, phone pauses).
