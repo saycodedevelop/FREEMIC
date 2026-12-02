@@ -58,6 +58,8 @@ pub struct Status {
     pub cooldowns: Vec<CooldownInfo>,
     /// Music channels with "Lower under voices" are turned down right now (a microphone is heard).
     pub ducking: bool,
+    /// 0.8.8: every music channel is turned down right now under the MC's microphone (talk-over).
+    pub talking_over: bool,
 }
 /// `Status::latency` (contract: docs/MIXER.md).
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -241,6 +243,9 @@ pub struct PeerInfo {
     /// Music channel turned down while microphones are heard (`set_channel_duck`, 0.8); always
     /// false for microphones.
     pub duck: bool,
+    /// The MC's microphone (`set_channel_talkover`, 0.8.8): every music channel goes down while it
+    /// talks; always false for music.
+    pub talkover: bool,
     /// Signal light (0.8.4): "good", "fair" or "poor" from the channel's dropouts in the last 10 s.
     pub signal: LinkQuality,
     /// Main cause of a "fair" or "poor" light (0.8.5): "wifi-lost", "wifi-late", "phone",
@@ -316,6 +321,7 @@ fn peer_infos(
                 },
                 banned: banned[slot],
                 duck: music && mixer.channel_duck(slot) == DuckRole::Lowered,
+                talkover: !music && mixer.channel_duck(slot) == DuckRole::Talkover,
                 codec: match mixer.channel_format(slot) {
                     1 => "pcm",
                     2 | 3 => "opus",
@@ -1093,6 +1099,7 @@ pub fn start(
                         s.recording = recording_info.lock().unwrap().clone();
                         s.output_buffer_ms = worker_mixer.callback_frames() as f32 / 48.0;
                         s.ducking = worker_mixer.ducking();
+                        s.talking_over = worker_mixer.talking_over();
                         s.uptime_ms = started.elapsed().as_millis() as u64;
                         s.packets = packets;
                         s.dropped = dropped;
@@ -1248,7 +1255,7 @@ mod tests {
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "talkover": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1518,7 +1525,7 @@ mod tests {
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "talkover": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.

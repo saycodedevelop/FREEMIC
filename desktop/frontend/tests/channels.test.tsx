@@ -125,6 +125,40 @@ describe('music ducking', () => {
   });
 });
 
+describe('talk-over (0.8.8)', () => {
+  test('"MC mic" is a microphone switch; every music card shows Lowered while the MC talks', async () => {
+    const { host, user } = await boot('en');
+    await openSettings(user, 1, 'helpers');
+    const toggle = byId('channel-talkover');
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(byId('channel-talkover-help')).toHaveTextContent(messages.en.talkoverHelp);
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(host.commands('set_channel_talkover')).toEqual([{ command: 'set_channel_talkover', args: { slot: 1, enabled: true } }]);
+    // The PC reports the talk-over: the switch says so.
+    host.state.talkingOver = true;
+    await waitFor(() => expect(byId('channel-talkover-status')).toHaveTextContent(messages.en.duckActive), { timeout: POLL });
+    await user.click(byId('channel-settings-close'));
+    // The MC's card says "MC mic"; every music card (with or without "Lower under voices") says Lowered.
+    await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-talkover-kind]')).toHaveTextContent(messages.en.talkoverCard));
+    expect(strip(1)).toHaveAttribute('data-talkover', 'true');
+    await waitFor(() => expect(strip(2).querySelector('[data-slot=channel-ducked]')).toHaveTextContent(messages.en.duckActive));
+    expect(strip(3).querySelector('[data-slot=channel-ducked]')).toHaveAttribute('title', messages.en.talkoverHelp);
+    expect(strip(1).querySelector('[data-slot=channel-ducked]')).toBeNull(); // microphones are never lowered
+    host.state.talkingOver = false;
+    await waitFor(() => expect(strip(3).querySelector('[data-slot=channel-ducked]')).toBeNull(), { timeout: POLL });
+    // Turned off again; music has no such switch; a rejected change rolls back.
+    await openSettings(user, 1, 'helpers');
+    await user.click(byId('channel-talkover'));
+    expect(byId('channel-talkover')).toHaveAttribute('aria-checked', 'false');
+    await user.click(byId('channel-settings-close'));
+    await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-talkover-kind]')).toBeNull());
+    await openSettings(user, 2, 'helpers');
+    expect(byId('channel-talkover')).toBeNull();
+    expect(channels({ running: true, peers: [{ slot: 1, kind: 'music', talkover: true }, { slot: 2, kind: 'mic', talkover: true }] }).map((c) => c.talkover)).toEqual([false, true]);
+  });
+});
+
 describe('mute all microphones', () => {
   test('mutes every microphone (music keeps playing), then unmutes them all', async () => {
     const { host, user } = await boot('en');

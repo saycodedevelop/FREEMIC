@@ -102,6 +102,9 @@ data class Channel(
     val echo: Float = 0f,
     /** "Lower under voices" (music channels only; always false for microphones; 0.8). */
     val duck: Boolean = false,
+    /** The MC's microphone (talk-over, 0.8.8): every music channel goes down while it talks;
+     *  always false for music. */
+    val talkover: Boolean = false,
     /** The channel's audio arrives as Opus right now (0.8.3; see [SessionRepository.setTransport]). */
     val opus: Boolean = false,
     /** Signal quality (0.8.4): dropouts of this channel in the last 10 s ([com.karaokelink.core.network.LinkMeter]). */
@@ -214,7 +217,9 @@ data class RememberedDevice(
     /** Karaoke echo send 0..1 (0.8). */
     val echo: Float = 0f,
     /** "Lower under voices" when this device sends music (0.8). */
-    val duck: Boolean = false
+    val duck: Boolean = false,
+    /** The MC's microphone (talk-over) when this device is a microphone (0.8.8). */
+    val talkover: Boolean = false
 ) {
     /** The remembered buffer mode for this device as [kind]. */
     fun bufferMode(kind: ChannelKind) = if (kind == ChannelKind.MUSIC) bufferModeMusic else bufferModeMic
@@ -282,6 +287,8 @@ data class SessionState(
     val cooldowns: List<Cooldown> = emptyList(),
     /** Host (0.8): music with "Lower under voices" is turned down right now (a microphone is heard). */
     val ducking: Boolean = false,
+    /** Host (0.8.8): every music channel is turned down right now (the MC's microphone is heard). */
+    val talkingOver: Boolean = false,
     /** Sender role: the main device disconnected this phone (KL1 KICK or a refused CONNECT); whole
      *  seconds until it reconnects by itself (0: reconnecting now). Null otherwise. */
     val rejoinIn: Int? = null,
@@ -337,6 +344,8 @@ interface SessionRepository {
     fun setChannelEcho(id: Int, send: Float) {}
     /** Host role: "Lower under voices" of a music channel; ignored for microphones. Remembered. */
     fun setChannelDuck(id: Int, enabled: Boolean) {}
+    /** Host role (0.8.8): the MC's microphone (talk-over); ignored for music. Remembered. */
+    fun setChannelTalkover(id: Int, enabled: Boolean) {}
     /** Host role (0.8.3): audio transport (Auto / Lowest latency / Save Wi-Fi) and the Opus quality of music. */
     fun setTransport(mode: com.karaokelink.core.network.TransportMode, quality: com.karaokelink.core.network.MusicQuality) {}
     /** Host role: vocal removal of a stereo channel; ignored for mono channels. Remembered. */
@@ -400,9 +409,13 @@ interface SessionRepository {
 }
 
 /** A channel's part in music ducking (kl::DuckRole): a microphone is a voice; a music channel with
- *  "Lower under voices" is lowered while a voice is heard. A new native session starts at [NONE]. */
+ *  "Lower under voices" is lowered while a voice is heard. 0.8.8: the MC's microphone is [TALKOVER]
+ *  (a voice that lowers every music channel), other music [MUSIC] (lowered only by the MC). A new
+ *  native session starts at [NONE]. */
 object DuckRole {
     const val NONE = 0
     const val VOICE = 1
     const val LOWERED = 2
+    const val TALKOVER = 3
+    const val MUSIC = 4
 }

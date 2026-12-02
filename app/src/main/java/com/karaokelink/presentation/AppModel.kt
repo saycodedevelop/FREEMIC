@@ -91,6 +91,8 @@ internal interface AppActions {
     fun setChannelReverb(id: Int, send: Float)
     fun setChannelEcho(id: Int, send: Float)
     fun setChannelDuck(id: Int, enabled: Boolean)
+    /** Microphones (0.8.8): the MC's microphone lowers every music channel while it talks. */
+    fun setChannelTalkover(id: Int, enabled: Boolean)
     fun setChannelVocalRemoval(id: Int, enabled: Boolean)
     /** Music channels: key change in semitones (-6..6). */
     fun setChannelPitch(id: Int, semitones: Int)

@@ -61,7 +61,8 @@ struct Mixer {
     kl::Reverb reverb; // one shared stereo reverb fed by every channel's send (audio callback only)
     kl::Echo echo; // one shared karaoke echo fed by every channel's echo send (audio callback only)
     kl::Ducker ducker; // lowers music channels while microphones are heard (audio callback only)
-    std::atomic<bool> ducking{false}; // written by the callback, read for status
+    kl::Ducker talker = kl::Ducker::talkover(); // 0.8.8: lowers every music channel while the MC talks (audio callback only)
+    std::atomic<bool> ducking{false}, talkingOver{false}; // written by the callback, read for status
     kl::LatencyProbe probe; // measure_latency (docs/MIXER.md)
     kl::RecordTap recorder; // final mix for start_recording (1 MB on the first take)
     // Feedback analysis thread (FFT every 25 ms per channel with the switch on). Declared last:
@@ -122,15 +123,18 @@ void kl_desktop_channel_reverb(void* p, unsigned slot, float send) {
 void kl_desktop_channel_echo(void* p, unsigned slot, float send) {
     if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].strip.setEchoSend(send);
 }
-// Music ducking role (kl::DuckRole: 0 none, 1 voice = microphone, 2 lowered = music with ducking on).
+// Music ducking role (kl::DuckRole: 0 none, 1 voice = microphone, 2 lowered = music with ducking on,
+// 0.8.8: 3 talk-over = the MC's microphone, 4 music = music without ducking, lowered only by the MC).
 void kl_desktop_channel_duck(void* p, unsigned slot, int role) {
-    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].duck.store(std::clamp(role, 0, 2), std::memory_order_relaxed);
+    if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].duck.store(std::clamp(role, 0, 4), std::memory_order_relaxed);
 }
 int kl_desktop_channel_duck_value(void* p, unsigned slot) {
     return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].duck.load(std::memory_order_relaxed) : 0;
 }
 // True while the lowered music channels are turned down (a microphone is heard).
 bool kl_desktop_ducking(void* p) { return static_cast<Mixer*>(p)->ducking.load(std::memory_order_relaxed); }
+// 0.8.8: true while every music channel is turned down under the MC's microphone (talk-over).
+bool kl_desktop_talking_over(void* p) { return static_cast<Mixer*>(p)->talkingOver.load(std::memory_order_relaxed); }
 void kl_desktop_channel_vocal(void* p, unsigned slot, bool enabled) {
     if (slot < MaxPeers) static_cast<Mixer*>(p)->peers[slot].strip.setVocalRemoval(enabled);
 }
@@ -347,8 +351,8 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
         // in 0.5.0); a stereo music channel keeps its left and right. Per channel: vocal
         // removal + EQ (pre-fader), fader, post-fader reverb and echo sends; microphones also pop & wind
         // filter + feedback notches before the EQ and auto level after it (docs/MIXER.md).
-        float left = 0.f, right = 0.f, send = 0.f, echoSend = 0.f, voice = 0.f, probeInput = 0.f;
-        const float lowered = mixer.ducker.gain();
+        float left = 0.f, right = 0.f, send = 0.f, echoSend = 0.f, voice = 0.f, mc = 0.f, probeInput = 0.f;
+        const float lowered = mixer.ducker.gain(), talkover = mixer.talker.gain();
         const float duck = ducked >= 0 ? probe.duck() : 1.f;
         for (int n = 0; n < static_cast<int>(MaxPeers); ++n) {
             auto& peer = mixer.peers[static_cast<size_t>(n)];
@@ -364,7 +368,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             float g = peer.control.next();
             if (n == ducked) g *= duck;
             const int role = duckRoles[static_cast<size_t>(n)];
-            if (role == int(kl::DuckRole::Lowered)) g *= lowered; // music under voices
+            g *= kl::musicDuckGain(role, lowered, talkover); // music under voices and under the MC (0.8.8)
             l *= g; r *= g;
             // Post-fader safety soft clip (pop & wind filter or auto level on).
             if (peer.pop.active()) { l = peer.pop.limit(l); r = peer.pop.limit(r); }
@@ -372,9 +376,11 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
             left += l; right += r;
             send += peer.strip.sendGain() * (l + r);
             echoSend += peer.strip.echoGain() * (l + r);
-            if (role == int(kl::DuckRole::Voice)) voice += 0.5f * (l + r);
+            if (kl::isVoiceRole(role)) voice += 0.5f * (l + r);
+            if (role == int(kl::DuckRole::Talkover)) mc += 0.5f * (l + r);
         }
         mixer.ducker.process(voice);
+        mixer.talker.process(mc);
         float wetL, wetR, echoL, echoR;
         mixer.reverb.process(send, wetL, wetR);
         mixer.echo.process(echoSend, echoL, echoR);
@@ -398,5 +404,6 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     }
     mixer.recorder.end();
     mixer.ducking.store(mixer.ducker.ducking(), std::memory_order_relaxed);
+    mixer.talkingOver.store(mixer.talker.ducking(), std::memory_order_relaxed);
 }
 }

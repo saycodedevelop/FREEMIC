@@ -50,6 +50,8 @@ export interface PeerInfo {
   banned?: boolean;
   /** "Lower under voices" (music channels; always false for microphones; set_channel_duck, 0.8). */
   duck?: boolean;
+  /** The MC's microphone (talk-over: every music channel goes down while it talks; always false for music; set_channel_talkover, 0.8.8). */
+  talkover?: boolean;
   /** Format of the channel's audio right now: "pcm", "opus" (0.8.3) or "" before its first packet. */
   codec?: string;
   /** Signal light (0.8.4): "good", "fair" or "poor" from the channel's dropouts in the last 10 s. */
@@ -134,7 +136,9 @@ export interface RememberedDevice { deviceId: string; name?: string | null; gain
   /** Banned on this PC (0.8; absent = not banned). */
   banned?: boolean;
   /** "Lower under voices" when the device sends music (0.8; absent = off). */
-  duck?: boolean }
+  duck?: boolean;
+  /** The MC's microphone when the device is a microphone (talk-over, 0.8.8; absent = off). */
+  talkover?: boolean }
 
 /** Cooldown choices of "Disconnect" in seconds (0 = may rejoin at once). */
 export const BLOCK_SECONDS: readonly number[] = [5, 10, 30, 60];
@@ -193,6 +197,8 @@ export interface HostStatus {
   cooldowns?: CooldownStatus[];
   /** Music with "Lower under voices" is turned down right now: a microphone is heard (0.8). */
   ducking?: boolean;
+  /** Every music channel is turned down right now: the MC's microphone is heard (talk-over, 0.8.8). */
+  talkingOver?: boolean;
 }
 
 
@@ -270,6 +276,8 @@ export interface Channel {
   banned: boolean;
   /** "Lower under voices"; always false for microphones. */
   duck: boolean;
+  /** The MC's microphone (talk-over); always false for music. */
+  talkover: boolean;
   /** The audio arrives as Opus right now (set_transport). */
   opus: boolean;
   /** Dropouts in the last 10 s: green, yellow or red light. */
@@ -318,6 +326,7 @@ export function channels(status: HostStatus): Channel[] {
       autoLevel: peer.kind === 'music' ? 'off' : autoLevel(peer.autoLevel),
       banned: peer.banned === true,
       duck: peer.kind === 'music' && peer.duck === true,
+      talkover: peer.kind !== 'music' && peer.talkover === true,
       opus: peer.codec === 'opus',
       signal: signal(peer.signal),
       signalCause: signal(peer.signal) === 'good' ? '' : signalCause(peer.signalCause),

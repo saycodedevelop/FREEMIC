@@ -369,6 +369,7 @@ open class MainActivity : ComponentActivity(), AppActions {
     override fun setChannelReverb(id: Int, send: Float) = repository.setChannelReverb(id, send)
     override fun setChannelEcho(id: Int, send: Float) = repository.setChannelEcho(id, send)
     override fun setChannelDuck(id: Int, enabled: Boolean) = repository.setChannelDuck(id, enabled)
+    override fun setChannelTalkover(id: Int, enabled: Boolean) = repository.setChannelTalkover(id, enabled)
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = repository.setChannelVocalRemoval(id, enabled)
     override fun setChannelPitch(id: Int, semitones: Int) = repository.setChannelPitch(id, semitones)
     override fun setChannelBufferMode(id: Int, mode: BufferMode) = repository.setChannelBufferMode(id, mode)

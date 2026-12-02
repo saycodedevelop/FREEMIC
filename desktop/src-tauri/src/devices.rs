@@ -160,6 +160,10 @@ pub struct DeviceSettings {
     /// microphones never use it).
     #[serde(default, deserialize_with = "lenient_flag_off")]
     pub duck: bool,
+    /// The MC's microphone (talk-over, 0.8.8) when this device connects as a microphone: every
+    /// music channel goes down while it talks (absent or damaged = off; music never uses it).
+    #[serde(default, deserialize_with = "lenient_flag_off")]
+    pub talkover: bool,
 }
 fn on() -> bool {
     true
@@ -216,6 +220,7 @@ impl Default for DeviceSettings {
             auto_level: AutoLevel::Light,
             banned: false,
             duck: false,
+            talkover: false,
         }
     }
 }
@@ -245,6 +250,7 @@ impl DeviceSettings {
             auto_level: self.auto_level,
             banned: self.banned,
             duck: self.duck,
+            talkover: self.talkover,
         })
     }
     /// The remembered buffer mode for the device as a music sender or as a microphone.
@@ -491,13 +497,14 @@ impl ChannelTable {
                 AutoLevel::Off
             },
         );
-        // Microphones are the voices that lower the music; music starts without ducking.
+        // Microphones are the voices that lower the music; music starts without ducking (lowered
+        // only by the MC's talk-over). The MC's microphone is set from the device's memory.
         mixer.set_channel_duck(
             slot,
             if microphone {
                 DuckRole::Voice
             } else {
-                DuckRole::None
+                DuckRole::Music
             },
         );
     }
@@ -577,6 +584,9 @@ impl ChannelTable {
             mixer.set_channel_pop_filter(slot, settings.pop_filter);
             mixer.set_channel_feedback(slot, settings.feedback);
             mixer.set_channel_auto_level(slot, settings.auto_level);
+            if settings.talkover {
+                mixer.set_channel_duck(slot, DuckRole::Talkover);
+            }
         } else if settings.duck {
             mixer.set_channel_duck(slot, DuckRole::Lowered);
         }
@@ -637,6 +647,11 @@ impl ChannelTable {
                 mixer.channel_duck(slot) == DuckRole::Lowered
             } else {
                 remembered.duck
+            },
+            talkover: if music {
+                remembered.talkover
+            } else {
+                mixer.channel_duck(slot) == DuckRole::Talkover
             },
         }
     }
@@ -778,6 +793,7 @@ mod tests {
             auto_level: AutoLevel::Medium,
             banned: false,
             duck: true,
+            talkover: true,
         };
         for n in 0..70 {
             memory.remember(
@@ -833,6 +849,7 @@ mod tests {
                 auto_level: AutoLevel::Light,
                 banned: false,
                 duck: false,
+                talkover: false,
             })
         );
         // A 0.6 file (no pitch) loads with the original key.
@@ -1106,7 +1123,7 @@ mod tests {
         table.sync(1, 11, true);
         table.start_session(1, &mixer);
         assert_eq!(mixer.channel_duck(0), DuckRole::Voice);
-        assert_eq!(mixer.channel_duck(1), DuckRole::None);
+        assert_eq!(mixer.channel_duck(1), DuckRole::Music);
         // Turned on for the music channel: remembered for the device as a music sender.
         table.identify(1, 11, tablet.clone(), &mut memory, &mixer);
         mixer.set_channel_duck(1, DuckRole::Lowered);
@@ -1124,11 +1141,11 @@ mod tests {
         mixer.session(3, 13, true);
         table.sync(3, 13, true);
         table.start_session(3, &mixer);
-        assert_eq!(mixer.channel_duck(3), DuckRole::None);
+        assert_eq!(mixer.channel_duck(3), DuckRole::Music);
         assert!(table.identify(3, 13, tablet.clone(), &mut memory, &mixer));
         assert_eq!(mixer.channel_duck(3), DuckRole::Lowered);
         table.reset(3, &mixer, &mut memory);
-        assert_eq!(mixer.channel_duck(3), DuckRole::None);
+        assert_eq!(mixer.channel_duck(3), DuckRole::Music);
         // Echo is for voices: the device as a microphone with echo, then as music: none played,
         // the value kept for the microphone.
         mixer.session(4, 20, false);
@@ -1149,6 +1166,42 @@ mod tests {
         let json = serde_json::json!({"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "duck": "yes"});
         let device: RememberedDevice = serde_json::from_value(json).unwrap();
         assert!(!device.settings.duck);
+    }
+    #[test]
+    fn the_mcs_microphone_is_remembered_as_the_mic_kind() {
+        let mixer = Mixer::new().unwrap();
+        let mut memory = DeviceMemory::default();
+        let mut table = ChannelTable::default();
+        let phone = hello(ID, Some("MC")).unwrap();
+        mixer.session(0, 10, false);
+        table.sync(0, 10, false);
+        table.start_session(0, &mixer);
+        table.identify(0, 10, phone.clone(), &mut memory, &mixer);
+        // Marked as the MC's microphone: remembered for the device as a microphone.
+        mixer.set_channel_duck(0, DuckRole::Talkover);
+        table.remember(0, &mixer, &mut memory);
+        assert_eq!(memory.get(&phone.device).map(|s| s.talkover), Some(true));
+        // The same phone sending music: plain music, the microphone setting kept.
+        mixer.session(1, 11, true);
+        table.sync(1, 11, true);
+        table.start_session(1, &mixer);
+        table.identify(1, 11, phone.clone(), &mut memory, &mixer);
+        assert_eq!(mixer.channel_duck(1), DuckRole::Music);
+        table.remember(1, &mixer, &mut memory);
+        assert_eq!(memory.get(&phone.device).map(|s| s.talkover), Some(true));
+        // A microphone again: the MC's from its HELLO on; reset makes it a plain voice.
+        mixer.session(2, 12, false);
+        table.sync(2, 12, false);
+        table.start_session(2, &mixer);
+        assert_eq!(mixer.channel_duck(2), DuckRole::Voice);
+        assert!(table.identify(2, 12, phone.clone(), &mut memory, &mixer));
+        assert_eq!(mixer.channel_duck(2), DuckRole::Talkover);
+        table.reset(2, &mixer, &mut memory);
+        assert_eq!(mixer.channel_duck(2), DuckRole::Voice);
+        // Old files without "talkover" (or damaged) load as off.
+        let json = serde_json::json!({"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "talkover": 1});
+        let device: RememberedDevice = serde_json::from_value(json).unwrap();
+        assert!(!device.settings.talkover);
     }
     #[test]
     fn feedback_and_auto_level_default_for_microphones_and_are_remembered_as_the_mic_kind() {

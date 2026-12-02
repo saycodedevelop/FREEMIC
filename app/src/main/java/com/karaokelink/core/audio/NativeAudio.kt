@@ -42,8 +42,11 @@ class NativeAudio {
     /** Sender (0.8.3): the main device's KL1 CODEC: [kbps] 0 = PCM, else Opus at that bitrate in
      *  packets of [ms] (5 or 10), with the previous packet attached when [red] (0.8.7, format 3). */
     external fun setSenderCodec(kbps: Int, ms: Int, red: Boolean)
-    /** Host: music ducking role by session id ([com.karaokelink.domain.DuckRole]); a new session starts at NONE. */
+    /** Host: music ducking role by session id ([com.karaokelink.domain.DuckRole]: 0.8.8 adds the MC's
+     *  microphone and plain music); a new session starts at NONE. */
     external fun setPeerDuck(id: Int, role: Int)
+    /** Host (0.8.8): every music channel is turned down right now under the MC's microphone. */
+    external fun talkingOver(): Boolean
     /** Host: the lowered music channels are turned down right now (a microphone is heard). */
     external fun ducking(): Boolean
     /** Host (0.8.5): the sender announced RESEND (`KL1 CODECS ... RESEND`): ask it for missing PCM

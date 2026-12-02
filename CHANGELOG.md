@@ -4,6 +4,28 @@
 
 ### [en] English
 
+- Talk-over for the MC: mark a microphone as the MC's in its channel settings (Helpers tab, "MC mic (talk-over)", on the PC and on the Android main device) and every music channel goes down by 18 dB within 50 ms while it talks, then comes back about 2 seconds after it stops. The music cards show "Lowered" meanwhile and the microphone's card says "MC mic". Remembered per device; "Lower under voices" keeps working as before.
+
+### [th] ไทย
+
+- ไมค์พิธีกร (Talk-over): ตั้งไมค์ช่องใดก็ได้เป็นไมค์พิธีกรในหน้าตั้งค่าช่อง (แท็บตัวช่วย "ไมค์พิธีกร (Talk-over)" ทั้งบน PC และเครื่องหลัก Android) ระหว่างที่ไมค์นี้พูด เพลงทุกช่องจะเบาลง 18 dB ภายใน 50 ms และกลับมาดังเท่าเดิมประมาณ 2 วินาทีหลังหยุดพูด การ์ดช่องเพลงจะขึ้น "หรี่อยู่" และการ์ดไมค์ขึ้น "ไมค์พิธีกร" ระบบจำค่าไว้ตามเครื่อง ส่วน "หรี่เพลงเมื่อมีคนร้อง/พูด" ยังทำงานเหมือนเดิม
+
+### [zh-CN] 简体中文
+
+- 主持人压低音乐（Talk-over）：在声道设置的“辅助”选项卡中把某个麦克风设为“主持人麦克风（压低音乐）”（电脑和 Android 主设备均可），它说话时所有音乐声道在 50 毫秒内降低 18 dB，停止说话约 2 秒后恢复。期间音乐卡片显示“已降低”，该麦克风的卡片显示“主持人麦”。按设备记住；“人声时降低音乐”照常工作。
+
+### [vi] Tiếng Việt
+
+- Nói đè nhạc cho MC: đánh dấu một micrô là micrô MC trong cài đặt kênh (thẻ Hỗ trợ, "Micrô MC (nói đè nhạc)", trên PC và thiết bị chính Android); khi micrô này nói, mọi kênh nhạc giảm 18 dB trong 50 ms rồi trở lại khoảng 2 giây sau khi ngừng. Thẻ nhạc hiện "Đang giảm" và thẻ micrô hiện "Micrô MC". Được ghi nhớ theo thiết bị; "Giảm nhạc khi có giọng" vẫn hoạt động như trước.
+
+### [id] Bahasa Indonesia
+
+- Talk-over untuk MC: tandai sebuah mikrofon sebagai mikrofon MC di pengaturan kanalnya (tab Alat bantu, "Mikrofon MC (talk-over)", di PC dan perangkat utama Android); selama mikrofon itu berbicara, semua kanal musik turun 18 dB dalam 50 ms lalu kembali sekitar 2 detik setelah berhenti. Kartu musik menampilkan "Dikecilkan" dan kartu mikrofon menampilkan "Mik MC". Diingat per perangkat; "Kecilkan saat ada suara" tetap bekerja seperti sebelumnya.
+
+## [0.8.7] - 2026-12-02 22:55:31 +07:00
+
+### [en] English
+
 - Compressed (Opus) channels ride over lost packets: every Opus packet now also carries the one before it, so a single lost packet is rebuilt exactly from the next one, with no added delay, for microphones and music alike.
 - Music channels on Opus get lost packets sent again too (as uncompressed music has since 0.8.5): the main device asks the phone for them and the channel waits up to 100 ms for them, within its stable buffer.
 - "Automatic" audio transport switches a channel to Opus only when dropouts keep coming (in 3 of the last 6 five-second windows), no longer after a single Wi-Fi hiccup.

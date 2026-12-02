@@ -467,7 +467,31 @@ fn set_channel_duck(
             if enabled {
                 mixer::DuckRole::Lowered
             } else {
-                mixer::DuckRole::None
+                mixer::DuckRole::Music
+            },
+        );
+        Ok(())
+    })
+}
+/// The MC's microphone (talk-over, 0.8.8): while it talks, every music channel goes down by
+/// 18 dB. "NOT_MIC|" for a music channel or an empty slot. Remembered for the device as a
+/// microphone; `host_status` reports `talkingOver` while the music is down.
+#[tauri::command]
+fn set_channel_talkover(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    slot: usize,
+    enabled: bool,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    with_channel(&state, slot, |runtime, index| {
+        host::require_mic(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
+        runtime.mixer.set_channel_duck(
+            index,
+            if enabled {
+                mixer::DuckRole::Talkover
+            } else {
+                mixer::DuckRole::Voice
             },
         );
         Ok(())
@@ -910,6 +934,7 @@ fn main() {
             set_channel_reverb,
             set_channel_echo,
             set_channel_duck,
+            set_channel_talkover,
             set_channel_vocal_removal,
             set_channel_pitch,
             set_channel_buffer,

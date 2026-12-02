@@ -204,6 +204,13 @@ export function installHost(options: HostOptions = {}) {
         peer.duck = args!.enabled as boolean;
         return null;
       }
+      case 'set_channel_talkover': {
+        if (control.rejectChannel) throw control.rejectChannel;
+        const peer = state.peers!.find((value) => value.slot === args!.slot);
+        if (!peer || peer.kind === 'music') throw 'NOT_MIC|';
+        peer.talkover = args!.enabled as boolean;
+        return null;
+      }
       case 'set_channel_eq': case 'set_channel_reverb': case 'set_channel_echo': case 'set_channel_vocal_removal': case 'set_channel_name':
       case 'reset_channel': case 'measure_latency': {
         if (control.rejectSettings) throw control.rejectSettings;

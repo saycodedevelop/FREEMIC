@@ -308,8 +308,12 @@ private:
     int position = 0;
 };
 
-/** A channel's part in music ducking (set by the host per session; a new session starts at None). */
-enum class DuckRole : int { None = 0, Voice = 1, Lowered = 2 };
+/** A channel's part in music ducking (set by the host per session; a new session starts at None).
+ *  Voice: a microphone. Lowered: music with "Lower under voices". 0.8.8: Talkover, a microphone
+ *  marked as the MC's (a voice that also lowers every music channel); Music, a music channel
+ *  without "Lower under voices" (lowered only by the MC). */
+enum class DuckRole : int { None = 0, Voice = 1, Lowered = 2, Talkover = 3, Music = 4 };
+inline bool isVoiceRole(int role) { return role == int(DuckRole::Voice) || role == int(DuckRole::Talkover); }
 
 /**
  * Music ducking (0.8): while someone sings or talks into a microphone, the music channels with
@@ -319,21 +323,31 @@ enum class DuckRole : int { None = 0, Voice = 1, Lowered = 2 };
  * (singing or speaking near the phone; the senders' noise gate keeps a quiet room far below).
  * The music falls within 80 ms, holds 400 ms after the last voice (no pumping between words) and
  * rises back over 1 s. One instance on the master bus; audio thread only, no allocation.
+ * Talk-over (0.8.8, [talkover]): a second instance fed by the MC's microphones only
+ * ([DuckRole::Talkover]) lowers every music channel by 18 dB, within 50 ms, holds 600 ms (with the
+ * detector's release, ~1 s through the pauses of speech) and rises back over 1.2 s: back about 2 s
+ * after the MC stops.
  */
 class Ducker {
 public:
     static constexpr float DuckDb = -10.f, ThresholdDb = -40.f;
     static constexpr int HoldFrames = Rate * 2 / 5; // 400 ms
     static constexpr float FallSeconds = 0.08f, RiseSeconds = 1.f;
-    Ducker()
-        : low(std::pow(10.f, DuckDb / 20.f)), threshold(std::pow(10.f, ThresholdDb / 10.f)),
+    static constexpr float TalkoverDb = -18.f;
+    static constexpr int TalkoverHoldFrames = Rate * 3 / 5; // 600 ms
+    static constexpr float TalkoverFallSeconds = 0.05f, TalkoverRiseSeconds = 1.2f;
+    Ducker() : Ducker(DuckDb, HoldFrames, FallSeconds, RiseSeconds) {}
+    Ducker(float duckDb, int holdFrames, float fallSeconds, float riseSeconds)
+        : low(std::pow(10.f, duckDb / 20.f)), threshold(std::pow(10.f, ThresholdDb / 10.f)),
           attack(1.f - std::exp(-1.f / (0.010f * Rate))), release(1.f - std::exp(-1.f / (0.150f * Rate))),
-          fall((1.f - low) / (FallSeconds * Rate)), rise((1.f - low) / (RiseSeconds * Rate)) {}
+          fall((1.f - low) / (fallSeconds * Rate)), rise((1.f - low) / (riseSeconds * Rate)), holdFrames(holdFrames) {}
+    /** The MC's talk-over (0.8.8): deeper, faster and longer held than the music ducking. */
+    static Ducker talkover() { return Ducker(TalkoverDb, TalkoverHoldFrames, TalkoverFallSeconds, TalkoverRiseSeconds); }
     /** [voice]: this frame's summed microphones (mono). Updates [gain] for the next frame. */
     void process(float voice) {
         const float power = voice * voice;
         meanSquare = undenormal(meanSquare + (power > meanSquare ? attack : release) * (power - meanSquare));
-        if (meanSquare > threshold) hold = HoldFrames;
+        if (meanSquare > threshold) hold = holdFrames;
         else if (hold > 0) --hold;
         level = hold > 0 ? approach(level, low, fall) : approach(level, 1.f, rise);
     }
@@ -342,8 +356,16 @@ public:
     bool ducking() const { return level < 0.999f; }
 private:
     const float low, threshold, attack, release, fall, rise;
+    const int holdFrames;
     float meanSquare = 0.f, level = 1.f;
     int hold = 0;
 };
+/** A music channel's ducking gain for its role: the deeper of the voices' ducking (Lowered only)
+ *  and the MC's talk-over (every music channel); 1 for microphones. */
+inline float musicDuckGain(int role, float lowered, float talkover) {
+    if (role == int(DuckRole::Lowered)) return std::min(lowered, talkover);
+    if (role == int(DuckRole::Music)) return talkover;
+    return 1.f;
+}
 
 } // namespace kl

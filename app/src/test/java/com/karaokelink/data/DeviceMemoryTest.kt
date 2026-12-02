@@ -237,7 +237,7 @@ class DeviceMemoryTest {
         assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1").single().banned)
         assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\textra").single().let { it.banned && it.echo == 0f })
         assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\t0.2\textra").single().let { it.echo == 0.2f && !it.duck })
-        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\t0.2\t1\textra").isEmpty())
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t3\tlow\tlow\t1\t1\tlight\t1\t0.2\t1\tx\textra").isEmpty())
         assertEquals(BufferMode.STABLE, BufferMode.parse("stable")); assertEquals(BufferMode.AUTO, BufferMode.parse(null))
     }
     @Test fun popFilterIsOnForMicrophonesRememberedAndReset() {
@@ -324,8 +324,25 @@ class DeviceMemoryTest {
         assertFalse(duck("\t0\t0.0"))
         assertFalse(duck("\t0\t0.0\tyes"))
         assertTrue(duck("\t0\t0.0\t1"))
-        // A 17th field is damage.
-        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t0\tauto\tauto\t1\t1\tlight\t0\t0.0\t1\tx").isEmpty())
+        // An 18th field is damage (17 is the MC's microphone, 0.8.8).
+        assertTrue(DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t0\tauto\tauto\t1\t1\tlight\t0\t0.0\t1\t0\tx").isEmpty())
+    }
+    /** 0.8.8: the MC's microphone is field 17, written only when on; older lines read as off. */
+    @Test fun storedTalkoverIsVersionTolerant() {
+        val dry = RememberedDevice("abcdefabcdef", "A", 1f, 0f, 0f, 0f, false)
+        val mc = dry.copy(talkover = true)
+        val text = DeviceMemory.encode(listOf(mc))
+        assertTrue(text.endsWith("\tlight\t0\t0.0\t0\t1"))
+        assertEquals(listOf(mc), DeviceMemory.decode(text))
+        assertEquals(listOf(mc.copy(duck = true, echo = 0.3f)), DeviceMemory.decode(DeviceMemory.encode(listOf(mc.copy(duck = true, echo = 0.3f)))))
+        // Lines without it are unchanged (older apps still read them).
+        assertTrue(DeviceMemory.encode(listOf(dry.copy(duck = true))).endsWith("\tlight\t0\t0.0\t1"))
+        assertTrue(DeviceMemory.encode(listOf(dry)).endsWith("\tlight"))
+        val talkover = { line: String -> DeviceMemory.decode("KLDEV1\nabcdefabcdef\t1.0\t0.0\t0.0\t0.0\t1\t\t0\tauto\tauto\t1\t1\tlight$line").single().talkover }
+        assertFalse(talkover(""))
+        assertFalse(talkover("\t0\t0.0\t1"))
+        assertFalse(talkover("\t0\t0.0\t0\tyes"))
+        assertTrue(talkover("\t0\t0.0\t0\t1"))
     }
     @Test fun feedbackAndAutoLevelAreOnForMicrophonesRememberedAndReset() {
         val calls = mutableListOf<String>()

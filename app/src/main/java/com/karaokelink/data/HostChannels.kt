@@ -84,7 +84,10 @@ internal class HostChannels(
         val banned: Boolean = false,
         /** "Lower under voices": the live music channel's setting, or (microphone) the device's
          *  remembered music setting, kept so a microphone session never overwrites it. */
-        val duck: Boolean = false
+        val duck: Boolean = false,
+        /** The MC's microphone (0.8.8): the live microphone's setting, or (music) the device's
+         *  remembered microphone setting. */
+        val talkover: Boolean = false
     )
     private val controls = mutableMapOf<Int, Controls>()
     /** Shared settings per live session (KL1 STATE / SET). */
@@ -111,7 +114,7 @@ internal class HostChannels(
             val mic = session.kind == ChannelKind.MIC
             mixer.popFilter(session.id, mic)
             if (mic) { mixer.feedback(session.id, true); mixer.autoLevel(session.id, AutoLevel.LIGHT.code) }
-            mixer.duck(session.id, if (mic) DuckRole.VOICE else DuckRole.NONE)
+            mixer.duck(session.id, if (mic) DuckRole.VOICE else DuckRole.MUSIC)
         }
         for (session in sessions) identify(session)
         for (session in sessions) applyBan(session.id)
@@ -149,7 +152,8 @@ internal class HostChannels(
             vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
             bufferMode = c.bufferMode, popFilter = mic && c.popFilter, feedback = mic && c.feedback,
             feedbackActive = if (mic && c.feedback) feedbackActive.coerceIn(0, 8) else 0,
-            autoLevel = if (mic) c.autoLevel else AutoLevel.OFF, banned = c.banned, duck = !mic && c.duck)
+            autoLevel = if (mic) c.autoLevel else AutoLevel.OFF, banned = c.banned, duck = !mic && c.duck,
+            talkover = mic && c.talkover)
     }
     /** Holds a banned device's channel muted natively (and releases it on unban). True when it changed. */
     private fun applyBan(id: Int): Boolean {
@@ -183,12 +187,13 @@ internal class HostChannels(
                 mixer.popFilter(session.id, saved.popFilter)
                 mixer.feedback(session.id, saved.feedback)
                 mixer.autoLevel(session.id, saved.autoLevel.code)
+                if (saved.talkover) mixer.duck(session.id, DuckRole.TALKOVER)
             } else if (saved.duck) mixer.duck(session.id, DuckRole.LOWERED)
             current.copy(device = device, customName = saved.name, gain = saved.gain, bass = saved.bass,
                 treble = saved.treble, reverb = saved.reverb, echo = saved.echo, vocalRemoval = saved.vocalRemoval,
                 pitch = if (music) saved.pitch else 0, savedPitch = saved.pitch, bufferMode = buffer,
                 savedBufferMic = saved.bufferModeMic, savedBufferMusic = saved.bufferModeMusic, popFilter = saved.popFilter,
-                feedback = saved.feedback, autoLevel = saved.autoLevel, duck = saved.duck)
+                feedback = saved.feedback, autoLevel = saved.autoLevel, duck = saved.duck, talkover = saved.talkover)
         }
     }
     /** Applies [change] to a live session's controls, refreshes the list and remembers the
@@ -210,7 +215,7 @@ internal class HostChannels(
             bufferModeMic = if (music) updated.savedBufferMic else updated.bufferMode,
             bufferModeMusic = if (music) updated.bufferMode else updated.savedBufferMusic,
             popFilter = updated.popFilter, feedback = updated.feedback, autoLevel = updated.autoLevel, banned = memory.isBanned(device),
-            echo = updated.echo, duck = updated.duck))
+            echo = updated.echo, duck = updated.duck, talkover = updated.talkover))
         return true
     }
     /** Returns false (and changes nothing) for an unknown session or a non-finite gain. */
@@ -310,8 +315,16 @@ internal class HostChannels(
     fun setDuck(id: Int, enabled: Boolean): Boolean {
         val channel = channels.find { it.id == id } ?: return false
         if (channel.kind != ChannelKind.MUSIC) return false
-        mixer.duck(id, if (enabled) DuckRole.LOWERED else DuckRole.NONE)
+        mixer.duck(id, if (enabled) DuckRole.LOWERED else DuckRole.MUSIC)
         return change(id) { it.copy(duck = enabled) }
+    }
+    /** The MC's microphone (talk-over, 0.8.8), remembered for its device; false for music channels
+     *  and unknown sessions. */
+    fun setTalkover(id: Int, enabled: Boolean): Boolean {
+        val channel = channels.find { it.id == id } ?: return false
+        if (channel.kind != ChannelKind.MIC) return false
+        mixer.duck(id, if (enabled) DuckRole.TALKOVER else DuckRole.VOICE)
+        return change(id) { it.copy(talkover = enabled) }
     }
     /** Feedback suppression of a microphone, remembered for its device; false for music channels
      *  and unknown sessions. */
@@ -341,7 +354,7 @@ internal class HostChannels(
         if (kind == ChannelKind.MIC) {
             mixer.popFilter(id, true); mixer.feedback(id, true); mixer.autoLevel(id, AutoLevel.LIGHT.code)
         }
-        if (kind == ChannelKind.MUSIC) mixer.duck(id, DuckRole.NONE)
+        if (kind != null) mixer.duck(id, if (kind == ChannelKind.MUSIC) DuckRole.MUSIC else DuckRole.VOICE)
         val result = change(id, remember = false) { Controls(muted = it.muted, device = it.device, banned = it.banned) }
         // The settings are forgotten, a ban is not.
         controls[id]?.device?.let { device -> val banned = memory.isBanned(device); memory.forget(device); if (banned) memory.setBanned(device, true) }

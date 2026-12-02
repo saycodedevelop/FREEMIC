@@ -201,8 +201,10 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
   // The PC is notching a howl on this microphone (stays on for a while after it: notches release
   // slowly). Not shown while the channel is muted: nothing of it reaches the speaker then.
   const howling = channel.kind === 'mic' && channel.feedback && channel.feedbackActive > 0 && !channel.muted && !channel.banned;
-  // A music channel with "Lower under voices" while a microphone is heard.
-  const ducked = channel.kind === 'music' && channel.duck && d.ducking() && !channel.muted && !channel.banned;
+  // A music channel with "Lower under voices" while a microphone is heard, or any music channel
+  // while the MC's microphone talks (talk-over, 0.8.8).
+  const talkedOver = channel.kind === 'music' && d.talkingOver();
+  const ducked = channel.kind === 'music' && ((channel.duck && d.ducking()) || talkedOver) && !channel.muted && !channel.banned;
   return (
     <ChannelMenu d={d} slot={slot} channel={channel}>
     <div
@@ -214,6 +216,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       data-muted-by={channel.muted ? (channel.mutedBySender ? 'sender' : 'main') : undefined}
       data-feedback={howling || undefined}
       data-ducked={ducked || undefined}
+      data-talkover={channel.talkover || undefined}
       data-banned={channel.banned || undefined}
       id={`channel-${slot}`}
       onKeyDown={openContextMenu}
@@ -254,12 +257,14 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
               </span>
             )
             : ducked ? (
-              <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm bg-secondary px-1 text-[11px] leading-4 font-semibold text-muted-foreground" data-slot="channel-ducked" title={t('duckHelp')}>
+              <span className="inline-flex max-w-full items-center gap-0.5 rounded-sm bg-secondary px-1 text-[11px] leading-4 font-semibold text-muted-foreground" data-slot="channel-ducked" title={t(talkedOver ? 'talkoverHelp' : 'duckHelp')}>
                 <Music className="size-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{t('duckActive')}</span>
               </span>
             )
-            : channel.kind === 'music' ? t('kindMusicCard') : kind}
+            : channel.kind === 'music' ? t('kindMusicCard')
+            // The MC's microphone (talk-over) says so in place of the kind.
+            : channel.talkover ? <span data-slot="channel-talkover-kind">{t('talkoverCard')}</span> : kind}
         </span>
         {channel.opus && (
           // Compressed (Opus, 0.8.3): Save Wi-Fi, or Auto after frequent dropouts.

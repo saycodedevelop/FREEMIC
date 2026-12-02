@@ -176,7 +176,7 @@ class HostChannelsTest {
             override fun duck(id: Int, role: Int) { roles += "$id $role" }
         }, memory)
         host.update(listOf(mic, music.copy(device = "abcdef012345")), null)
-        assertEquals(listOf("11 ${DuckRole.VOICE}", "22 ${DuckRole.NONE}"), roles)
+        assertEquals(listOf("11 ${DuckRole.VOICE}", "22 ${DuckRole.MUSIC}"), roles)
         assertFalse(host.channels[1].duck)
         // Only music can be lowered; it is remembered for the device.
         assertFalse(host.setDuck(11, true))
@@ -188,11 +188,46 @@ class HostChannelsTest {
         roles.clear()
         host.update(listOf(mic), null)
         host.update(listOf(mic, music.copy(id = 23, device = "abcdef012345")), null)
-        assertEquals(listOf("23 ${DuckRole.NONE}", "23 ${DuckRole.LOWERED}"), roles)
+        assertEquals(listOf("23 ${DuckRole.MUSIC}", "23 ${DuckRole.LOWERED}"), roles)
         // Reset turns it off.
         host.reset(23)
-        assertEquals("23 ${DuckRole.NONE}", roles.last())
+        assertEquals("23 ${DuckRole.MUSIC}", roles.last())
         assertFalse(host.channels.single { it.id == 23 }.duck)
+    }
+    /** 0.8.8: the MC's microphone (talk-over) is a microphone setting, remembered for the device. */
+    @Test fun theMcsMicrophoneIsAMicrophoneSettingAndIsRemembered() {
+        val roles = mutableListOf<String>()
+        val memory = DeviceMemory()
+        val host = HostChannels(object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) {}
+            override fun muted(id: Int, muted: Boolean) {}
+            override fun duck(id: Int, role: Int) { roles += "$id $role" }
+        }, memory)
+        host.update(listOf(mic.copy(device = "abcdef012345"), music), null)
+        assertFalse(host.channels[0].talkover)
+        assertFalse(host.setTalkover(22, true)) // music: no
+        assertTrue(host.setTalkover(11, true))
+        assertEquals("11 ${DuckRole.TALKOVER}", roles.last())
+        assertTrue(host.channels[0].talkover)
+        assertTrue(memory.get("abcdef012345")!!.talkover)
+        // The same phone as a music sender: plain music, the microphone setting kept.
+        roles.clear()
+        host.update(listOf(music.copy(id = 24, device = "abcdef012345")), null)
+        assertEquals(listOf("24 ${DuckRole.MUSIC}"), roles)
+        host.setGain(24, 1.1f)
+        assertTrue(memory.get("abcdef012345")!!.talkover)
+        assertFalse(host.channels.single().talkover)
+        // A microphone again: the MC's from its HELLO on; off is a plain voice; reset too.
+        roles.clear()
+        host.update(listOf(mic.copy(id = 25, device = "abcdef012345")), null)
+        assertEquals(listOf("25 ${DuckRole.VOICE}", "25 ${DuckRole.TALKOVER}"), roles)
+        assertTrue(host.setTalkover(25, false))
+        assertEquals("25 ${DuckRole.VOICE}", roles.last())
+        assertFalse(memory.get("abcdef012345")!!.talkover)
+        host.setTalkover(25, true)
+        host.reset(25)
+        assertEquals("25 ${DuckRole.VOICE}", roles.last())
+        assertFalse(host.channels.single().talkover)
     }
     @Test fun olderSendersAndMusicKeepLocalControls() {
         channels.update(listOf(mic, music), null)

@@ -20,7 +20,7 @@ export const DEBOUNCE_MS = 80;
 /** Longest channel name (docs/MIXER.md; the PC cleans and cuts it again). */
 export const NAME_MAX = 32;
 
-type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; echo?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; duck?: boolean; feedback?: boolean; autoLevel?: AutoLevel; until: number };
+type Override = { gain?: number; muted?: boolean; bass?: number; treble?: number; reverb?: number; echo?: number; vocalRemoval?: boolean; pitch?: number; bufferMode?: BufferMode; popFilter?: boolean; duck?: boolean; talkover?: boolean; feedback?: boolean; autoLevel?: AutoLevel; until: number };
 /** Message after a take: saved (with its file), nothing recorded, or an error (a file when part of the take was kept). */
 export interface RecordingNotice { kind: 'saved' | 'empty' | 'error'; file: string; error: string }
 /** A saved/empty notice hides itself after this long; errors stay until closed. */
@@ -391,6 +391,7 @@ function createController(update: () => void) {
       bufferMode: override.bufferMode ?? channel.bufferMode,
       popFilter: channel.kind !== 'music' && (override.popFilter ?? channel.popFilter),
       duck: channel.kind === 'music' && (override.duck ?? channel.duck),
+      talkover: channel.kind !== 'music' && (override.talkover ?? channel.talkover),
       feedback: channel.kind !== 'music' && (override.feedback ?? channel.feedback),
       // Just switched off here: no "Stopping feedback" until the PC reports again.
       feedbackActive: override.feedback === false ? 0 : channel.feedbackActive,
@@ -679,6 +680,14 @@ function createController(update: () => void) {
     },
     /** Music with "Lower under voices" is turned down right now. */
     ducking() { return m.running && m.status.ducking === true; },
+    /** The MC's microphone of a microphone channel (talk-over, 0.8.8); shown at once, rolled back when the PC rejects it. */
+    async setTalkover(slot: number, enabled: boolean) {
+      setOverride(slot, { talkover: enabled });
+      try { await invoke('set_channel_talkover', { slot, enabled }); }
+      catch (error) { dropOverride(slot, ['talkover']); channelFailure(error); await refresh(); }
+    },
+    /** Every music channel is turned down right now under the MC's microphone. */
+    talkingOver() { return m.running && m.status.talkingOver === true; },
     /** Feedback suppression of a microphone channel; shown at once, rolled back when the PC rejects it. */
     async setFeedback(slot: number, enabled: boolean) {
       setOverride(slot, { feedback: enabled });
@@ -721,7 +730,7 @@ function createController(update: () => void) {
       cancelDebounce(slot);
       try {
         await invoke('reset_channel', { slot });
-        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'echo', 'duck', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter', 'feedback', 'autoLevel']);
+        dropOverride(slot, ['gain', 'bass', 'treble', 'reverb', 'echo', 'duck', 'talkover', 'vocalRemoval', 'pitch', 'bufferMode', 'popFilter', 'feedback', 'autoLevel']);
         channelDone('channelResetDone', { number: slot });
       } catch (error) { channelFailure(error); }
       await refresh();

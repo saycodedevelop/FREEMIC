@@ -108,7 +108,7 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
                     row.forEach { (index, channel) ->
                         Box(Modifier.weight(1f)) {
                             if (channel == null) EmptyStrip(index + 1)
-                            else ChannelStrip(index + 1, channel, ui.session.latency, ui.session.ducking, actions) { onSettings(channel.id, index + 1) }
+                            else ChannelStrip(index + 1, channel, ui.session.latency, ui.session.ducking, ui.session.talkingOver, actions) { onSettings(channel.id, index + 1) }
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -196,7 +196,8 @@ private fun MuteAllMics(channels: List<Channel>, actions: AppActions) {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, ducking: Boolean, actions: AppActions, onSettings: () -> Unit) {
+private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurement?, ducking: Boolean, talkingOver: Boolean, actions: AppActions,
+                         onSettings: () -> Unit) {
     val music = channel.kind == ChannelKind.MUSIC
     val kindName = stringResource(sourceName(channel.kind))
     val name = channelName(channel, number)
@@ -232,9 +233,10 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             // Feedback suppression has notches in use (they release slowly, so this stays a while).
             if (!music && channel.feedback && channel.feedbackActive > 0) KlBadge(stringResource(R.string.feedback_stopping),
                 Modifier.testTag("channel-feedback-${channel.id}"), color = Kl.warning, filled = true)
-            // "Lower under voices": turned down while a microphone is heard.
-            if (music && channel.duck && ducking && !channel.muted && !channel.banned) KlBadge(stringResource(R.string.duck_active),
+            // "Lower under voices": turned down while a microphone is heard; any music while the MC talks (0.8.8).
+            if (music && ((channel.duck && ducking) || talkingOver) && !channel.muted && !channel.banned) KlBadge(stringResource(R.string.duck_active),
                 Modifier.testTag("channel-ducked-${channel.id}"), filled = true)
+            if (!music && channel.talkover) KlBadge(stringResource(R.string.talkover_card), Modifier.testTag("channel-talkover-${channel.id}"))
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
             // The channel's audio arrives compressed (Opus, 0.8.3).
             if (channel.opus) KlBadge(stringResource(R.string.codec_opus), Modifier.testTag("channel-opus-${channel.id}"))

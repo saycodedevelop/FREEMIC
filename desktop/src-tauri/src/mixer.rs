@@ -22,6 +22,7 @@ extern "C" {
     fn kl_desktop_channel_duck(p: *mut c_void, slot: u32, role: i32);
     fn kl_desktop_channel_duck_value(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_ducking(p: *mut c_void) -> bool;
+    fn kl_desktop_talking_over(p: *mut c_void) -> bool;
     fn kl_desktop_channel_format(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_channel_missing(p: *mut c_void, slot: u32) -> u32;
     fn kl_desktop_set_resend(p: *mut c_void, slot: u32, on: bool, opus: bool);
@@ -116,13 +117,17 @@ impl BufferMode {
 }
 /// A channel's part in music ducking (kl::DuckRole in app/src/main/cpp/MixerDsp.h): a microphone
 /// is a `Voice`; a music channel with "Lower under voices" on is `Lowered` (-10 dB while a voice is
-/// heard). A new session starts at `None` until the host sets it.
+/// heard). 0.8.8 talk-over: the MC's microphone is `Talkover` (a voice that also lowers every
+/// music channel by 18 dB), other music is `Music` (lowered only by the MC). A new session starts
+/// at `None` until the host sets it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DuckRole {
     #[default]
     None,
     Voice,
     Lowered,
+    Talkover,
+    Music,
 }
 impl DuckRole {
     fn code(self) -> i32 {
@@ -130,12 +135,16 @@ impl DuckRole {
             Self::None => 0,
             Self::Voice => 1,
             Self::Lowered => 2,
+            Self::Talkover => 3,
+            Self::Music => 4,
         }
     }
     fn from_code(code: i32) -> Self {
         match code {
             1 => Self::Voice,
             2 => Self::Lowered,
+            3 => Self::Talkover,
+            4 => Self::Music,
             _ => Self::None,
         }
     }
@@ -375,6 +384,10 @@ impl Mixer {
         (out[0], out[1], out[2])
     }
     /// The lowered music channels are turned down right now (a microphone is heard).
+    /// 0.8.8: every music channel is turned down right now under the MC's microphone (talk-over).
+    pub fn talking_over(&self) -> bool {
+        unsafe { kl_desktop_talking_over(self.0.as_ptr()) }
+    }
     pub fn ducking(&self) -> bool {
         unsafe { kl_desktop_ducking(self.0.as_ptr()) }
     }
@@ -1252,11 +1265,68 @@ mod tests {
             m.render(&mut output, 2);
         }
         assert!(m.ducking());
+        // A plain microphone never lowers music without "Lower under voices".
+        assert!(!m.talking_over());
         // Out-of-range values and slots are ignored; a new session starts at None.
         m.set_channel_duck(MAX_MICS, DuckRole::Lowered);
         assert_eq!(m.channel_duck(MAX_MICS), DuckRole::None);
         m.peer(1, 9);
         assert_eq!(m.channel_duck(1), DuckRole::None);
+    }
+    #[test]
+    fn the_mcs_microphone_lowers_every_music_channel() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1); // the MC
+        m.peer(1, 2); // a singer
+        m.session(2, 3, false); // music without "Lower under voices"
+        m.set_channel_duck(0, DuckRole::Talkover);
+        m.set_channel_duck(1, DuckRole::Voice);
+        m.set_channel_duck(2, DuckRole::Music);
+        assert_eq!(m.channel_duck(0), DuckRole::Talkover);
+        assert_eq!(m.channel_duck(2), DuckRole::Music);
+        let rms = |output: &[f32]| {
+            (output.iter().map(|x| x * x).sum::<f32>() / output.len() as f32).sqrt()
+        };
+        let mut output = [0f32; 480];
+        // Music and a singer: the music stays up.
+        for seq in 0..40 {
+            m.push(1, &packet(2, seq));
+            m.push(2, &packet(3, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(!m.talking_over());
+        // The MC talks: talk-over (and the voices' ducking, for Lowered music).
+        for seq in 40..80 {
+            m.push(0, &packet(1, seq));
+            m.push(2, &packet(3, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(m.talking_over() && m.ducking());
+        // Music alone (MC role only lowers music; the measurement does not count): back up later.
+        let level = |m: &Mixer, output: &mut [f32; 480], from: u32| -> f32 {
+            let mut sum = 0.0;
+            for seq in from..from + 20 {
+                m.push(2, &packet(3, seq));
+                m.render(output, 2);
+                sum += rms(&output[..]);
+            }
+            sum / 20.0
+        };
+        // The MC's last buffered blocks play out first (still held down meanwhile).
+        for seq in 80..100 {
+            m.push(2, &packet(3, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(m.talking_over());
+        let down = level(&m, &mut output, 100);
+        // A loud MC (-12 dBFS) takes the detector ~1 s to release, then 600 ms hold and 1.2 s rise.
+        for seq in 120..900 {
+            m.push(2, &packet(3, seq));
+            m.render(&mut output, 2);
+        }
+        assert!(!m.talking_over());
+        let up = level(&m, &mut output, 900);
+        assert!(down < up * 0.2, "{down} vs {up}"); // about -18 dB while the MC talks
     }
     /// A KLA1 Opus packet (format 2) carrying the smallest valid CELT frame: a 5 ms fullband
     /// mono TOC byte (config 29) with no frame data, which the decoder plays as silence.

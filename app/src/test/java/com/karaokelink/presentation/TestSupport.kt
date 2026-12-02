@@ -71,6 +71,8 @@ class FakeRepository : SessionRepository {
     val echoes = mutableListOf<Pair<Int, Float>>()
     val ducks = mutableListOf<Pair<Int, Boolean>>()
     override fun setChannelDuck(id: Int, enabled: Boolean) { ducks += id to enabled; channel(id) { it.copy(duck = enabled) } }
+    val talkovers = mutableListOf<Pair<Int, Boolean>>()
+    override fun setChannelTalkover(id: Int, enabled: Boolean) { talkovers += id to enabled; channel(id) { it.copy(talkover = enabled) } }
     override fun setChannelEcho(id: Int, send: Float) { echoes += id to send; channel(id) { it.copy(echo = send) } }
     val vocalRemovals = mutableListOf<Pair<Int, Boolean>>()
     val names = mutableListOf<Pair<Int, String?>>()

@@ -542,6 +542,28 @@ function DuckSection({ d, slot, channel }: { d: Dashboard; slot: number; channel
     </div>
   );
 }
+/** Microphones (0.8.8): the MC's microphone lowers every music channel by 18 dB while it talks. */
+function TalkoverSection({ d, slot, channel }: { d: Dashboard; slot: number; channel: Channel }) {
+  const { t } = d;
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-md border bg-secondary/30 px-2.5 py-2" data-slot="channel-talkover">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <label htmlFor="channel-talkover" className="min-w-0 cursor-pointer text-sm font-medium">{t('talkover')}</label>
+        <Switch
+          id="channel-talkover"
+          checked={channel.talkover}
+          aria-describedby="channel-talkover-help"
+          onCheckedChange={(value) => void d.setTalkover(slot, value)}
+          className="data-[state=checked]:bg-live"
+        />
+      </div>
+      <p id="channel-talkover-help" className="text-[11px] leading-snug text-muted-foreground">
+        {channel.talkover && d.talkingOver() && <DuckBadge d={d} id="channel-talkover-status" className="mr-1 align-bottom" />}
+        {t('talkoverHelp')}
+      </p>
+    </div>
+  );
+}
 /** Compact status while a lowered music channel is turned down under a voice. */
 export function DuckBadge({ d, className, id }: { d: Dashboard; className?: string; id?: string }) {
   const text = d.t('duckActive');
@@ -603,6 +625,7 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
           <TabsContent value="helpers" className="flex min-w-0 flex-col gap-3" data-slot="channel-tab-helpers">
             {channel.kind === 'music' && <DuckSection d={d} slot={slot} channel={channel} />}
             {channel.stereo && <VocalRemovalSection d={d} slot={slot} channel={channel} />}
+            {channel.kind === 'mic' && <TalkoverSection d={d} slot={slot} channel={channel} />}
             {channel.kind === 'mic' && <VoiceSection d={d} slot={slot} channel={channel} />}
           </TabsContent>
         )}
@@ -700,7 +723,8 @@ function deviceSummary(d: Dashboard, device: RememberedDevice) {
     // Microphone defaults (feedback suppression on, auto level light) are not mentioned.
     device.feedback === false ? d.t('settingCard', { name: d.t('feedback'), value: d.t('autoLevelOff') }) : '',
     autoLevel(device.autoLevel) !== 'light' ? d.t('settingCard', { name: d.t('autoLevel'), value: autoLevelLabel(d, autoLevel(device.autoLevel)) }) : '',
-    device.duck === true ? d.t('duck') : '']
+    device.duck === true ? d.t('duck') : '',
+    device.talkover === true ? d.t('talkoverCard') : '']
     .filter(Boolean).join(' · ');
 }
 

@@ -342,10 +342,11 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         }
         val blocked = if (host) cooldowns.list() else emptyList()
         val ducking = host && native.ducking()
+        val talkingOver = host && native.talkingOver()
         // Sender (0.8.4): warn while this phone's own Wi-Fi signal is weak (connected or reconnecting).
         val weakWifi = if (!host && target != null) lan.wifiRssi()?.let(wifiSignal::update) ?: wifiSignal.weak
             else { wifiSignal.reset(); false }
-        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked, ducking = ducking, weakWifi = weakWifi,
+        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked, ducking = ducking, talkingOver = talkingOver, weakWifi = weakWifi,
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
             engineError = m[3] != 0f, channels = hostChannels, latency = latency, recording = recording) }
@@ -506,6 +507,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun setChannelReverb(id: Int, send: Float) = channelChange { setReverb(id, send) }
     override fun setChannelEcho(id: Int, send: Float) = channelChange { setEcho(id, send) }
     override fun setChannelDuck(id: Int, enabled: Boolean) = channelChange { setDuck(id, enabled) }
+    override fun setChannelTalkover(id: Int, enabled: Boolean) = channelChange { setTalkover(id, enabled) }
     override fun setTransport(mode: TransportMode, quality: MusicQuality) { transportMode = mode; musicQuality = quality }
     /** Main device (0.8.3): answers Opus announcements and tells each such sender its format
      *  (PCM / Opus 10 ms, with the previous packet from 0.8.7 senders) until its packets follow

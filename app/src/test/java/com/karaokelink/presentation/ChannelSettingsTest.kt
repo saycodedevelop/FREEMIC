@@ -136,6 +136,29 @@ class ChannelSettingsTest {
         rule.onNodeWithTag("channel-duck").assertDoesNotExist()
         controller.pause().stop().destroy()
     }
+    /** 0.8.8: the MC's microphone is a microphone switch; every music strip shows Lowered while the MC talks. */
+    @Test fun talkoverIsAMicrophoneSwitchAndEveryMusicStripIsLoweredWhileTheMcTalks() {
+        val controller = mixer(mic, stereo)
+        rule.clickTag("channel-settings-11")
+        tab("helpers")
+        rule.onNodeWithTag("channel-talkover").assertIsOff()
+        rule.onNodeWithText(s(R.string.talkover_hint)).assertExists()
+        rule.clickTag("channel-talkover")
+        assertEquals(11 to true, fake.talkovers.last())
+        rule.onNodeWithTag("channel-talkover").assertIsOn()
+        rule.clickText(s(R.string.done))
+        rule.onNodeWithTag("channel-talkover-11").performScrollTo().assertExists()
+        // The MC talks: the music strip is lowered even without "Lower under voices".
+        rule.onNodeWithTag("channel-ducked-12").assertDoesNotExist()
+        fake.state.value = fake.state.value.copy(talkingOver = true); rule.waitForIdle()
+        rule.onNodeWithTag("channel-ducked-12").performScrollTo().assertExists()
+        rule.onNodeWithTag("channel-ducked-11").assertDoesNotExist()
+        // Music has no such switch.
+        rule.clickTag("channel-settings-12")
+        tab("helpers")
+        rule.onNodeWithTag("channel-talkover").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
     @Test fun vocalRemovalOnlyForStereoAndLatencyOnlyForMicrophones() {
         val controller = mixer(mic, stereo, mono)
         rule.clickTag("channel-settings-13")

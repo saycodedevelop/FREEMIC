@@ -311,6 +311,42 @@ static void duckerFollowsVoices() {
     assert(maxStep < 0.0002f);
 }
 
+/** 0.8.8: the MC's talk-over goes 18 dB down within 50 ms, holds through the pauses of speech
+ *  (600 ms after the detector's release), comes back over 1.2 s; and which channels follow it. */
+static void talkoverLowersEveryMusicChannel() {
+    Ducker talk = Ducker::talkover();
+    for (int n = 0; n < Rate; ++n) talk.process(sine(300, n, 0.001f)); // a quiet room
+    assert(talk.gain() == 1.f && !talk.ducking());
+    int reached = -1;
+    for (int n = 0; n < Rate / 2; ++n) {
+        talk.process(sine(200, n, 0.1f)); // speaking near the phone
+        if (reached < 0 && std::abs(db(talk.gain()) - Ducker::TalkoverDb) < 0.1) reached = n;
+    }
+    std::fprintf(stderr, "talk-over down after %d ms\n", reached * 1000 / Rate);
+    assert(reached > 0 && reached < Rate * 7 / 100);
+    // A 700 ms pause between sentences: still down (the music ducking would be rising by now).
+    for (int n = 0; n < Rate * 7 / 10; ++n) talk.process(0);
+    assert(std::abs(db(talk.gain()) - Ducker::TalkoverDb) < 0.1);
+    int back = -1;
+    for (int n = 0; n < 4 * Rate; ++n) {
+        talk.process(0);
+        assert(talk.gain() <= 1.f);
+        if (back < 0 && talk.gain() == 1.f) back = n;
+    }
+    std::fprintf(stderr, "talk-over back after %d ms\n", back * 1000 / Rate);
+    assert(back > Rate * 3 / 2 && back < Rate * 5 / 2);
+    // Roles: music with "Lower under voices" takes the deeper of both, other music only the
+    // talk-over, microphones neither.
+    const float lowered = 0.316f, talkover = 0.126f;
+    assert(musicDuckGain(int(DuckRole::Lowered), lowered, 1.f) == lowered);
+    assert(musicDuckGain(int(DuckRole::Lowered), lowered, talkover) == talkover);
+    assert(musicDuckGain(int(DuckRole::Music), lowered, talkover) == talkover);
+    assert(musicDuckGain(int(DuckRole::Music), lowered, 1.f) == 1.f);
+    for (DuckRole role : {DuckRole::None, DuckRole::Voice, DuckRole::Talkover}) assert(musicDuckGain(int(role), lowered, talkover) == 1.f);
+    assert(isVoiceRole(int(DuckRole::Voice)) && isVoiceRole(int(DuckRole::Talkover)));
+    assert(!isVoiceRole(int(DuckRole::Music)) && !isVoiceRole(int(DuckRole::Lowered)) && !isVoiceRole(int(DuckRole::None)));
+}
+
 int main() {
     eqResponse();
     eqChangesAreSmooth();
@@ -323,5 +359,6 @@ int main() {
     echoRepeatsAndDecays();
     echoIsBandLimitedAndStable();
     duckerFollowsVoices();
+    talkoverLowersEveryMusicChannel();
     std::puts("mixer DSP tests passed");
 }

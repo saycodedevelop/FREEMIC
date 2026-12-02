@@ -109,7 +109,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     SendPauses pauses;
     std::atomic<uint32_t> pausedBlocks{0};
     Ducker ducker; // Lowers music channels while microphones are heard (audio callback only).
-    std::atomic<bool> ducking{false}; // Written by the callback, read by the repository's poll.
+    Ducker talker=Ducker::talkover(); // 0.8.8: lowers every music channel while the MC talks (audio callback only).
+    std::atomic<bool> ducking{false}, talkingOver{false}; // Written by the callback, read by the repository's poll.
     std::unique_ptr<LatencyProbe> probe;
     std::atomic<uint32_t> probeSession{0}; // session id of the last measureLatency request
     // Runs the probe's FFT analysis during a measurement (not the audio callback, not the
@@ -337,7 +338,7 @@ public:
         opusKbps.store(std::max(0, kbps), std::memory_order_relaxed);
         codecVersion.fetch_add(1, std::memory_order_release);
     }
-    void peerDuck(uint32_t id, int role) { if (auto* p=find(id)) p->duck.store(std::clamp(role,0,2)); }
+    void peerDuck(uint32_t id, int role) { if (auto* p=find(id)) p->duck.store(std::clamp(role,0,4)); }
     /** 0.8.5: the sender announced RESEND (KL1 CODECS ... RESEND): ask it for missing PCM packets;
      *  [opus] (0.8.7, RED): Opus packets too. */
     void peerResend(uint32_t id, bool on, bool opus) {
@@ -346,6 +347,7 @@ public:
     /** Sender (0.8.5): 5 ms blocks missing from pauses in what this phone sent (KL1 HEALTH paused=). */
     uint32_t senderPaused() const { return pausedBlocks.load(std::memory_order_relaxed); }
     bool isDucking() const { return ducking.load(std::memory_order_relaxed); }
+    bool isTalkingOver() const { return talkingOver.load(std::memory_order_relaxed); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
     void peerPitch(uint32_t id, int semitones) { if (auto* p=find(id)) p->pitch.setSemitones(semitones); }
     void peerPopFilter(uint32_t id, bool on) { if (auto* p=find(id)) p->pop.setEnabled(on); }
@@ -497,8 +499,8 @@ public:
                 // Per channel: vocal removal + EQ, fader, post-fader sends to the shared reverb and echo;
                 // microphones also pop & wind filter + feedback notches before the EQ and auto
                 // level after it (docs/MIXER.md "Channel DSP").
-                float left=0, right=0, send=0, echoSend=0, voice=0, probeInput=0;
-                const float lowered=ducker.gain();
+                float left=0, right=0, send=0, echoSend=0, voice=0, mc=0, probeInput=0;
+                const float lowered=ducker.gain(), talkover=talker.gain();
                 const float duck=ducked>=0 ? probe->duck() : 1.f;
                 for (size_t n=0;n<MaxPeers;++n) {
                     auto& p=peers[n];
@@ -515,7 +517,7 @@ public:
                     float g=p.control.next();
                     if (static_cast<int>(n)==ducked) g*=duck;
                     const int role=p.duck.load(std::memory_order_relaxed);
-                    if (role==int(DuckRole::Lowered)) g*=lowered; // music under voices
+                    g*=musicDuckGain(role,lowered,talkover); // music under voices and under the MC (0.8.8)
                     l*=g; r*=g;
                     // Post-fader safety soft clip (pop & wind filter or auto level on).
                     if (p.pop.active()) { l=p.pop.limit(l); r=p.pop.limit(r); }
@@ -523,9 +525,11 @@ public:
                     left+=l; right+=r;
                     send+=p.strip.sendGain()*(l+r);
                     echoSend+=p.strip.echoGain()*(l+r);
-                    if (role==int(DuckRole::Voice)) voice+=0.5f*(l+r);
+                    if (isVoiceRole(role)) voice+=0.5f*(l+r);
+                    if (role==int(DuckRole::Talkover)) mc+=0.5f*(l+r);
                 }
                 ducker.process(voice);
+                talker.process(mc);
                 float wetL=0, wetR=0, echoL=0, echoR=0;
                 if (reverb) reverb->process(send,wetL,wetR);
                 if (echo) echo->process(echoSend,echoL,echoR);
@@ -554,6 +558,7 @@ public:
             }
             recorder.end();
             ducking.store(ducker.ducking(),std::memory_order_relaxed);
+            talkingOver.store(talker.ducking(),std::memory_order_relaxed);
             for (size_t n=0;n<MaxPeers;++n) {
                 auto& p=peers[n];
                 p.bufferMs.store(p.playingId ? p.playout.targetMs() : 0,std::memory_order_relaxed);
@@ -669,6 +674,9 @@ JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_senderPaused(
 }
 JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_ducking(JNIEnv*,jobject) {
     return engine && engine->isDucking() ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_talkingOver(JNIEnv*,jobject) {
+    return engine && engine->isTalkingOver() ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerVocalRemoval(JNIEnv*,jobject,jint id,jboolean on) {
     if(engine) engine->peerVocalRemoval(static_cast<uint32_t>(id),on==JNI_TRUE);
