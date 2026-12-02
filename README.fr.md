@@ -71,7 +71,7 @@ _Touchez un sujet ci-dessous pour le déplier._
 
 - L’**appareil principal** est relié à l’enceinte (un téléphone Android ou un PC Windows). Il reçoit tous les émetteurs et les mixe vers l’enceinte. Il n’a pas de lecteur de musique intégré.
 - Un **émetteur** envoie un canal à l’appareil principal : **Micro** (l’APK ou le micro web) ou **Musique et instruments** (l’APK sur Android 10+).
-- Chaque canal du mixeur affiche son type (micro ou musique), son adresse IP, un vumètre et le tampon approximatif (≈ ms). Réglez son volume de 0 à 200 % et touchez **Muet** pour le couper sans le déconnecter. Un nouvel émetteur qui prend une place démarre à 100 %, sans coupure.
+- Chaque canal du mixeur affiche son type (micro ou musique), son adresse IP, un vumètre et le tampon approximatif (≈ ms). Réglez son volume de 0 à 200 % et touchez **Couper** pour le couper sans le déconnecter. Un nouvel émetteur qui prend une place démarre à 100 %, sans coupure.
 - Le **Volume général**, au-dessus des canaux, règle l’ensemble du mix.
 - Tout le son est traité sur l’appareil principal. Le volume, les graves/aigus, la réverbération et la coupure de chaque canal forment un seul réglage partagé, modifiable sur l’appareil principal comme sur le téléphone-micro lui-même (chaque côté suit l’autre ; l’appareil principal a le dernier mot). Les téléphones envoient toujours le son brut de leur micro.
 

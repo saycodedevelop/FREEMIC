@@ -169,7 +169,7 @@ Toque no botão de configurações de um canal no mixer do dispositivo principal
 - **Filtro anti-pop e vento · Supressão de microfonia · Nível automático:** só canais de microfone. Suaviza os estouros de p/b, detecta a microfonia quando um microfone está perto da caixa de som e corta só essa frequência (sem atraso extra), e aproxima o nível de quem canta baixo e de quem canta alto (Desligado / Leve / Médio). Ligados por padrão.
 - **Tom:** só canais de música. Sobe ou desce o tom em ±6 semitons sem mudar o andamento; esse canal ganha cerca de 20–35 ms de atraso extra (os canais de microfone não são afetados).
 - **Medir latência:** só canais de microfone. Toque em **Medir latência** e você terá 5 segundos para segurar o celular perto da caixa de som (dá para cancelar). O dispositivo principal toca 8 varreduras de teste em cerca de 10 segundos (enquanto isso, o canal fica sem som e o transmissor desliga por um momento o próprio gate e os efeitos) e mostra o atraso real de ida e volta em ms: caixa de som, ar, microfone e Wi-Fi. Se não conseguir medir, diz o motivo, por exemplo som baixo demais ou ruído demais.
-- **Dispositivos lembrados:** o dispositivo principal lembra nome, volume, graves/agudos, reverb e remoção de voz de até 64 transmissores e os restaura na próxima conexão (o silenciamento não é lembrado). Use **Redefinir canal** para voltar ao padrão ou **Esquecer este aparelho** para apagar o que foi lembrado.
+- **Dispositivos lembrados:** o dispositivo principal lembra nome, volume, graves/agudos, reverb e remoção de voz de até 64 transmissores e os restaura na próxima conexão (o silenciamento não é lembrado). Use **Redefinir canal** para voltar ao padrão ou **Esquecer este dispositivo** para apagar o que foi lembrado.
 
 </details>
 
@@ -260,7 +260,7 @@ O app Android, o app para PC e o microfone web estão disponíveis em 13 idiomas
 <summary><b>Sobre, Manual do usuário e Histórico de versões nos apps</b></summary>
 
 - **Android:** na tela inicial: **Manual do usuário**, **Histórico de versões** e **Sobre o KaraokeLink** (número da versão e links).
-- **PC:** o botão **Sobre e ajuda** no topo da janela, com as abas Sobre, Manual e Histórico de versões.
+- **PC:** o botão **Sobre e ajuda** no topo da janela, com as abas Sobre, Manual do usuário e Histórico de versões.
 - **Microfone web:** links Sobre, Manual do usuário e Histórico de versões no fim da página.
 
 Os três leem o histórico de versões do [CHANGELOG.md](CHANGELOG.md) e o mostram no idioma do app.

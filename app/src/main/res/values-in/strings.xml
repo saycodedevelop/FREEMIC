@@ -45,7 +45,7 @@
     <string name="search_again">Cari lagi</string>
     <string name="connection_help">Bantuan koneksi</string>
     <string name="connect_host">Hubungkan ke %1$s</string>
-    <string name="connection_steps">1. Di ponsel atau PC yang terhubung ke speaker, pilih Perangkat utama.\n\n2. Hubungkan semua perangkat ke Wi-Fi yang sama, atau ke hotspot Wi-Fi perangkat utama.\n\n3. Jika masih belum ada, lihat IP di tab Hubungkan pada perangkat utama, lalu pilih Hubungkan dengan IP di sini.\n\nBeberapa Wi-Fi tamu dan hotspot memblokir komunikasi antarperangkat.</string>
+    <string name="connection_steps">1. Di ponsel atau PC yang terhubung ke speaker, pilih Perangkat utama.\n\n2. Hubungkan semua perangkat ke Wi-Fi yang sama, atau ke hotspot Wi-Fi perangkat utama.\n\n3. Jika masih belum ada, lihat IP di tab Hubungkan pada perangkat utama, lalu pilih Hubungkan lewat IP di sini.\n\nBeberapa Wi-Fi tamu dan hotspot memblokir komunikasi antarperangkat.</string>
     <string name="got_it">Mengerti</string>
     <string name="use_this_ip">Jika tidak ditemukan, gunakan IP ini</string>
     <string name="copy_ip">Salin IP</string>
@@ -67,8 +67,8 @@
     <string name="input_hint">Pilih perangkat sebelum terhubung ke perangkat utama</string>
     <string name="advanced_voice">Pengaturan suara lanjutan</string>
     <string name="noise_gate">Noise gate (0 = mati)</string>
-    <string name="bass">Bas</string>
-    <string name="treble">Trebel</string>
+    <string name="bass">Bass</string>
+    <string name="treble">Treble</string>
     <string name="mic_settings">Pengaturan mikrofon</string>
     <string name="mic_settings_hint">Pilih perangkat dan atur karakter suara</string>
     <string name="audio_devices">Perangkat audio</string>
@@ -98,7 +98,7 @@
     <string name="setup_latency">Gunakan audio kabel atau USB untuk mengurangi jeda suara</string>
     <string name="skip">Lewati</string>
     <string name="back">Kembali</string>
-    <string name="next">Berikutnya</string>
+    <string name="next">Lanjut</string>
     <string name="get_started">Mulai</string>
     <string name="setup_progress">Mulai  %1$d / %2$d</string>
     <string name="check_audio">Periksa perangkat audio</string>
@@ -180,7 +180,7 @@
     <string name="manual_before_title">Sebelum mulai</string>
     <string name="manual_before">• Hubungkan semua perangkat ke Wi-Fi yang sama, atau biarkan perangkat utama membuat Wi-Fi (tab Hubungkan).\n• Hubungkan speaker ke perangkat utama. Audio kabel atau USB memiliki jeda paling kecil.</string>
     <string name="manual_mic_title">Pengirim: Mikrofon</string>
-    <string name="manual_mic">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim mikrofon, dan izinkan akses mikrofon serta notifikasi.\n2. Pilih perangkat utama dari daftar, atau pilih Hubungkan dengan IP dan ketik IP yang tampil di perangkat utama.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan. Bisukan mik membuat Anda senyap tetapi tetap terhubung. Putuskan, atau Hentikan mik di notifikasi, mengakhiri sesi. Suara Anda mengatur saluran Anda di perangkat utama (volume, bass, treble, gema): perangkat utama yang memprosesnya, dan perubahan di sana juga tampil di sini. Jika perangkat utama membisukan Anda, ponsel menampilkan Dibisukan oleh perangkat utama, dan Bunyikan mikrofon membunyikan keduanya.\n4. Hingga %1$d pengirim dapat terhubung ke satu perangkat utama bersamaan.\n5. Jika perangkat utama memutus Anda sementara, ponsel ini menampilkan Bisa bergabung lagi dalam N dtk dan tersambung lagi sendiri.</string>
+    <string name="manual_mic">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim mikrofon, dan izinkan akses mikrofon serta notifikasi.\n2. Pilih perangkat utama dari daftar, atau pilih Hubungkan lewat IP dan ketik IP yang tampil di perangkat utama.\n3. Tunggu Mikrofon siap, lalu bernyanyi. Layar boleh dimatikan. Bisukan mik membuat Anda senyap tetapi tetap terhubung. Putuskan, atau Hentikan mik di notifikasi, mengakhiri sesi. Suara Anda mengatur saluran Anda di perangkat utama (volume, bass, treble, reverb): perangkat utama yang memprosesnya, dan perubahan di sana juga tampil di sini. Jika perangkat utama membisukan Anda, ponsel menampilkan Dibisukan oleh perangkat utama, dan Bunyikan mikrofon membunyikan keduanya.\n4. Hingga %1$d pengirim dapat terhubung ke satu perangkat utama bersamaan.\n5. Jika perangkat utama memutus Anda sementara, ponsel ini menampilkan Bisa bergabung lagi dalam N dtk dan tersambung lagi sendiri.</string>
     <string name="manual_tips_title">Tips untuk banyak mikrofon</string>
     <string name="manual_tips">Setiap kanal menambah lalu lintas Wi-Fi. Dengan banyak pengirim, tetap dekat router, utamakan Wi-Fi 5 GHz dan hindari jaringan tamu yang ramai. Jika audio pecah atau putus, matikan mode Latensi rendah di perangkat utama. Jika hanya satu saluran yang putus-putus, atur Buffer saluran itu ke Stabil di Setelan saluran.</string>
     <string name="manual_more_title">Host PC dan mikrofon web</string>
@@ -265,7 +265,7 @@
     <string name="stop_and_home">Hentikan dan ke beranda</string>
     <string name="main_background_hint">Mixer tetap berjalan saat layar mati atau aplikasi lain dibuka. Hentikan di sini atau dari notifikasi.</string>
     <string name="music_notification_channel">Pengirim musik</string>
-    <string name="music_notification_description">Ditampilkan saat mengirim musik dari ponsel ini, dengan tombol Berhenti</string>
+    <string name="music_notification_description">Ditampilkan saat mengirim musik dari ponsel ini, dengan tombol Hentikan</string>
     <string name="music_notification_title">KaraokeLink • Mengirim musik</string>
     <string name="music_notification_streaming">Mengirim musik dari aplikasi lain • Layar boleh dimatikan</string>
     <string name="music_notification_muted">Musik dibisukan • Masih terhubung ke perangkat utama</string>
@@ -283,7 +283,7 @@
     <string name="setup_sender_connect">Pilih perangkat utama dari daftar dan izinkan permintaannya</string>
     <string name="setup_sender_screen_off">Tetap berjalan saat layar mati. Hentikan dari notifikasi</string>
     <string name="manual_main_title">Perangkat utama (terhubung ke speaker)</string>
-    <string name="manual_main">1. Ketuk Gunakan sebagai perangkat utama.\n2. Biarkan aplikasi terbuka; mixer tetap berjalan saat layar mati. Hingga %1$d kanal dapat terhubung.\n3. Setiap kanal punya meter level, slider volume (0–200%%) dan Bisukan. Volume utama dan mode Latensi rendah ada di atas daftar kanal. Ponsel dengan aplikasi terbaru menampilkan bisu, volume, bass, treble, dan gema salurannya dan juga dapat mengubahnya; perangkat ini yang menerapkannya. Mik mati berarti ponsel membisukan dirinya sendiri, dan membunyikan dari sisi mana pun membunyikan keduanya. Ponsel dengan aplikasi lama hanya diatur di sini.\n4. Tab Hubungkan menampilkan alamat IP, hotspot Wi-Fi dan kode QR-nya. Tab Pengaturan memilih output speaker.\n5. Hentikan perangkat utama memutus semua koneksi.\n6. Tekan lama sebuah kanal (atau buka Pengaturan kanal) untuk Putuskan: Sekarang membolehkannya bergabung lagi langsung, Blokir 5–60 dtk menahan perangkat itu sebentar (tampil di bawah kanal, dengan Izinkan kembali sekarang). Larang perangkat ini membuatnya tetap tersambung tetapi tidak pernah terdengar sampai Anda mencabut larangan, di sini atau di Perangkat yang diingat.</string>
+    <string name="manual_main">1. Ketuk Gunakan sebagai perangkat utama.\n2. Biarkan aplikasi terbuka; mixer tetap berjalan saat layar mati. Hingga %1$d kanal dapat terhubung.\n3. Setiap kanal punya meter level, slider volume (0–200%%) dan Bisukan. Volume utama dan mode Latensi rendah ada di atas daftar kanal. Ponsel dengan aplikasi terbaru menampilkan bisu, volume, bass, treble, dan reverb salurannya dan juga dapat mengubahnya; perangkat ini yang menerapkannya. Mik mati berarti ponsel membisukan dirinya sendiri, dan membunyikan dari sisi mana pun membunyikan keduanya. Ponsel dengan aplikasi lama hanya diatur di sini.\n4. Tab Hubungkan menampilkan alamat IP, hotspot Wi-Fi dan kode QR-nya. Tab Pengaturan memilih output speaker.\n5. Hentikan perangkat utama memutus semua koneksi.\n6. Tekan lama sebuah kanal (atau buka Pengaturan kanal) untuk Putuskan: Sekarang membolehkannya bergabung lagi langsung, Blokir 5–60 dtk menahan perangkat itu sebentar (tampil di bawah kanal, dengan Izinkan kembali sekarang). Larang perangkat ini membuatnya tetap tersambung tetapi tidak pernah terdengar sampai Anda mencabut larangan, di sini atau di Perangkat yang diingat.</string>
     <string name="manual_music_title">Pengirim: Musik/instrumen (Android 10+)</string>
     <string name="manual_music">1. Ketuk Gunakan sebagai pengirim suara, lalu Kirim musik/instrumen.\n2. Pilih perangkat utama, lalu izinkan Android berbagi layar (Mulai sekarang). Hanya audio yang dipakai, dan Android bertanya lagi setiap kali terhubung.\n3. Putar musik di aplikasi apa saja: pemutar musik, aplikasi piano atau drum. Perangkat utama menerimanya dalam stereo di kanal tersendiri.\n4. Senyapkan ponsel ini saat mengirim (aktif secara bawaan) mengatur volume media ponsel ini ke 0 dan mengembalikannya saat Anda berhenti. Aplikasi memeriksa dulu bahwa musik tetap sampai ke perangkat utama; pada ponsel yang ikut membisukan audio yang direkam, volume dikembalikan dan disarankan memakai earphone. Matikan lalu nyalakan pengaturan ini untuk memeriksa lagi.\n5. Batasan: beberapa aplikasi (sering aplikasi streaming dan DRM) memblokir perekaman dan tetap senyap; panggilan suara tidak pernah direkam; perangkat utama lama (0.5.0) menerima mono; perangkat utama harus memakai KaraokeLink 0.5 atau lebih baru.</string>
     <string name="speaker_toggle">Senyapkan ponsel ini saat mengirim</string>
@@ -341,7 +341,7 @@
     <string name="channel_eq_hint">0 dB berarti datar. Perubahan berjalan halus dan diingat untuk ponsel pengirim.</string>
     <string name="channel_reverb">Reverb</string>
     <string name="channel_echo">Echo</string>
-    <string name="channel_reverb_hint">Gema menambah suasana ruang; Echo mengulang suara seperti mesin karaoke. Keduanya efek bersama di perangkat utama.</string>
+    <string name="channel_reverb_hint">Reverb menambah suasana ruang; Echo mengulang suara seperti mesin karaoke. Keduanya efek bersama di perangkat utama.</string>
     <string name="preset_title">Preset suara</string>
     <string name="preset_natural">Alami</string>
     <string name="preset_warm">Hangat</string>
@@ -351,10 +351,10 @@
     <string name="preset_karaoke">Karaoke</string>
     <string name="preset_mine">Suara saya</string>
     <string name="preset_save">Simpan sebagai Suara saya</string>
-    <string name="preset_save_hint">Menyimpan bass, treble, gema, dan echo kanal ini sebagai Suara saya di perangkat ini, untuk mikrofon mana pun.</string>
+    <string name="preset_save_hint">Menyimpan bass, treble, reverb, dan echo kanal ini sebagai Suara saya di perangkat ini, untuk mikrofon mana pun.</string>
     <string name="preset_saved">Disimpan sebagai Suara saya</string>
     <string name="vocal_removal">Hapus vokal</string>
-    <string name="vocal_removal_hint">Menghilangkan suara di tengah lagu stereo (biasanya vokal utama) dan mempertahankan bas. Paling baik untuk rekaman studio.</string>
+    <string name="vocal_removal_hint">Menghilangkan suara di tengah lagu stereo (biasanya vokal utama) dan mempertahankan bass. Paling baik untuk rekaman studio.</string>
     <string name="latency_title">Latensi</string>
     <string name="latency_measure_hint">Mengukur seberapa terlambat penyanyi mendengar suaranya sendiri. Setelah hitung mundur 5 detik, speaker memutar 8 sapuan nada uji singkat (sekitar 10 detik) dan ponsel pengirim mendengarkannya; selama itu kanal ini dibisukan. Atur speaker ke volume normal dan jeda musik.</string>
     <string name="latency_busy">Kanal lain sedang diukur.</string>
@@ -395,12 +395,12 @@
     <string name="weak_wifi">Sinyal Wi-Fi lemah: mendekatlah ke router Wi-Fi atau perangkat utama</string>
     <string name="channel_mic_off">Mik mati</string>
     <string name="channel_muted_here_only">Dibisukan di sini saja: aplikasi di ponsel versi lama</string>
-    <string name="latency_channel_gone">Kanal terputus selama pengukuran.</string>
+    <string name="latency_channel_gone">Kanal terputus saat pengukuran.</string>
     <string name="latency_timeout">Output audio berhenti. Periksa output speaker lalu coba lagi.</string>
     <string name="latency_badge">Latensi ≈%1$d ms</string>
     <string name="latency_badge_measuring">Mengukur…</string>
     <string name="latency_badge_failed">Gagal diukur</string>
-    <string name="channel_reset">Atur ulang kanal</string>
+    <string name="channel_reset">Reset kanal</string>
     <string name="channel_reset_hint" formatted="false">Volume 100%, suara datar, tanpa reverb, vokal tetap, dan nama pengirim. Status bisu tidak berubah. Pengaturan tersimpan ponsel ini dihapus.</string>
     <string name="forget_device">Lupakan perangkat ini</string>
     <string name="forget_device_hint">Perangkat utama tidak lagi memulihkan pengaturan tersimpan saat ponsel ini terhubung lagi.</string>
@@ -411,20 +411,20 @@
     <string name="remembered_title">Perangkat yang diingat</string>
     <string name="remembered_hint">Pengaturan yang dipulihkan perangkat utama saat ponsel ini terhubung lagi (tidak termasuk bisu).</string>
     <string name="remembered_empty">Belum ada perangkat. Pengaturan kanal yang Anda ubah diingat untuk ponsel pengirim.</string>
-    <string name="remembered_summary">Volume %1$s · Bas %2$s · Trebel %3$s · Reverb %4$s</string>
+    <string name="remembered_summary">Volume %1$s · Bass %2$s · Treble %3$s · Reverb %4$s</string>
     <string name="device_unnamed">Perangkat %1$s</string>
     <string name="sender_name_title">Nama Anda di perangkat utama</string>
     <string name="sender_name_edit">Ubah</string>
     <string name="sender_name_hint">Ditampilkan di mixer perangkat utama. Maksimal %1$d karakter.</string>
     <string name="sender_name_default">Pakai nama ponsel</string>
     <string name="manual_channels_title">Pengaturan kanal, nama, dan latensi</string>
-    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bas, Trebel (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): ketuk, lalu dekatkan ponsel ke speaker selama hitung mundur 5 detik. Suara uji diputar sekitar 10 detik saat kanal dibisukan; hasilnya adalah jeda dari bernyanyi hingga mendengar suara sendiri. Jika gagal, pesan menyebutkan apa yang perlu diubah (speaker lebih keras, ruangan lebih tenang, ponsel tidak dibisukan).\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Atur ulang kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.\n7. Filter pop &amp; angin (kanal mikrofon, aktif secara bawaan): meredam letupan “p”/“b” dan hembusan napas atau angin saat bernyanyi dekat ponsel. Matikan hanya jika suara terdengar tipis; diingat per ponsel.\n8. Peredam feedback (kanal mikrofon, aktif secara bawaan): saat mikrofon dekat speaker mulai berdengung atau bersiul, fitur ini mencari frekuensi itu dan hanya menurunkan pita sempit tersebut; suara Anda tidak berubah. Selama bekerja, kanal menampilkan Meredam feedback, yang tetap tampil sebentar setelah dengung hilang. Tetap jauhkan ponsel dari speaker dan jangan arahkan ke speaker. Diingat per ponsel.\n9. Level otomatis (kanal mikrofon, bawaan Ringan): menyamakan penyanyi pelan dan keras. Mati: tidak diubah; Ringan: tetap alami; Sedang: lebih rata dan sedikit menaikkan penyanyi pelan. Diingat per ponsel.\n10. Pengaturan kanal punya tiga tab: Suara, Alat bantu, dan Perangkat. Di Suara, mikrofon punya preset (Alami, Hangat, Cerah, Ruang, Aula, Karaoke) yang mengatur bass, treble, gema, dan echo sekali ketuk; Simpan sebagai Suara saya menyimpan setelan Anda di perangkat ini. Echo (0–100 %) mengulang suara setiap 200 ms seperti mesin karaoke, tanpa menunda suara. Ponsel dan mikrofon web punya penggeser Echo yang sama bila perangkat utama versi 0.8 atau lebih baru.\n11. Kecilkan saat ada suara (kanal musik, tab Alat bantu, bawaannya mati): musik turun 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon dan kembali sekitar 1 detik setelah berhenti; selama itu kanal menampilkan Dikecilkan. Diingat per perangkat. Bisukan semua mik (di atas daftar kanal) membisukan semua mikrofon sekaligus saat jeda atau pengumuman sementara musik tetap diputar; tombol yang sama mengaktifkan semuanya lagi. Mikrofon MC (talk-over) (kanal mikrofon, tab Alat bantu, bawaan mati): selama mikrofon itu berbicara, semua kanal musik turun 18 dB dan kembali sekitar 2 detik setelah berhenti; kartunya menampilkan Mik MC. Juga diingat per perangkat.</string>
+    <string name="manual_channels" formatted="false">1. Di perangkat utama, ketuk kanal (atau ikon pengaturannya) untuk membuka Pengaturan kanal.\n2. Nama: beri nama kanal, misalnya nama penyanyi. Pengirim mengirim namanya sendiri (default nama ponsel; ubah di Nama Anda di perangkat utama pada pengirim).\n3. Bass, Treble (−12 sampai +12 dB) dan Reverb (0–100%) mengatur tiap kanal. Hapus vokal tersedia untuk kanal musik stereo dan menghilangkan vokal utama di tengah untuk karaoke.\n4. Ukur latensi (kanal mikrofon): ketuk, lalu dekatkan ponsel ke speaker selama hitung mundur 5 detik. Suara uji diputar sekitar 10 detik saat kanal dibisukan; hasilnya adalah jeda dari bernyanyi hingga mendengar suara sendiri. Jika gagal, pesan menyebutkan apa yang perlu diubah (speaker lebih keras, ruangan lebih tenang, ponsel tidak dibisukan).\n5. Volume, suara, reverb, hapus vokal, dan nama diingat per ponsel dan dipulihkan saat terhubung lagi (tidak termasuk bisu). Reset kanal mengembalikan default; Lupakan perangkat ini atau Perangkat yang diingat di Pengaturan menghapus pengaturan tersimpan.\n6. Buffer: Otomatis (mikrofon mengikuti mode latensi rendah, musik memakai Stabil), Latensi rendah (tercepat, bisa putus-putus saat Wi-Fi lemah) atau Stabil (sekitar 80 ms, tanpa putus — terbaik untuk musik). Diingat per ponsel; label ≈ms pada saluran menunjukkan buffer saat ini.\n7. Filter pop &amp; angin (kanal mikrofon, aktif secara bawaan): meredam letupan “p”/“b” dan hembusan napas atau angin saat bernyanyi dekat ponsel. Matikan hanya jika suara terdengar tipis; diingat per ponsel.\n8. Peredam feedback (kanal mikrofon, aktif secara bawaan): saat mikrofon dekat speaker mulai berdengung atau bersiul, fitur ini mencari frekuensi itu dan hanya menurunkan pita sempit tersebut; suara Anda tidak berubah. Selama bekerja, kanal menampilkan Meredam feedback, yang tetap tampil sebentar setelah dengung hilang. Tetap jauhkan ponsel dari speaker dan jangan arahkan ke speaker. Diingat per ponsel.\n9. Level otomatis (kanal mikrofon, bawaan Ringan): menyamakan penyanyi pelan dan keras. Mati: tidak diubah; Ringan: tetap alami; Sedang: lebih rata dan sedikit menaikkan penyanyi pelan. Diingat per ponsel.\n10. Pengaturan kanal punya tiga tab: Suara, Alat bantu, dan Perangkat. Di Suara, mikrofon punya preset (Alami, Hangat, Cerah, Ruang, Aula, Karaoke) yang mengatur bass, treble, reverb, dan echo sekali ketuk; Simpan sebagai Suara saya menyimpan setelan Anda di perangkat ini. Echo (0–100 %) mengulang suara setiap 200 ms seperti mesin karaoke, tanpa menunda suara. Ponsel dan mikrofon web punya penggeser Echo yang sama bila perangkat utama versi 0.8 atau lebih baru.\n11. Kecilkan saat ada suara (kanal musik, tab Alat bantu, bawaannya mati): musik turun 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon dan kembali sekitar 1 detik setelah berhenti; selama itu kanal menampilkan Dikecilkan. Diingat per perangkat. Bisukan semua mik (di atas daftar kanal) membisukan semua mikrofon sekaligus saat jeda atau pengumuman sementara musik tetap diputar; tombol yang sama mengaktifkan semuanya lagi. Mikrofon MC (talk-over) (kanal mikrofon, tab Alat bantu, bawaan mati): selama mikrofon itu berbicara, semua kanal musik turun 18 dB dan kembali sekitar 2 detik setelah berhenti; kartunya menampilkan Mik MC. Juga diingat per perangkat.</string>
     <string name="channel_key">Kunci nada</string>
     <string name="channel_key_hint">Mengubah kunci nada lagu tanpa mengubah kecepatannya. Hanya kanal ini yang sedikit tertunda.</string>
     <string name="channel_key_down">Turunkan kunci nada</string>
     <string name="channel_key_up">Naikkan kunci nada</string>
     <string name="channel_key_reset">Kunci asli</string>
-    <string name="channel_key_badge">Kunci %1$s</string>
+    <string name="channel_key_badge">Kunci nada %1$s</string>
     <string name="buffer_title">Buffer</string>
     <string name="buffer_detail">Berapa lama saluran ini menunggu audio yang terlambat lewat Wi-Fi.</string>
     <string name="buffer_auto">Otomatis</string>
@@ -453,7 +453,7 @@
     <string name="talkover_card">Mik MC</string>
     <string name="too_loud">Terlalu keras: jauhkan ponsel sedikit</string>
     <string name="record_start">Rekam</string>
-    <string name="record_stop">Berhenti</string>
+    <string name="record_stop">Hentikan</string>
     <string name="record_active">Merekam %1$s</string>
     <string name="record_saved">Disimpan ke Music/KaraokeLink: %1$s</string>
     <string name="record_saved_app">Disimpan di folder aplikasi (Android/data/com.karaokelink/files/Music/KaraokeLink): %1$s</string>
@@ -462,5 +462,5 @@
     <string name="record_error_encoder">Perekaman gagal: encoder audio ponsel ini berhenti bekerja.</string>
     <string name="record_hint">Merekam apa yang diputar speaker (semua kanal, efek, dan volume utama) sebagai file .m4a.</string>
     <string name="manual_record_title">Kunci nada dan perekaman</string>
-    <string name="manual_record">1. Kunci nada (kanal musik): di Pengaturan kanal, − dan + menurunkan atau menaikkan kunci nada lagu hingga 6 semiton tanpa mengubah kecepatannya. Kunci asli mengembalikannya. Kanal menampilkan lencana Kunci dan diputar sedikit lebih lambat (sekitar 20–35 ms). Kunci nada diingat untuk ponsel itu saat mengirim musik.\n2. Rekam (perangkat utama): ketuk Rekam di bawah volume utama untuk merekam persis apa yang diputar speaker. Titik merah menampilkan durasi; ketuk Berhenti untuk menyimpan. File bernama KaraokeLink-tanggal-waktu.m4a di Music/KaraokeLink (Android 9: di folder aplikasi sendiri, Android/data/com.karaokelink/files/Music/KaraokeLink, terhapus saat aplikasi dicopot). Perekaman tetap berjalan saat layar mati dan berhenti saat perangkat utama berhenti atau penyimpanan hampir penuh.</string>
+    <string name="manual_record">1. Kunci nada (kanal musik): di Pengaturan kanal, − dan + menurunkan atau menaikkan kunci nada lagu hingga 6 semiton tanpa mengubah kecepatannya. Kunci asli mengembalikannya. Kanal menampilkan lencana Kunci nada dan diputar sedikit lebih lambat (sekitar 20–35 ms). Kunci nada diingat untuk ponsel itu saat mengirim musik.\n2. Rekam (perangkat utama): ketuk Rekam di bawah volume utama untuk merekam persis apa yang diputar speaker. Titik merah menampilkan durasi; ketuk Hentikan untuk menyimpan. File bernama KaraokeLink-tanggal-waktu.m4a di Music/KaraokeLink (Android 9: di folder aplikasi sendiri, Android/data/com.karaokelink/files/Music/KaraokeLink, terhapus saat aplikasi dicopot). Perekaman tetap berjalan saat layar mati dan berhenti saat perangkat utama berhenti atau penyimpanan hampir penuh.</string>
 </resources>

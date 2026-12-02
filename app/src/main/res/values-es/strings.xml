@@ -87,7 +87,7 @@
     <string name="no_devices">No se encontraron dispositivos. Conecta uno primero en los ajustes de Android.</string>
     <string name="select_output">Elegir salida (los emisores se reconectan solos)</string>
     <string name="wifi_settings">Ver ajustes de Wi-Fi</string>
-    <string name="off">Apagado</string>
+    <string name="off">No</string>
     <string name="close">Cerrar</string>
     <string name="done">Listo</string>
     <string name="setup_prepare">Antes de empezar</string>
@@ -135,7 +135,7 @@
     <string name="low_latency">Modo de baja latencia</string>
     <string name="low_latency_hint">Reduce el tiempo de espera del audio. Desactívalo si oyes chasquidos o cortes. El retraso real depende de los teléfonos y la red.</string>
     <string name="transport_title">Transporte de audio</string>
-    <string name="transport_auto">Auto</string>
+    <string name="transport_auto">Automático</string>
     <string name="transport_low">Mínima latencia</string>
     <string name="transport_save">Ahorrar Wi-Fi</string>
     <string name="transport_auto_hint">Sin comprimir para el mínimo retardo; un teléfono cuyo sonido se corta a menudo pasa solo a comprimido (Opus).</string>
@@ -186,7 +186,7 @@
     <string name="manual_more_title">PC como principal y micrófono web</string>
     <string name="manual_more">Un PC con Windows también puede ser el dispositivo principal (KaraokeLink para PC, en la página de descargas). Los invitados pueden unirse a un PC sin instalar ninguna app: escanea el código QR de la pantalla del PC para abrir el micrófono web en un navegador.</string>
     <string name="changelog_subtitle">Qué cambió en cada versión</string>
-    <string name="changelog_latest">v%1$s (más reciente)</string>
+    <string name="changelog_latest">v%1$s (última)</string>
     <string name="changelog_unavailable">El historial de versiones no está incluido en esta compilación.</string>
     <string name="role_main">Dispositivo principal</string>
     <string name="role_sender">Emisor</string>
@@ -364,7 +364,7 @@
     <string name="latency_result">Ida y vuelta ≈%1$d ms</string>
     <string name="latency_result_detail">Voz → teléfono → Wi-Fi → dispositivo principal → altavoz, más unos 3 ms por metro entre el altavoz y el teléfono.</string>
     <string name="latency_prepare_title">Acerca el teléfono al altavoz</string>
-    <string name="latency_prepare_countdown">Empieza en %1$d s… mantén silencio</string>
+    <string name="latency_prepare_countdown">Empieza en %1$d s… mantén la sala en silencio</string>
     <string name="latency_confidence">Fiabilidad %1$d%% · coinciden %2$d de 8 sonidos de prueba</string>
     <string name="latency_quiet">Los sonidos de prueba se oyeron demasiado bajos. Sube el altavoz, acerca más el teléfono y vuelve a intentarlo.</string>
     <string name="latency_noisy">Hay demasiado ruido. Pausa la música, mantén la sala en silencio y vuelve a intentarlo.</string>

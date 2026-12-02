@@ -4,6 +4,28 @@
 
 ### [en] English
 
+- The Android app, the PC app and the web microphone now use the same words for the same buttons and settings in every language (about 350 texts aligned across the 12 translations; for example Chinese now calls a mixer channel 通道 everywhere, German says WLAN everywhere, Portuguese says dispositivo). The READMEs follow the apps' wording.
+
+### [th] ไทย
+
+- แอป Android โปรแกรม PC และเว็บไมค์ใช้คำเดียวกันสำหรับปุ่มและการตั้งค่าเดียวกันแล้วในทุกภาษา (ปรับราว 350 ข้อความใน 12 ภาษาที่แปล) เช่น ภาษาไทยใช้ "ระดับเสียง" สำหรับความดังทุกแอป และ "เครื่องที่จำไว้" / "ลืมเครื่องนี้" ทั้ง Android และ PC; README ทุกภาษาใช้คำตามแอป
+
+### [zh-CN] 简体中文
+
+- Android 应用、电脑程序和网页麦克风现在在每种语言中对相同的按钮和设置使用相同的词语（在 12 种译文中统一了约 350 条文字），例如中文的混音通道一律称为“通道”，混音界面称为“混音台”；各语言的 README 也与应用用词一致。
+
+### [vi] Tiếng Việt
+
+- Ứng dụng Android, ứng dụng PC và micrô web nay dùng cùng một từ cho cùng một nút và cài đặt ở mọi ngôn ngữ (khoảng 350 chuỗi được thống nhất trong 12 bản dịch); ví dụ tiếng Việt viết "micrô" ở mọi nơi. README của từng ngôn ngữ cũng theo cách gọi trong ứng dụng.
+
+### [id] Bahasa Indonesia
+
+- Aplikasi Android, aplikasi PC, dan mikrofon web kini memakai kata yang sama untuk tombol dan pengaturan yang sama di setiap bahasa (sekitar 350 teks diselaraskan di 12 terjemahan); misalnya bahasa Indonesia memakai "Reverb", "Bass", dan "Treble" di semua aplikasi. README setiap bahasa mengikuti istilah aplikasi.
+
+## [0.8.9] - 2026-12-03 00:53:31 +07:00
+
+### [en] English
+
 - The project page (README) is now in all 13 languages of the apps: Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi join English, Thai, Chinese, Vietnamese and Indonesian, with the labels exactly as the apps show them.
 
 ### [th] ไทย

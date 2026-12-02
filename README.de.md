@@ -43,7 +43,7 @@ Android-App, PC-App und Web-Mikrofon, dargestellt mit Beispieldaten (die Screens
 **1. Android-Handy als Hauptgerät + Android-Handys als Sender**
 
 1. Installiere dieselbe APK auf allen Handys und verbinde alle mit demselben WLAN (kein WLAN? Das Hauptgerät kann im Tab **Verbinden** eines erstellen).
-2. Tippe auf dem Handy, das mit dem Lautsprecher verbunden ist, auf **Als Hauptgerät nutzen** und lass die App geöffnet. Jeder verbundene Sender erhält im Tab **Mixer** einen eigenen Kanalzug.
+2. Tippe auf dem Handy, das mit dem Lautsprecher verbunden ist, auf **Als Hauptgerät nutzen** und lass die App geöffnet. Jeder verbundene Sender erhält im Tab **Mischpult** einen eigenen Kanalzug.
 3. Tippe auf dem Handy jedes Sängers auf **Als Sender nutzen** → **Mikrofon senden**, erlaube Mikrofon und Benachrichtigungen, wähle das Hauptgerät und warte auf **Mikrofon bereit**.
 4. Tippe auf einem Handy, das Musik abspielt (Android 10+), auf **Als Sender nutzen** → **Musik & Instrumente senden**, wähle das Hauptgerät, tippe auf **Jetzt starten**, wenn Android fragt, ob der Bildschirm geteilt werden darf, und spiele dann Musik in einer beliebigen App ab.
 
@@ -197,7 +197,7 @@ Tippe am Hauptgerät neben der Gesamtlautstärke auf **Aufnehmen**, um alles, wa
 <details>
 <summary><b>Hotspot des Hauptgeräts und WLAN-QR-Code (Android)</b></summary>
 
-Kein gemeinsames WLAN? Lass das Hauptgerät eines erstellen: Tab **Verbinden** → **Wi-Fi des Hauptgeräts erstellen**, dann die angeforderte Berechtigung erlauben (Geräte in der Nähe auf Android 13+, Standort auf älteren Android-Versionen). Der Bildschirm zeigt WLAN-Name, Passwort und einen QR-Code zum Beitreten.
+Kein gemeinsames WLAN? Lass das Hauptgerät eines erstellen: Tab **Verbinden** → **WLAN des Hauptgeräts erstellen**, dann die angeforderte Berechtigung erlauben (Geräte in der Nähe auf Android 13+, Standort auf älteren Android-Versionen). Der Bildschirm zeigt WLAN-Name, Passwort und einen QR-Code zum Beitreten.
 
 Öffne auf jedem Sender die WLAN-Einstellungen, tippe auf die Schaltfläche zum Scannen eines QR-Codes, scanne den Code und bestätige. Bleib, falls gefragt, auch ohne Internet verbunden. Kehre dann zu KaraokeLink zurück und wähle das Hauptgerät. Der Code wird auf dem Handy erzeugt; die App braucht keine Kameraberechtigung.
 
@@ -211,7 +211,7 @@ Kein gemeinsames WLAN? Lass das Hauptgerät eines erstellen: Tab **Verbinden** �
 <details>
 <summary><b>Modus für niedrige Latenz (Android und PC)</b></summary>
 
-**Niedrige Latenz** ist auf einem Android-Hauptgerät standardmäßig an (im Tab **Mixer**). Der Modus senkt den anfänglichen Empfangspuffer jedes Kanals von 30 auf 15 ms. Bei instabilem Netzwerk wächst der Puffer weiterhin von selbst. Diese Zahlen sind Puffergrößen, nicht die gesamte Verzögerung vom Mund bis zum Lautsprecher.
+**Niedrige Latenz** ist auf einem Android-Hauptgerät standardmäßig an (im Tab **Mischpult**). Der Modus senkt den anfänglichen Empfangspuffer jedes Kanals von 30 auf 15 ms. Bei instabilem Netzwerk wächst der Puffer weiterhin von selbst. Diese Zahlen sind Puffergrößen, nicht die gesamte Verzögerung vom Mund bis zum Lautsprecher.
 
 Das PC-Hauptgerät hat unter **Desktop-Einstellungen** die Option **Niedrige Latenz** (standardmäßig an) für den kürzesten PC-Puffer. Schalte sie aus (stabiler Modus), wenn der Ton knackt.
 

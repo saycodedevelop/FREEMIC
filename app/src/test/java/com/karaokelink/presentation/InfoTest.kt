@@ -34,7 +34,7 @@ class InfoTest {
 
     @Test fun startOffersManualHistoryAboutAndLanguage() {
         val controller = launch()
-        val labels = mapOf("user-manual" to "คู่มือการใช้งาน", "changelog" to "ประวัติเวอร์ชัน", "about" to "เกี่ยวกับ KaraokeLink")
+        val labels = mapOf("user-manual" to "คู่มือผู้ใช้", "changelog" to "ประวัติเวอร์ชัน", "about" to "เกี่ยวกับ KaraokeLink")
         for ((tag, label) in labels) rule.onNodeWithTag(tag).assertTextContains(label)
         rule.clickTag("language-picker")
         rule.onNodeWithTag("language-dialog").assertExists()

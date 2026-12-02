@@ -248,7 +248,7 @@
     <string name="channels_title">Canais %1$d/%2$d</string>
     <string name="channel_title">%1$d · %2$s</string>
     <string name="channel_number">Canal %1$d</string>
-    <string name="channel_waiting">Aguardando um transmissor</string>
+    <string name="channel_waiting">Aguardando transmissor</string>
     <string name="channel_gain_label">Volume do canal %1$d</string>
     <string name="channel_level">Nível do canal %1$d</string>
     <string name="channel_buffer">≈%1$d ms</string>
@@ -283,7 +283,7 @@
     <string name="setup_sender_connect">Escolha o dispositivo principal na lista e aceite as solicitações</string>
     <string name="setup_sender_screen_off">Continue com a tela desligada. Pare pela notificação</string>
     <string name="manual_main_title">Dispositivo principal (ligado à caixa de som)</string>
-    <string name="manual_main">1. Toque em Usar como dispositivo principal.\n2. Mantenha o app aberto; ele continua mixando com a tela desligada. Até %1$d canais podem se conectar.\n3. Cada canal tem um medidor de nível, um controle de volume (0–200%%) e Silenciar. O volume geral e o Modo de baixa latência ficam acima dos canais. Um celular com o app atual mostra o silêncio, volume, graves, agudos e reverb do seu canal e também pode mudá-los; este dispositivo os aplica. Mic desligado significa que o celular se silenciou, e ativar em qualquer lado ativa nos dois. Um celular com app antigo só é ajustado aqui.\n4. A aba Conectar mostra o endereço IP, o ponto de acesso Wi-Fi e o código QR dele. Em Configurações você escolhe a saída para a caixa de som.\n5. Parar dispositivo principal encerra todas as conexões.\n6. Toque e segure um canal (ou abra Configurações do canal) para Desconectar: Agora deixa voltar em seguida, Bloquear 5–60 s mantém esse aparelho fora por um tempo (aparece abaixo dos canais, com Permitir voltar agora). Banir este dispositivo o mantém conectado, mas sem ser ouvido, até você desbanir aqui ou em Aparelhos lembrados.</string>
+    <string name="manual_main">1. Toque em Usar como dispositivo principal.\n2. Mantenha o app aberto; ele continua mixando com a tela desligada. Até %1$d canais podem se conectar.\n3. Cada canal tem um medidor de nível, um controle de volume (0–200%%) e Silenciar. O volume geral e o Modo de baixa latência ficam acima dos canais. Um celular com o app atual mostra o silêncio, volume, graves, agudos e reverb do seu canal e também pode mudá-los; este dispositivo os aplica. Mic desligado significa que o celular se silenciou, e ativar em qualquer lado ativa nos dois. Um celular com app antigo só é ajustado aqui.\n4. A aba Conectar mostra o endereço IP, o ponto de acesso Wi-Fi e o código QR dele. Em Configurações você escolhe a saída para a caixa de som.\n5. Parar dispositivo principal encerra todas as conexões.\n6. Toque e segure um canal (ou abra Configurações do canal) para Desconectar: Agora deixa voltar em seguida, Bloquear 5–60 s mantém esse dispositivo fora por um tempo (aparece abaixo dos canais, com Permitir voltar agora). Banir este dispositivo o mantém conectado, mas sem ser ouvido, até você desbanir aqui ou em Dispositivos lembrados.</string>
     <string name="manual_music_title">Transmissor: Música e instrumentos (Android 10+)</string>
     <string name="manual_music">1. Toque em Usar como transmissor e depois em Enviar música e instrumentos.\n2. Escolha o dispositivo principal e permita que o Android compartilhe a tela (Começar agora). Só o áudio é usado, e o Android pergunta de novo a cada conexão.\n3. Toque música em qualquer app: um player de música, um app de piano ou de bateria. O dispositivo principal recebe em estéreo, em um canal próprio.\n4. Silenciar este celular ao enviar (ligado por padrão) coloca o volume de mídia deste celular em 0 e o restaura quando você para. O KaraokeLink primeiro verifica se a música ainda chega ao dispositivo principal; em celulares que também silenciam o áudio capturado, ele restaura o volume e sugere fones de ouvido. Desligue e ligue a opção para verificar de novo.\n5. Limites: alguns apps (geralmente de streaming e com DRM) bloqueiam a captura e ficam em silêncio; chamadas de voz nunca são capturadas; dispositivos principais antigos (0.5.0) recebem mono; o dispositivo principal precisa usar o KaraokeLink 0.5 ou mais recente.</string>
     <string name="speaker_toggle">Silenciar este celular ao enviar</string>
@@ -295,8 +295,8 @@
     <string name="speaker_manual">Você mudou o volume, então o KaraokeLink o deixa como você ajustou.</string>
     <string name="channel_stereo">Estéreo</string>
     <string name="update_title">Atualização do app</string>
-    <string name="update_check">Verificar atualizações</string>
-    <string name="update_checking">Verificando atualizações…</string>
+    <string name="update_check">Procurar atualizações</string>
+    <string name="update_checking">Procurando atualizações…</string>
     <string name="update_latest">Você tem a versão mais recente.</string>
     <string name="update_available">A versão %1$s está disponível</string>
     <string name="update_now">Atualizar</string>
@@ -306,7 +306,7 @@
     <string name="update_install">Instalar</string>
     <string name="update_confirm">O Android vai pedir para confirmar a atualização. Suas configurações são mantidas.</string>
     <string name="update_permission">Permita “Instalar apps desconhecidos” para o KaraokeLink e toque em Instalar de novo.</string>
-    <string name="update_retry">Tentar novamente</string>
+    <string name="update_retry">Tentar de novo</string>
     <string name="update_error_network">Não foi possível acessar o GitHub. Verifique a conexão com a internet.</string>
     <string name="update_error_busy">O GitHub está ocupado. Tente mais tarde.</string>
     <string name="update_error_unsafe">O download não passou na verificação de segurança e foi excluído. Baixe o APK pela página do projeto.</string>
@@ -364,7 +364,7 @@
     <string name="latency_result">Ida e volta ≈%1$d ms</string>
     <string name="latency_result_detail">Voz → celular → Wi-Fi → dispositivo principal → caixa de som, mais cerca de 3 ms por metro entre a caixa de som e o celular.</string>
     <string name="latency_prepare_title">Aproxime o celular do alto-falante</string>
-    <string name="latency_prepare_countdown">Começa em %1$d s… mantenha silêncio</string>
+    <string name="latency_prepare_countdown">Começa em %1$d s… mantenha o ambiente em silêncio</string>
     <string name="latency_confidence">Confiança de %1$d%% · %2$d de 8 sons de teste coincidem</string>
     <string name="latency_quiet">Os sons de teste ficaram baixos demais. Aumente o alto-falante, aproxime o celular e tente de novo.</string>
     <string name="latency_noisy">Há muito som ao redor. Pause a música, mantenha o ambiente em silêncio e tente de novo.</string>
@@ -382,7 +382,7 @@
     <string name="ban_hint">Um dispositivo banido ainda pode se conectar, mas o som dele nunca toca e os pedidos do celular são ignorados; o celular mostra Silenciado pelo dispositivo principal. Fica lembrado até você desbanir.</string>
     <string name="ban_needs_device">Só é possível banir um transmissor que se identifica (KaraokeLink 0.6 ou mais recente). Você ainda pode desconectá-lo.</string>
     <string name="channel_settings_more">Configurações do canal…</string>
-    <string name="cooldowns_title">Bloqueados no momento</string>
+    <string name="cooldowns_title">Bloqueados por enquanto</string>
     <string name="cooldowns_hint">O canal deles está livre. Eles podem voltar quando o tempo acabar.</string>
     <string name="cooldown_blocked">Bloqueado %1$d s</string>
     <string name="allow_back">Permitir voltar agora</string>
@@ -392,7 +392,7 @@
     <string name="reconnecting_title">Reconectando…</string>
     <string name="reconnecting_detail">A conexão caiu. Tentando de novo por até 2 minutos</string>
     <string name="reconnecting_hint">O som e os ajustes deste canal voltam sozinhos quando o Wi-Fi voltar. Cancelar conexão para de tentar.</string>
-    <string name="weak_wifi">Sinal de Wi-Fi fraco: chegue mais perto do roteador ou do aparelho principal</string>
+    <string name="weak_wifi">Sinal de Wi-Fi fraco: chegue mais perto do roteador ou do dispositivo principal</string>
     <string name="channel_mic_off">Mic desligado</string>
     <string name="channel_muted_here_only">Silenciado só aqui: o app do celular é antigo</string>
     <string name="latency_channel_gone">O canal se desconectou durante a medição.</string>
@@ -402,23 +402,23 @@
     <string name="latency_badge_failed">Não medido</string>
     <string name="channel_reset">Redefinir canal</string>
     <string name="channel_reset_hint" formatted="false">Volume 100%, som neutro, sem reverb, voz mantida e o nome do transmissor. O silenciamento fica como está. As configurações salvas do celular são apagadas.</string>
-    <string name="forget_device">Esquecer este aparelho</string>
+    <string name="forget_device">Esquecer este dispositivo</string>
     <string name="forget_device_hint">O dispositivo principal deixa de restaurar as configurações salvas quando este celular se conectar de novo.</string>
-    <string name="forget_device_title">Esquecer este aparelho?</string>
+    <string name="forget_device_title">Esquecer este dispositivo?</string>
     <string name="forget_device_message">%1$s vai se conectar com as configurações padrão na próxima vez. As configurações atuais ficam até ele se desconectar.</string>
     <string name="forget">Esquecer</string>
     <string name="channel_disconnected">Este canal foi desconectado.</string>
-    <string name="remembered_title">Aparelhos lembrados</string>
+    <string name="remembered_title">Dispositivos lembrados</string>
     <string name="remembered_hint">Configurações que o dispositivo principal restaura quando estes celulares se conectam de novo (nunca o silenciamento).</string>
-    <string name="remembered_empty">Nenhum aparelho ainda. As configurações de canal que você mudar são lembradas para o celular transmissor.</string>
+    <string name="remembered_empty">Nenhum dispositivo ainda. As configurações de canal que você mudar são lembradas para o celular transmissor.</string>
     <string name="remembered_summary">Volume %1$s · Graves %2$s · Agudos %3$s · Reverb %4$s</string>
-    <string name="device_unnamed">Aparelho %1$s</string>
+    <string name="device_unnamed">Dispositivo %1$s</string>
     <string name="sender_name_title">Seu nome no dispositivo principal</string>
     <string name="sender_name_edit">Alterar</string>
     <string name="sender_name_hint">Exibido no mixer do dispositivo principal. Até %1$d caracteres.</string>
     <string name="sender_name_default">Usar nome do celular</string>
     <string name="manual_channels_title">Configurações de canal, nomes e latência</string>
-    <string name="manual_channels" formatted="false">1. No dispositivo principal, toque em um canal (ou no ícone de configurações dele) para abrir Configurações do canal.\n2. Nome: dê um nome ao canal, como o do cantor. Os transmissores enviam o próprio nome (por padrão, o nome do celular; altere em Seu nome no dispositivo principal, no transmissor).\n3. Graves, Agudos (−12 a +12 dB) e Reverb (0–100%) moldam cada canal. Remover voz aparece em canais de música estéreo e cancela a voz principal centralizada para karaokê.\n4. Medir latência (canais de microfone): toque e aproxime o celular do alto-falante durante a contagem regressiva de 5 segundos. Os sons de teste tocam por cerca de 10 segundos com o canal sem som; o resultado é o atraso entre cantar e ouvir a própria voz. Se falhar, a mensagem diz o que mudar (alto-falante mais alto, ambiente mais silencioso, celular com som).\n5. Volume, som, reverb, remoção de voz e nome são lembrados por celular e restaurados quando ele reconecta (nunca o silenciamento). Redefinir canal volta ao padrão; Esquecer este aparelho, ou Aparelhos lembrados em Configurações, apaga as configurações salvas.\n6. Buffer: Automático (microfones seguem o modo de baixa latência, a música usa Estável), Baixa latência (o mais rápido, pode falhar com Wi-Fi fraco) ou Estável (cerca de 80 ms, sem falhas — ideal para música). É lembrado por celular; a etiqueta ≈ms do canal mostra o buffer atual.\n7. Filtro anti-pop e vento (canais de microfone, ligado por padrão): suaviza os estouros de “p”/“b” e os sopros de ar ou vento ao cantar perto do celular. Desligue só se a voz ficar fina; é lembrado por celular.\n8. Supressão de microfonia (canais de microfone, ligada por padrão): quando um microfone perto da caixa de som começa a apitar, ela encontra essa frequência e abaixa só essa faixa estreita; sua voz não muda. Enquanto atua, o canal mostra “Contendo microfonia”, que continua visível por um tempo depois do apito. Mesmo assim, mantenha os celulares longe da caixa de som e sem apontar para ela. É lembrada por celular.\n9. Nível automático (canais de microfone, Leve por padrão): equilibra quem canta baixo e quem canta alto. Desligado: sem ajuste; Leve: natural; Médio: mais uniforme e aumenta um pouco quem canta baixo. É lembrado por celular.\n10. As configurações do canal têm três abas: Som, Assistentes e Dispositivo. Em Som, um microfone tem predefinições (Natural, Quente, Brilhante, Sala, Auditório, Karaokê) que definem graves, agudos, reverb e eco com um toque; Salvar como Meu som guarda o seu neste dispositivo. O eco (0–100 %) repete a voz a cada 200 ms como uma máquina de karaokê, sem atrasá-la. Celulares e microfones web têm o mesmo controle de eco quando o dispositivo principal é 0.8 ou mais novo.\n11. Abaixar sob as vozes (canais de música, aba Assistentes, desligado por padrão): a música abaixa 10 dB enquanto alguém canta ou fala no microfone e volta cerca de 1 segundo depois que a pessoa para; enquanto isso o canal mostra Abaixada. É lembrado por dispositivo. Silenciar microfones (acima dos canais) silencia todos os microfones de uma vez para uma pausa ou anúncio enquanto a música continua; o mesmo botão ativa todos de novo. Microfone do apresentador (talk-over) (canais de microfone, aba Assistentes, desligado por padrão): enquanto esse microfone fala, todos os canais de música abaixam 18 dB e voltam cerca de 2 segundos depois que ele para; o cartão dele mostra Apresentador. Também é lembrado por aparelho.</string>
+    <string name="manual_channels" formatted="false">1. No dispositivo principal, toque em um canal (ou no ícone de configurações dele) para abrir Configurações do canal.\n2. Nome: dê um nome ao canal, como o do cantor. Os transmissores enviam o próprio nome (por padrão, o nome do celular; altere em Seu nome no dispositivo principal, no transmissor).\n3. Graves, Agudos (−12 a +12 dB) e Reverb (0–100%) moldam cada canal. Remover voz aparece em canais de música estéreo e cancela a voz principal centralizada para karaokê.\n4. Medir latência (canais de microfone): toque e aproxime o celular do alto-falante durante a contagem regressiva de 5 segundos. Os sons de teste tocam por cerca de 10 segundos com o canal sem som; o resultado é o atraso entre cantar e ouvir a própria voz. Se falhar, a mensagem diz o que mudar (alto-falante mais alto, ambiente mais silencioso, celular com som).\n5. Volume, som, reverb, remoção de voz e nome são lembrados por celular e restaurados quando ele reconecta (nunca o silenciamento). Redefinir canal volta ao padrão; Esquecer este dispositivo, ou Dispositivos lembrados em Configurações, apaga as configurações salvas.\n6. Buffer: Automático (microfones seguem o modo de baixa latência, a música usa Estável), Baixa latência (o mais rápido, pode falhar com Wi-Fi fraco) ou Estável (cerca de 80 ms, sem falhas — ideal para música). É lembrado por celular; a etiqueta ≈ms do canal mostra o buffer atual.\n7. Filtro anti-pop e vento (canais de microfone, ligado por padrão): suaviza os estouros de “p”/“b” e os sopros de ar ou vento ao cantar perto do celular. Desligue só se a voz ficar fina; é lembrado por celular.\n8. Supressão de microfonia (canais de microfone, ligada por padrão): quando um microfone perto da caixa de som começa a apitar, ela encontra essa frequência e abaixa só essa faixa estreita; sua voz não muda. Enquanto atua, o canal mostra “Contendo microfonia”, que continua visível por um tempo depois do apito. Mesmo assim, mantenha os celulares longe da caixa de som e sem apontar para ela. É lembrada por celular.\n9. Nível automático (canais de microfone, Leve por padrão): equilibra quem canta baixo e quem canta alto. Desligado: sem ajuste; Leve: natural; Médio: mais uniforme e aumenta um pouco quem canta baixo. É lembrado por celular.\n10. As configurações do canal têm três abas: Som, Assistentes e Dispositivo. Em Som, um microfone tem predefinições (Natural, Quente, Brilhante, Sala, Auditório, Karaokê) que definem graves, agudos, reverb e eco com um toque; Salvar como Meu som guarda o seu neste dispositivo. O eco (0–100 %) repete a voz a cada 200 ms como uma máquina de karaokê, sem atrasá-la. Celulares e microfones web têm o mesmo controle de eco quando o dispositivo principal é 0.8 ou mais novo.\n11. Abaixar sob as vozes (canais de música, aba Assistentes, desligado por padrão): a música abaixa 10 dB enquanto alguém canta ou fala no microfone e volta cerca de 1 segundo depois que a pessoa para; enquanto isso o canal mostra Abaixada. É lembrado por dispositivo. Silenciar microfones (acima dos canais) silencia todos os microfones de uma vez para uma pausa ou anúncio enquanto a música continua; o mesmo botão ativa todos de novo. Microfone do apresentador (talk-over) (canais de microfone, aba Assistentes, desligado por padrão): enquanto esse microfone fala, todos os canais de música abaixam 18 dB e voltam cerca de 2 segundos depois que ele para; o cartão dele mostra Apresentador. Também é lembrado por dispositivo.</string>
     <string name="channel_key">Tom</string>
     <string name="channel_key_hint">Muda o tom da música sem mudar a velocidade. Adiciona um pequeno atraso só a este canal.</string>
     <string name="channel_key_down">Abaixar o tom</string>

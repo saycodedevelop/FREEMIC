@@ -85,7 +85,7 @@ Pengirim mencari perangkat utama Android dan PC di Wi-Fi yang sama secara otomat
 Jika perangkat utama tidak muncul:
 
 1. Pastikan perangkat utama sedang berjalan dan semua perangkat memakai Wi-Fi yang sama, lalu ketuk **Cari lagi**.
-2. Di perangkat utama Android, lihat IP di tab **Hubungkan** (atau di bawah status di atas). Di PC, lihat **Hubungkan dengan IP**.
+2. Di perangkat utama Android, lihat IP di tab **Hubungkan** (atau di bawah status di atas). Di PC, lihat **Hubungkan lewat IP**.
 3. Di pengirim, buka **Hubungkan lewat IP** dan masukkan alamat itu.
 
 Wi-Fi tamu, isolasi AP/klien, sebagian hotspot ponsel, dan VPN dapat membuat perangkat tidak bisa saling terhubung.
@@ -169,14 +169,14 @@ Ketuk tombol pengaturan pada saluran di mixer perangkat utama (Android atau PC) 
 - **Filter angin/letupan · Peredam feedback · Level otomatis:** hanya saluran mikrofon. Meredam letupan p/b, mendeteksi dengung (feedback) saat mikrofon dekat speaker lalu menekan frekuensi itu saja (tanpa menambah jeda), dan mendekatkan level penyanyi pelan dan keras (Mati / Ringan / Sedang). Aktif bawaan.
 - **Kunci nada:** hanya saluran musik. Naikkan/turunkan ±6 semitone tanpa mengubah tempo; saluran itu mendapat tambahan jeda sekitar 20–35 ms (saluran mikrofon tidak terpengaruh).
 - **Ukur latensi:** hanya saluran mikrofon. Ketuk **Ukur latensi**, lalu ada waktu 5 detik untuk mendekatkan ponsel ke speaker (bisa dibatalkan). Perangkat utama memutar 8 sapuan uji selama sekitar 10 detik (saluran dibisukan selama itu dan pengirim sementara melewati gerbang derau dan efeknya) lalu menampilkan jeda pulang-pergi sebenarnya dalam ms: speaker, udara, mikrofon, dan Wi-Fi. Jika tidak bisa mengukur, aplikasi memberi tahu alasannya, misalnya terlalu pelan atau terlalu bising.
-- **Perangkat yang diingat:** perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 pengirim dan memulihkannya saat terhubung lagi (status bisu tidak diingat). Gunakan **Reset saluran** untuk bawaan atau **Lupakan perangkat ini** untuk menghapus yang diingat.
+- **Perangkat yang diingat:** perangkat utama mengingat nama, volume, bass/treble, reverb, dan hapus vokal hingga 64 pengirim dan memulihkannya saat terhubung lagi (status bisu tidak diingat). Gunakan **Reset kanal** untuk bawaan atau **Lupakan perangkat ini** untuk menghapus yang diingat.
 
 </details>
 
 <details>
 <summary><b>Rekam</b></summary>
 
-Ketuk **Rekam** di samping volume utama pada perangkat utama untuk menyimpan semua suara ke speaker (mikrofon, musik, dan efek) sebagai file M4A. Titik merah dan durasi tampil saat merekam; ketuk **Berhenti** untuk menyimpan.
+Ketuk **Rekam** di samping volume utama pada perangkat utama untuk menyimpan semua suara ke speaker (mikrofon, musik, dan efek) sebagai file M4A. Titik merah dan durasi tampil saat merekam; ketuk **Hentikan** untuk menyimpan.
 
 - **PC:** `Music\KaraokeLink`, dengan tombol Buka folder
 - **Android 10+:** folder Music/KaraokeLink
