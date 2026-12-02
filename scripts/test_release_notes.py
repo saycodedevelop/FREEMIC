@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from release_notes import LANGUAGES, ROOT, read_changes, render_release
 
-README_FILES = ["README.md", "README.th.md", "README.zh-CN.md", "README.vi.md", "README.id.md"]
+README_FILES = ["README.md", "README.th.md", "README.zh-CN.md", "README.vi.md", "README.id.md", "README.ru.md", "README.ja.md", "README.ko.md", "README.es.md", "README.pt-BR.md", "README.fr.md", "README.de.md", "README.hi.md"]
 
 
 class ReleaseNotesTest(unittest.TestCase):

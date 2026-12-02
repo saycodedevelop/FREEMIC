@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · **[Bahasa Indonesia](README.id.md)**
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · **[Bahasa Indonesia](README.id.md)** · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -51,7 +51,7 @@ Aplikasi Android, aplikasi PC, dan mikrofon web dirender dengan data contoh (ant
 
 1. Pasang dan buka KaraokeLink di PC. Aplikasi mulai menerima suara dengan sendirinya. Saat Windows Firewall bertanya, izinkan di jaringan Pribadi (Private), lalu pilih **Speaker output**.
 2. Ponsel Android dengan aplikasi: ketuk **Gunakan sebagai pengirim suara**, pilih **Mikrofon** atau **Musik/instrumen**, lalu pilih **KaraokeLink PC**.
-3. Ponsel tanpa aplikasi (iPhone atau Android): pindai kode QR di panel **Mikrofon web** pada layar PC untuk membuka mikrofon web.
+3. Ponsel tanpa aplikasi (iPhone atau Android): pindai kode QR di kartu **Pindai untuk terhubung** pada layar PC untuk membuka mikrofon web.
 4. Putar musik di PC dari aplikasi atau browser apa pun (YouTube, Spotify, dan lainnya) dan Windows mencampurnya dengan keluaran mixer, atau kirim dari ponsel sebagai **Musik/instrumen**.
 
 **3. Mikrofon web di iPhone atau Android (perlu perangkat utama PC)**
@@ -133,12 +133,12 @@ Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodede
 - **Mixer 8 kanal:** kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen), sumber (Android atau Browser), IP, meter level, buffer, slider volume 0–200%, dan tombol bisukan.
 - **Volume utama** mengatur seluruh campuran. Matikan sakelar **Semua suara** untuk membisukan semua kanal di PC sekaligus tanpa memutus siapa pun; suara selalu aktif lagi setelah aplikasi dibuka ulang.
 - **Bisukan semua mik (0.8)** membisukan semua mikrofon sekaligus saat jeda atau pengumuman sementara musik tetap diputar; tombol yang sama mengaktifkan semuanya lagi. Di PC, Pengaturan desktop (mode latensi rendah, perangkat yang diingat) ada di tombol roda gigi di bagian kepala; kartu **Pindai untuk terhubung** berisi kode QR, Wi-Fi bawaan, dan alamat IP.
-- **Pengiriman audio (0.8.3):** di Pengaturan desktop (PC) atau tab Pengaturan (Android). **Otomatis** (bawaan) mengirim suara tanpa kompresi dan mengalihkan ponsel yang suaranya sering putus ke kompresi Opus; **Latensi terendah** tidak pernah mengompresi; **Hemat Wi-Fi** mengompresi semua ponsel 0.8.3+ (data sekitar seperenam, paket separuhnya, jeda ~7 ms lebih) untuk Wi-Fi yang ramai atau jauh. **Kualitas musik** Standar / Tinggi mengatur bitrate musik terkompresi. Ponsel lama dan mikrofon web selalu tanpa kompresi. Saluran terkompresi menampilkan **Opus**.
+- **Pengiriman audio (0.8.3):** di Pengaturan desktop (PC) atau tab Pengaturan (Android). **Otomatis** (bawaan) mengirim suara tanpa kompresi dan mengalihkan ponsel yang suaranya sering putus ke kompresi Opus; **Latensi terendah** tidak pernah mengompresi; **Hemat Wi-Fi** mengompresi semua ponsel 0.8.3+ (data sekitar seperenam, paket separuhnya, jeda ~7 ms lebih) untuk Wi-Fi yang ramai atau jauh. **Kualitas musik** Standar / Tinggi mengatur bitrate musik terkompresi. Ponsel lama dan mikrofon web selalu tanpa kompresi. Saluran terkompresi menampilkan **Opus**. Sejak 0.8.7 (ponsel dan perangkat utama), setiap paket terkompresi juga membawa paket sebelumnya, jadi satu paket yang hilang tidak berpengaruh; musik terkompresi meminta paket yang hilang dikirim ulang; dan **Otomatis** hanya mengalihkan ponsel ke kompresi bila suaranya terus terputus beberapa saat (3 dari 6 jendela 5 detik terakhir).
 - **Musik:** PC tidak punya pemutar bawaan. Putar musik di aplikasi atau browser apa pun di PC (Windows mencampurnya), atau kirim dari ponsel sebagai Musik/instrumen.
 - **Tombol jendela:** **–** memperkecil ke taskbar, **Sembunyikan ke tray** menyembunyikan jendela dan penerimaan suara tetap berjalan (klik ikon tray untuk membukanya lagi), **□** memperbesar, **×** keluar dari aplikasi, dengan konfirmasi dulu jika ada pengirim suara yang terhubung atau perekaman sedang berjalan.
 - **Satu instans:** membuka KaraokeLink lagi akan memunculkan jendela yang sudah berjalan (termasuk saat tersembunyi di tray), bukan membuka salinan kedua.
 - **Pembaruan di dalam aplikasi:** versi yang dipasang dengan installer memeriksa rilis baru sendiri (atau tekan **Periksa pembaruan** di Tentang & bantuan); tekan **Perbarui** untuk mengunduh, memasang, dan membuka ulang. Penerimaan suara berhenti sebentar dan pengirim suara tersambung kembali sendiri. Versi portabel `…-windows-x64.exe` menampilkan tautan ke halaman unduhan sebagai gantinya. Versi pertama dengan pembaruan di dalam aplikasi harus dipasang manual sekali.
-- PC tidak membuat hotspot Wi-Fi; gunakan router atau Mobile Hotspot Windows. PC tidak memerlukan izin mikrofon karena hanya menerima audio.
+- Tidak ada router, atau router jauh dari ruangan? Nyalakan **Wi-Fi bawaan** di kartu **Pindai untuk terhubung** dan PC membuat Wi-Fi sendiri (Mobile Hotspot Windows bila PC terhubung internet, selain itu Wi-Fi Direct). PC tidak memerlukan izin mikrofon karena hanya menerima audio.
 
 Detail lainnya (bahasa Inggris): [desktop/README.md](desktop/README.md)
 
@@ -163,6 +163,7 @@ Ketuk tombol pengaturan pada saluran di mixer perangkat utama (Android atau PC) 
 - **Echo (0.8):** satu echo karaoke bersama yang mengulang suara setiap 200 ms lalu memudar, tanpa menunda suara; tiap saluran memilih seberapa banyak yang dikirim, 0–100%. Seperti volume, bass/treble, dan reverb, echo dibagikan dengan ponsel dan mikrofon web (perangkat utama 0.8 atau lebih baru).
 - **Preset suara (0.8):** hanya saluran mikrofon: Alami, Hangat, Cerah, Ruang, Aula, dan Karaoke mengatur bass, treble, reverb, dan echo sekali ketuk; **Simpan sebagai Suara saya** menyimpan setelan Anda di perangkat itu. Mulai 0.8.1 ponsel dan mikrofon web juga menampilkan preset yang sama di kontrol salurannya sendiri.
 - **Kecilkan saat ada suara (0.8):** hanya saluran musik, bawaannya mati: musik turun 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon dan kembali sekitar 1 detik kemudian; selama itu saluran menampilkan **Dikecilkan**.
+- **Mikrofon MC (talk-over) (0.8.8):** hanya saluran mikrofon, tab Alat bantu, bawaannya mati: selama mikrofon MC berbicara, semua saluran musik turun 18 dB dan kembali sekitar 2 detik setelah berhenti; musik menampilkan **Dikecilkan** dan mikrofon **Mik MC**. Diingat per perangkat.
 - Pengaturan dikelompokkan dalam tiga tab: **Suara** (nada, reverb, echo, kunci, preset), **Alat bantu** (filter pop & angin, peredam feedback, level otomatis, hapus vokal, kecilkan saat ada suara) dan **Perangkat** (nama, buffer, latensi, putuskan/blokir, reset, lupakan).
 - **Hapus vokal:** hanya saluran musik stereo. Mengurangi vokal di tengah lagu sambil menjaga bass; efektif untuk lagu dengan vokal di tengah.
 - **Filter angin/letupan · Peredam feedback · Level otomatis:** hanya saluran mikrofon. Meredam letupan p/b, mendeteksi dengung (feedback) saat mikrofon dekat speaker lalu menekan frekuensi itu saja (tanpa menambah jeda), dan mendekatkan level penyanyi pelan dan keras (Mati / Ringan / Sedang). Aktif bawaan.

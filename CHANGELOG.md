@@ -4,6 +4,28 @@
 
 ### [en] English
 
+- The project page (README) is now in all 13 languages of the apps: Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi join English, Thai, Chinese, Vietnamese and Indonesian, with the labels exactly as the apps show them.
+
+### [th] ไทย
+
+- หน้าโปรเจกต์ (README) มีครบ 13 ภาษาเท่ากับในแอปแล้ว: เพิ่มรัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน และฮินดี จากเดิมที่มีอังกฤษ ไทย จีน เวียดนาม และอินโดนีเซีย ชื่อปุ่มและเมนูตรงกับที่แอปแสดงในแต่ละภาษา
+
+### [zh-CN] 简体中文
+
+- 项目主页（README）现已提供与应用相同的 13 种语言：在英语、泰语、中文、越南语和印尼语之外，新增俄语、日语、韩语、西班牙语、葡萄牙语（巴西）、法语、德语和印地语，按钮和菜单名称与应用中显示的一致。
+
+### [vi] Tiếng Việt
+
+- Trang dự án (README) nay có đủ 13 ngôn ngữ như trong ứng dụng: thêm tiếng Nga, Nhật, Hàn, Tây Ban Nha, Bồ Đào Nha (Brazil), Pháp, Đức và Hindi bên cạnh tiếng Anh, Thái, Trung, Việt và Indonesia, với tên nút và menu đúng như ứng dụng hiển thị.
+
+### [id] Bahasa Indonesia
+
+- Halaman proyek (README) kini tersedia dalam ke-13 bahasa aplikasi: bahasa Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, dan Hindi menyusul bahasa Inggris, Thailand, Tionghoa, Vietnam, dan Indonesia, dengan nama tombol dan menu persis seperti yang ditampilkan aplikasi.
+
+## [0.8.8] - 2026-12-03 00:11:20 +07:00
+
+### [en] English
+
 - Talk-over for the MC: mark a microphone as the MC's in its channel settings (Helpers tab, "MC mic (talk-over)", on the PC and on the Android main device) and every music channel goes down by 18 dB within 50 ms while it talks, then comes back about 2 seconds after it stops. The music cards show "Lowered" meanwhile and the microphone's card says "MC mic". Remembered per device; "Lower under voices" keeps working as before.
 
 ### [th] ไทย

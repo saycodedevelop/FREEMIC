@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · **[Tiếng Việt](README.vi.md)** · [Bahasa Indonesia](README.id.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · **[Tiếng Việt](README.vi.md)** · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -51,7 +51,7 @@ Giấy phép [MIT](LICENSE) · [Chính sách ký mã](CODE_SIGNING_POLICY.md) ·
 
 1. Cài và mở KaraokeLink trên PC. Ứng dụng tự bắt đầu nhận âm thanh. Khi Windows Firewall hỏi, hãy cho phép trên mạng Riêng tư (Private), rồi chọn **Loa đầu ra**.
 2. Điện thoại Android có ứng dụng: chạm **Dùng làm máy gửi âm thanh**, chọn **Micrô** hoặc **Nhạc/nhạc cụ**, rồi chọn **KaraokeLink PC**.
-3. Điện thoại không cài ứng dụng (iPhone hoặc Android): quét mã QR trong khung **Micrô trên web** trên màn hình PC để mở micro web.
+3. Điện thoại không cài ứng dụng (iPhone hoặc Android): quét mã QR trong thẻ **Quét để kết nối** trên màn hình PC để mở micro web.
 4. Phát nhạc trên PC bằng bất kỳ ứng dụng hay trình duyệt nào (YouTube, Spotify...) và Windows sẽ trộn cùng đầu ra của bộ trộn, hoặc gửi nhạc từ điện thoại dưới dạng **Nhạc/nhạc cụ**.
 
 **3. Micro web trên iPhone hoặc Android (cần máy chính PC)**
@@ -133,12 +133,12 @@ Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.gi
 - **Bộ trộn 8 kênh:** thẻ của mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ), nguồn (Android hoặc Trình duyệt), IP, đồng hồ mức, bộ đệm, thanh âm lượng 0–200% và nút tắt tiếng.
 - **Âm lượng tổng** chỉnh toàn bộ bản trộn. Tắt công tắc **Toàn bộ âm thanh** để tắt tiếng mọi kênh trên PC ngay lập tức mà không ngắt kết nối ai; âm thanh luôn bật lại sau khi khởi động lại ứng dụng.
 - **Tắt mọi micrô (0.8)** tắt tất cả micrô cùng lúc khi nghỉ hoặc thông báo, nhạc vẫn phát; cùng nút đó bật lại tất cả. Trên PC, Cài đặt ứng dụng (chế độ độ trễ thấp, thiết bị đã nhớ) là nút bánh răng ở phần đầu; thẻ **Quét để kết nối** chứa mã QR, Wi-Fi tích hợp và địa chỉ IP.
-- **Truyền âm thanh (0.8.3):** trong Cài đặt ứng dụng (PC) hoặc thẻ Cài đặt (Android). **Tự động** (mặc định) gửi âm thanh không nén và chuyển điện thoại hay bị ngắt tiếng sang nén Opus; **Độ trễ thấp nhất** không bao giờ nén; **Tiết kiệm Wi-Fi** nén mọi điện thoại 0.8.3 trở lên (dữ liệu còn khoảng 1/6, số gói còn một nửa, trễ thêm ~7 ms) cho Wi-Fi đông người hoặc ở xa. **Chất lượng nhạc** Tiêu chuẩn / Cao đặt bitrate của nhạc nén. Điện thoại cũ và micro web luôn gửi không nén. Kênh nén hiện **Opus**.
+- **Truyền âm thanh (0.8.3):** trong Cài đặt ứng dụng (PC) hoặc thẻ Cài đặt (Android). **Tự động** (mặc định) gửi âm thanh không nén và chuyển điện thoại hay bị ngắt tiếng sang nén Opus; **Độ trễ thấp nhất** không bao giờ nén; **Tiết kiệm Wi-Fi** nén mọi điện thoại 0.8.3 trở lên (dữ liệu còn khoảng 1/6, số gói còn một nửa, trễ thêm ~7 ms) cho Wi-Fi đông người hoặc ở xa. **Chất lượng nhạc** Tiêu chuẩn / Cao đặt bitrate của nhạc nén. Điện thoại cũ và micro web luôn gửi không nén. Kênh nén hiện **Opus**. Từ 0.8.7 (cả điện thoại và thiết bị chính), mỗi gói nén mang theo cả gói trước đó, nên mất một gói không ảnh hưởng gì; nhạc nén yêu cầu gửi lại các gói bị mất; và **Tự động** chỉ chuyển một điện thoại sang nén khi tiếng của nó bị ngắt liên tục một lúc (3 trong 6 khoảng 5 giây gần nhất).
 - **Nhạc:** PC không có trình phát tích hợp. Phát nhạc bằng bất kỳ ứng dụng hay trình duyệt nào trên PC (Windows sẽ trộn), hoặc gửi từ điện thoại dưới dạng Nhạc/nhạc cụ.
 - **Các nút cửa sổ:** **–** thu nhỏ xuống thanh tác vụ, **Ẩn vào khay** ẩn cửa sổ nhưng vẫn nhận âm thanh (nhấp biểu tượng ở khay để mở lại), **□** phóng to, **×** thoát ứng dụng, hỏi trước nếu có máy gửi âm thanh đang kết nối hoặc đang ghi âm.
 - **Chỉ một phiên bản:** mở KaraokeLink lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở bản thứ hai.
 - **Cập nhật trong ứng dụng:** bản đã cài tự kiểm tra phiên bản mới (hoặc bấm **Kiểm tra cập nhật** trong Giới thiệu & trợ giúp); bấm **Cập nhật** để tải về, cài đặt và mở lại. Việc nhận âm thanh dừng trong giây lát và các máy gửi âm thanh tự kết nối lại. Bản chạy ngay `…-windows-x64.exe` hiện liên kết đến trang tải về thay vào đó. Phiên bản đầu tiên có cập nhật trong ứng dụng cần được cài thủ công một lần.
-- PC không tạo điểm phát Wi-Fi; hãy dùng router hoặc Mobile Hotspot của Windows. PC không cần quyền micro vì chỉ nhận âm thanh.
+- Không có router, hoặc router ở xa phòng? Bật **Wi-Fi tích hợp** trong thẻ **Quét để kết nối** và PC sẽ tự tạo Wi-Fi (dùng Mobile Hotspot của Windows khi PC có internet, nếu không thì dùng Wi-Fi Direct). PC không cần quyền micro vì chỉ nhận âm thanh.
 
 Thêm chi tiết (tiếng Anh): [desktop/README.md](desktop/README.md)
 
@@ -163,6 +163,7 @@ Nhấn nút cài đặt trên một kênh trong bộ trộn của thiết bị c
 - **Echo (0.8):** một bộ echo karaoke dùng chung, lặp lại giọng mỗi 200 ms rồi nhỏ dần, không làm giọng bị trễ; mỗi kênh chọn mức gửi vào 0–100%. Giống âm lượng, trầm/cao và vang, nó được dùng chung với điện thoại và micro web (máy chính 0.8 trở lên).
 - **Âm thanh có sẵn (0.8):** chỉ kênh micrô: Tự nhiên, Ấm, Sáng, Phòng, Hội trường và Karaoke đặt trầm, cao, vang và echo chỉ với một chạm; **Lưu thành Âm thanh của tôi** giữ thiết lập riêng trên thiết bị đó. Từ 0.8.1, điện thoại và micro web cũng có cùng các mức có sẵn trong phần điều khiển kênh của mình.
 - **Giảm nhạc khi có giọng (0.8):** chỉ kênh nhạc, mặc định tắt: nhạc giảm 10 dB khi có người hát hoặc nói vào micrô và trở lại khoảng 1 giây sau; trong lúc đó kênh hiện **Đang giảm**.
+- **Micrô MC (nói đè nhạc) (0.8.8):** chỉ kênh micrô, thẻ Hỗ trợ, mặc định tắt: khi micrô của MC nói, mọi kênh nhạc giảm 18 dB và trở lại khoảng 2 giây sau khi ngừng; nhạc hiện **Đang giảm** và micrô hiện **Micrô MC**. Được ghi nhớ theo thiết bị.
 - Cài đặt được chia thành ba thẻ: **Âm thanh** (trầm/cao, vang, echo, tông, âm thanh có sẵn), **Hỗ trợ** (lọc tiếng bụp & gió, chống hú, tự cân bằng âm lượng, loại bỏ giọng hát, giảm nhạc khi có giọng) và **Thiết bị** (tên, bộ đệm, độ trễ, ngắt kết nối/cấm, đặt lại, quên).
 - **Loại bỏ giọng hát:** chỉ cho kênh nhạc stereo. Giảm giọng hát ở giữa bài nhưng giữ âm trầm; hiệu quả với bài có giọng hát ở giữa.
 - **Lọc gió/tiếng bụp · Chống hú · Tự cân mức:** chỉ cho kênh micro. Giảm tiếng bụp p/b, phát hiện tiếng hú khi micro gần loa và chỉ hạ đúng tần số đó (không thêm độ trễ), và đưa người hát nhỏ và hát to về mức gần nhau (Tắt / Nhẹ / Vừa). Mặc định bật.

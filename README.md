@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 **[English](README.md)** · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md)
+🌐 **[English](README.md)** · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -51,7 +51,7 @@ Android app, PC app and web microphone rendered with sample data · [User guide 
 
 1. Install and open KaraokeLink on the PC. It starts receiving by itself. When Windows Firewall asks, allow it on Private networks, then choose the **Output speaker**.
 2. Android phones with the app: tap **Use as sender**, pick **Microphone** or **Music & instruments**, and choose **KaraokeLink PC**.
-3. Phones without the app (iPhone or Android): scan the QR code in the **Browser microphone** panel on the PC to open the web microphone.
+3. Phones without the app (iPhone or Android): scan the QR code on the PC's **Scan to connect** card to open the web microphone.
 4. Play music on the PC from any app or browser (YouTube, Spotify and so on) and Windows mixes it with the mixer output, or send it from a phone as **Music & instruments**.
 
 **3. Web microphone on iPhone or Android (needs a PC main device)**
@@ -138,7 +138,7 @@ The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycod
 - **Window buttons:** **–** minimizes to the taskbar, **Hide to tray** hides the window while receiving keeps running (click the tray icon to reopen it), **□** maximizes, **×** quits, asking first while senders are connected or a recording is running.
 - **Single instance:** opening KaraokeLink again brings the existing window to the front (even from the tray) instead of starting a second copy.
 - **In-app updates:** the installed version checks for new releases by itself (or press **Check for updates** in About & help); press **Update** to download, install and restart. Receiving audio stops for a moment and senders reconnect by themselves. The portable `…-windows-x64.exe` shows a link to the download page instead. The first version with in-app updates has to be installed manually once.
-- The PC does not create a Wi-Fi hotspot; use a router or Windows Mobile Hotspot. The PC does not need microphone permission because it only receives audio.
+- No router, or it is far from the room? Turn on **Built-in Wi-Fi** on the **Scan to connect** card and the PC creates its own Wi-Fi (the Windows Mobile hotspot when the PC has internet, otherwise Wi-Fi Direct). The PC does not need microphone permission because it only receives audio.
 
 More details: [desktop/README.md](desktop/README.md)
 
