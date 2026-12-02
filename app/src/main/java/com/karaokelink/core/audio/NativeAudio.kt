@@ -39,6 +39,9 @@ class NativeAudio {
     external fun setPeerReverb(id: Int, send: Float)
     /** Host: post-fader send 0..1 into the shared karaoke echo. */
     external fun setPeerEcho(id: Int, send: Float)
+    /** Sender (0.8.3): the main device's KL1 CODEC: [kbps] 0 = PCM, else Opus at that bitrate in
+     *  packets of [ms] (5 or 10). */
+    external fun setSenderCodec(kbps: Int, ms: Int)
     /** Host: music ducking role by session id ([com.karaokelink.domain.DuckRole]); a new session starts at NONE. */
     external fun setPeerDuck(id: Int, role: Int)
     /** Host: the lowered music channels are turned down right now (a microphone is heard). */
@@ -109,11 +112,16 @@ fun parseLatency(raw: IntArray): LatencyMeasurement? {
     }
 }
 /** One occupied native mixer slot. [level] is the pre-fader peak (0..1) since the previous poll;
- *  [feedbackNotches] the feedback suppressor's notches in use (0..8). */
-data class PeerStats(val id: Int, val level: Float, val bufferMs: Int, val feedbackNotches: Int = 0)
-/** Decodes [NativeAudio.peerStats]: stride 4, id 0 marks an empty slot. */
-fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / 4).mapNotNull { slot ->
-    val id = raw[slot * 4]
+ *  [feedbackNotches] the feedback suppressor's notches in use (0..8); [format] the last packet's
+ *  format (1 PCM, 2 Opus, 0 none yet); [missing] the session's concealed 5 ms blocks so far. */
+data class PeerStats(val id: Int, val level: Float, val bufferMs: Int, val feedbackNotches: Int = 0, val format: Int = 0,
+                     val missing: Int = 0)
+/** Values per slot in [NativeAudio.peerStats] (Engine.cpp PeerStatsStride). */
+const val PEER_STATS_STRIDE = 6
+/** Decodes [NativeAudio.peerStats]: id 0 marks an empty slot. */
+fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / PEER_STATS_STRIDE).mapNotNull { slot ->
+    val o = slot * PEER_STATS_STRIDE
+    val id = raw[o]
     if (id == 0) null
-    else PeerStats(id, Float.fromBits(raw[slot * 4 + 1]), raw[slot * 4 + 2], raw[slot * 4 + 3].coerceIn(0, 8))
+    else PeerStats(id, Float.fromBits(raw[o + 1]), raw[o + 2], raw[o + 3].coerceIn(0, 8), raw[o + 4].takeIf { it in 0..2 } ?: 0, raw[o + 5].coerceAtLeast(0))
 }

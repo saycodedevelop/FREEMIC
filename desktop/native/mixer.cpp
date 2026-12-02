@@ -5,6 +5,7 @@
 #include "AutoLevel.h"
 #include "PitchShift.h"
 #include "RecordTap.h"
+#include "OpusTransport.h"
 #include <new>
 namespace {
 struct Peer {
@@ -13,6 +14,7 @@ struct Peer {
     std::atomic<uint32_t> desired{0};
     std::atomic<int> channels{1}; // 2 for a stereo music session; written before `desired`
     std::atomic<int> bufferMs{0}; // written by the audio callback, read for status
+    std::atomic<uint32_t> missing{0}; // concealed blocks of the session (audio callback), for the Auto transport
     std::atomic<int> buffer{0}; // kl::BufferRequest (FollowGlobal for a new session)
     kl::ChannelControl control; // per-channel fader/mute, reset when the slot's session changes
     kl::ChannelStrip strip; // vocal removal, bass/treble, reverb and echo sends; reset with the fader
@@ -21,6 +23,9 @@ struct Peer {
     kl::FeedbackSuppressor feedback; // howl notches (mono microphones; off for a new session until the host enables it)
     kl::AutoLevel leveler; // auto level (mono microphones; off for a new session until the host sets the mode)
     std::atomic<int> duck{0}; // kl::DuckRole (music ducking): None for a new session until the host sets it
+    kl::OpusReceiver opus; // Opus packets of the session (kl_desktop_push's thread only)
+    std::atomic<int> format{0}; // last packet's format (kl::FormatPcm16 / FormatOpus; 0 = none yet), for status
+    float decodedPeak = 0.f; // peak of the Opus audio decoded since the last kl_desktop_take_peak (push thread)
     uint32_t current = 0; // audio callback only
 };
 // Must equal protocol::MAX_MICS (checked by Mixer::new). ~320 KB per peer (queue + playout),
@@ -73,6 +78,7 @@ void kl_desktop_peer(void* p, unsigned slot, uint32_t id, unsigned channels) {
     peer.feedback.resetControls();
     peer.leveler.resetControls();
     peer.duck.store(int(kl::DuckRole::None), std::memory_order_relaxed);
+    peer.format.store(0, std::memory_order_relaxed);
     peer.buffer.store(int(kl::BufferRequest::FollowGlobal), std::memory_order_relaxed);
     peer.desired.store(id, std::memory_order_release);
 }
@@ -204,15 +210,46 @@ void kl_desktop_mute(void* p, bool muted) {
 unsigned kl_desktop_callback_frames(void* p) {
     return static_cast<Mixer*>(p)->callbackFrames.load(std::memory_order_relaxed);
 }
-// Same thread as kl_desktop_peer. Mono 504-byte packets for mono sessions, 984-byte stereo
-// packets only for stereo sessions.
+// Same thread as kl_desktop_peer. PCM packets (504 bytes mono, 984 stereo) or Opus packets
+// (0.8.3) of the slot's session with its channel count; Opus is decoded here into 5 ms blocks
+// (a short gap concealed by the decoder). False when nothing was queued.
 bool kl_desktop_push(void* p, unsigned slot, const uint8_t* bytes, size_t length) {
-    if (slot >= MaxPeers || (length != kl::PacketBytes && length != kl::StereoPacketBytes)) return false;
+    if (slot >= MaxPeers || length > size_t(kl::MaxPacketBytes)) return false;
     auto& peer = static_cast<Mixer*>(p)->peers[slot];
-    kl::Block block;
-    return kl::decode(bytes, static_cast<int>(length), block) &&
-        block.session == peer.desired.load(std::memory_order_acquire) &&
-        block.channels == peer.channels.load(std::memory_order_relaxed) && peer.queue.push(block);
+    kl::PacketInfo info;
+    if (!kl::parsePacket(bytes, static_cast<int>(length), info) ||
+        info.session != peer.desired.load(std::memory_order_acquire) ||
+        info.channels != peer.channels.load(std::memory_order_relaxed)) return false;
+    peer.format.store(info.format, std::memory_order_relaxed);
+    if (info.format == kl::FormatPcm16) {
+        kl::Block block;
+        return kl::decode(bytes, static_cast<int>(length), block) && peer.queue.push(block);
+    }
+    kl::Block blocks[kl::OpusReceiver::MaxBlocks];
+    const int count = peer.opus.decode(info, blocks);
+    bool queued = false;
+    for (int i = 0; i < count; ++i) {
+        for (int n = 0; n < blocks[i].count(); ++n) peer.decodedPeak = std::max(peer.decodedPeak, std::abs(blocks[i].sample(n)));
+        queued = peer.queue.push(blocks[i]) || queued;
+    }
+    return queued;
+}
+// Same thread as kl_desktop_push: the peak of the Opus audio decoded since the previous call (the
+// level meter; PCM packets are measured by the caller), then starts over.
+float kl_desktop_take_peak(void* p, unsigned slot) {
+    if (slot >= MaxPeers) return 0.f;
+    auto& peer = static_cast<Mixer*>(p)->peers[slot];
+    const float peak = peer.decodedPeak;
+    peer.decodedPeak = 0.f;
+    return peak;
+}
+// Concealed 5 ms blocks of the slot's session so far (starts over with a new session).
+uint32_t kl_desktop_channel_missing(void* p, unsigned slot) {
+    return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].missing.load(std::memory_order_relaxed) : 0;
+}
+// Last packet format of the slot's session: 1 PCM, 2 Opus, 0 none yet.
+int kl_desktop_channel_format(void* p, unsigned slot) {
+    return slot < MaxPeers ? static_cast<Mixer*>(p)->peers[slot].format.load(std::memory_order_relaxed) : 0;
 }
 void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
     auto& mixer = *static_cast<Mixer*>(p);
@@ -233,6 +270,7 @@ void kl_desktop_render(void* p, float* output, size_t frames, size_t channels) {
         for (unsigned budget = 0; budget < 256 && peer.queue.pop(block); ++budget)
             if (id && block.session == id) peer.playout.push(block);
         peer.bufferMs.store(id ? peer.playout.targetMs() : 0, std::memory_order_relaxed);
+        peer.missing.store(id ? peer.playout.underruns() : 0, std::memory_order_relaxed);
     }
     auto& probe = mixer.probe;
     const bool measuring = probe.block([&](int slot) { return mixer.peers[static_cast<size_t>(slot)].current; });

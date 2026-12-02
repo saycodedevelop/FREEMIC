@@ -2,6 +2,7 @@
 mod about;
 mod audio;
 mod browser_audio;
+mod codec;
 mod desktop_window;
 mod devices;
 mod discovery;
@@ -22,6 +23,8 @@ struct AppState {
     status: Arc<Mutex<host::Status>>,
     gain: Mutex<f32>,
     low_latency: Mutex<bool>,
+    /// Audio transport (Auto / Lowest latency / Save Wi-Fi) and music quality, shared with the host worker.
+    transport: Arc<Mutex<codec::TransportSettings>>,
     muted: Mutex<bool>,
     /// Per-device memory (devices.json in the app data directory), loaded in `setup`.
     devices: Arc<Mutex<devices::DeviceMemory>>,
@@ -150,6 +153,7 @@ async fn start_host(
         output_id.unwrap_or_default(),
         state.devices.clone(),
         state.cooldowns.clone(),
+        state.transport.clone(),
     )?);
     Ok(())
 }
@@ -209,6 +213,23 @@ fn set_low_latency(
     if let Some(runtime) = state.runtime.lock().unwrap().as_ref() {
         runtime.mixer.low_latency(enabled);
     }
+    Ok(())
+}
+/// Audio transport (0.8.3, docs/PROTOCOL.md "CODECS / CODEC"): `mode` "auto" (PCM; a channel
+/// with frequent dropouts switches to Opus), "low" (PCM for everyone) or "save" (Opus 10 ms for
+/// every sender that can), and `quality` "standard" or "high" (Opus bitrate of music). Applied
+/// live by the host worker; the dashboard remembers it and sends it at startup.
+#[tauri::command]
+fn set_transport(
+    window: tauri::WebviewWindow,
+    state: tauri::State<AppState>,
+    mode: String,
+    quality: String,
+) -> Result<(), String> {
+    dashboard(&window)?;
+    let mode = codec::TransportMode::parse(&mode).ok_or("Transport must be auto, low or save")?;
+    let quality = codec::MusicQuality::parse(&quality).ok_or("Quality must be standard or high")?;
+    *state.transport.lock().unwrap() = codec::TransportSettings { mode, quality };
     Ok(())
 }
 /// Master mute of every microphone on the PC output; nobody is disconnected.
@@ -333,7 +354,8 @@ fn set_channel_reverb(
         Ok(())
     })
 }
-/// Send of one channel (0..1) into the shared karaoke echo; remembered for the device.
+/// Send of a microphone channel (0..1) into the shared karaoke echo; remembered for the device.
+/// "NOT_MIC|" for a music channel or an empty slot (echo is for voices).
 #[tauri::command]
 fn set_channel_echo(
     window: tauri::WebviewWindow,
@@ -344,6 +366,7 @@ fn set_channel_echo(
     dashboard(&window)?;
     check_send(send)?;
     with_channel(&state, slot, |runtime, index| {
+        host::require_mic(&runtime.mixer, &runtime.channels.lock().unwrap(), index)?;
         runtime.mixer.set_channel_echo(index, send);
         Ok(())
     })
@@ -841,6 +864,7 @@ fn main() {
         .manage(AppState {
             gain: Mutex::new(1.0),
             low_latency: Mutex::new(true),
+            transport: Arc::default(),
             ..AppState::default()
         })
         .setup(|app| {
@@ -877,6 +901,7 @@ fn main() {
             stop_host,
             set_gain,
             set_low_latency,
+            set_transport,
             set_mic_muted,
             set_channel_gain,
             set_channel_muted,

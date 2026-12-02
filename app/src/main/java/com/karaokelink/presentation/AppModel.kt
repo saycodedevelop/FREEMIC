@@ -29,6 +29,9 @@ internal data class AppUiState(
      *  best first (core/network/SystemHotspot); empty while none is detected. */
     val systemHotspot: List<String> = emptyList(),
     val lowLatency: Boolean = true,
+    /** Main device (0.8.3): audio transport and the Opus quality of music. */
+    val transportMode: com.karaokelink.core.network.TransportMode = com.karaokelink.core.network.TransportMode.AUTO,
+    val musicQuality: com.karaokelink.core.network.MusicQuality = com.karaokelink.core.network.MusicQuality.STANDARD,
     val masterVolume: Float = 1f,
     val delayMs: Int = 0,
     val fx: MicEffects = MicEffects(),
@@ -120,6 +123,7 @@ internal interface AppActions {
     fun setMasterVolume(value: Float)
     fun setDelay(ms: Int)
     fun setLowLatency(enabled: Boolean)
+    fun setTransport(mode: com.karaokelink.core.network.TransportMode, quality: com.karaokelink.core.network.MusicQuality)
     fun restartReceiver()
     fun toggleHotspot()
     /** Main device: "Share internet" for the main device's Wi-Fi (see [AppUiState.shareInternet]). */

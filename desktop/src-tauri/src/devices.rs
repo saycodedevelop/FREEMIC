@@ -564,7 +564,9 @@ impl ChannelTable {
         meta.custom_name = settings.name.clone();
         mixer.set_channel_gain(slot, settings.gain);
         let mut dsp = settings.dsp();
-        if !meta.music {
+        if meta.music {
+            dsp.echo = 0.0; // echo is for voices: kept for when the device is a microphone again
+        } else {
             dsp.pitch = 0; // the same phone as a microphone: never transposed
         }
         mixer.set_channel_dsp(slot, dsp);
@@ -599,7 +601,7 @@ impl ChannelTable {
             bass: dsp.bass,
             treble: dsp.treble,
             reverb: dsp.reverb,
-            echo: dsp.echo,
+            echo: if music { remembered.echo } else { dsp.echo },
             vocal_removal: dsp.vocal_removal,
             pitch: if music { dsp.pitch } else { remembered.pitch },
             buffer_mode_mic: if music {
@@ -946,6 +948,7 @@ mod tests {
                 bass: 4.0,
                 treble: -3.0,
                 reverb: 0.5,
+                // Echo is for voices: on this music channel it is neither played nor remembered.
                 echo: 0.3,
                 vocal_removal: true,
                 pitch: -2,
@@ -986,7 +989,7 @@ mod tests {
                 bass: 4.0,
                 treble: -3.0,
                 reverb: 0.5,
-                echo: 0.3,
+                echo: 0.0,
                 vocal_removal: true,
                 pitch: -2
             }
@@ -1123,6 +1126,22 @@ mod tests {
         assert_eq!(mixer.channel_duck(3), DuckRole::Lowered);
         table.reset(3, &mixer, &mut memory);
         assert_eq!(mixer.channel_duck(3), DuckRole::None);
+        // Echo is for voices: the device as a microphone with echo, then as music: none played,
+        // the value kept for the microphone.
+        mixer.session(4, 20, false);
+        table.sync(4, 20, false);
+        table.start_session(4, &mixer);
+        table.identify(4, 20, tablet.clone(), &mut memory, &mixer);
+        mixer.set_channel_echo(4, 0.4);
+        table.remember(4, &mixer, &mut memory);
+        mixer.session(5, 21, true);
+        table.sync(5, 21, true);
+        table.start_session(5, &mixer);
+        table.identify(5, 21, tablet.clone(), &mut memory, &mixer);
+        assert_eq!(mixer.channel_dsp(5).echo, 0.0);
+        mixer.set_channel_gain(5, 1.1);
+        table.remember(5, &mixer, &mut memory);
+        assert_eq!(memory.get(&tablet.device).map(|s| s.echo), Some(0.4));
         // Old files without "duck" (or damaged) load as off.
         let json = serde_json::json!({"deviceId": "abcdefabcdef", "gain": 1.0, "bass": 0.0, "treble": 0.0, "reverb": 0.0, "vocalRemoval": false, "duck": "yes"});
         let device: RememberedDevice = serde_json::from_value(json).unwrap();

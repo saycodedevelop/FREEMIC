@@ -29,6 +29,8 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # third_party/opus (libopus v1.5.2), built by src-tauri/build.rs
       - name: Select Rust toolchain
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy

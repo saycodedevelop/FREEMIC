@@ -145,7 +145,7 @@ describe('mute all microphones', () => {
 });
 
 describe('channel settings dialog', () => {
-  test('bass, treble, reverb and echo are optimistic and debounced into one command each', async () => {
+  test('bass, treble and reverb are optimistic and debounced into one command each; music has no echo', async () => {
     const { host, user } = await boot();
     await user.click(within(strip(2)).getByRole('button', { name: translate('en', 'channelSettingsOpen', { name: 'Karaoke tablet' }) }));
     const dialog = await screen.findByRole('dialog');
@@ -171,16 +171,22 @@ describe('channel settings dialog', () => {
     expect(host.commands('set_channel_reverb')[0].args).toEqual({ slot: 2, send: 0.27 });
     fireEvent.keyDown(reverb, { key: 'End' });
     await waitFor(() => expect(host.commands('set_channel_reverb').at(-1)!.args).toEqual({ slot: 2, send: 1 }));
-    // Echo: 0% by default, its own debounced command.
-    expect(byId('channel-echo-value')).toHaveTextContent('0%');
-    const echo = within(dialog).getByRole('slider', { name: messages.en.channelEcho });
-    for (let i = 0; i < 30; i++) fireEvent.keyDown(echo, { key: 'ArrowRight' });
-    expect(byId('channel-echo-value')).toHaveTextContent('30%');
-    await waitFor(() => expect(host.commands('set_channel_echo')).toEqual([{ command: 'set_channel_echo', args: { slot: 2, send: 0.3 } }]));
+    // Echo is for voices: none on this music channel.
+    expect(byId('channel-echo')).toBeNull();
     // The polled PC state agrees after the local override expires.
     await sleep(POLL + 200);
     expect(byId('channel-bass-value')).toHaveTextContent('+7 dB');
     expect(byId('channel-reverb-value')).toHaveTextContent('100%');
+  });
+
+  test('echo: microphones only, 0% by default, its own debounced command', async () => {
+    const { host, user } = await boot();
+    const dialog = await openSettings(user, 1);
+    expect(byId('channel-echo-value')).toHaveTextContent('0%');
+    const echo = within(dialog).getByRole('slider', { name: messages.en.channelEcho });
+    for (let i = 0; i < 30; i++) fireEvent.keyDown(echo, { key: 'ArrowRight' });
+    expect(byId('channel-echo-value')).toHaveTextContent('30%');
+    await waitFor(() => expect(host.commands('set_channel_echo')).toEqual([{ command: 'set_channel_echo', args: { slot: 1, send: 0.3 } }]));
   });
 
   test('a preset sets bass, treble, reverb and echo in one tap; My sound is saved on this PC', async () => {

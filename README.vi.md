@@ -133,6 +133,7 @@ Micro web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.gi
 - **Bộ trộn 8 kênh:** thẻ của mỗi kênh hiển thị loại (Micrô hoặc Nhạc/nhạc cụ), nguồn (Android hoặc Trình duyệt), IP, đồng hồ mức, bộ đệm, thanh âm lượng 0–200% và nút tắt tiếng.
 - **Âm lượng tổng** chỉnh toàn bộ bản trộn. Tắt công tắc **Toàn bộ âm thanh** để tắt tiếng mọi kênh trên PC ngay lập tức mà không ngắt kết nối ai; âm thanh luôn bật lại sau khi khởi động lại ứng dụng.
 - **Tắt mọi micrô (0.8)** tắt tất cả micrô cùng lúc khi nghỉ hoặc thông báo, nhạc vẫn phát; cùng nút đó bật lại tất cả. Trên PC, Cài đặt ứng dụng (chế độ độ trễ thấp, thiết bị đã nhớ) là nút bánh răng ở phần đầu; thẻ **Quét để kết nối** chứa mã QR, Wi-Fi tích hợp và địa chỉ IP.
+- **Truyền âm thanh (0.8.3):** trong Cài đặt ứng dụng (PC) hoặc thẻ Cài đặt (Android). **Tự động** (mặc định) gửi âm thanh không nén và chuyển điện thoại hay bị ngắt tiếng sang nén Opus; **Độ trễ thấp nhất** không bao giờ nén; **Tiết kiệm Wi-Fi** nén mọi điện thoại 0.8.3 trở lên (dữ liệu còn khoảng 1/6, số gói còn một nửa, trễ thêm ~7 ms) cho Wi-Fi đông người hoặc ở xa. **Chất lượng nhạc** Tiêu chuẩn / Cao đặt bitrate của nhạc nén. Điện thoại cũ và micro web luôn gửi không nén. Kênh nén hiện **Opus**.
 - **Nhạc:** PC không có trình phát tích hợp. Phát nhạc bằng bất kỳ ứng dụng hay trình duyệt nào trên PC (Windows sẽ trộn), hoặc gửi từ điện thoại dưới dạng Nhạc/nhạc cụ.
 - **Các nút cửa sổ:** **–** thu nhỏ xuống thanh tác vụ, **Ẩn vào khay** ẩn cửa sổ nhưng vẫn nhận âm thanh (nhấp biểu tượng ở khay để mở lại), **□** phóng to, **×** thoát ứng dụng, hỏi trước nếu có máy gửi âm thanh đang kết nối hoặc đang ghi âm.
 - **Chỉ một phiên bản:** mở KaraokeLink lần nữa sẽ đưa cửa sổ đang chạy lên trước (kể cả khi đang ẩn trong khay) thay vì mở bản thứ hai.
@@ -289,6 +290,8 @@ KaraokeLink miễn phí và mã nguồn mở. Nếu ứng dụng giúp ích cho 
 
 <details>
 <summary><b>Dành cho nhà phát triển</b></summary>
+
+Bộ mã hoá Opus (libopus v1.5.2) là một git submodule: clone bằng `git clone --recurse-submodules`, hoặc chạy `git submodule update --init` trong bản clone sẵn có, trước khi build ứng dụng Android hoặc PC.
 
 **Android** (`app/`, Kotlin + Jetpack Compose + Oboe): JDK 17 hoặc 21 (Gradle 8.11 không chạy trên JDK 25), Android SDK 35, NDK 27.0.12077973 và CMake 3.22.1. Đặt `JAVA_HOME` và `ANDROID_HOME`, rồi chạy:
 

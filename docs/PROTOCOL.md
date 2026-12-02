@@ -140,6 +140,24 @@ Compatibility rules (checked against the 0.5.0 parsers):
 | 0.5.0 | mono | mono | mono after ~1.5 s fallback |
 | Later versions | mono | mono | stereo at once |
 
+### CODECS / CODEC: Opus transport (0.8.3)
+
+```text
+Sender -> Host  KL1 CODECS <session-id> OPUS              # after ACCEPT: this sender can send Opus
+Host -> Sender  KL1 CODEC <session-id> PCM                # send PCM (format 1)
+Host -> Sender  KL1 CODEC <session-id> OPUS <ms> <kbps>   # send Opus (format 2): ms 5 or 10, kbps 16..510
+```
+
+- **Sender** (Android 0.8.3+, microphones and music): sends `CODECS` right after ACCEPT and again every 2 s (at most 10 times) until any `CODEC` for its session arrives. It always starts with PCM; on `CODEC` it switches its packets from the next one on (a 10 ms packet collects two 5 ms blocks). Other codec names after `CODECS` are allowed for later versions and are skipped by this one.
+- **Main device** (PC and Android 0.8.3+): answers every `CODECS` and decides per channel from its **Audio transport** setting:
+  - **Auto** (default): PCM; a channel with frequent dropouts (≥ 10 concealed 5 ms blocks in a 5 s window, 1 %) is switched to Opus 10 ms for the rest of its session.
+  - **Lowest latency**: PCM for everyone (the 0.8.2 behaviour).
+  - **Save Wi-Fi**: Opus 10 ms for every sender that announced it.
+  - Bitrate: microphones 64 kbit/s; music 96 (mono) / 160 (stereo) kbit/s, or 128 / 256 with **Music quality: High**.
+  - It sends `CODEC` on a change and repeats it every 500 ms (at most 20 times) while the channel's packets are not yet in the wanted format (it sees byte 23 of each packet), so a lost `CODEC` costs at most 500 ms.
+- Compatibility: older main devices ignore `CODECS` (unknown word), so the sender stays on PCM; senders that never announce (older apps, the web microphone) are never asked and stay on PCM. A main device never sends Opus-only messages to a sender that did not announce.
+- Cost (UDP payload, without IP/UDP headers): a 5 ms PCM microphone packet is 504 bytes; Opus at 64 kbit/s is 24 + ~40 bytes per 5 ms or 24 + ~80 per 10 ms. Opus 10 ms halves the packet rate (100/s instead of 200/s), which is what helps a crowded Wi-Fi most, at about 7.5 ms more delay (5 ms of collecting + 2.5 ms codec look-ahead); Opus 5 ms adds only the 2.5 ms look-ahead.
+
 ## Audio packet (`KLA1`)
 
 All numeric fields are big-endian (network byte order), **including the PCM16 samples**, to avoid struct packing and endianness issues between ABIs.
@@ -153,8 +171,11 @@ All numeric fields are big-endian (network byte order), **including the PCM16 sa
 | 16 | 4 | Sample rate = 48000 |
 | 20 | 2 | Frames = 240 (5 ms) |
 | 22 | 1 | Channels = 1 (mono) or 2 (stereo, only for sessions that negotiated `STEREO`) |
-| 23 | 1 | Format = 1 (PCM16 signed, big-endian) |
-| 24 | 480 or 960 | 240 mono samples, or 240 stereo frames interleaved L, R, L, R… |
+| 23 | 1 | Format = 1 (PCM16 signed, big-endian) or 2 (Opus, 0.8.3, only after `KL1 CODEC … OPUS`) |
+| 24 | 480 or 960 | PCM: 240 mono samples, or 240 stereo frames interleaved L, R, L, R… |
+| 24 | 1–1000 | Opus: one Opus packet (CELT, restricted low-delay) of `Frames` = 240 (5 ms) or 480 (10 ms) samples |
+
+- **Opus packets** (format 2) use the same header; the sequence and timestamp are those of their first 5 ms block, and a 10 ms packet stands for two consecutive sequence numbers. The main device decodes them into 5 ms blocks for the playout buffer (`OpusTransport.h`: PC `kl_desktop_push`, Android `Engine.cpp`): a gap of up to 4 blocks before a packet is filled with Opus loss concealment, longer gaps are left to the playout buffer, and an older (reordered or repeated) packet is dropped. The packet length is not fixed; the channel count must match the session.
 
 - Mono packets are exactly 504 bytes (every microphone, web microphones, and music without stereo). Stereo packets are 24 + 960 = 984 bytes.
 - The length must match byte 22 and the session's negotiated layout: hosts drop 984-byte packets from mono sessions and 504-byte packets from stereo sessions (PC: `Sessions::audio_slot` and `kl_desktop_push`; Android: the network worker in `Engine.cpp`). The web microphone's WebRTC channel accepts 504 bytes only.

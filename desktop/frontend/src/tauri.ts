@@ -50,7 +50,18 @@ export interface PeerInfo {
   banned?: boolean;
   /** "Lower under voices" (music channels; always false for microphones; set_channel_duck, 0.8). */
   duck?: boolean;
+  /** Format of the channel's audio right now: "pcm", "opus" (0.8.3) or "" before its first packet. */
+  codec?: string;
 }
+
+/** Audio transport (set_transport, 0.8.3): Auto, Lowest latency (PCM) or Save Wi-Fi (Opus). */
+export type TransportMode = 'auto' | 'low' | 'save';
+export const TRANSPORT_MODES: readonly TransportMode[] = ['auto', 'low', 'save'];
+export function transportMode(value: unknown): TransportMode { return value === 'low' || value === 'save' ? value : 'auto'; }
+/** Opus quality of music channels. */
+export type MusicQuality = 'standard' | 'high';
+export const MUSIC_QUALITIES: readonly MusicQuality[] = ['standard', 'high'];
+export function musicQuality(value: unknown): MusicQuality { return value === 'high' ? 'high' : 'standard'; }
 
 /** Per-channel playout buffer: auto (microphones follow Low-latency mode, music is stable), low, stable. */
 export type BufferMode = 'auto' | 'low' | 'stable';
@@ -235,6 +246,8 @@ export interface Channel {
   banned: boolean;
   /** "Lower under voices"; always false for microphones. */
   duck: boolean;
+  /** The audio arrives as Opus right now (set_transport). */
+  opus: boolean;
 }
 
 export const EQ_DB = 12;
@@ -275,6 +288,7 @@ export function channels(status: HostStatus): Channel[] {
       autoLevel: peer.kind === 'music' ? 'off' : autoLevel(peer.autoLevel),
       banned: peer.banned === true,
       duck: peer.kind === 'music' && peer.duck === true,
+      opus: peer.codec === 'opus',
     };
   });
 }

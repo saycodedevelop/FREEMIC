@@ -69,6 +69,8 @@ open class MainActivity : ComponentActivity(), AppActions {
     private var stationWifi by mutableStateOf<Set<String>>(emptySet())
     private var networkWatch: Job? = null
     private var lowLatencyOn by mutableStateOf(true)
+    private var transportMode by mutableStateOf(com.karaokelink.core.network.TransportMode.AUTO)
+    private var musicQuality by mutableStateOf(com.karaokelink.core.network.MusicQuality.STANDARD)
     private var senderKind by mutableStateOf(ChannelKind.MIC)
     private var captureDenied by mutableStateOf(false)
     private val speakerSettings by lazy { SpeakerPreferences(applicationContext) }
@@ -166,6 +168,9 @@ open class MainActivity : ComponentActivity(), AppActions {
         silencePhoneOn = speakerSettings.enabled
         lowLatencyOn = preferences.getBoolean("lowLatency", true)
         repository.lowLatency(lowLatencyOn)
+        transportMode = com.karaokelink.core.network.TransportMode.parse(preferences.getString("transport", null))
+        musicQuality = com.karaokelink.core.network.MusicQuality.parse(preferences.getString("musicQuality", null))
+        repository.setTransport(transportMode, musicQuality)
         shareInternetOn = preferences.getBoolean("shareInternet", false)
         hotspotState = hotspot.state
         hotspot.onChanged = { hotspotState = hotspot.state; refreshNetwork() }
@@ -191,7 +196,7 @@ open class MainActivity : ComponentActivity(), AppActions {
                 }
                 KaraokeLinkApp(AppUiState(
                     session = session, background = repository.continuesInBackground, senderKind = senderKind,
-                    hotspot = hotspotState, shareInternet = shareInternetOn, systemHotspot = systemHotspot, lowLatency = lowLatencyOn, masterVolume = masterGain, delayMs = delayMs, fx = fx,
+                    hotspot = hotspotState, shareInternet = shareInternetOn, systemHotspot = systemHotspot, lowLatency = lowLatencyOn, transportMode = transportMode, musicQuality = musicQuality, masterVolume = masterGain, delayMs = delayMs, fx = fx,
                     captureDenied = captureDenied, silencePhone = silencePhoneOn, musicSupported = MusicCaptureService.supported,
                     androidRelease = Build.VERSION.RELEASE ?: "", deviceName = DeviceName.current(), localIps = ips,
                     deviceChoice = deviceChoice, update = update, connectQr = connectQr, sharedMusicFolder = Build.VERSION.SDK_INT >= 29, qr = qrState, scanning = scannerOpen
@@ -392,6 +397,11 @@ open class MainActivity : ComponentActivity(), AppActions {
         lowLatencyOn = enabled
         preferences.edit().putBoolean("lowLatency", enabled).apply()
         repository.lowLatency(enabled)
+    }
+    override fun setTransport(mode: com.karaokelink.core.network.TransportMode, quality: com.karaokelink.core.network.MusicQuality) {
+        transportMode = mode; musicQuality = quality
+        preferences.edit().putString("transport", mode.key).putString("musicQuality", quality.key).apply()
+        repository.setTransport(mode, quality)
     }
     override fun restartReceiver() { ui.launch { repository.select(Mode.HOST) } }
 

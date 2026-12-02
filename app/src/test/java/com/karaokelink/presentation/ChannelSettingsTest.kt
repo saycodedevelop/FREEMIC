@@ -110,6 +110,9 @@ class ChannelSettingsTest {
         rule.clickText(s(R.string.done))
         rule.clickTag("channel-settings-12")
         rule.onNodeWithTag("channel-presets").assertDoesNotExist()
+        // Echo is for voices: none on music.
+        rule.onNodeWithTag("channel-reverb").assertExists()
+        rule.onNodeWithTag("channel-echo").assertDoesNotExist()
         controller.pause().stop().destroy()
     }
     @Test fun lowerUnderVoicesIsAMusicSwitchAndTheStripShowsWhenItIsLowered() {

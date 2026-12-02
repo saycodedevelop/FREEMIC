@@ -4,6 +4,33 @@
 
 ### [en] English
 
+- Echo is for microphones only: music and instrument channels no longer show an Echo slider, and an echo remembered for a phone used as a microphone is not played when it sends music.
+- Audio transport on the main device (PC: Desktop settings; Android: Settings tab): Auto (default; uncompressed, and a phone whose sound keeps dropping out switches to compressed Opus by itself), Lowest latency (always uncompressed) or Save Wi-Fi (Opus: about a sixth of the data and half the packets, about 7 ms more delay), plus Music quality Standard / High for compressed music. Needs the 0.8.3 app on the phones; older phones and the web microphone stay uncompressed. Channels that arrive compressed show "Opus".
+
+### [th] ไทย
+
+- เอคโค่ใช้กับไมค์เท่านั้น: ช่องเพลงและเครื่องดนตรีไม่มีแถบเอคโค่แล้ว และค่าเอคโค่ที่จำไว้ตอนมือถือเป็นไมค์จะไม่ถูกใช้ตอนเครื่องนั้นส่งเพลง
+- ตัวเลือกการส่งเสียงบนเครื่องหลัก (PC: ตั้งค่าโปรแกรม, Android: แท็บตั้งค่า): อัตโนมัติ (ค่าเริ่มต้น ไม่บีบอัด และมือถือเครื่องไหนเสียงขาดบ่อยจะเปลี่ยนเป็นบีบอัด Opus เอง) หน่วงต่ำสุด (ไม่บีบอัดเสมอ) หรือ ประหยัด Wi-Fi (Opus ข้อมูลเหลือราว 1 ใน 6 แพ็กเก็ตครึ่งหนึ่ง ดีเลย์เพิ่มราว 7 ms) และ คุณภาพเพลง มาตรฐาน / สูง สำหรับเพลงที่บีบอัด มือถือต้องใช้แอป 0.8.3 มือถือรุ่นเก่าและเว็บไมค์ยังส่งแบบไม่บีบอัด ช่องที่ส่งมาแบบบีบอัดจะขึ้นว่า "Opus"
+
+### [zh-CN] 简体中文
+
+- 回声仅用于麦克风：音乐和乐器声道不再显示“回声”滑块；手机作为麦克风时记住的回声，在它发送音乐时不会使用。
+- 主设备上的“音频传输”（电脑：桌面设置；Android：设置标签页）：自动（默认；不压缩，声音经常断续的手机会自动改用 Opus 压缩）、最低延迟（始终不压缩）或节省 Wi-Fi（Opus：数据约为六分之一，包数减半，延迟增加约 7 ms），以及压缩音乐的“音乐质量”标准 / 高。手机需安装 0.8.3 应用；旧版手机和网页麦克风仍不压缩。以压缩方式传来的声道显示“Opus”。
+
+### [vi] Tiếng Việt
+
+- Echo chỉ dành cho micrô: kênh nhạc và nhạc cụ không còn thanh Echo, và echo đã nhớ khi điện thoại làm micrô sẽ không phát khi nó gửi nhạc.
+- Truyền âm thanh trên thiết bị chính (PC: Cài đặt ứng dụng; Android: thẻ Cài đặt): Tự động (mặc định; không nén, điện thoại nào hay bị ngắt tiếng sẽ tự chuyển sang nén Opus), Độ trễ thấp nhất (luôn không nén) hoặc Tiết kiệm Wi-Fi (Opus: dữ liệu còn khoảng 1/6, số gói còn một nửa, trễ thêm khoảng 7 ms), cùng Chất lượng nhạc Tiêu chuẩn / Cao cho nhạc nén. Điện thoại cần ứng dụng 0.8.3; điện thoại cũ và micro web vẫn không nén. Kênh đến dạng nén hiện "Opus".
+
+### [id] Bahasa Indonesia
+
+- Echo hanya untuk mikrofon: saluran musik dan alat musik tidak lagi punya penggeser Echo, dan echo yang diingat saat ponsel menjadi mikrofon tidak diputar ketika ponsel itu mengirim musik.
+- Pengiriman audio di perangkat utama (PC: Pengaturan desktop; Android: tab Pengaturan): Otomatis (bawaan; tanpa kompresi, dan ponsel yang suaranya sering putus beralih sendiri ke kompresi Opus), Latensi terendah (selalu tanpa kompresi) atau Hemat Wi-Fi (Opus: data sekitar seperenam dan paket separuhnya, jeda bertambah sekitar 7 ms), serta Kualitas musik Standar / Tinggi untuk musik terkompresi. Ponsel perlu aplikasi 0.8.3; ponsel lama dan mikrofon web tetap tanpa kompresi. Saluran yang datang terkompresi menampilkan "Opus".
+
+## [0.8.2] - 2026-12-02 14:15:47 +07:00
+
+### [en] English
+
 - PC: fixed the dashboard possibly stopping with an error when a phone connects to or leaves a channel (from the new "Too loud" light in 0.8.0).
 - PC: a setup guide on the first start: choose the speaker, Wi-Fi for the phones (Built-in Wi-Fi when the router is far), then the QR to scan. Skip closes it; Desktop settings > Setup guide opens it again. People upgrading do not see it by itself.
 - Android main device: on a fresh install a "Get started" card on the Mixer tab shows the same three steps, each with a button to the tab where it is done; it goes away for good once the first phone connects, or with Skip.

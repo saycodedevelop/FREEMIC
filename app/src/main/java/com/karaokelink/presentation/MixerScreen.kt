@@ -112,6 +112,33 @@ private fun MixerTab(ui: AppUiState, actions: AppActions, onSettings: (id: Int, 
     CooldownList(ui.session.cooldowns, actions)
 }
 
+/** Main device (0.8.3): audio transport (Auto / Lowest latency / Save Wi-Fi) and music quality (Opus). */
+@Composable
+private fun TransportCard(ui: AppUiState, actions: AppActions) {
+    val modes = com.karaokelink.core.network.TransportMode.entries
+    val qualities = com.karaokelink.core.network.MusicQuality.entries
+    KlCard(Modifier.testTag("transport")) {
+        SectionTitle(stringResource(R.string.transport_title))
+        KlSegmented(modes.map { stringResource(transportName(it)) }, modes.indexOf(ui.transportMode), { actions.setTransport(modes[it], ui.musicQuality) },
+            Modifier.testTag("transport-mode"), modes.map { "transport-${it.key}" })
+        Text(stringResource(when (ui.transportMode) {
+            com.karaokelink.core.network.TransportMode.AUTO -> R.string.transport_auto_hint
+            com.karaokelink.core.network.TransportMode.LOW -> R.string.transport_low_hint
+            com.karaokelink.core.network.TransportMode.SAVE -> R.string.transport_save_hint
+        }), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 6.dp).testTag("transport-hint"))
+        SectionTitle(stringResource(R.string.quality_title), Modifier.padding(top = 16.dp))
+        KlSegmented(qualities.map { stringResource(if (it == com.karaokelink.core.network.MusicQuality.HIGH) R.string.quality_high else R.string.quality_standard) },
+            qualities.indexOf(ui.musicQuality), { actions.setTransport(ui.transportMode, qualities[it]) },
+            Modifier.testTag("music-quality"), qualities.map { "quality-${it.key}" })
+        Text(stringResource(R.string.quality_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+private fun transportName(mode: com.karaokelink.core.network.TransportMode) = when (mode) {
+    com.karaokelink.core.network.TransportMode.AUTO -> R.string.transport_auto
+    com.karaokelink.core.network.TransportMode.LOW -> R.string.transport_low
+    com.karaokelink.core.network.TransportMode.SAVE -> R.string.transport_save
+}
+
 /**
  * Main device, first use (0.8.1): the three things to do before singing, each with a button to the
  * tab where it is done. Gone for good once the first phone connects, or on Skip.
@@ -201,6 +228,8 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             if (music && channel.duck && ducking && !channel.muted && !channel.banned) KlBadge(stringResource(R.string.duck_active),
                 Modifier.testTag("channel-ducked-${channel.id}"), filled = true)
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
+            // The channel's audio arrives compressed (Opus, 0.8.3).
+            if (channel.opus) KlBadge(stringResource(R.string.codec_opus), Modifier.testTag("channel-opus-${channel.id}"))
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
             if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, keyLabel(channel.pitch)), Modifier.testTag("channel-key-${channel.id}"))
             KlBadge(stringResource(R.string.channel_buffer, channel.bufferMs))
@@ -372,6 +401,7 @@ private fun SettingsTab(ui: AppUiState, actions: AppActions, onBluetooth: () -> 
         KlButton(stringResource(R.string.wired_output), { actions.pickOutput(false) }, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)
         KlButton(stringResource(R.string.bluetooth_output), onBluetooth, Modifier.fillMaxWidth().padding(top = 8.dp), ButtonVariant.OUTLINE)
     }
+    TransportCard(ui, actions)
     KlCard {
         SectionTitle(stringResource(R.string.advanced_connection), detail = stringResource(R.string.latency_tips))
         KlSlider(stringResource(R.string.added_delay), ui.delayMs.toFloat(), { actions.setDelay(it.roundToInt()) }, 0f..500f, { "${it.roundToInt()} ms" })

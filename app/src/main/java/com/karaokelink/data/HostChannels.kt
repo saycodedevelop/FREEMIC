@@ -115,7 +115,8 @@ internal class HostChannels(
             channel(session, controls[session.id] ?: Controls(),
                 feedbackActive = if (measured != null) stat?.feedbackNotches ?: 0 else old?.feedbackActive ?: 0).copy(
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
-                bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0)
+                bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0,
+                opus = if (measured != null) stat?.format == 2 else old?.opus ?: false)
         }
         return channels
     }
@@ -128,7 +129,7 @@ internal class HostChannels(
             gain = c.gain, muted = c.muted, mutedBySender = c.muted && sync?.mutedBySender == true,
             synced = sync?.synced == true, stereo = session.stereo,
             name = c.customName ?: session.name ?: "", customName = c.customName != null,
-            deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb, echo = c.echo,
+            deviceId = c.device ?: "", bass = c.bass, treble = c.treble, reverb = c.reverb, echo = if (mic) c.echo else 0f,
             vocalRemoval = session.stereo && c.vocalRemoval, pitch = if (session.kind == ChannelKind.MUSIC) c.pitch else 0,
             bufferMode = c.bufferMode, popFilter = mic && c.popFilter, feedback = mic && c.feedback,
             feedbackActive = if (mic && c.feedback) feedbackActive.coerceIn(0, 8) else 0,
@@ -154,7 +155,8 @@ internal class HostChannels(
             mixer.gain(session.id, saved.gain)
             mixer.eq(session.id, saved.bass, saved.treble)
             mixer.reverb(session.id, saved.reverb)
-            mixer.echo(session.id, saved.echo)
+            // Echo is for voices: a music session keeps the remembered value but plays none.
+            mixer.echo(session.id, if (session.kind == ChannelKind.MUSIC) 0f else saved.echo)
             mixer.vocalRemoval(session.id, saved.vocalRemoval)
             val music = session.kind == ChannelKind.MUSIC
             if (music) mixer.pitch(session.id, saved.pitch)
@@ -181,7 +183,7 @@ internal class HostChannels(
         val updated = change(controls[id] ?: Controls())
         controls[id] = updated
         channels = channels.map {
-            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs) else it
+            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs, opus = it.opus) else it
         }
         val device = updated.device
         val music = session.kind == ChannelKind.MUSIC
@@ -248,8 +250,9 @@ internal class HostChannels(
         mixer.reverb(id, value)
         return change(id) { it.copy(reverb = value) }
     }
+    /** Microphones only (echo is for voices); false for music channels and unknown sessions. */
     fun setEcho(id: Int, send: Float): Boolean {
-        if (!send.isFinite() || channels.none { it.id == id }) return false
+        if (!send.isFinite() || channels.none { it.id == id && it.kind == ChannelKind.MIC }) return false
         val value = send.coerceIn(0f, 1f)
         mixer.echo(id, value)
         return change(id) { it.copy(echo = value) }

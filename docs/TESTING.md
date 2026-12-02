@@ -4,6 +4,13 @@ Automated tests cover logic, protocol and simulated audio. They do not prove beh
 
 ## Commands
 
+First fetch the libopus submodule once (`git submodule update --init`). The Opus transport test builds it with `scripts/build_opus.sh` (Linux/WSL):
+
+```bash
+bash scripts/build_opus.sh /tmp/opus
+g++ -std=c++17 -Iapp/src/main/cpp -Ithird_party/opus/include tests/opus_transport_test.cpp /tmp/opus/libopus.a -lm -o /tmp/opus-test && /tmp/opus-test
+```
+
 Android (Windows; use `./gradlew` elsewhere):
 
 ```powershell

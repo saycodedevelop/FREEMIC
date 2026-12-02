@@ -102,6 +102,8 @@ data class Channel(
     val echo: Float = 0f,
     /** "Lower under voices" (music channels only; always false for microphones; 0.8). */
     val duck: Boolean = false,
+    /** The channel's audio arrives as Opus right now (0.8.3; see [SessionRepository.setTransport]). */
+    val opus: Boolean = false,
     /** Vocal removal active (stereo channels only; always false for mono ones). */
     val vocalRemoval: Boolean = false,
     /** Key change in semitones, -6..6 (default 0 = original key). Music channels only (always 0
@@ -324,6 +326,8 @@ interface SessionRepository {
     fun setChannelEcho(id: Int, send: Float) {}
     /** Host role: "Lower under voices" of a music channel; ignored for microphones. Remembered. */
     fun setChannelDuck(id: Int, enabled: Boolean) {}
+    /** Host role (0.8.3): audio transport (Auto / Lowest latency / Save Wi-Fi) and the Opus quality of music. */
+    fun setTransport(mode: com.karaokelink.core.network.TransportMode, quality: com.karaokelink.core.network.MusicQuality) {}
     /** Host role: vocal removal of a stereo channel; ignored for mono channels. Remembered. */
     fun setChannelVocalRemoval(id: Int, enabled: Boolean) {}
     /** Host role: key change of a music channel in semitones (clamped to -6..6, tempo unchanged);

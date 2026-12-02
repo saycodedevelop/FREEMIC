@@ -178,8 +178,9 @@ internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, laten
                     Modifier.testTag("channel-treble"), steps = 23)
                 LiveSlider(stringResource(R.string.channel_reverb), channel.reverb, { actions.setChannelReverb(id, it) }, 0f..1f, ::percent,
                     Modifier.testTag("channel-reverb"))
-                LiveSlider(stringResource(R.string.channel_echo), channel.echo, { actions.setChannelEcho(id, it) }, 0f..1f, ::percent,
-                    Modifier.testTag("channel-echo"))
+                // Echo is for voices: music and instruments have none.
+                if (channel.kind == ChannelKind.MIC) LiveSlider(stringResource(R.string.channel_echo), channel.echo,
+                    { actions.setChannelEcho(id, it) }, 0f..1f, ::percent, Modifier.testTag("channel-echo"))
                 Hint(stringResource(R.string.channel_reverb_hint))
                 if (channel.kind == ChannelKind.MUSIC) KeyControl(channel.pitch) { actions.setChannelPitch(id, it.coerceIn(-MAX_KEY, MAX_KEY)) }
             }

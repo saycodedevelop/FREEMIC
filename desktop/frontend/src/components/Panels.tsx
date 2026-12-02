@@ -6,7 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { languageNames, languages, translateError } from '@/i18n';
+import { languageNames, languages, translateError, type MessageKey } from '@/i18n';
+import { MUSIC_QUALITIES, TRANSPORT_MODES, type MusicQuality, type TransportMode } from '@/tauri';
+import { Segmented } from './ChannelSettings';
 import { cn } from '@/lib/utils';
 import type { useDashboard } from '@/useDashboard';
 import { HotspotButton } from './Hotspot';
@@ -217,6 +219,29 @@ function SettingRow({ id, label, help, checked, onChange }: { id: string; label:
   );
 }
 
+const transportKeys: Record<TransportMode, { label: MessageKey; help: MessageKey }> = {
+  auto: { label: 'transportAuto', help: 'transportAutoHelp' },
+  low: { label: 'transportLow', help: 'transportLowHelp' },
+  save: { label: 'transportSave', help: 'transportSaveHelp' },
+};
+const qualityKeys: Record<MusicQuality, MessageKey> = { standard: 'qualityStandard', high: 'qualityHigh' };
+/** Audio transport (0.8.3): Auto / Lowest latency / Save Wi-Fi, and the Opus quality of music. */
+function TransportSettings({ d }: { d: Dashboard }) {
+  const { t, model: m } = d;
+  return (
+    <section className="flex min-w-0 flex-col gap-1.5" data-slot="transport">
+      <h3 id="transport-label" className="text-sm leading-tight">{t('transportTitle')}</h3>
+      <Segmented id="transport" labelledBy="transport-label" describedBy="transport-help" options={TRANSPORT_MODES} value={m.transport}
+        label={(mode) => t(transportKeys[mode].label)} onChoose={(mode) => void d.setTransport(mode, m.musicQuality)} />
+      <p id="transport-help" aria-live="polite" className="text-[11px] leading-snug text-muted-foreground">{t(transportKeys[m.transport].help)}</p>
+      <h3 id="quality-label" className="pt-1 text-sm leading-tight">{t('qualityTitle')}</h3>
+      <Segmented id="quality" labelledBy="quality-label" describedBy="quality-help" options={MUSIC_QUALITIES} value={m.musicQuality} className="grid-cols-2"
+        label={(quality) => t(qualityKeys[quality])} onChoose={(quality) => void d.setTransport(m.transport, quality)} />
+      <p id="quality-help" className="text-[11px] leading-snug text-muted-foreground">{t('qualityHelp')}</p>
+    </section>
+  );
+}
+
 /** Desktop settings (the gear in the header): low-latency mode and remembered devices. */
 export function SettingsDialog({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
@@ -235,6 +260,8 @@ export function SettingsDialog({ d }: { d: Dashboard }) {
         </div>
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 py-3" data-slot="dialog-body">
           <SettingRow id="low-latency" label={t('lowLatency')} help={t('lowLatencyHelp')} checked={m.lowLatency} onChange={(value) => void d.setLowLatency(value)} />
+          <Separator />
+          <TransportSettings d={d} />
           <Separator />
           <Button id="remembered-open" variant="outline" size="sm" className="w-full min-w-0 justify-start" aria-haspopup="dialog" title={t('rememberedButton')}
             onClick={() => { d.setSettingsOpen(false); d.setDevicesOpen(true); }}>

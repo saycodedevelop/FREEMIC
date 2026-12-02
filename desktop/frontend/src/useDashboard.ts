@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { languageChoices, resolveLanguage, translate, translateError, type Language, type LanguageChoice, type MessageKey, type Params } from './i18n';
-import { channel, channels, cooldowns, EQ_DB, hotspot, invoke, listen, PITCH_MAX, recording, validPassword, validSsid, type AutoLevel, type BufferMode, type Channel, type Cooldown, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo } from './tauri';
+import { channel, channels, cooldowns, EQ_DB, hotspot, invoke, listen, PITCH_MAX, recording, validPassword, validSsid, type AutoLevel, type BufferMode, type Channel, type Cooldown, type DesktopInfo, type Hotspot, type HostStatus, type HotspotBand, type HotspotStatus, type OutputDevice, type RememberedDevice, type UpdateEvent, type UpdateInfo, transportMode, musicQuality, type TransportMode, type MusicQuality } from './tauri';
 import { keys, load, remove, retiredKeys, save } from './storage';
 import { loadMyPreset, normalized, saveMyPreset, type SoundPreset } from './presets';
 
@@ -76,6 +76,9 @@ interface Model {
   /** "Quit KaraokeLink?" confirmation (× or Alt+F4 while senders are connected or recording). */
   quitOpen: boolean;
   lowLatency: boolean;
+  /** Audio transport and music quality (0.8.3), remembered on this PC and sent at startup. */
+  transport: TransportMode;
+  musicQuality: MusicQuality;
   micMuted: boolean;
   masterGain: number;
   maxMicrophones: number;
@@ -138,6 +141,8 @@ function initialModel(): Model {
     quitOpen: false,
     // Low-latency PC playout is the default; stable mode is the fallback if audio crackles.
     lowLatency: load(keys.lowLatency, '1') !== '0',
+    transport: transportMode(load(keys.transport, 'auto')),
+    musicQuality: musicQuality(load(keys.musicQuality, 'standard')),
     // Master mute is deliberately not saved: senders are audible after every app launch.
     // The PC keeps it across Host restarts and output changes.
     micMuted: false,
@@ -275,6 +280,10 @@ function createController(update: () => void) {
   async function syncLatency() {
     try { await invoke('set_low_latency', { enabled: m.lowLatency }); } catch (error) { showError(error); }
   }
+  /** The remembered audio transport, sent at startup with the latency mode. */
+  async function syncTransport() {
+    try { await invoke('set_transport', { mode: m.transport, quality: m.musicQuality }); } catch (error) { showError(error); }
+  }
 
   /** Polled with the host status; an older PC without the command reads as off. */
   async function refreshHotspot() {
@@ -307,6 +316,7 @@ function createController(update: () => void) {
     for (const key of retiredKeys) remove(key);
     await syncTray();
     await syncLatency();
+    await syncTransport();
     try {
       const info = await invoke<DesktopInfo>('desktop_info');
       m.appVersion = info?.version ? String(info.version) : '';
@@ -533,6 +543,11 @@ function createController(update: () => void) {
     },
     quit,
     setQuitOpen(open: boolean) { m.quitOpen = open; render(); },
+    async setTransport(mode: TransportMode, quality: MusicQuality) {
+      m.transport = mode; m.musicQuality = quality;
+      save(keys.transport, mode); save(keys.musicQuality, quality); render();
+      try { await invoke('set_transport', { mode, quality }); } catch (error) { showError(error); }
+    },
     async setLowLatency(enabled: boolean) {
       m.lowLatency = enabled; save(keys.lowLatency, enabled ? '1' : '0'); render(); await syncLatency();
     },

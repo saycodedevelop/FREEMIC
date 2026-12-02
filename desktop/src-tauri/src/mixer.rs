@@ -22,6 +22,9 @@ extern "C" {
     fn kl_desktop_channel_duck(p: *mut c_void, slot: u32, role: i32);
     fn kl_desktop_channel_duck_value(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_ducking(p: *mut c_void) -> bool;
+    fn kl_desktop_channel_format(p: *mut c_void, slot: u32) -> i32;
+    fn kl_desktop_channel_missing(p: *mut c_void, slot: u32) -> u32;
+    fn kl_desktop_take_peak(p: *mut c_void, slot: u32) -> f32;
     fn kl_desktop_channel_vocal(p: *mut c_void, slot: u32, enabled: bool);
     fn kl_desktop_channel_dsp(p: *mut c_void, slot: u32, out: *mut f32);
     fn kl_desktop_channel_layout(p: *mut c_void, slot: u32) -> u32;
@@ -298,6 +301,28 @@ impl Mixer {
             return DuckRole::None;
         }
         DuckRole::from_code(unsafe { kl_desktop_channel_duck_value(self.0.as_ptr(), slot as u32) })
+    }
+    /// Format of the slot's last packet: 1 PCM, 2 Opus (0.8.3), 0 none yet.
+    pub fn channel_format(&self, slot: usize) -> u8 {
+        if slot >= MAX_MICS {
+            return 0;
+        }
+        unsafe { kl_desktop_channel_format(self.0.as_ptr(), slot as u32) as u8 }
+    }
+    /// Peak of the Opus audio decoded for the slot since the previous call (same thread as
+    /// [`Mixer::push`]); 0 for PCM sessions, which the caller measures from the packet.
+    pub fn take_peak(&self, slot: usize) -> f32 {
+        if slot >= MAX_MICS {
+            return 0.0;
+        }
+        unsafe { kl_desktop_take_peak(self.0.as_ptr(), slot as u32) }
+    }
+    /// Concealed 5 ms blocks of the slot's session so far (dropouts; starts over per session).
+    pub fn channel_missing(&self, slot: usize) -> u32 {
+        if slot >= MAX_MICS {
+            return 0;
+        }
+        unsafe { kl_desktop_channel_missing(self.0.as_ptr(), slot as u32) }
     }
     /// The lowered music channels are turned down right now (a microphone is heard).
     pub fn ducking(&self) -> bool {
@@ -1151,6 +1176,45 @@ mod tests {
         assert_eq!(m.channel_duck(MAX_MICS), DuckRole::None);
         m.peer(1, 9);
         assert_eq!(m.channel_duck(1), DuckRole::None);
+    }
+    /// A KLA1 Opus packet (format 2) carrying the smallest valid CELT frame: a 5 ms fullband
+    /// mono TOC byte (config 29) with no frame data, which the decoder plays as silence.
+    fn opus_packet(id: u32, seq: u32, channels: u8) -> Vec<u8> {
+        let mut b = vec![0u8; 25];
+        b[..4].copy_from_slice(b"KLA1");
+        b[4..8].copy_from_slice(&id.to_be_bytes());
+        b[8..12].copy_from_slice(&seq.to_be_bytes());
+        b[12..16].copy_from_slice(&seq.wrapping_mul(240).to_be_bytes());
+        b[16..20].copy_from_slice(&48000u32.to_be_bytes());
+        b[20..22].copy_from_slice(&240u16.to_be_bytes());
+        b[22] = channels;
+        b[23] = 2;
+        b[24] = (29 << 3) | if channels == 2 { 4 } else { 0 };
+        b
+    }
+    #[test]
+    fn opus_packets_are_decoded_into_the_channel_and_reported() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        assert_eq!(m.channel_format(0), 0);
+        assert!(m.push(0, &packet(1, 0)));
+        assert_eq!(m.channel_format(0), 1);
+        for seq in 1..5 {
+            assert!(m.push(0, &opus_packet(1, seq, 1)));
+        }
+        assert_eq!(m.channel_format(0), 2);
+        assert_eq!(m.take_peak(0), 0.0); // silence
+                                         // Another session's packets, the wrong channel count or a repeated block: not queued.
+        assert!(!m.push(0, &opus_packet(2, 5, 1)));
+        assert!(!m.push(0, &opus_packet(1, 5, 2)));
+        assert!(!m.push(0, &opus_packet(1, 3, 1)));
+        let mut output = [0f32; 480];
+        m.render(&mut output, 2);
+        assert!(output.iter().all(|x| x.is_finite()));
+        assert_eq!(m.channel_missing(0), 0);
+        // A new session starts with no format.
+        m.peer(0, 3);
+        assert_eq!(m.channel_format(0), 0);
     }
     #[test]
     fn echo_send_repeats_after_the_input_ends() {

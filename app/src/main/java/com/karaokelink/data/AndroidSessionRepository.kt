@@ -14,6 +14,10 @@ import com.karaokelink.core.network.MeasureSignal
 import com.karaokelink.core.network.SenderMeasure
 import com.karaokelink.core.network.ChannelSync
 import com.karaokelink.core.network.SenderSync
+import com.karaokelink.core.network.SenderCodec
+import com.karaokelink.core.network.HostCodec
+import com.karaokelink.core.network.TransportMode
+import com.karaokelink.core.network.MusicQuality
 import com.karaokelink.core.network.SharedChanges
 import com.karaokelink.core.network.SharedState
 import com.karaokelink.core.network.SyncMessage
@@ -84,6 +88,12 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     }
     /** Sender: the shared mute (KL1 MUTE from the main device, KL1 MUTED reports). */
     private val senderSync = SenderSync()
+    /** Sender (0.8.3): announces Opus until the main device answers. */
+    private val senderCodec = SenderCodec()
+    /** Main device (0.8.3): the transport of each live session that announced Opus. */
+    private val hostCodecs = mutableMapOf<Int, HostCodec>()
+    @Volatile private var transportMode = TransportMode.AUTO
+    @Volatile private var musicQuality = MusicQuality.STANDARD
     /** A held-back STATE (host) or SET (sender) goes out when the 100 ms limit has passed. */
     private var syncLater: Job? = null
     /** Main device: settings remembered per sender device (SharedPreferences, debounced). */
@@ -230,6 +240,10 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         // Who this sender is (0.6+ main devices name the channel and restore its
                         // settings; older ones ignore it). Repeated on the next ticks.
                         lan.command(hello.accepted(id), ip)
+                        // Opus (0.8.3): this phone can send it; the main device decides (KL1 CODEC).
+                        senderCodec.reset()
+                        native.setSenderCodec(0, 5)
+                        senderCodec.tick(id, now())?.let { lan.command(it, ip) }
                         // Shared mute: the main device shows this phone's mute (and can change it).
                         // Shared channel settings: announce (KL1 SET), with this phone's mute.
                         senderSync.reset()
@@ -254,6 +268,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 "KICK" -> SenderRejoin.parseKick(p, session)?.let(::waitToRejoin)
                 "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
                 "STATE" -> if (kind == ChannelKind.MIC) SyncMessage.parseState(p, session)?.let(::applyHostState)
+                "CODEC" -> senderCodec.receive(p, session)?.let { native.setSenderCodec(it.kbps, it.ms) }
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }
@@ -281,11 +296,14 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 // Unconfirmed requests (or the announcement) again; nothing once confirmed.
                 if (kind == ChannelKind.MIC) senderSync.outgoing(session, time, repeat = true)?.let { lan.command(it, target!!) }
                 hello.tick()?.let { lan.command(it, target!!) }
+                senderCodec.tick(session, time)?.let { lan.command(it, target!!) }
             } else if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
         }
         val m = native.metrics()
         val host = state.value.mode == Mode.HOST
-        val hostChannels = if (host) channels.update(peers.sessions, native.peers()) else emptyList()
+        val stats = if (host) native.peers() else emptyList()
+        val hostChannels = if (host) channels.update(peers.sessions, stats) else emptyList()
+        if (host) chooseCodecs(stats, time)
         if (host) { pushSync(); channels.flush() }
         val latency = if (host) native.latency() ?: state.value.latency?.takeIf { it.state == LatencyState.DONE || it.state == LatencyState.FAILED } else null
         if (host) measureSignal.tick(latency != null && latency.state != LatencyState.DONE && latency.state != LatencyState.FAILED)
@@ -437,6 +455,22 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun setChannelReverb(id: Int, send: Float) = channelChange { setReverb(id, send) }
     override fun setChannelEcho(id: Int, send: Float) = channelChange { setEcho(id, send) }
     override fun setChannelDuck(id: Int, enabled: Boolean) = channelChange { setDuck(id, enabled) }
+    override fun setTransport(mode: TransportMode, quality: MusicQuality) { transportMode = mode; musicQuality = quality }
+    /** Main device (0.8.3): answers Opus announcements and tells each such sender its format
+     *  (PCM / Opus 10 ms) until its packets follow (docs/PROTOCOL.md "CODECS / CODEC"). */
+    private fun chooseCodecs(stats: List<com.karaokelink.core.audio.PeerStats>, time: Long) {
+        val live = peers.sessions
+        hostCodecs.keys.retainAll(live.map { it.id }.toSet())
+        for (id in peers.takeCodecAnnouncements()) hostCodecs.getOrPut(id) { HostCodec() }.announce()
+        val byId = stats.associateBy { it.id }
+        for (session in live) {
+            val codec = hostCodecs[session.id] ?: continue
+            val stat = byId[session.id]
+            stat?.let { codec.observe(it.missing, time) }
+            val wanted = codec.wanted(transportMode, musicQuality, session.kind == ChannelKind.MUSIC, session.stereo)
+            codec.outgoing(session.id, wanted, stat?.format ?: 0, time)?.let { peers.sendTo(session.id, it) }
+        }
+    }
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = channelChange { setVocalRemoval(id, enabled) }
     override fun setChannelPitch(id: Int, semitones: Int) = channelChange { setPitch(id, semitones) }
     override fun setChannelBufferMode(id: Int, mode: BufferMode) = channelChange { setBufferMode(id, mode) }

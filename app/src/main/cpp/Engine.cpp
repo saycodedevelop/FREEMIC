@@ -6,6 +6,7 @@
 #include "AutoLevel.h"
 #include "PitchShift.h"
 #include "RecordTap.h"
+#include "OpusTransport.h"
 #include <oboe/Oboe.h>
 #include <jni.h>
 #include <arpa/inet.h>
@@ -27,6 +28,8 @@ static_assert(std::atomic<float>::is_always_lock_free, "audio controls must be l
 // ~125 KB per slot (inbound queue + playout buffer), heap-allocated with the Engine; stereo
 // music sessions use the same blocks (PCM16, see AudioCore.h), so the size is unchanged.
 static constexpr size_t MaxPeers = 8;
+/** Values per slot in peerStats(): id, peak bits, playout ms, notches, format, concealed blocks. */
+static constexpr size_t PeerStatsStride = 6;
 
 class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
     struct Peer {
@@ -41,6 +44,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         FeedbackSuppressor feedback; // Howl notches (mono microphones); off until the repository enables it.
         AutoLevel leveler; // Auto level (mono microphones); off until the repository sets the mode.
         std::atomic<int> duck{0}; // kl::DuckRole (music ducking); None until the repository sets it.
+        OpusReceiver opus; // Opus packets of the session (network thread only).
+        std::atomic<int> format{0}; // Last packet's format (FormatPcm16 / FormatOpus; 0 = none yet).
+        std::atomic<uint32_t> missing{0}; // Concealed blocks of the session (audio callback), for the Auto transport.
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
@@ -78,6 +84,11 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     // on the analyzer thread).
     std::unique_ptr<Reverb> reverb;
     std::unique_ptr<Echo> echo;
+    // Sender (0.8.3): the codec the main device asked for (Kotlin thread writes, network thread applies).
+    std::atomic<int> opusKbps{0}, opusBlocks{2}, codecVersion{0};
+    OpusSender opus; // Network thread only.
+    int appliedCodec=0;
+    bool opusActive=false;
     Ducker ducker; // Lowers music channels while microphones are heard (audio callback only).
     std::atomic<bool> ducking{false}; // Written by the callback, read by the repository's poll.
     std::unique_ptr<LatencyProbe> probe;
@@ -128,8 +139,17 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
             if (mic) {
                 Block b;
                 int budget=8;
+                // The main device's KL1 CODEC (0.8.3): Opus at this bitrate and packet length, or PCM.
+                const int version=codecVersion.load(std::memory_order_acquire);
+                if (version!=appliedCodec) {
+                    appliedCodec=version;
+                    const int kbps=opusKbps.load(std::memory_order_relaxed);
+                    opusActive=kbps>0 && opus.configure(stereo ? 2 : 1, opusBlocks.load(std::memory_order_relaxed), kbps*1000, external);
+                }
                 while (budget-- && captured.pop(b)) {
-                    const int length=encode(b, bytes.data()); // 504 mono, 984 stereo
+                    int length=opusActive ? opus.push(b, bytes.data()) : 0;
+                    if (opusActive && length==0) continue; // collecting a 10 ms packet
+                    if (length<=0) length=encode(b, bytes.data()); // PCM: 504 mono, 984 stereo
                     sendto(socketFd, bytes.data(), length, MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&destination), sizeof(destination));
                 }
@@ -143,14 +163,23 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                     int count=recvfrom(socketFd, bytes.data(), bytes.size(), MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&from), &length);
                     if (count<0) break;
-                    Block block;
-                    if (!decode(bytes.data(),count,block)) continue;
+                    PacketInfo info;
+                    if (!parsePacket(bytes.data(),count,info)) continue;
                     for (auto& peer:peers) {
                         auto id=peer.id.load(std::memory_order_acquire);
-                        if (!id || id!=block.session || peer.ip.load()!=from.sin_addr.s_addr) continue;
+                        if (!id || id!=info.session || peer.ip.load()!=from.sin_addr.s_addr) continue;
                         // Stereo packets only from sessions that negotiated STEREO, mono otherwise.
-                        if (block.channels==peer.channels.load(std::memory_order_relaxed))
-                            peer.queue.push(block); // Reorder and conceal on the audio consumer.
+                        if (info.channels!=peer.channels.load(std::memory_order_relaxed)) break;
+                        peer.format.store(info.format,std::memory_order_relaxed);
+                        if (info.format==FormatPcm16) {
+                            Block block;
+                            if (decode(bytes.data(),count,block)) peer.queue.push(block); // Reorder and conceal on the audio consumer.
+                        } else {
+                            // Opus (0.8.3): decoded here into 5 ms blocks, a short gap concealed by Opus.
+                            Block blocks[OpusReceiver::MaxBlocks];
+                            const int n=peer.opus.decode(info,blocks);
+                            for (int i=0;i<n;++i) peer.queue.push(blocks[i]);
+                        }
                         break;
                     }
                 }
@@ -213,7 +242,7 @@ public:
         for (auto& p:peers) if (p.id.load()==0) {
             // Defaults are visible to the callback before it can see the new session id.
             p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls();
-            p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0); p.duck.store(int(DuckRole::None));
+            p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0); p.duck.store(int(DuckRole::None)); p.format.store(0);
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
@@ -230,6 +259,12 @@ public:
     void peerEq(uint32_t id, float bass, float treble) { if (auto* p=find(id)) p->strip.setEq(bass,treble); }
     void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
     void peerEcho(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setEchoSend(send); }
+    /** Sender: [kbps] 0 = PCM, else Opus at that bitrate in packets of [ms] (5 or 10). */
+    void senderCodec(int kbps, int ms) {
+        opusBlocks.store(ms >= 10 ? 2 : 1, std::memory_order_relaxed);
+        opusKbps.store(std::max(0, kbps), std::memory_order_relaxed);
+        codecVersion.fetch_add(1, std::memory_order_release);
+    }
     void peerDuck(uint32_t id, int role) { if (auto* p=find(id)) p->duck.store(std::clamp(role,0,2)); }
     bool isDucking() const { return ducking.load(std::memory_order_relaxed); }
     void peerVocalRemoval(uint32_t id, bool on) { if (auto* p=find(id)) p->strip.setVocalRemoval(on); }
@@ -287,17 +322,18 @@ public:
                 static_cast<int32_t>(std::lround(r.progress*1000))};
     }
     /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms,
-     *  feedback notches in use. */
-    std::array<int32_t,MaxPeers*4> peerStats() {
-        std::array<int32_t,MaxPeers*4> out{};
+     *  feedback notches in use, last packet format (0.8.3) and concealed blocks of the session. */
+    std::array<int32_t,MaxPeers*PeerStatsStride> peerStats() {
+        std::array<int32_t,MaxPeers*PeerStatsStride> out{};
         for (size_t i=0;i<MaxPeers;++i) {
             auto& p=peers[i];
             const auto id=p.id.load(std::memory_order_acquire);
             const float level=p.level.exchange(0.f);
             if (!id) continue;
             int32_t bits; std::memcpy(&bits,&level,sizeof(bits));
-            out[i*4]=static_cast<int32_t>(id); out[i*4+1]=bits; out[i*4+2]=p.bufferMs.load();
-            out[i*4+3]=p.feedback.activeNotches();
+            int32_t* o=out.data()+i*PeerStatsStride;
+            o[0]=static_cast<int32_t>(id); o[1]=bits; o[2]=p.bufferMs.load();
+            o[3]=p.feedback.activeNotches(); o[4]=p.format.load(); o[5]=static_cast<int32_t>(p.missing.load());
         }
         return out;
     }
@@ -440,6 +476,7 @@ public:
             for (size_t n=0;n<MaxPeers;++n) {
                 auto& p=peers[n];
                 p.bufferMs.store(p.playingId ? p.playout.targetMs() : 0,std::memory_order_relaxed);
+                p.missing.store(p.playingId ? p.playout.underruns() : 0,std::memory_order_relaxed);
                 // Peak-hold until the UI poll takes it (exchange); a lost race only drops one peak.
                 if (p.playingId && peaks[n]>p.level.load(std::memory_order_relaxed)) p.level.store(peaks[n],std::memory_order_relaxed);
             }
@@ -534,6 +571,10 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerReverb
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerEcho(JNIEnv*,jobject,jint id,jfloat send) {
     if(engine) engine->peerEcho(static_cast<uint32_t>(id),send);
 }
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setSenderCodec(JNIEnv*,jobject,jint kbps,jint ms) {
+    std::lock_guard<std::mutex> guard(engineLock);
+    if(engine) engine->senderCodec(kbps,ms);
+}
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerDuck(JNIEnv*,jobject,jint id,jint role) {
     if(engine) engine->peerDuck(static_cast<uint32_t>(id),role);
 }
@@ -595,7 +636,7 @@ JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_latencyR
 }
 JNIEXPORT jintArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_peerStats(JNIEnv* env,jobject) {
 
-    const auto values=engine ? engine->peerStats() : std::array<int32_t,MaxPeers*4>{};
+    const auto values=engine ? engine->peerStats() : std::array<int32_t,MaxPeers*PeerStatsStride>{};
     auto out=env->NewIntArray(static_cast<jsize>(values.size()));
     if(out) env->SetIntArrayRegion(out,0,static_cast<jsize>(values.size()),reinterpret_cast<const jint*>(values.data()));
     return out;

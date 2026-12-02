@@ -133,6 +133,7 @@ Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodede
 - **Mixer 8 kanal:** kartu setiap kanal menampilkan jenis (Mikrofon atau Musik/instrumen), sumber (Android atau Browser), IP, meter level, buffer, slider volume 0–200%, dan tombol bisukan.
 - **Volume utama** mengatur seluruh campuran. Matikan sakelar **Semua suara** untuk membisukan semua kanal di PC sekaligus tanpa memutus siapa pun; suara selalu aktif lagi setelah aplikasi dibuka ulang.
 - **Bisukan semua mik (0.8)** membisukan semua mikrofon sekaligus saat jeda atau pengumuman sementara musik tetap diputar; tombol yang sama mengaktifkan semuanya lagi. Di PC, Pengaturan desktop (mode latensi rendah, perangkat yang diingat) ada di tombol roda gigi di bagian kepala; kartu **Pindai untuk terhubung** berisi kode QR, Wi-Fi bawaan, dan alamat IP.
+- **Pengiriman audio (0.8.3):** di Pengaturan desktop (PC) atau tab Pengaturan (Android). **Otomatis** (bawaan) mengirim suara tanpa kompresi dan mengalihkan ponsel yang suaranya sering putus ke kompresi Opus; **Latensi terendah** tidak pernah mengompresi; **Hemat Wi-Fi** mengompresi semua ponsel 0.8.3+ (data sekitar seperenam, paket separuhnya, jeda ~7 ms lebih) untuk Wi-Fi yang ramai atau jauh. **Kualitas musik** Standar / Tinggi mengatur bitrate musik terkompresi. Ponsel lama dan mikrofon web selalu tanpa kompresi. Saluran terkompresi menampilkan **Opus**.
 - **Musik:** PC tidak punya pemutar bawaan. Putar musik di aplikasi atau browser apa pun di PC (Windows mencampurnya), atau kirim dari ponsel sebagai Musik/instrumen.
 - **Tombol jendela:** **–** memperkecil ke taskbar, **Sembunyikan ke tray** menyembunyikan jendela dan penerimaan suara tetap berjalan (klik ikon tray untuk membukanya lagi), **□** memperbesar, **×** keluar dari aplikasi, dengan konfirmasi dulu jika ada pengirim suara yang terhubung atau perekaman sedang berjalan.
 - **Satu instans:** membuka KaraokeLink lagi akan memunculkan jendela yang sudah berjalan (termasuk saat tersembunyi di tray), bukan membuka salinan kedua.
@@ -289,6 +290,8 @@ KaraokeLink gratis dan open source. Jika bermanfaat bagi Anda, Anda bisa menduku
 
 <details>
 <summary><b>Untuk pengembang</b></summary>
+
+Codec Opus (libopus v1.5.2) adalah git submodule: clone dengan `git clone --recurse-submodules`, atau jalankan `git submodule update --init` di clone yang sudah ada, sebelum membangun aplikasi Android atau PC.
 
 **Android** (`app/`, Kotlin + Jetpack Compose + Oboe): JDK 17 atau 21 (Gradle 8.11 tidak bisa berjalan di JDK 25), Android SDK 35, NDK 27.0.12077973, dan CMake 3.22.1. Atur `JAVA_HOME` dan `ANDROID_HOME`, lalu jalankan:
 

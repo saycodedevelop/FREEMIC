@@ -65,12 +65,12 @@ class HostChannelsTest {
         assertTrue(channels.channels.isEmpty())
     }
     @Test fun nativePeerStatsDecodeSkipsEmptySlots() {
-        // Stride 4: id, level float bits, buffer ms, feedback notches in use.
-        val raw = intArrayOf(0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0)
-        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2), PeerStats(7, 0f, 30)), parsePeerStats(raw))
-        assertTrue(parsePeerStats(IntArray(32)).isEmpty())
-        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99)).single().feedbackNotches)
-        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1)).single().feedbackNotches)
+        // Stride 6: id, level float bits, buffer ms, feedback notches in use, format, concealed blocks.
+        val raw = intArrayOf(0, 0, 0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 2, 31, 0, 0, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0, 1, 0)
+        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2, 2, 31), PeerStats(7, 0f, 30, 0, 1)), parsePeerStats(raw))
+        assertTrue(parsePeerStats(IntArray(48)).isEmpty())
+        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99, 0, 0)).single().feedbackNotches)
+        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1, 9, -4)).single().let { it.feedbackNotches + it.format + it.missing })
     }
     @Test fun feedbackActivityComesFromPeerStatsForMicrophonesOnly() {
         channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 3), PeerStats(22, 0.5f, 15, 2)))
@@ -140,6 +140,26 @@ class HostChannelsTest {
         shared.update(listOf(music), null)
         shared.update(listOf(mic.copy(id = 12), music), null)
         assertFalse(shared.channels[0].muted || shared.channels[0].synced)
+    }
+    @Test fun echoIsForMicrophonesAndARememberedEchoIsNotPlayedOnMusic() {
+        val echoes = mutableListOf<String>()
+        val memory = DeviceMemory()
+        val host = HostChannels(object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) {}
+            override fun muted(id: Int, muted: Boolean) {}
+            override fun echo(id: Int, send: Float) { echoes += "$id $send" }
+        }, memory)
+        host.update(listOf(mic.copy(device = "abcdef012345"), music), null)
+        assertTrue(host.setEcho(11, 0.4f))
+        assertFalse(host.setEcho(22, 0.4f))
+        assertEquals(listOf("11 0.4"), echoes)
+        // The same phone later sends music: no echo played, the value kept for the microphone.
+        echoes.clear()
+        host.update(listOf(music.copy(id = 33, device = "abcdef012345")), null)
+        assertEquals(listOf("33 0.0"), echoes)
+        assertEquals(0f, host.channels.single().echo)
+        host.setGain(33, 1.2f)
+        assertEquals(0.4f, memory.get("abcdef012345")!!.echo)
     }
     @Test fun duckingRolesFollowTheKindAndLoweredMusicIsRemembered() {
         val roles = mutableListOf<String>()

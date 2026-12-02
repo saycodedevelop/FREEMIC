@@ -239,7 +239,7 @@ const bufferKeys: Record<BufferMode, { label: MessageKey; help: MessageKey }> = 
 export function bufferLabel(d: Dashboard, mode: BufferMode) { return d.t(bufferKeys[mode].label); }
 
 /** A segmented radio group: arrow keys move the choice; only the checked radio is in the tab order. */
-function Segmented<T extends string>({ id, labelledBy, describedBy, options, value, label, onChoose, className }: {
+export function Segmented<T extends string>({ id, labelledBy, describedBy, options, value, label, onChoose, className }: {
   id: string; labelledBy: string; describedBy: string; options: readonly T[]; value: T; label: (option: T) => string; onChoose: (option: T) => void; className?: string;
 }) {
   const choose = (option: T) => { if (option !== value) onChoose(option); };
@@ -588,7 +588,8 @@ function SettingsBody({ d, slot, channel }: { d: Dashboard; slot: number; channe
             <ControlRow id="channel-bass" label={t('channelBass')} value={channel.bass} min={-EQ_DB} max={EQ_DB} centered valueText={formatDb(channel.bass)} onChange={(value) => d.setChannelEq(slot, 'bass', value)} />
             <ControlRow id="channel-treble" label={t('channelTreble')} value={channel.treble} min={-EQ_DB} max={EQ_DB} centered valueText={formatDb(channel.treble)} onChange={(value) => d.setChannelEq(slot, 'treble', value)} />
             <ControlRow id="channel-reverb" label={t('channelReverb')} value={percent} min={0} max={100} valueText={`${percent}%`} onChange={(value) => d.setChannelReverb(slot, value)} />
-            <ControlRow id="channel-echo" label={t('channelEcho')} value={echo} min={0} max={100} valueText={`${echo}%`} onChange={(value) => d.setChannelEcho(slot, value)} />
+            {/* Echo is for voices: music and instruments have none. */}
+            {channel.kind === 'mic' && <ControlRow id="channel-echo" label={t('channelEcho')} value={echo} min={0} max={100} valueText={`${echo}%`} onChange={(value) => d.setChannelEcho(slot, value)} />}
             <p className="text-[11px] leading-snug text-muted-foreground">{t('channelToneHelp')}</p>
           </div>
           {canChangeKey(channel) && (

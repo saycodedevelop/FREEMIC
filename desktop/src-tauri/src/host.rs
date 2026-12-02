@@ -1,6 +1,7 @@
 use crate::{
     audio,
     browser_audio::{BrowserShared, Event},
+    codec::{CodecTable, TransportSettings},
     devices::{ChannelTable, DeviceMemory},
     discovery,
     mixer::{AutoLevel, BufferMode, DuckRole, LatencyPhase, Mixer},
@@ -234,6 +235,8 @@ pub struct PeerInfo {
     /// The sender's device is banned (`set_device_banned`): connected, but its audio is never
     /// played and its requests are ignored (docs/MIXER.md "Disconnect and ban").
     pub banned: bool,
+    /// Format of the channel's audio right now: "pcm", "opus" (0.8.3) or "" before its first packet.
+    pub codec: &'static str,
     /// Music channel turned down while microphones are heard (`set_channel_duck`, 0.8); always
     /// false for microphones.
     pub duck: bool,
@@ -304,6 +307,11 @@ fn peer_infos(
                 },
                 banned: banned[slot],
                 duck: music && mixer.channel_duck(slot) == DuckRole::Lowered,
+                codec: match mixer.channel_format(slot) {
+                    1 => "pcm",
+                    2 => "opus",
+                    _ => "",
+                },
             })
         })
         .collect()
@@ -436,9 +444,10 @@ fn browser_slot(
     }
     sessions.audio_slot(bytes, source)
 }
-/// Peak of a mono packet, or the max of L/R of a stereo one.
+/// Peak of a mono PCM packet, or the max of L/R of a stereo one; 0 for Opus (the mixer measures
+/// what it decodes: [`Mixer::take_peak`]).
 fn peak(packet: &[u8]) -> f32 {
-    if packet.len() != MONO_PACKET && packet.len() != STEREO_PACKET {
+    if (packet.len() != MONO_PACKET && packet.len() != STEREO_PACKET) || packet[23] != 1 {
         return 0.0;
     }
     packet[24..]
@@ -573,6 +582,7 @@ fn receive(
         Err(e) => Err(e.to_string()),
     }
 }
+#[allow(clippy::too_many_arguments)]
 pub fn start(
     status: Arc<Mutex<Status>>,
     gain: f32,
@@ -581,6 +591,7 @@ pub fn start(
     output_id: String,
     devices: Arc<Mutex<DeviceMemory>>,
     cooldowns: Arc<Mutex<Cooldowns>>,
+    transport: Arc<Mutex<TransportSettings>>,
 ) -> Result<Runtime, String> {
     *status.lock().unwrap() = Status::default();
     let stop = Arc::new(AtomicBool::new(false));
@@ -642,6 +653,8 @@ pub fn start(
             let mut browser_sessions = HashSet::new();
             let mut levels = [0.0f32; MAX_MICS];
             let mut sessions = Sessions::with_cooldowns(cooldowns);
+            // Audio transport per slot (0.8.3; docs/PROTOCOL.md "CODECS / CODEC").
+            let mut codecs = CodecTable::default();
             // Slots whose device is banned (looked up every loop: a ban applies at once).
             let mut banned = [false; MAX_MICS];
             let mut bytes = [0u8; 2048];
@@ -912,6 +925,30 @@ pub fn start(
                             }
                         }
                     }
+                    {
+                        // Audio transport: answer Opus announcements and tell each such sender its
+                        // format (PCM / Opus 10 ms) until its packets follow.
+                        for (slot, id) in sessions.take_codec_announcements() {
+                            codecs.slots[slot].announce(id);
+                        }
+                        let settings = *transport.lock().unwrap();
+                        let now = Instant::now();
+                        for (slot, peer) in sessions.peers.iter().enumerate() {
+                            let sync = &mut codecs.slots[slot];
+                            let Some(peer) = peer else {
+                                sync.sync(0);
+                                continue;
+                            };
+                            sync.sync(peer.id);
+                            sync.observe(worker_mixer.channel_missing(slot), now);
+                            let wanted =
+                                sync.wanted(settings, peer.kind == Kind::Music, peer.stereo);
+                            let format = worker_mixer.channel_format(slot);
+                            if let Some(message) = sync.outgoing(wanted, format, now) {
+                                let _ = control.send_to(message.as_bytes(), peer.address);
+                            }
+                        }
+                    }
                     for _ in 0..256 {
                         let Some((length, source)) = receive(&pcm, &mut bytes)? else {
                             break;
@@ -924,7 +961,8 @@ pub fn start(
                             }
                             if worker_mixer.push(slot, packet) {
                                 packets += 1;
-                                levels[slot] = levels[slot].max(peak(packet));
+                                let level = peak(packet).max(worker_mixer.take_peak(slot));
+                                levels[slot] = levels[slot].max(level);
                             } else {
                                 dropped += 1;
                             }
@@ -1134,7 +1172,7 @@ mod tests {
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": ""
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1337,6 +1375,7 @@ mod tests {
         assert!(peers[0].stereo);
         assert_eq!(peers[0].kind, "music");
         let mut packet = [0u8; STEREO_PACKET];
+        packet[23] = 1; // PCM
         packet[24..26].copy_from_slice(&1000i16.to_be_bytes());
         // Right side of frame 200 (beyond the first 504 bytes).
         packet[24 + 200 * 4 + 2..24 + 200 * 4 + 4].copy_from_slice(&(-16384i16).to_be_bytes());
@@ -1403,7 +1442,7 @@ mod tests {
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": ""
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.
@@ -1587,6 +1626,9 @@ mod tests {
         let first = reserve_browser(&mut sessions, "browser1", web).unwrap();
         let second = reserve_browser(&mut sessions, "browser2", web).unwrap();
         let mut bytes = [0; 504];
+        bytes[..4].copy_from_slice(b"KLA1");
+        bytes[22] = 1;
+        bytes[23] = 1;
         bytes[4..8].copy_from_slice(&second.to_be_bytes());
         assert_eq!(browser_slot(&sessions, first, &bytes, web), None);
         bytes[4..8].copy_from_slice(&first.to_be_bytes());

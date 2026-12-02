@@ -133,6 +133,7 @@ The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycod
 - **8-channel mixer:** each channel card shows its kind (Microphone or Music & instruments), source (Android or Browser), IP address, level meter, buffer, a 0–200% volume slider and a mute button.
 - **Master volume** sets the whole mix. Switch **All sound** off to silence every channel on the PC at once without disconnecting anyone; sound is always on again after the app restarts.
 - **Mute all mics (0.8)** silences every microphone at once for a break or an announcement while the music keeps playing; the same button unmutes them all. On the PC, Desktop settings (low-latency mode, remembered devices) is the gear button in the header; the **Scan to connect** card holds the QR, Built-in Wi-Fi and the IP addresses.
+- **Audio transport (0.8.3):** in Desktop settings (PC) or the Settings tab (Android). **Auto** (default) sends uncompressed sound and switches a phone whose sound keeps dropping out to compressed Opus; **Lowest latency** never compresses; **Save Wi-Fi** compresses every 0.8.3+ phone (about a sixth of the data, half the packets, ~7 ms more delay) for a crowded or distant Wi-Fi. **Music quality** Standard / High sets the bitrate of compressed music. Older phones and the web microphone always send uncompressed. Compressed channels show **Opus**.
 - **Music:** the PC has no built-in player. Play music in any app or browser on the PC (Windows mixes it in), or send it from a phone as Music & instruments.
 - **Window buttons:** **–** minimizes to the taskbar, **Hide to tray** hides the window while receiving keeps running (click the tray icon to reopen it), **□** maximizes, **×** quits, asking first while senders are connected or a recording is running.
 - **Single instance:** opening KaraokeLink again brings the existing window to the front (even from the tray) instead of starting a second copy.
@@ -289,6 +290,8 @@ KaraokeLink is free and open source. If it helps you, you can support developmen
 
 <details>
 <summary><b>For developers</b></summary>
+
+The Opus codec (libopus v1.5.2) is a git submodule: clone with `git clone --recurse-submodules`, or run `git submodule update --init` in an existing clone, before building the Android or PC app.
 
 **Android** (`app/`, Kotlin + Jetpack Compose + Oboe): JDK 17 or 21 (Gradle 8.11 cannot run on JDK 25), Android SDK 35, NDK 27.0.12077973 and CMake 3.22.1. Set `JAVA_HOME` and `ANDROID_HOME`, then run:
 

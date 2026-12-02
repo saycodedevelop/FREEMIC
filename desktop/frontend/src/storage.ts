@@ -12,6 +12,9 @@ export const keys = {
   language: 'karaokelink.language',
   output: 'karaokelink.output',
   lowLatency: 'karaokelink.lowLatency',
+  /** Audio transport "auto" | "low" | "save" and music quality "standard" | "high" (0.8.3). */
+  transport: 'karaokelink.transport',
+  musicQuality: 'karaokelink.musicQuality',
   /** The first-run setup guide was finished or skipped (0.8.1). */
   setupDone: 'karaokelink.setupDone',
 } as const;

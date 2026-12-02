@@ -200,6 +200,9 @@ pub struct Sessions {
     /// `KL1 SET` from microphone senders since the last [`Sessions::take_set_requests`]:
     /// slot, session, request id, changes (docs/PROTOCOL.md "STATE / SET").
     set_requests: Vec<(usize, u32, u32, crate::sync::Changes)>,
+    /// `KL1 CODECS <session> OPUS` (0.8.3) since the last [`Sessions::take_codec_announcements`]:
+    /// slot, session.
+    codecs: Vec<(usize, u32)>,
     /// Devices refused for a while (shared with the dashboard commands and later host runs).
     pub cooldowns: Arc<Mutex<Cooldowns>>,
     kicked: Vec<Kicked>,
@@ -344,6 +347,17 @@ impl Sessions {
         if parts[1] == "PING" && parts.len() == 4 && parts[3].len() < 24 {
             self.peers[slot].as_mut()?.seen = now;
             Some(format!("KL1 PONG {id} {}", parts[3]))
+        } else if parts[1] == "CODECS" {
+            // The sender can send Opus (0.8.3; docs/PROTOCOL.md "CODECS / CODEC"). Other codec
+            // names are skipped: later versions may announce more.
+            if parts.len() >= 4
+                && parts.len() <= 8
+                && parts[3..].contains(&"OPUS")
+                && self.codecs.len() < 4 * MAX_MICS
+            {
+                self.codecs.push((slot, id));
+            }
+            None
         } else if parts[1] == "SET" {
             // Shared channel settings (0.7.5+ microphones; 0.7.4 hosts drop it below: neither
             // PING nor BYE).
@@ -365,6 +379,10 @@ impl Sessions {
     pub fn take_hellos(&mut self) -> Vec<(usize, u32, Hello)> {
         std::mem::take(&mut self.hellos)
     }
+    /// Opus announcements received since the previous call (the host worker answers them).
+    pub fn take_codec_announcements(&mut self) -> Vec<(usize, u32)> {
+        std::mem::take(&mut self.codecs)
+    }
     /// MUTED reports received since the previous call, oldest first.
     pub fn take_set_requests(&mut self) -> Vec<(usize, u32, u32, crate::sync::Changes)> {
         std::mem::take(&mut self.set_requests)
@@ -372,16 +390,39 @@ impl Sessions {
     /// Slot of a live session for an audio packet from `source`: 504 bytes for mono sessions,
     /// 984 bytes only for sessions that negotiated stereo.
     pub fn audio_slot(&self, packet: &[u8], source: SocketAddr) -> Option<usize> {
-        if packet.len() != MONO_PACKET && packet.len() != STEREO_PACKET {
-            return None;
-        }
+        let format = audio_format(packet)?;
         let id = u32::from_be_bytes(packet[4..8].try_into().ok()?);
-        let expected = |stereo: bool| if stereo { STEREO_PACKET } else { MONO_PACKET };
+        let channels = packet[22];
         self.peers.iter().position(|p| {
             p.as_ref().is_some_and(|p| {
-                p.id == id && p.address.ip() == source.ip() && packet.len() == expected(p.stereo)
+                p.id == id
+                    && p.address.ip() == source.ip()
+                    && channels == if p.stereo { 2 } else { 1 }
+                    && (format == AudioFormat::Opus
+                        || packet.len() == if p.stereo { STEREO_PACKET } else { MONO_PACKET })
             })
         })
+    }
+}
+/// Payload format of an audio packet (byte 23 of the KLA1 header).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AudioFormat {
+    /// PCM16, 5 ms: exactly 504 (mono) or 984 (stereo) bytes.
+    Pcm,
+    /// Opus (0.8.3), 5 or 10 ms: the header and 1..[`MAX_OPUS_PAYLOAD`] bytes.
+    Opus,
+}
+/// Largest Opus payload a main device accepts (kl::MaxOpusPayload).
+pub const MAX_OPUS_PAYLOAD: usize = 1000;
+/// The format of a well-formed audio packet, else `None` (the mixer checks the rest).
+pub fn audio_format(packet: &[u8]) -> Option<AudioFormat> {
+    if packet.len() < 24 || &packet[..4] != b"KLA1" {
+        return None;
+    }
+    match packet[23] {
+        1 if packet.len() == MONO_PACKET || packet.len() == STEREO_PACKET => Some(AudioFormat::Pcm),
+        2 if packet.len() > 24 && packet.len() <= 24 + MAX_OPUS_PAYLOAD => Some(AudioFormat::Opus),
+        _ => None,
     }
 }
 /// Host -> sender during a latency measurement (docs/PROTOCOL.md): `ON` asks the sender to
@@ -604,10 +645,34 @@ mod tests {
         let mono_id = s.peers[0].as_ref().unwrap().id;
         let stereo_id = s.peers[1].as_ref().unwrap().id;
         let packet = |id: u32, length: usize| {
-            let mut bytes = vec![0u8; length];
+            let mut bytes = vec![0u8; length.max(24)];
+            bytes[..4].copy_from_slice(b"KLA1");
             bytes[4..8].copy_from_slice(&id.to_be_bytes());
+            bytes[22] = if length == STEREO_PACKET { 2 } else { 1 };
+            bytes[23] = 1;
+            bytes.truncate(length);
             bytes
         };
+        // Opus (0.8.3): any length up to the limit, with the session's channel count.
+        let opus = |id: u32, channels: u8, payload: usize| {
+            let mut bytes = vec![0u8; 24 + payload];
+            bytes[..4].copy_from_slice(b"KLA1");
+            bytes[4..8].copy_from_slice(&id.to_be_bytes());
+            bytes[22] = channels;
+            bytes[23] = 2;
+            bytes
+        };
+        assert_eq!(s.audio_slot(&opus(mono_id, 1, 80), address(2)), Some(0));
+        assert_eq!(s.audio_slot(&opus(mono_id, 2, 80), address(2)), None);
+        assert_eq!(s.audio_slot(&opus(mono_id, 1, 0), address(2)), None);
+        assert_eq!(
+            s.audio_slot(&opus(mono_id, 1, MAX_OPUS_PAYLOAD + 1), address(2)),
+            None
+        );
+        assert_eq!(audio_format(&opus(mono_id, 1, 80)), Some(AudioFormat::Opus));
+        let mut unknown = opus(mono_id, 1, 80);
+        unknown[23] = 7;
+        assert_eq!(audio_format(&unknown), None);
         let stereo_source: SocketAddr = "127.0.0.2:7".parse().unwrap();
         assert_eq!(
             s.audio_slot(&packet(mono_id, MONO_PACKET), address(2)),
@@ -718,7 +783,10 @@ mod tests {
         s.receive("KL1 CONNECT a", address(1), Instant::now());
         let id = s.peers[0].as_ref().unwrap().id;
         let mut packet = [0u8; 504];
+        packet[..4].copy_from_slice(b"KLA1");
         packet[4..8].copy_from_slice(&id.to_be_bytes());
+        packet[22] = 1;
+        packet[23] = 1;
         assert_eq!(s.audio_slot(&packet, address(999)), Some(0));
         assert_eq!(
             s.audio_slot(&packet, "127.0.0.2:999".parse().unwrap()),

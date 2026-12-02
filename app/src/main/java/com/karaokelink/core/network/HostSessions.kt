@@ -47,6 +47,8 @@ internal class HostSessions(
     private val random = SecureRandom()
     /** `KL1 SET` from microphone senders ([SyncMessage]), oldest first. */
     private val setRequests = mutableListOf<SyncMessage.Set>()
+    /** Sessions that announced Opus (`KL1 CODECS <id> OPUS`, 0.8.3) since [takeCodecAnnouncements]. */
+    private val codecAnnouncements = mutableListOf<Int>()
     val size get() = peers.size
     /** Live channels in connection order. */
     val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo, it.device, it.name) }
@@ -101,6 +103,10 @@ internal class HostSessions(
             if (parts[1] == "PING" && parts.size == 4 && parts[3].length < 24) {
                 peer.seen = now(); send("KL1 PONG $id ${parts[3]}", ip, port)
             } else if (parts[1] == "BYE" && parts.size == 3) { remove(id); peers.remove(peer) }
+            else if (parts[1] == "CODECS" && parts.size in 4..8 && "OPUS" in parts.drop(3) && codecAnnouncements.size < 4 * MAX_MICROPHONES) {
+                // The sender can send Opus (docs/PROTOCOL.md "CODECS / CODEC"); other names are skipped.
+                codecAnnouncements += id
+            }
             else if (parts[1] == "SET" && peer.kind == ChannelKind.MIC && setRequests.size < 4 * MAX_MICROPHONES) {
                 // Shared channel settings (0.7.5+ microphones). Older hosts drop it here: neither PING nor BYE.
                 SyncMessage.parseSet(parts)?.let { setRequests += it }
@@ -131,6 +137,8 @@ internal class HostSessions(
         val entry = kicked.find { it.id == id && it.ip == ip && it.port == port && it.answerUntil > now() } ?: return
         send(kickMessage(id, cooldowns.remaining(entry.device, ip) ?: 0), ip, port)
     }
+    /** Opus announcements received since the previous call (session ids). */
+    fun takeCodecAnnouncements(): List<Int> = codecAnnouncements.toList().also { codecAnnouncements.clear() }
     /** SET requests received since the previous call, oldest first. */
     fun takeSetRequests(): List<SyncMessage.Set> = setRequests.toList().also { setRequests.clear() }
     /** Sends [message] to the control address of session [id] (e.g. KL1 MEASURE); false if unknown. */

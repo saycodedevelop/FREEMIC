@@ -227,6 +227,10 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             )
             : channel.kind === 'music' ? t('kindMusicCard') : kind}
         </span>
+        {channel.opus && (
+          // Compressed (Opus, 0.8.3): Save Wi-Fi, or Auto after frequent dropouts.
+          <span className="shrink-0 text-[11px] font-medium text-muted-foreground" data-slot="channel-opus" title={t('codecOpusTitle')}>{t('codecOpus')}</span>
+        )}
         {channel.stereo && (
           // Narrow windows show an icon: the kind label ("Music & instruments") keeps its full width.
           <span className="flex shrink-0 items-center text-muted-foreground" data-slot="channel-stereo" title={t('channelStereo')}>
