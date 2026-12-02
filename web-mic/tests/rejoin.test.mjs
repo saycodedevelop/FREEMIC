@@ -63,7 +63,7 @@ test('the engine stops sending, keeps the capture and pairs again by itself afte
   const relink = engine.slice(engine.indexOf('async function relink('), engine.indexOf('// Per-second snapshot'));
   assert.match(relink, /await pair\(epoch\)[\s\S]*await connectLink\(epoch\)/);
   assert.doesNotMatch(relink, /getUserMedia|createContext|startDirect|startWorklet/);
-  // A link is ignored once dropped, so its close never stops the waiting page (0.8.5: a live
+  // A link is ignored once dropped, so its close never stops the waiting page (0.8.6: a live
   // link's close reconnects, see reconnect.test.mjs).
   assert.match(engine, /data\.onclose = \(\) => \{ if \(mine\(\)\) lost\(epoch\); \};/);
 });

@@ -49,10 +49,8 @@ internal class HostSessions(
     private val random = SecureRandom()
     /** `KL1 SET` from microphone senders ([SyncMessage]), oldest first. */
     private val setRequests = mutableListOf<SyncMessage.Set>()
-    /** Sessions that announced Opus (`KL1 CODECS <id> OPUS`, 0.8.3) since [takeCodecAnnouncements]. */
-    private val codecAnnouncements = mutableListOf<Int>()
-    /** Of those, the sessions that also resend missing packets (`... RESEND`, 0.8.5). */
-    private val resendAnnouncements = mutableListOf<Int>()
+    /** Opus announcements (`KL1 CODECS <id> OPUS [RESEND] [RED]`, 0.8.3) since [takeCodecAnnouncements]. */
+    private val codecAnnouncements = mutableListOf<CodecAnnouncement>()
     val size get() = peers.size
     /** Live channels in connection order. */
     val sessions: List<Session> get() = peers.map { Session(it.id, it.kind, it.ip.hostAddress ?: "", it.stereo, it.device, it.name, it.paused, it.rssi) }
@@ -109,8 +107,8 @@ internal class HostSessions(
             } else if (parts[1] == "BYE" && parts.size == 3) { remove(id); peers.remove(peer) }
             else if (parts[1] == "CODECS" && parts.size in 4..8 && "OPUS" in parts.drop(3) && codecAnnouncements.size < 4 * MAX_MICROPHONES) {
                 // The sender can send Opus (docs/PROTOCOL.md "CODECS / CODEC"); other names are skipped.
-                codecAnnouncements += id
-                if ("RESEND" in parts.drop(3)) resendAnnouncements += id
+                val words = parts.drop(3)
+                codecAnnouncements += CodecAnnouncement(id, resend = "RESEND" in words, red = "RED" in words)
             }
             else if (parts[1] == "HEALTH") {
                 // 0.8.5: pauses in what the sender sent and its Wi-Fi signal (the signal light's cause).
@@ -148,10 +146,8 @@ internal class HostSessions(
         val entry = kicked.find { it.id == id && it.ip == ip && it.port == port && it.answerUntil > now() } ?: return
         send(kickMessage(id, cooldowns.remaining(entry.device, ip) ?: 0), ip, port)
     }
-    /** Opus announcements received since the previous call (session ids). */
-    fun takeCodecAnnouncements(): List<Int> = codecAnnouncements.toList().also { codecAnnouncements.clear() }
-    /** Sessions that announced RESEND since the previous call (0.8.5). */
-    fun takeResendAnnouncements(): List<Int> = resendAnnouncements.toList().also { resendAnnouncements.clear() }
+    /** Opus announcements received since the previous call, oldest first. */
+    fun takeCodecAnnouncements(): List<CodecAnnouncement> = codecAnnouncements.toList().also { codecAnnouncements.clear() }
     /** SET requests received since the previous call, oldest first. */
     fun takeSetRequests(): List<SyncMessage.Set> = setRequests.toList().also { setRequests.clear() }
     /** Sends [message] to the control address of session [id] (e.g. KL1 MEASURE); false if unknown. */
@@ -164,5 +160,5 @@ internal class HostSessions(
         peers.filter { time - it.seen > TIMEOUT_MS }.toList().forEach { remove(it.id); peers.remove(it) }
         kicked.removeAll { it.answerUntil <= time }
     }
-    fun clear() { peers.clear(); setRequests.clear(); kicked.clear(); codecAnnouncements.clear(); resendAnnouncements.clear() }
+    fun clear() { peers.clear(); setRequests.clear(); kicked.clear(); codecAnnouncements.clear() }
 }

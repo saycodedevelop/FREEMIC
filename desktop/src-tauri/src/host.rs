@@ -318,7 +318,7 @@ fn peer_infos(
                 duck: music && mixer.channel_duck(slot) == DuckRole::Lowered,
                 codec: match mixer.channel_format(slot) {
                     1 => "pcm",
-                    2 => "opus",
+                    2 | 3 => "opus",
                     _ => "",
                 },
                 signal: meta.map_or(LinkQuality::Good, |m| m.link.quality),
@@ -943,13 +943,16 @@ pub fn start(
                     }
                     {
                         // Audio transport: answer Opus announcements and tell each such sender its
-                        // format (PCM / Opus 10 ms) until its packets follow.
-                        for (slot, id, resend) in sessions.take_codec_announcements() {
-                            codecs.slots[slot].announce(id);
-                            // 0.8.5: the sender resends missing PCM packets on request.
+                        // format (PCM / Opus 10 ms, with the previous packet from 0.8.7 senders)
+                        // until its packets follow.
+                        for announcement in sessions.take_codec_announcements() {
+                            let slot = announcement.slot;
+                            codecs.slots[slot].announce(announcement.id, announcement.red);
+                            // 0.8.5: the sender resends missing PCM packets on request (0.8.7, RED:
+                            // Opus packets too).
                             let current = sessions.peers[slot].as_ref().map(|p| p.id);
-                            if resend && current == Some(id) {
-                                worker_mixer.set_resend(slot, true);
+                            if announcement.resend && current == Some(announcement.id) {
+                                worker_mixer.set_resend(slot, true, announcement.red);
                             }
                         }
                         let settings = *transport.lock().unwrap();
@@ -993,7 +996,11 @@ pub fn start(
                             dropped += 1;
                         }
                     }
-                    // Resend (0.8.5): ask the senders for missing PCM packets, at once and every
+                    // Opus gaps that waited long enough for a resent packet go on (0.8.7).
+                    for slot in 0..MAX_MICS {
+                        worker_mixer.flush(slot);
+                    }
+                    // Resend (0.8.5): ask the senders for missing packets, at once and every
                     // 20 ms, at the address their audio comes from.
                     for (slot, peer) in sessions.peers.iter().enumerate() {
                         let Some(peer) = peer else {

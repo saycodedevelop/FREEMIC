@@ -1,4 +1,4 @@
-// The link to the PC dropped while live (0.8.5): when a link counts as lost, the 2-minute retry
+// The link to the PC dropped while live (0.8.6): when a link counts as lost, the 2-minute retry
 // window, and the wording in all 13 languages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -4,6 +4,43 @@
 
 ### [en] English
 
+- Compressed (Opus) channels ride over lost packets: every Opus packet now also carries the one before it, so a single lost packet is rebuilt exactly from the next one, with no added delay, for microphones and music alike.
+- Music channels on Opus get lost packets sent again too (as uncompressed music has since 0.8.5): the main device asks the phone for them and the channel waits up to 100 ms for them, within its stable buffer.
+- "Automatic" audio transport switches a channel to Opus only when dropouts keep coming (in 3 of the last 6 five-second windows), no longer after a single Wi-Fi hiccup.
+- The first two need 0.8.7 on the phone and on the main device; older phones and main devices keep working as before.
+
+### [th] ไทย
+
+- ช่องที่บีบอัดเสียง (Opus) ทนแพ็กเก็ตหายได้แล้ว: ทุกแพ็กเก็ต Opus แนบเสียงของแพ็กเก็ตก่อนหน้ามาด้วย แพ็กเก็ตที่หายไปหนึ่งอันจึงกู้คืนได้ครบจากแพ็กเก็ตถัดไป โดยไม่เพิ่มดีเลย์ ใช้ได้ทั้งไมค์และเพลง
+- ช่องเพลงที่ใช้ Opus ขอแพ็กเก็ตที่หายให้ส่งซ้ำได้แล้ว (เหมือนเพลงแบบไม่บีบอัดตั้งแต่ 0.8.5): เครื่องหลักขอจากมือถือ และช่องจะรอได้นานสุด 100 ms ภายในบัฟเฟอร์แบบเสถียร
+- การส่งเสียงแบบ "อัตโนมัติ" จะสลับช่องเป็น Opus เฉพาะเมื่อเสียงขาดบ่อยต่อเนื่อง (3 ใน 6 ช่วงล่าสุด ช่วงละ 5 วินาที) ไม่สลับเพราะ Wi-Fi สะดุดครั้งเดียวอีกแล้ว
+- ทั้งสองข้อแรกต้องใช้ 0.8.7 ทั้งบนมือถือและเครื่องหลัก มือถือและเครื่องหลักรุ่นเก่ายังใช้งานได้เหมือนเดิม
+
+### [zh-CN] 简体中文
+
+- 压缩（Opus）声道可扛住丢包：每个 Opus 数据包现在都附带上一个数据包，单个丢失的数据包可由下一个完整恢复，不增加延迟，麦克风和音乐都适用。
+- 使用 Opus 的音乐声道也会重发丢失的数据包（与 0.8.5 起的未压缩音乐相同）：主设备向手机请求，声道在稳定缓冲内最多等待 100 毫秒。
+- “自动”音频传输仅在掉音持续出现时（最近 6 个 5 秒时段中有 3 个）才将声道切换为 Opus，不再因一次 Wi-Fi 卡顿就切换。
+- 前两项需要手机和主设备都为 0.8.7；旧版手机和主设备照常工作。
+
+### [vi] Tiếng Việt
+
+- Kênh nén (Opus) vượt qua gói bị mất: mỗi gói Opus giờ mang theo cả gói trước đó, nên một gói bị mất được dựng lại chính xác từ gói kế tiếp, không thêm độ trễ, cho cả micrô lẫn nhạc.
+- Kênh nhạc dùng Opus cũng được gửi lại các gói bị mất (như nhạc không nén từ 0.8.5): thiết bị chính yêu cầu điện thoại gửi lại và kênh chờ tối đa 100 ms trong bộ đệm ổn định.
+- Truyền âm thanh "Tự động" chỉ chuyển kênh sang Opus khi tiếng bị ngắt liên tục (3 trong 6 khoảng 5 giây gần nhất), không còn chuyển chỉ vì Wi-Fi chập chờn một lần.
+- Hai điểm đầu cần 0.8.7 trên cả điện thoại và thiết bị chính; điện thoại và thiết bị chính cũ vẫn hoạt động như trước.
+
+### [id] Bahasa Indonesia
+
+- Kanal terkompresi (Opus) tahan terhadap paket yang hilang: setiap paket Opus kini juga membawa paket sebelumnya, jadi satu paket yang hilang dibangun ulang persis dari paket berikutnya, tanpa tambahan jeda, untuk mikrofon maupun musik.
+- Kanal musik dengan Opus juga mendapat kiriman ulang paket yang hilang (seperti musik tanpa kompresi sejak 0.8.5): perangkat utama memintanya dari ponsel dan kanal menunggu hingga 100 ms di dalam buffer stabilnya.
+- Transpor audio "Otomatis" hanya mengalihkan kanal ke Opus bila suara terus terputus (di 3 dari 6 jendela 5 detik terakhir), tidak lagi karena satu gangguan Wi-Fi.
+- Dua poin pertama butuh 0.8.7 di ponsel dan perangkat utama; ponsel dan perangkat utama lama tetap berfungsi seperti sebelumnya.
+
+## [0.8.6] - 2026-12-02 20:27:07 +07:00
+
+### [en] English
+
 - The web microphone reconnects by itself: when its link to the PC drops (Wi-Fi lost, out of range, no answer for 4 seconds) it keeps the microphone open, shows "Reconnecting to PC…" and pairs again every 2 seconds for up to 2 minutes; the PC restores its settings and a mute carries over. Stop ends the retries.
 
 ### [th] ไทย

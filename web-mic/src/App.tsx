@@ -134,7 +134,7 @@ export function App({ engine }: { engine: MicEngine }) {
               </p>
             ) : null}
 
-            {/* 0.8.5: the link to the PC dropped; the page pairs again by itself for up to 2 minutes. */}
+            {/* 0.8.6: the link to the PC dropped; the page pairs again by itself for up to 2 minutes. */}
             {state.status === 'reconnecting' ? (
               <p id="reconnect-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
                 {t('reconnectHint')}

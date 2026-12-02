@@ -219,9 +219,9 @@ pub struct Sessions {
     /// `KL1 SET` from microphone senders since the last [`Sessions::take_set_requests`]:
     /// slot, session, request id, changes (docs/PROTOCOL.md "STATE / SET").
     set_requests: Vec<(usize, u32, u32, crate::sync::Changes)>,
-    /// `KL1 CODECS <session> OPUS [RESEND]` (0.8.3, RESEND 0.8.5) since the last
-    /// [`Sessions::take_codec_announcements`]: slot, session, the sender resends missing packets.
-    codecs: Vec<(usize, u32, bool)>,
+    /// `KL1 CODECS <session> OPUS [RESEND] [RED]` (0.8.3, RESEND 0.8.5, RED 0.8.7) since the
+    /// last [`Sessions::take_codec_announcements`].
+    codecs: Vec<CodecAnnouncement>,
     /// Devices refused for a while (shared with the dashboard commands and later host runs).
     pub cooldowns: Arc<Mutex<Cooldowns>>,
     kicked: Vec<Kicked>,
@@ -376,7 +376,12 @@ impl Sessions {
                 && parts[3..].contains(&"OPUS")
                 && self.codecs.len() < 4 * MAX_MICS
             {
-                self.codecs.push((slot, id, parts[3..].contains(&"RESEND")));
+                self.codecs.push(CodecAnnouncement {
+                    slot,
+                    id,
+                    resend: parts[3..].contains(&"RESEND"),
+                    red: parts[3..].contains(&"RED"),
+                });
             }
             None
         } else if parts[1] == "HEALTH" {
@@ -410,9 +415,8 @@ impl Sessions {
     pub fn take_hellos(&mut self) -> Vec<(usize, u32, Hello)> {
         std::mem::take(&mut self.hellos)
     }
-    /// Opus announcements received since the previous call (the host worker answers them):
-    /// slot, session, the sender also resends missing packets (RESEND, 0.8.5).
-    pub fn take_codec_announcements(&mut self) -> Vec<(usize, u32, bool)> {
+    /// Opus announcements received since the previous call (the host worker answers them).
+    pub fn take_codec_announcements(&mut self) -> Vec<CodecAnnouncement> {
         std::mem::take(&mut self.codecs)
     }
     /// MUTED reports received since the previous call, oldest first.
@@ -436,16 +440,31 @@ impl Sessions {
         })
     }
 }
+/// `KL1 CODECS <session> OPUS [RESEND] [RED]` from a sender (docs/PROTOCOL.md "CODECS / CODEC").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CodecAnnouncement {
+    pub slot: usize,
+    pub id: u32,
+    /// RESEND (0.8.5): the sender sends missing PCM packets again on request.
+    pub resend: bool,
+    /// RED (0.8.7): it can attach the previous packet to each Opus packet (format 3), and its
+    /// resend covers Opus packets too.
+    pub red: bool,
+}
 /// Payload format of an audio packet (byte 23 of the KLA1 header).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioFormat {
     /// PCM16, 5 ms: exactly 504 (mono) or 984 (stereo) bytes.
     Pcm,
-    /// Opus (0.8.3), 5 or 10 ms: the header and 1..[`MAX_OPUS_PAYLOAD`] bytes.
+    /// Opus (0.8.3), 5 or 10 ms: the header and 1..[`MAX_OPUS_PAYLOAD`] bytes; or (0.8.7, format
+    /// 3) the header, a 2-byte length and up to twice that with the previous packet attached.
     Opus,
 }
 /// Largest Opus payload a main device accepts (kl::MaxOpusPayload).
 pub const MAX_OPUS_PAYLOAD: usize = 1000;
+/// Largest format 3 payload (kl::MaxRedPayload): the length, the packet's own Opus data and the
+/// previous packet's.
+pub const MAX_RED_PAYLOAD: usize = 2 + 2 * MAX_OPUS_PAYLOAD;
 /// The format of a well-formed audio packet, else `None` (the mixer checks the rest).
 pub fn audio_format(packet: &[u8]) -> Option<AudioFormat> {
     if packet.len() < 24 || &packet[..4] != b"KLA1" {
@@ -454,6 +473,7 @@ pub fn audio_format(packet: &[u8]) -> Option<AudioFormat> {
     match packet[23] {
         1 if packet.len() == MONO_PACKET || packet.len() == STEREO_PACKET => Some(AudioFormat::Pcm),
         2 if packet.len() > 24 && packet.len() <= 24 + MAX_OPUS_PAYLOAD => Some(AudioFormat::Opus),
+        3 if packet.len() > 26 && packet.len() <= 24 + MAX_RED_PAYLOAD => Some(AudioFormat::Opus),
         _ => None,
     }
 }
@@ -705,6 +725,16 @@ mod tests {
         let mut unknown = opus(mono_id, 1, 80);
         unknown[23] = 7;
         assert_eq!(audio_format(&unknown), None);
+        // 0.8.7: format 3 carries the previous packet as well (the mixer checks the inner lengths).
+        let red = |payload: usize| {
+            let mut bytes = opus(mono_id, 1, payload);
+            bytes[23] = 3;
+            bytes
+        };
+        assert_eq!(audio_format(&red(150)), Some(AudioFormat::Opus));
+        assert_eq!(s.audio_slot(&red(MAX_RED_PAYLOAD), address(2)), Some(0));
+        assert_eq!(audio_format(&red(MAX_RED_PAYLOAD + 1)), None);
+        assert_eq!(audio_format(&red(2)), None);
         let stereo_source: SocketAddr = "127.0.0.2:7".parse().unwrap();
         assert_eq!(
             s.audio_slot(&packet(mono_id, MONO_PACKET), address(2)),
@@ -856,7 +886,8 @@ mod tests {
         let now = Instant::now();
         let id = session_id(&s.receive("KL1 CONNECT a", address(1), now).unwrap());
         let other = session_id(&s.receive("KL1 CONNECT b", address(2), now).unwrap());
-        // 0.8.3 senders announce OPUS only; 0.8.5 senders add RESEND (any order, unknown words skipped).
+        // 0.8.3 senders announce OPUS only; 0.8.5 senders add RESEND, 0.8.7 senders RED (any order,
+        // unknown words skipped).
         s.receive(&format!("KL1 CODECS {id} OPUS"), address(1), now);
         s.receive(
             &format!("KL1 CODECS {other} AAC RESEND OPUS"),
@@ -864,9 +895,24 @@ mod tests {
             now,
         );
         s.receive(&format!("KL1 CODECS {other} RESEND"), address(2), now); // no OPUS: ignored
+        s.receive(
+            &format!("KL1 CODECS {other} OPUS RESEND RED"),
+            address(2),
+            now,
+        );
+        let announcement = |slot, id, resend, red| CodecAnnouncement {
+            slot,
+            id,
+            resend,
+            red,
+        };
         assert_eq!(
             s.take_codec_announcements(),
-            vec![(0, id, false), (1, other, true)]
+            vec![
+                announcement(0, id, false, false),
+                announcement(1, other, true, false),
+                announcement(1, other, true, true)
+            ]
         );
         // HEALTH: pauses and the phone's Wi-Fi signal; no answer, old values kept on bad input.
         assert_eq!(

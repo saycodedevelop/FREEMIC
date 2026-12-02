@@ -125,7 +125,7 @@ internal class HostChannels(
                 feedbackActive = if (measured != null) stat?.feedbackNotches ?: 0 else old?.feedbackActive ?: 0).copy(
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
                 bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0,
-                opus = if (measured != null) stat?.format == 2 else old?.opus ?: false,
+                opus = if (measured != null) stat?.format == 2 || stat?.format == 3 else old?.opus ?: false,
                 signal = old?.signal ?: LinkQuality.GOOD, signalCause = old?.signalCause, link = old?.link ?: com.karaokelink.core.network.LinkStats()).let { channel ->
                     // Signal light and its cause (0.8.4 / 0.8.5): the last 10 s of this session.
                     if (stat == null) channel

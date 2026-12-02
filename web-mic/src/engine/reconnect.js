@@ -1,4 +1,4 @@
-// The link to the PC dropped while live (0.8.5; Wi-Fi lost, out of range): the page keeps its
+// The link to the PC dropped while live (0.8.6; Wi-Fi lost, out of range): the page keeps its
 // microphone open, shows "Reconnecting" and pairs again by itself every RETRY_MS for up to
 // RECONNECT_MS, like the Android app. The PC restores the channel's settings from the hello of the
 // new session. A first connection that fails still stops as before.

@@ -146,24 +146,26 @@ Compatibility rules (checked against the 0.5.0 parsers):
 ### CODECS / CODEC: Opus transport (0.8.3)
 
 ```text
-Sender -> Host  KL1 CODECS <session-id> OPUS              # after ACCEPT: this sender can send Opus
-Host -> Sender  KL1 CODEC <session-id> PCM                # send PCM (format 1)
-Host -> Sender  KL1 CODEC <session-id> OPUS <ms> <kbps>   # send Opus (format 2): ms 5 or 10, kbps 16..510
+Sender -> Host  KL1 CODECS <session-id> OPUS [RESEND] [RED]   # after ACCEPT: this sender can send Opus
+Host -> Sender  KL1 CODEC <session-id> PCM                    # send PCM (format 1)
+Host -> Sender  KL1 CODEC <session-id> OPUS <ms> <kbps>       # send Opus (format 2): ms 5 or 10, kbps 16..510
+Host -> Sender  KL1 CODEC <session-id> OPUS <ms> <kbps> RED   # 0.8.7: Opus with the previous packet (format 3)
 ```
 
 - **Sender** (Android 0.8.3+, microphones and music): sends `CODECS` right after ACCEPT and again every 2 s (at most 10 times) until any `CODEC` for its session arrives. It always starts with PCM; on `CODEC` it switches its packets from the next one on (a 10 ms packet collects two 5 ms blocks). Other codec names after `CODECS` are allowed for later versions and are skipped by this one.
 - **Main device** (PC and Android 0.8.3+): answers every `CODECS` and decides per channel from its **Audio transport** setting:
-  - **Auto** (default): PCM; a channel with frequent dropouts (≥ 10 concealed 5 ms blocks in a 5 s window, 1 %) is switched to Opus 10 ms for the rest of its session.
+  - **Auto** (default): PCM; a channel with frequent dropouts is switched to Opus 10 ms for the rest of its session. A 5 s window with ≥ 10 concealed 5 ms blocks (1 %) is a bad window; 0.8.7 switches after 3 bad windows among the last 6 (30 s, the current one included). Before, one bad window was enough, so a single Wi-Fi stall switched a channel.
   - **Lowest latency**: PCM for everyone (the 0.8.2 behaviour).
   - **Save Wi-Fi**: Opus 10 ms for every sender that announced it.
   - Bitrate: microphones 64 kbit/s; music 96 (mono) / 160 (stereo) kbit/s, or 128 / 256 with **Music quality: High**.
   - It sends `CODEC` on a change and repeats it every 500 ms (at most 20 times) while the channel's packets are not yet in the wanted format (it sees byte 23 of each packet), so a lost `CODEC` costs at most 500 ms.
-- Compatibility: older main devices ignore `CODECS` (unknown word), so the sender stays on PCM; senders that never announce (older apps, the web microphone) are never asked and stay on PCM. A main device never sends Opus-only messages to a sender that did not announce.
+- **RED** (0.8.7): a sender that announces `RED` can attach the previous packet to every Opus packet (format 3, see "Audio packet"), and its resend covers Opus packets too ("Resend"). The main device then always asks it for `OPUS <ms> <kbps> RED`, for microphones and music: one lost packet is rebuilt exactly from the next one, without waiting, at about twice the Opus bytes (still a fifth of PCM or less). A main device never adds `RED` for a sender that did not announce it (0.8.3–0.8.6 senders refuse a `CODEC` with an extra word).
+- Compatibility: older main devices ignore `CODECS` (unknown word), so the sender stays on PCM; senders that never announce (older apps, the web microphone) are never asked and stay on PCM. A main device never sends Opus-only messages to a sender that did not announce. Words after `CODECS <session-id>` are skipped when unknown.
 - Cost (UDP payload, without IP/UDP headers): a 5 ms PCM microphone packet is 504 bytes; Opus at 64 kbit/s is 24 + ~40 bytes per 5 ms or 24 + ~80 per 10 ms. Opus 10 ms halves the packet rate (100/s instead of 200/s), which is what helps a crowded Wi-Fi most, at about 7.5 ms more delay (5 ms of collecting + 2.5 ms codec look-ahead); Opus 5 ms adds only the 2.5 ms look-ahead.
 
-### Resend (0.8.5)
+### Resend (0.8.5; Opus 0.8.7)
 
-A sender that can resend says so in its codec announcement: `KL1 CODECS <session-id> OPUS RESEND` (0.8.3/0.8.4 main devices skip the extra word). The main device then asks it, **on the audio port**, for PCM packets missing from a sequence gap:
+A sender that can resend says so in its codec announcement: `KL1 CODECS <session-id> OPUS RESEND` (0.8.3/0.8.4 main devices skip the extra word). The main device then asks it, **on the audio port**, for PCM packets missing from a sequence gap (0.8.7: also Opus packets, from senders that announced `RED` too):
 
 | Offset | Bytes | Field |
 |---:|---:|---|
@@ -172,9 +174,10 @@ A sender that can resend says so in its codec announcement: `KL1 CODECS <session
 | 8 | 4 | First wanted sequence |
 | 12 | 4 | Mask: bit i set = sequence first + 1 + i is wanted too (up to 33 packets per request) |
 
-- **Main device** (`kl::ResendRequests` in `app/src/main/cpp/Resend.h`; Android `Engine.cpp`, PC `kl_desktop_push` / `kl_desktop_resend_request` with the host worker sending): when a packet arrives ahead of the next expected one, the packets in between count as lost; for a PCM session of a sender that announced RESEND it asks for them at once, from its audio socket (UDP 40102) to the address the session's audio comes from, and again every 20 ms (at most 3 times, never after 200 ms). Gaps longer than 48 packets (240 ms) are an outage: counted, not asked for. A missing packet that still arrives counts as recovered. Opus packets are never asked for (their decoder conceals at once); their gaps are only counted.
-- **Sender** (`kl::ResendHistory`): keeps its last 128 PCM packets (640 ms) and answers a request from the main device's address with the same bytes (same sequence), each packet at most 3 times. The playout buffer takes a resent packet if its turn has not been played yet and drops it otherwise, so nothing else changes.
-- Cost: nothing without loss; per lost packet one 16-byte request and one resent packet. On a link with 3 % random loss and a 4 ms one-way delay, the Stable buffer goes from ~180 dropouts in 30 s to none (`tests/resend_test.cpp`).
+- **Main device** (`kl::ResendRequests` in `app/src/main/cpp/Resend.h`; Android `Engine.cpp`, PC `kl_desktop_push` / `kl_desktop_resend_request` with the host worker sending): when a packet arrives ahead of the next expected one, the packets in between count as lost; for a PCM session of a sender that announced RESEND it asks for them at once, from its audio socket (UDP 40102) to the address the session's audio comes from, and again every 20 ms (at most 3 times, never after 200 ms). Gaps longer than 48 packets (240 ms) are an outage: counted, not asked for. A missing packet that still arrives counts as recovered.
+- **Opus** (0.8.7): from a sender that announced `RED` as well, missing Opus packets are asked for by their first sequence (a 10 ms packet has two; the mask bit of its second stays clear). Blocks that the next packet carries (format 3) count as recovered at once and are not asked for. A music channel (stable buffer) holds the packets after a gap for up to `playout target − 30 ms` (at most 100 ms; 50 ms at the 80 ms minimum) so a resent packet can still be decoded in order, then goes on with Opus loss concealment; the playout buffer plays from its reserve meanwhile, so the hold adds no delay. Microphones never hold: the attached previous packet is their repair. Opus gaps of older senders are only counted, as before. Lost and recovered counts are in 5 ms blocks (a PCM packet is one block).
+- **Sender** (`kl::ResendHistory`): keeps the packets of its last 128 sequence numbers (640 ms; PCM, and 0.8.7 Opus up to 2048 bytes, keyed by their first sequence) and answers a request from the main device's address with the same bytes (same sequence), each packet at most 3 times. The playout buffer takes a resent packet if its turn has not been played yet and drops it otherwise, so nothing else changes.
+- Cost: nothing without loss; per lost packet one 16-byte request and one resent packet. On a link with 3 % random loss and a 4 ms one-way delay, the Stable buffer goes from ~180 dropouts in 30 s to none (`tests/resend_test.cpp`). A stereo Opus music channel on the same link: ~100 concealed blocks in 20 s with plain Opus, ~4 with the previous packet attached, none with resend as well (`tests/opus_transport_test.cpp`).
 - Older senders never announce RESEND and are never asked; older main devices never ask. The web microphone does not resend.
 
 ### HEALTH: why a channel drops out (0.8.5)
@@ -194,11 +197,12 @@ All numeric fields are big-endian (network byte order), **including the PCM16 sa
 | 16 | 4 | Sample rate = 48000 |
 | 20 | 2 | Frames = 240 (5 ms) |
 | 22 | 1 | Channels = 1 (mono) or 2 (stereo, only for sessions that negotiated `STEREO`) |
-| 23 | 1 | Format = 1 (PCM16 signed, big-endian) or 2 (Opus, 0.8.3, only after `KL1 CODEC … OPUS`) |
+| 23 | 1 | Format = 1 (PCM16 signed, big-endian), 2 (Opus, 0.8.3, only after `KL1 CODEC … OPUS`) or 3 (Opus with the previous packet, 0.8.7, only after `KL1 CODEC … OPUS … RED`) |
 | 24 | 480 or 960 | PCM: 240 mono samples, or 240 stereo frames interleaved L, R, L, R… |
 | 24 | 1–1000 | Opus: one Opus packet (CELT, restricted low-delay) of `Frames` = 240 (5 ms) or 480 (10 ms) samples |
+| 24 | 3–2002 | Opus with the previous packet: own length (2 bytes), the packet's own Opus data (1–1000), then the Opus data of the packet `Frames` earlier (0–1000; empty for the first packet after a codec change) |
 
-- **Opus packets** (format 2) use the same header; the sequence and timestamp are those of their first 5 ms block, and a 10 ms packet stands for two consecutive sequence numbers. The main device decodes them into 5 ms blocks for the playout buffer (`OpusTransport.h`: PC `kl_desktop_push`, Android `Engine.cpp`): a gap of up to 4 blocks before a packet is filled with Opus loss concealment, longer gaps are left to the playout buffer, and an older (reordered or repeated) packet is dropped. The packet length is not fixed; the channel count must match the session.
+- **Opus packets** (format 2) use the same header; the sequence and timestamp are those of their first 5 ms block, and a 10 ms packet stands for two consecutive sequence numbers. The main device decodes them into 5 ms blocks for the playout buffer (`OpusTransport.h`: PC `kl_desktop_push`, Android `Engine.cpp`): a gap of up to 4 blocks before a packet is filled with Opus loss concealment, longer gaps are left to the playout buffer, and an older (reordered or repeated) packet is dropped. The packet length is not fixed; the channel count must match the session. Format 3 (0.8.7): when the packet right before is missing, its attached copy is decoded first (the decoder sees the same packets in the same order, so the audio is exactly as without the loss); a longer gap conceals only the rest. Music channels of senders that resend Opus may hold packets after a gap for a while ("Resend").
 
 - Mono packets are exactly 504 bytes (every microphone, web microphones, and music without stereo). Stereo packets are 24 + 960 = 984 bytes.
 - The length must match byte 22 and the session's negotiated layout: hosts drop 984-byte packets from mono sessions and 504-byte packets from stereo sessions (PC: `Sessions::audio_slot` and `kl_desktop_push`; Android: the network worker in `Engine.cpp`). The web microphone's WebRTC channel accepts 504 bytes only.

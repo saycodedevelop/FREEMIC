@@ -25,9 +25,10 @@
 
 using namespace kl;
 static_assert(std::atomic<float>::is_always_lock_free, "audio controls must be lock free");
+static_assert(MaxPacketBytes <= ResendHistory::MaxBytes, "the sender keeps any packet for resend");
 
 // Microphone mixer slots. Keep equal to HostSessions.MAX_MICROPHONES (Kotlin).
-// ~190 KB per slot (inbound queue + 640 ms playout ring), heap-allocated with the Engine; stereo
+// ~220 KB per slot (inbound queue + 640 ms playout ring + 0.8.7 Opus hold of 16 packets), heap-allocated with the Engine; stereo
 // music sessions use the same blocks (PCM16, see AudioCore.h), so the size is unchanged.
 static constexpr size_t MaxPeers = 8;
 /** Values per slot in peerStats(): id, peak bits, playout ms, notches, format, concealed blocks,
@@ -56,6 +57,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         // 0.8.5: sequence gaps of the session's packets and resend requests (network thread only).
         ResendRequests resend;
         std::atomic<bool> resendOn{false}; // The sender announced RESEND: ask it for missing PCM packets.
+        std::atomic<bool> resendOpus{false}; // 0.8.7: it also announced RED: Opus packets too (music waits for them).
         sockaddr_in audioFrom{}; // Where the session's audio comes from (network thread only).
         uint32_t fromId=0; // Session of audioFrom (network thread only).
         std::atomic<uint32_t> lost{0}, recovered{0}, late{0}; // For the signal light's cause.
@@ -98,10 +100,11 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     std::unique_ptr<Echo> echo;
     // Sender (0.8.3): the codec the main device asked for (Kotlin thread writes, network thread applies).
     std::atomic<int> opusKbps{0}, opusBlocks{2}, codecVersion{0};
+    std::atomic<bool> opusRed{false}; // 0.8.7: attach the previous packet (format 3)
     OpusSender opus; // Network thread only.
     int appliedCodec=0;
     bool opusActive=false;
-    // Sender (0.8.5): PCM packets kept for resend requests, and pauses in what was sent (network thread).
+    // Sender (0.8.5): packets kept for resend requests (0.8.7 also Opus), and pauses in what was sent (network thread).
     ResendHistory history;
     SendPauses pauses;
     std::atomic<uint32_t> pausedBlocks{0};
@@ -160,7 +163,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                 if (version!=appliedCodec) {
                     appliedCodec=version;
                     const int kbps=opusKbps.load(std::memory_order_relaxed);
-                    opusActive=kbps>0 && opus.configure(stereo ? 2 : 1, opusBlocks.load(std::memory_order_relaxed), kbps*1000, external);
+                    opusActive=kbps>0 && opus.configure(stereo ? 2 : 1, opusBlocks.load(std::memory_order_relaxed), kbps*1000, external,
+                                                        opusRed.load(std::memory_order_relaxed));
                 }
                 while (budget-- && captured.pop(b)) {
                     int length=opusActive ? opus.push(b, bytes.data()) : 0;
@@ -169,7 +173,7 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                     if (pcm) length=encode(b, bytes.data()); // PCM: 504 mono, 984 stereo
                     sendto(socketFd, bytes.data(), length, MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&destination), sizeof(destination));
-                    if (pcm) history.sent(b.sequence, bytes.data(), length);
+                    history.sent(get32(bytes.data()+8), bytes.data(), length); // by the packet's first sequence
                     pauses.sent(nowMs());
                     pausedBlocks.store(pauses.pausedBlocks(), std::memory_order_relaxed);
                 }
@@ -203,9 +207,12 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                         // Stereo packets only from sessions that negotiated STEREO, mono otherwise.
                         if (info.channels!=peer.channels.load(std::memory_order_relaxed)) break;
                         peer.format.store(info.format,std::memory_order_relaxed);
-                        // 0.8.5: sequence gaps (lost / recovered) and where to ask for missing PCM packets.
+                        // 0.8.5: sequence gaps (lost / recovered) and where to ask for missing packets
+                        // (PCM; 0.8.7 Opus from senders that resend it; blocks carried by format 3 are recovered).
                         const bool pcm=info.format==FormatPcm16;
-                        peer.resend.arrived(id, info.sequence, pcm ? 1 : info.frames/Frames, nowMs(), pcm);
+                        const bool opusResend=peer.resendOpus.load(std::memory_order_relaxed);
+                        const int64_t now=nowMs();
+                        peer.resend.arrived(id, info.sequence, pcm ? 1 : info.frames/Frames, now, pcm || opusResend, carriedBlocks(info));
                         peer.audioFrom=from; peer.fromId=id;
                         peer.lost.store(peer.resend.lostPackets(),std::memory_order_relaxed);
                         peer.recovered.store(peer.resend.recoveredPackets(),std::memory_order_relaxed);
@@ -213,16 +220,22 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                             Block block;
                             if (decode(bytes.data(),count,block)) peer.queue.push(block); // Reorder and conceal on the audio consumer.
                         } else {
-                            // Opus (0.8.3): decoded here into 5 ms blocks, a short gap concealed by Opus.
-                            Block blocks[OpusReceiver::MaxBlocks];
-                            const int n=peer.opus.decode(info,blocks);
-                            for (int i=0;i<n;++i) peer.queue.push(blocks[i]);
+                            // Opus (0.8.3): decoded here into 5 ms blocks, a gap filled from the next packet
+                            // (format 3) or concealed by Opus; music waits a little for resent packets (0.8.7).
+                            peer.opus.setHold(opusHoldMs(opusResend, peer.buffer.load(std::memory_order_relaxed)==int(BufferRequest::Stable),
+                                                         peer.bufferMs.load(std::memory_order_relaxed)));
+                            peer.opus.receive(info, now, [&peer](const Block& block) { peer.queue.push(block); });
                         }
                         break;
                     }
                 }
-                // Missing PCM packets: ask at once, retries every 20 ms (also without new packets).
-                for (auto& peer:peers) askResend(peer);
+                // Missing packets: ask at once, retries every 20 ms (also without new packets); Opus
+                // packets that waited long enough for a resent one go on (0.8.7).
+                const int64_t now=nowMs();
+                for (auto& peer:peers) {
+                    askResend(peer);
+                    if (peer.opus.held()) peer.opus.flush(now, [&peer](const Block& block) { peer.queue.push(block); });
+                }
             }
         }
     }
@@ -300,7 +313,7 @@ public:
             p.control.resetControls(); p.strip.resetControls(); p.pitch.resetControls(); p.pop.resetControls();
             p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0); p.duck.store(int(DuckRole::None)); p.format.store(0);
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
-            p.resendOn.store(false); p.lost.store(0); p.recovered.store(0); p.late.store(0);
+            p.resendOn.store(false); p.resendOpus.store(false); p.lost.store(0); p.recovered.store(0); p.late.store(0);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -316,15 +329,20 @@ public:
     void peerEq(uint32_t id, float bass, float treble) { if (auto* p=find(id)) p->strip.setEq(bass,treble); }
     void peerReverb(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setReverbSend(send); }
     void peerEcho(uint32_t id, float send) { if (auto* p=find(id)) p->strip.setEchoSend(send); }
-    /** Sender: [kbps] 0 = PCM, else Opus at that bitrate in packets of [ms] (5 or 10). */
-    void senderCodec(int kbps, int ms) {
+    /** Sender: [kbps] 0 = PCM, else Opus at that bitrate in packets of [ms] (5 or 10), with the
+     *  previous packet attached when [red] (0.8.7). */
+    void senderCodec(int kbps, int ms, bool red) {
         opusBlocks.store(ms >= 10 ? 2 : 1, std::memory_order_relaxed);
+        opusRed.store(red, std::memory_order_relaxed);
         opusKbps.store(std::max(0, kbps), std::memory_order_relaxed);
         codecVersion.fetch_add(1, std::memory_order_release);
     }
     void peerDuck(uint32_t id, int role) { if (auto* p=find(id)) p->duck.store(std::clamp(role,0,2)); }
-    /** 0.8.5: the sender announced RESEND (KL1 CODECS ... RESEND): ask it for missing PCM packets. */
-    void peerResend(uint32_t id, bool on) { if (auto* p=find(id)) p->resendOn.store(on); }
+    /** 0.8.5: the sender announced RESEND (KL1 CODECS ... RESEND): ask it for missing PCM packets;
+     *  [opus] (0.8.7, RED): Opus packets too. */
+    void peerResend(uint32_t id, bool on, bool opus) {
+        if (auto* p=find(id)) { p->resendOpus.store(on && opus); p->resendOn.store(on); }
+    }
     /** Sender (0.8.5): 5 ms blocks missing from pauses in what this phone sent (KL1 HEALTH paused=). */
     uint32_t senderPaused() const { return pausedBlocks.load(std::memory_order_relaxed); }
     bool isDucking() const { return ducking.load(std::memory_order_relaxed); }
@@ -635,15 +653,15 @@ JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerReverb
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerEcho(JNIEnv*,jobject,jint id,jfloat send) {
     if(engine) engine->peerEcho(static_cast<uint32_t>(id),send);
 }
-JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setSenderCodec(JNIEnv*,jobject,jint kbps,jint ms) {
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setSenderCodec(JNIEnv*,jobject,jint kbps,jint ms,jboolean red) {
     std::lock_guard<std::mutex> guard(engineLock);
-    if(engine) engine->senderCodec(kbps,ms);
+    if(engine) engine->senderCodec(kbps,ms,red==JNI_TRUE);
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerDuck(JNIEnv*,jobject,jint id,jint role) {
     if(engine) engine->peerDuck(static_cast<uint32_t>(id),role);
 }
-JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerResend(JNIEnv*,jobject,jint id,jboolean on) {
-    if(engine) engine->peerResend(static_cast<uint32_t>(id),on==JNI_TRUE);
+JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerResend(JNIEnv*,jobject,jint id,jboolean on,jboolean opus) {
+    if(engine) engine->peerResend(static_cast<uint32_t>(id),on==JNI_TRUE,opus==JNI_TRUE);
 }
 JNIEXPORT jint JNICALL Java_com_karaokelink_core_audio_NativeAudio_senderPaused(JNIEnv*,jobject) {
     std::lock_guard<std::mutex> guard(engineLock);

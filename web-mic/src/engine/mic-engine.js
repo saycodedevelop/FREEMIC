@@ -4,7 +4,7 @@
 // changes (status/problem/active/muted, a handful per session) and registers a meter sink that
 // is called at most once per animation frame; the per-packet path (200/s) does no UI work.
 // Status: ready/scan/appQr -> connecting -> live; rejoin (kicked by the PC, counting down);
-// reconnecting (0.8.5: the live link dropped, pairing again by itself); stopped/offline.
+// reconnecting (0.8.6: the live link dropped, pairing again by itself); stopped/offline.
 import { KaraokeRelay } from './relay.js';
 import { helloMessage, micName, setMicName } from './identity.js';
 import { createMeasure } from './measure.js';
@@ -30,7 +30,7 @@ export function createMicEngine(room) {
   let link = 0, rejoinTimer = 0;
   // The PC disconnected this microphone: seconds until it lets this browser in again.
   const countdown = createCountdown();
-  // 0.8.5: the live link's pongs and state, and the 2-minute retry window after it dropped.
+  // 0.8.6: the live link's pongs and state, and the 2-minute retry window after it dropped.
   const watch = createLinkWatch();
   const retry = createRetryWindow();
   let media, context, processor, worker, peer, channel, interval, abort, wake, identity, relay;
@@ -177,7 +177,7 @@ export function createMicEngine(room) {
     try { await pair(epoch); if (epoch !== generation) return; await connectLink(epoch); }
     catch (error) { if (epoch === generation) await stop(reasonOf(error)); }
   }
-  // The link to the PC dropped (0.8.5). While live: keep the microphone (and its mute) and pair
+  // The link to the PC dropped (0.8.6). While live: keep the microphone (and its mute) and pair
   // again by itself (reconnect). While reconnecting: that attempt's link died, the loop tries
   // again. Otherwise (a first connection): stop as before.
   function lost(epoch) {
@@ -372,7 +372,7 @@ export function createMicEngine(room) {
         emit(); awake(); sendHello(); ping();
       }
     };
-    // A live link that goes silent (no pong for 4 s) or stays "disconnected" is lost (0.8.5).
+    // A live link that goes silent (no pong for 4 s) or stays "disconnected" is lost (0.8.6).
     data.onopen = () => { if (mine()) interval = setInterval(() => { rollDiag(); ping(); if (mine() && status === 'live' && watch.lost(connection.connectionState)) lost(epoch); }, 1000); };
     data.onclose = () => { if (mine()) lost(epoch); };
     connection.onconnectionstatechange = () => { if (mine() && connection.connectionState === 'failed') lost(epoch); };

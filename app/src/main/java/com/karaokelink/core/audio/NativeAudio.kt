@@ -40,15 +40,16 @@ class NativeAudio {
     /** Host: post-fader send 0..1 into the shared karaoke echo. */
     external fun setPeerEcho(id: Int, send: Float)
     /** Sender (0.8.3): the main device's KL1 CODEC: [kbps] 0 = PCM, else Opus at that bitrate in
-     *  packets of [ms] (5 or 10). */
-    external fun setSenderCodec(kbps: Int, ms: Int)
+     *  packets of [ms] (5 or 10), with the previous packet attached when [red] (0.8.7, format 3). */
+    external fun setSenderCodec(kbps: Int, ms: Int, red: Boolean)
     /** Host: music ducking role by session id ([com.karaokelink.domain.DuckRole]); a new session starts at NONE. */
     external fun setPeerDuck(id: Int, role: Int)
     /** Host: the lowered music channels are turned down right now (a microphone is heard). */
     external fun ducking(): Boolean
     /** Host (0.8.5): the sender announced RESEND (`KL1 CODECS ... RESEND`): ask it for missing PCM
-     *  packets (docs/PROTOCOL.md "Resend"). A new session starts without it. */
-    external fun setPeerResend(id: Int, on: Boolean)
+     *  packets (docs/PROTOCOL.md "Resend"); [opus] (0.8.7, it also announced RED): Opus packets too,
+     *  and a music channel's Opus gaps wait a little for them. A new session starts without it. */
+    external fun setPeerResend(id: Int, on: Boolean, opus: Boolean)
     /** Sender (0.8.5): 5 ms blocks missing from pauses in what this phone sent (`KL1 HEALTH paused=`). */
     external fun senderPaused(): Int
     /** Host: vocal removal (applied to stereo sessions only). */

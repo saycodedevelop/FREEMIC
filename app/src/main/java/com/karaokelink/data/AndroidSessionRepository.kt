@@ -253,7 +253,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         lan.command(hello.accepted(id), ip)
                         // Opus (0.8.3): this phone can send it; the main device decides (KL1 CODEC).
                         senderCodec.reset()
-                        native.setSenderCodec(0, 5)
+                        native.setSenderCodec(0, 5, false)
                         senderCodec.tick(id, now())?.let { lan.command(it, ip) }
                         // Shared mute: the main device shows this phone's mute (and can change it).
                         // Shared channel settings: announce (KL1 SET), with this phone's mute.
@@ -280,7 +280,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 "KICK" -> SenderRejoin.parseKick(p, session)?.let(::waitToRejoin)
                 "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
                 "STATE" -> if (kind == ChannelKind.MIC) SyncMessage.parseState(p, session)?.let(::applyHostState)
-                "CODEC" -> senderCodec.receive(p, session)?.let { native.setSenderCodec(it.kbps, it.ms) }
+                "CODEC" -> senderCodec.receive(p, session)?.let { native.setSenderCodec(it.kbps, it.ms, it.red) }
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }
@@ -508,13 +508,18 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     override fun setChannelDuck(id: Int, enabled: Boolean) = channelChange { setDuck(id, enabled) }
     override fun setTransport(mode: TransportMode, quality: MusicQuality) { transportMode = mode; musicQuality = quality }
     /** Main device (0.8.3): answers Opus announcements and tells each such sender its format
-     *  (PCM / Opus 10 ms) until its packets follow (docs/PROTOCOL.md "CODECS / CODEC"). */
+     *  (PCM / Opus 10 ms, with the previous packet from 0.8.7 senders) until its packets follow
+     *  (docs/PROTOCOL.md "CODECS / CODEC"). */
     private fun chooseCodecs(stats: List<com.karaokelink.core.audio.PeerStats>, time: Long) {
         val live = peers.sessions
         hostCodecs.keys.retainAll(live.map { it.id }.toSet())
-        for (id in peers.takeCodecAnnouncements()) hostCodecs.getOrPut(id) { HostCodec() }.announce()
-        // 0.8.5: senders that resend missing PCM packets are asked for them (native, per session).
-        for (id in peers.takeResendAnnouncements()) if (live.any { it.id == id }) native.setPeerResend(id, true)
+        for (announcement in peers.takeCodecAnnouncements()) {
+            hostCodecs.getOrPut(announcement.id) { HostCodec() }.announce(announcement.red)
+            // 0.8.5: senders that resend missing PCM packets are asked for them (0.8.7, RED: Opus
+            // packets too, and music waits a little for them; native, per session).
+            if (announcement.resend && live.any { it.id == announcement.id })
+                native.setPeerResend(announcement.id, true, announcement.red)
+        }
         val byId = stats.associateBy { it.id }
         for (session in live) {
             val codec = hostCodecs[session.id] ?: continue

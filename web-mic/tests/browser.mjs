@@ -115,7 +115,7 @@ const lanHost = () => {
     if (options.headers?.Authorization !== 'Bearer ' + 'b'.repeat(64)) qa.invalid = true;
     if (String(url).endsWith('/health')) return new Response(JSON.stringify({ ok: true, protocol: 'KaraokeLink/1' }));
     if (options.method === 'POST') {
-      // The PC unreachable for a while (0.8.5 reconnect): pairings fail like a lost Wi-Fi.
+      // The PC unreachable for a while (0.8.6 reconnect): pairings fail like a lost Wi-Fi.
       if (qa.refuse) { qa.refused = (qa.refused || 0) + 1; throw new TypeError('Failed to fetch'); }
       qa.quiet = false;
       qa.connects = (qa.connects || 0) + 1;
@@ -137,7 +137,7 @@ const lanHost = () => {
               if (qa.pc && value.set.id > qa.pc.ack) { const { id, ...changes } = value.set; qa.pc = { ...qa.pc, ...changes, ack: id, v: qa.pc.v + 1 }; }
             }
             const state = qa.pc ? { state: { ...qa.pc } } : {};
-            // qa.quiet: the PC stops answering (a dead link that stays open, 0.8.5).
+            // qa.quiet: the PC stops answering (a dead link that stays open, 0.8.6).
             if (value?.type === 'ping' && typeof value.t === 'number' && !qa.quiet) { qa.pings = (qa.pings || 0) + 1; channel.send(JSON.stringify({ type: 'pong', t: value.t, ...(qa.measure ? { measure: true } : {}), ...state })); }
             if (value?.type === 'bye') qa.byes = (qa.byes || 0) + 1;
             if (value?.type === 'hello') (qa.hellos ||= []).push(value);
@@ -419,7 +419,7 @@ try {
     await page.close();
   }
 
-  // 0.8.5: the link drops while live (the PC stops answering, then cannot be reached for a while):
+  // 0.8.6: the link drops while live (the PC stops answering, then cannot be reached for a while):
   // the microphone stays open, "Reconnecting", the old pairing is freed, the page keeps trying and
   // pairs again by itself; the mute carries over and sound flows again. Stop while reconnecting ends
   // the retries.

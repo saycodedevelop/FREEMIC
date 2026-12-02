@@ -1,5 +1,6 @@
-// Resend of lost PCM packets (0.8.5): the main device's gap tracker, the sender's history, the
-// sender's pause counter, and a simulated lossy Wi-Fi link through the playout buffer.
+// Resend of lost packets (0.8.5 PCM, 0.8.7 Opus): the main device's gap tracker, the sender's
+// history, the sender's pause counter, and a simulated lossy Wi-Fi link through the playout buffer.
+// The Opus side end to end is in opus_transport_test.cpp.
 #include "PlayoutBuffer.h"
 #include "Resend.h"
 #include <cassert>
@@ -82,6 +83,35 @@ static void outagesOpusAndSessions() {
     assert(requests.pendingCount() == 0);
 }
 
+/** 0.8.7: Opus packets of 10 ms (two sequence numbers) are asked for by their first sequence; the
+ *  previous packet a format 3 packet carries is recovered at once and never asked for. */
+static void opusPacketsAreAskedForAndCarriedOnesRecovered() {
+    ResendRequests requests;
+    uint8_t out[ResendBytes];
+    requests.arrived(7, 0, 2, 0, true);
+    requests.arrived(7, 2, 2, 10, true);
+    // Packets 4 and 6 lost; 8 arrives carrying 6: only 4 is asked for.
+    requests.arrived(7, 8, 2, 30, true, 2);
+    assert(requests.lostPackets() == 4 && requests.recoveredPackets() == 2 && requests.pendingCount() == 1);
+    Request r = parse(out, requests.request(out, 30));
+    assert(r.first == 4 && r.mask == 0);
+    // 4 comes again: both its blocks are recovered.
+    requests.arrived(7, 4, 2, 40, true);
+    assert(requests.recoveredPackets() == 4 && requests.pendingCount() == 0);
+    // 10, 12, 14 and 16 lost; 18 carries 16: 10, 12 and 14 are asked for in one request.
+    requests.arrived(7, 18, 2, 60, true, 2);
+    r = parse(out, requests.request(out, 60));
+    assert(r.first == 10 && r.mask == ((1u << 1) | (1u << 3)));
+    // A carried packet that fills no gap changes nothing.
+    requests.arrived(7, 20, 2, 70, true, 2);
+    assert(requests.lostPackets() == 12 && requests.recoveredPackets() == 6);
+    // Without resend (older senders) the carried packet still counts as recovered.
+    ResendRequests counted;
+    counted.arrived(8, 0, 2, 0, false);
+    counted.arrived(8, 4, 2, 10, false, 2);
+    assert(counted.lostPackets() == 2 && counted.recoveredPackets() == 2 && counted.pendingCount() == 0);
+}
+
 static void historyResendsWhatWasSent() {
     ResendHistory history;
     history.reset(7);
@@ -106,6 +136,13 @@ static void historyResendsWhatWasSent() {
     for (int i = 0; i < 5; ++i) history.answer(request, ResendBytes, send);
     assert(resent.size() == size_t(ResendHistory::MaxResends));
     assert(history.answer(request, 3, send) == 0); // malformed
+    // 0.8.7: Opus packets (format 3 up to 2026 bytes) are kept too, by their first sequence.
+    std::vector<uint8_t> big(2026, 0x5a);
+    history.sent(300, big.data(), int(big.size()));
+    history.sent(302, big.data(), ResendHistory::MaxBytes + 1); // too large: not kept
+    resent.clear();
+    encodeResend(request, 7, 300, 0b10); // 300 and 302
+    assert(history.answer(request, ResendBytes, send) == 1 && resent[0] == big);
 }
 
 static void pausesInWhatIsSent() {
@@ -178,9 +215,10 @@ int main() {
     requestFormat();
     gapsAreAskedForAndRetried();
     outagesOpusAndSessions();
+    opusPacketsAreAskedForAndCarriedOnesRecovered();
     historyResendsWhatWasSent();
     pausesInWhatIsSent();
     resendFillsLossesBeforeTheyPlay();
-    std::cout << "Resend request format, gap requests with retries and give-up, outages, Opus and session changes, "
+    std::cout << "Resend request format, gap requests with retries and give-up, outages, Opus and session changes, Opus requests, "
                  "the sender's history and pause counter, and resend on a lossy link passed\n";
 }

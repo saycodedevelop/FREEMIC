@@ -4,7 +4,9 @@
 //! `KL1 CODEC <session> OPUS <ms> <kbps>`. Every packet names its own format (byte 23), so a
 //! switch needs no further handshake; the message is repeated every [`RETRY`] (at most
 //! [`MAX_TRIES`] times) until the channel's packets arrive in the wanted format. Senders that
-//! never announce Opus (older apps, the web microphone) stay on PCM and get no message.
+//! never announce Opus (older apps, the web microphone) stay on PCM and get no message. A 0.8.7
+//! sender also announces `RED` and is asked for `OPUS <ms> <kbps> RED`: every packet carries the
+//! previous one too (format 3).
 use crate::protocol::MAX_MICS;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -13,7 +15,8 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TransportMode {
-    /// PCM; a channel with frequent dropouts switches to Opus 10 ms for the rest of its session.
+    /// PCM; a channel with frequent dropouts (in [`BAD_WINDOWS`] of the last [`RECENT_WINDOWS`]
+    /// 5 s windows) switches to Opus 10 ms for the rest of its session.
     #[default]
     Auto,
     /// PCM for everyone: the lowest delay (the 0.8.2 behaviour).
@@ -58,20 +61,29 @@ impl MusicQuality {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {
     Pcm,
-    Opus { ms: u32, kbps: u32 },
+    /// `red` (0.8.7): every packet carries the previous one too (format 3).
+    Opus {
+        ms: u32,
+        kbps: u32,
+        red: bool,
+    },
 }
 impl Codec {
     /// Byte 23 of the channel's packets in this format.
     pub fn format(self) -> u8 {
         match self {
             Self::Pcm => 1,
-            Self::Opus { .. } => 2,
+            Self::Opus { red: false, .. } => 2,
+            Self::Opus { red: true, .. } => 3,
         }
     }
     pub fn message(self, session: u32) -> String {
         match self {
             Self::Pcm => format!("KL1 CODEC {session} PCM"),
-            Self::Opus { ms, kbps } => format!("KL1 CODEC {session} OPUS {ms} {kbps}"),
+            Self::Opus { ms, kbps, red } => format!(
+                "KL1 CODEC {session} OPUS {ms} {kbps}{}",
+                if red { " RED" } else { "" }
+            ),
         }
     }
 }
@@ -88,9 +100,14 @@ pub fn bitrate(music: bool, stereo: bool, quality: MusicQuality) -> u32 {
 /// Resend interval while the channel's packets are not in the wanted format yet.
 pub const RETRY: Duration = Duration::from_millis(500);
 pub const MAX_TRIES: u32 = 20;
-/// Auto: a window with at least [`LOSS_LIMIT`] concealed 5 ms blocks (1 %) switches to Opus.
+/// Auto: a window with at least [`LOSS_LIMIT`] concealed 5 ms blocks (1 %) is a bad window;
+/// [`BAD_WINDOWS`] of the last [`RECENT_WINDOWS`] (30 s, the current one included) switch the
+/// channel to Opus. 0.8.7: one bad window did before, so a single Wi-Fi stall switched a channel
+/// (and lost the PCM resend of older senders) for its whole session.
 pub const LOSS_WINDOW: Duration = Duration::from_secs(5);
 pub const LOSS_LIMIT: u32 = 10;
+pub const RECENT_WINDOWS: u32 = 6;
+pub const BAD_WINDOWS: u32 = 3;
 
 /// One slot's transport state for its current session.
 #[derive(Clone, Debug, Default)]
@@ -98,6 +115,8 @@ pub struct CodecSync {
     session: u32,
     /// The sender announced Opus (`KL1 CODECS ... OPUS`).
     capable: bool,
+    /// It also announced RED (0.8.7): Opus with the previous packet attached.
+    red: bool,
     /// A CODECS came in: answer it even if nothing changed.
     due: bool,
     sent: Option<Codec>,
@@ -107,6 +126,8 @@ pub struct CodecSync {
     pub struggling: bool,
     window_start: Option<Instant>,
     window_missing: u32,
+    /// Bad windows among the last completed ones (newest in bit 0).
+    recent: u32,
     last_missing: Option<u32>,
 }
 impl CodecSync {
@@ -119,10 +140,11 @@ impl CodecSync {
             };
         }
     }
-    /// `KL1 CODECS <session> OPUS` from the slot's sender.
-    pub fn announce(&mut self, session: u32) {
+    /// `KL1 CODECS <session> OPUS [RED]` from the slot's sender.
+    pub fn announce(&mut self, session: u32, red: bool) {
         self.sync(session);
         self.capable = true;
+        self.red = red;
         self.due = true;
     }
     /// Auto: the playout's running count of concealed blocks (it may start over).
@@ -134,11 +156,14 @@ impl CodecSync {
         self.last_missing = Some(missing);
         let start = *self.window_start.get_or_insert(now);
         if now.duration_since(start) >= LOSS_WINDOW {
+            let bad = u32::from(self.window_missing >= LOSS_LIMIT);
+            self.recent = ((self.recent << 1) | bad) & ((1 << (RECENT_WINDOWS - 1)) - 1);
             self.window_start = Some(now);
             self.window_missing = 0;
         }
         self.window_missing += added;
-        if self.window_missing >= LOSS_LIMIT {
+        let current = u32::from(self.window_missing >= LOSS_LIMIT);
+        if self.recent.count_ones() + current >= BAD_WINDOWS {
             self.struggling = true;
         }
     }
@@ -146,6 +171,7 @@ impl CodecSync {
         let opus = Codec::Opus {
             ms: 10,
             kbps: bitrate(music, stereo, settings.quality),
+            red: self.red,
         };
         match (self.capable, settings.mode) {
             (false, _) | (true, TransportMode::Low) => Codec::Pcm,
@@ -210,7 +236,7 @@ mod tests {
     #[test]
     fn the_mode_picks_the_codec_and_the_bitrate() {
         let mut sync = CodecSync::default();
-        sync.announce(7);
+        sync.announce(7, false);
         let save = |quality| TransportSettings {
             mode: TransportMode::Save,
             quality,
@@ -223,26 +249,48 @@ mod tests {
         assert_eq!(sync.wanted(low, true, true), Codec::Pcm);
         assert_eq!(
             sync.wanted(save(MusicQuality::Standard), false, false),
-            Codec::Opus { ms: 10, kbps: 64 }
+            Codec::Opus {
+                ms: 10,
+                kbps: 64,
+                red: false
+            }
         );
         assert_eq!(
             sync.wanted(save(MusicQuality::High), true, true),
-            Codec::Opus { ms: 10, kbps: 256 }
+            Codec::Opus {
+                ms: 10,
+                kbps: 256,
+                red: false
+            }
         );
         assert_eq!(bitrate(true, false, MusicQuality::Standard), 96);
-        assert_eq!(
-            Codec::Opus { ms: 10, kbps: 64 }.message(42),
-            "KL1 CODEC 42 OPUS 10 64"
-        );
+        let opus = Codec::Opus {
+            ms: 10,
+            kbps: 64,
+            red: false,
+        };
+        assert_eq!(opus.message(42), "KL1 CODEC 42 OPUS 10 64");
+        assert_eq!(opus.format(), 2);
         assert_eq!(Codec::Pcm.message(42), "KL1 CODEC 42 PCM");
+        // 0.8.7 senders (RED) get the previous packet attached: format 3. Older senders never see
+        // the extra word (they would refuse the message).
+        sync.announce(7, true);
+        let red = sync.wanted(save(MusicQuality::Standard), false, false);
+        assert_eq!(red.message(42), "KL1 CODEC 42 OPUS 10 64 RED");
+        assert_eq!(red.format(), 3);
+        assert_eq!(sync.wanted(AUTO, false, false), Codec::Pcm);
     }
     #[test]
     fn answers_retries_until_the_packets_follow_and_stops_after_max_tries() {
         let start = Instant::now();
         let at = |ms: u64| start + Duration::from_millis(ms);
-        let opus = Codec::Opus { ms: 10, kbps: 64 };
+        let opus = Codec::Opus {
+            ms: 10,
+            kbps: 64,
+            red: false,
+        };
         let mut sync = CodecSync::default();
-        sync.announce(9);
+        sync.announce(9, false);
         // The announcement is answered even when PCM is wanted.
         assert_eq!(
             sync.outgoing(Codec::Pcm, 1, at(0)).as_deref(),
@@ -259,11 +307,11 @@ mod tests {
         // Opus arrives: quiet.
         assert_eq!(sync.outgoing(opus, 2, at(2000)), None);
         // A repeated CODECS (the sender restarted its encoder) is answered again.
-        sync.announce(9);
+        sync.announce(9, false);
         assert!(sync.outgoing(opus, 2, at(2100)).is_some());
         // A sender that never follows: at most MAX_TRIES messages.
         let mut stubborn = CodecSync::default();
-        stubborn.announce(3);
+        stubborn.announce(3, false);
         let sent = (0..100)
             .filter(|n| stubborn.outgoing(opus, 1, at(n * 600)).is_some())
             .count();
@@ -278,23 +326,49 @@ mod tests {
         let start = Instant::now();
         let at = |s: u64| start + Duration::from_secs(s);
         let mut sync = CodecSync::default();
-        sync.announce(5);
+        sync.announce(5, true);
         // A few dropouts per window: stays PCM (the counter may also start over).
         for (s, missing) in [(0, 0), (2, 4), (6, 8), (12, 3), (16, 9)] {
             sync.observe(missing, at(s));
         }
         assert_eq!(sync.wanted(AUTO, false, false), Codec::Pcm);
-        // 10 within one window: Opus 10 ms from now on.
+        // 0.8.7: one bad window (a single Wi-Fi stall) is not enough any more.
         sync.observe(14, at(17));
         sync.observe(19, at(18));
+        assert!(!sync.struggling);
+        // Clean windows in between, then a second bad one: still PCM.
+        sync.observe(19, at(25));
+        sync.observe(19, at(30));
+        sync.observe(19, at(36));
+        sync.observe(40, at(37));
+        assert!(!sync.struggling);
+        // A third bad window within 30 s: Opus 10 ms (with the previous packet) from now on.
+        sync.observe(41, at(42));
+        sync.observe(60, at(43));
         assert!(sync.struggling);
         assert_eq!(
             sync.wanted(AUTO, false, false),
-            Codec::Opus { ms: 10, kbps: 64 }
+            Codec::Opus {
+                ms: 10,
+                kbps: 64,
+                red: true
+            }
         );
-        sync.observe(19, at(200));
+        sync.observe(60, at(200));
         assert!(sync.struggling);
         sync.sync(6);
         assert!(!sync.struggling);
+        // Bad windows further apart than 30 s never add up.
+        let mut spaced = CodecSync::default();
+        spaced.announce(7, false);
+        let mut missing = 0;
+        for window in 0..20u64 {
+            if window % 3 == 0 {
+                missing += 20;
+            }
+            spaced.observe(missing, at(window * 5));
+            spaced.observe(missing, at(window * 5 + 1));
+        }
+        assert!(!spaced.struggling);
     }
 }

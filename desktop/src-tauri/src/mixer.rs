@@ -24,7 +24,8 @@ extern "C" {
     fn kl_desktop_ducking(p: *mut c_void) -> bool;
     fn kl_desktop_channel_format(p: *mut c_void, slot: u32) -> i32;
     fn kl_desktop_channel_missing(p: *mut c_void, slot: u32) -> u32;
-    fn kl_desktop_set_resend(p: *mut c_void, slot: u32, on: bool);
+    fn kl_desktop_set_resend(p: *mut c_void, slot: u32, on: bool, opus: bool);
+    fn kl_desktop_flush(p: *mut c_void, slot: u32) -> bool;
     fn kl_desktop_resend_request(p: *mut c_void, slot: u32, out: *mut u8, capacity: usize)
         -> usize;
     fn kl_desktop_channel_link(p: *mut c_void, slot: u32, out: *mut u32);
@@ -85,7 +86,7 @@ impl Default for ChannelDsp {
 }
 /// Playout buffer of one channel (docs/MIXER.md "Buffer mode"). `Auto`: a microphone follows
 /// the Low latency switch, a music channel is `Stable`. `Low`: 15 ms minimum reserve, fast decay.
-/// `Stable`: 80 ms minimum, up to 160 ms after losses, slow decay (no dropouts on weak Wi-Fi).
+/// `Stable`: 80 ms minimum, up to 400 ms after losses (0.8.5), slow decay (no dropouts on weak Wi-Fi).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BufferMode {
@@ -308,7 +309,8 @@ impl Mixer {
         }
         DuckRole::from_code(unsafe { kl_desktop_channel_duck_value(self.0.as_ptr(), slot as u32) })
     }
-    /// Format of the slot's last packet: 1 PCM, 2 Opus (0.8.3), 0 none yet.
+    /// Format of the slot's last packet: 1 PCM, 2 Opus (0.8.3), 3 Opus with the previous packet
+    /// attached (0.8.7), 0 none yet.
     pub fn channel_format(&self, slot: usize) -> u8 {
         if slot >= MAX_MICS {
             return 0;
@@ -331,12 +333,18 @@ impl Mixer {
         unsafe { kl_desktop_channel_missing(self.0.as_ptr(), slot as u32) }
     }
     /// 0.8.5, host worker (the thread that pushes): the slot's sender announced RESEND
-    /// (`KL1 CODECS ... RESEND`), so its missing PCM packets are asked for again. A new session
-    /// starts without it.
-    pub fn set_resend(&self, slot: usize, on: bool) {
+    /// (`KL1 CODECS ... RESEND`), so its missing PCM packets are asked for again; `opus` (0.8.7,
+    /// it also announced RED): its Opus packets too, and a music channel's Opus gaps wait a little
+    /// for them. A new session starts without it.
+    pub fn set_resend(&self, slot: usize, on: bool, opus: bool) {
         if slot < MAX_MICS {
-            unsafe { kl_desktop_set_resend(self.0.as_ptr(), slot as u32, on) }
+            unsafe { kl_desktop_set_resend(self.0.as_ptr(), slot as u32, on, opus) }
         }
+    }
+    /// 0.8.7, host worker, every loop: Opus packets that waited long enough for a resent one are
+    /// decoded (with concealment). True when audio was queued.
+    pub fn flush(&self, slot: usize) -> bool {
+        slot < MAX_MICS && unsafe { kl_desktop_flush(self.0.as_ptr(), slot as u32) }
     }
     /// Host worker: the next resend request due for the slot (`KLR1`, docs/PROTOCOL.md "Resend"),
     /// for the caller to send to where the slot's audio comes from; `None` when nothing is due.
@@ -601,7 +609,7 @@ mod tests {
         // Counted always; asked for only once the sender announced RESEND.
         assert_eq!(m.channel_link(0), (3, 0, 0));
         assert_eq!(m.resend_request(0), None);
-        m.set_resend(0, true);
+        m.set_resend(0, true, false);
         let request = m.resend_request(0).expect("a request for 3, 6 and 7");
         assert_eq!(&request[..4], b"KLR1");
         assert_eq!(u32::from_be_bytes(request[4..8].try_into().unwrap()), 42);
@@ -1264,6 +1272,60 @@ mod tests {
         b[23] = 2;
         b[24] = (29 << 3) | if channels == 2 { 4 } else { 0 };
         b
+    }
+    /// Format 3 (0.8.7): the same 5 ms silent frame, with the previous packet's (another one)
+    /// attached unless `previous` is false.
+    fn opus_red_packet(id: u32, seq: u32, previous: bool) -> Vec<u8> {
+        let mut b = opus_packet(id, seq, 1);
+        let toc = b[24];
+        b[23] = 3;
+        b.truncate(24);
+        b.extend_from_slice(&[0, 1, toc]);
+        if previous {
+            b.push(toc);
+        }
+        b
+    }
+    #[test]
+    fn opus_gaps_are_filled_from_the_next_packet_or_wait_for_resent_ones() {
+        let m = Mixer::new().unwrap();
+        m.peer(0, 1);
+        m.set_channel_buffer(0, BufferMode::Auto, true); // music: the stable buffer (80 ms)
+        let mut output = [0f32; 96];
+        m.render(&mut output, 2);
+        m.set_resend(0, true, true);
+        assert!(m.push(0, &opus_red_packet(1, 0, false)));
+        assert_eq!(m.channel_format(0), 3);
+        // Block 1 lost: block 2 carries it.
+        assert!(m.push(0, &opus_red_packet(1, 2, true)));
+        assert_eq!(m.channel_link(0), (1, 1, 0));
+        assert_eq!(m.resend_request(0), None);
+        // Blocks 3 and 4 lost: 5 carries 4 and waits for 3, which is asked for.
+        assert!(m.push(0, &opus_red_packet(1, 5, true)));
+        let request = m.resend_request(0).expect("a request for 3");
+        assert_eq!(u32::from_be_bytes(request[8..12].try_into().unwrap()), 3);
+        assert_eq!(u32::from_be_bytes(request[12..16].try_into().unwrap()), 0);
+        // Still waiting; then 3 comes again: 3, 4 and 5 play in order.
+        assert!(!m.flush(0));
+        assert!(m.push(0, &opus_red_packet(1, 3, true)));
+        assert_eq!(m.channel_link(0), (3, 3, 0));
+        // Blocks 6 and 7 lost and never resent: 8 waits (80 - 30 ms), then goes on.
+        assert!(m.push(0, &opus_red_packet(1, 8, true)));
+        assert!(!m.flush(0));
+        std::thread::sleep(std::time::Duration::from_millis(70));
+        assert!(m.flush(0));
+        assert!(!m.flush(0));
+        // Older senders (no RED): their Opus gaps are never asked for nor waited for.
+        m.peer(0, 2);
+        m.set_channel_buffer(0, BufferMode::Auto, true);
+        m.set_resend(0, true, false);
+        assert!(m.push(0, &opus_packet(2, 0, 1)));
+        assert!(m.push(0, &opus_packet(2, 3, 1)));
+        assert_eq!(m.resend_request(0), None);
+        assert!(!m.flush(0));
+        assert_eq!(m.channel_link(0), (2, 0, 0));
+        m.render(&mut output, 2);
+        assert!(output.iter().all(|x| x.is_finite()));
     }
     #[test]
     fn opus_packets_are_decoded_into_the_channel_and_reported() {
