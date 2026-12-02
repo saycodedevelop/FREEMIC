@@ -61,35 +61,38 @@ internal object MyPresetStore {
     }
 }
 
-/** Preset chips for a microphone channel; the matching one is selected. */
+/** Main device: preset chips for a microphone channel (tone, reverb and echo set here). */
+@Composable
+internal fun PresetControls(channel: Channel, actions: AppActions) =
+    PresetChips(SoundPreset.of(channel), channel.id, "channel") { p ->
+        actions.setChannelEq(channel.id, p.bass, p.treble)
+        actions.setChannelReverb(channel.id, p.reverb)
+        actions.setChannelEcho(channel.id, p.echo)
+    }
+
+/** Preset chips with "My sound" and Save; the chip matching [current] is selected. [apply] gets the
+ *  normalized preset (sender: one request to the main device). Tags start with [tag]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PresetControls(channel: Channel, actions: AppActions) {
+internal fun PresetChips(current: SoundPreset, key: Any, tag: String, apply: (SoundPreset) -> Unit) {
     val context = LocalContext.current
     var mine by remember { mutableStateOf(MyPresetStore.load(context)) }
-    var saved by remember(channel.id) { mutableStateOf(false) }
-    val current = SoundPreset.of(channel)
-    fun apply(p: SoundPreset) {
-        val n = p.normalized()
-        actions.setChannelEq(channel.id, n.bass, n.treble)
-        actions.setChannelReverb(channel.id, n.reverb)
-        actions.setChannelEcho(channel.id, n.echo)
-    }
+    var saved by remember(key) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(stringResource(R.string.preset_title), Modifier.weight(1f))
         KlButton(stringResource(R.string.preset_save), { mine = MyPresetStore.save(context, current); saved = true },
-            Modifier.testTag("channel-preset-save"), ButtonVariant.GHOST, enabled = mine?.sameAs(current) != true)
+            Modifier.testTag("$tag-preset-save"), ButtonVariant.GHOST, enabled = mine?.sameAs(current) != true)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.testTag("channel-presets")) {
-        @Composable fun chip(tag: String, label: String, sound: SoundPreset) {
+        modifier = Modifier.testTag("$tag-presets")) {
+        @Composable fun chip(id: String, label: String, sound: SoundPreset) {
             val on = current.sameAs(sound)
-            KlButton(label, { apply(sound) }, Modifier.testTag("channel-preset-$tag").semantics { selected = on },
+            KlButton(label, { apply(sound.normalized()) }, Modifier.testTag("$tag-preset-$id").semantics { selected = on },
                 if (on) ButtonVariant.SECONDARY else ButtonVariant.OUTLINE, contentColor = if (on) Kl.live else null)
         }
         PresetId.entries.forEach { chip(it.key, stringResource(it.label), it.sound) }
         mine?.let { chip("mine", stringResource(R.string.preset_mine), it) }
     }
     Text(stringResource(if (saved) R.string.preset_saved else R.string.preset_save_hint), style = MaterialTheme.typography.bodySmall,
-        color = if (saved) Kl.live else Kl.muted, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp).testTag("channel-preset-hint"))
+        color = if (saved) Kl.live else Kl.muted, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp).testTag("$tag-preset-hint"))
 }

@@ -13,6 +13,7 @@ import { NameField } from '@/components/NameField';
 import { Logo, MicGlyph } from '@/components/Logo';
 import type { MicEngine, MicState } from '@/engine';
 import { loadBuild } from '@/engine/info.js';
+import { loadMyPreset, normalized, PRESETS, sameSound, saveMyPreset } from '@/engine/presets.js';
 import { cn } from '@/lib/utils';
 import { LANGUAGES, useI18n } from '@/i18n';
 
@@ -33,6 +34,39 @@ const CONTROLS = [
   { key: 'reverb', min: 0, max: 1, step: 0.01, format: percent },
   { key: 'echo', min: 0, max: 1, step: 0.01, format: percent },
 ] as const;
+type Sound = { bass: number; treble: number; reverb: number; echo: number };
+const PRESET_KEYS = { natural: 'presetNatural', warm: 'presetWarm', bright: 'presetBright', room: 'presetRoom', hall: 'presetHall', karaoke: 'presetKaraoke' } as const;
+
+/** Presets for this channel on the PC (0.8.1): one tap asks for bass, treble, reverb and echo together. */
+function Presets({ current, onApply, t }: { current: Sound; onApply: (sound: Sound) => void; t: (key: string) => string }) {
+  const [mine, setMine] = useState<Sound | null>(() => loadMyPreset());
+  const [saved, setSaved] = useState(false);
+  const chip = (id: string, label: string, sound: Sound) => {
+    const on = sameSound(current, sound);
+    return (
+      <Button key={id} id={'preset-' + id} size="sm" variant={on ? 'secondary' : 'outline'} aria-pressed={on}
+        className={cn('min-w-0 whitespace-normal h-auto min-h-9 py-1.5', on && 'border-live/60 text-live')} onClick={() => onApply(normalized(sound))}>
+        {label}
+      </Button>
+    );
+  };
+  return (
+    <div id="presets" className="grid gap-2" role="group" aria-labelledby="presets-label">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span id="presets-label" className="text-muted-foreground">{t('presetsTitle')}</span>
+        <Button id="preset-save" size="sm" variant="ghost" className="h-auto min-h-9 whitespace-normal py-1 text-right" disabled={mine !== null && sameSound(current, mine)}
+          onClick={() => { setMine(saveMyPreset(current)); setSaved(true); }}>
+          {t('presetSave')}
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {PRESETS.map(({ id, sound }) => chip(id, t(PRESET_KEYS[id as keyof typeof PRESET_KEYS]), sound))}
+        {mine && chip('mine', t('presetMine'), mine)}
+      </div>
+      {saved && <p id="preset-saved" role="status" className="text-live text-left text-xs">{t('presetSaved')}</p>}
+    </div>
+  );
+}
 const DOT = { live: 'bg-live', warning: 'bg-warning', danger: 'bg-danger', idle: 'bg-muted-foreground' } as const;
 const RING = { live: 'border-live', warning: 'border-warning', danger: 'border-danger', idle: 'border-border' } as const;
 
@@ -128,6 +162,11 @@ export function App({ engine }: { engine: MicEngine }) {
               // This channel's settings on the PC (processed there): shown and changed here.
               <div id="channel" className="grid w-full gap-3 pt-1">
                 <p id="channel-hint" className="text-muted-foreground text-left text-xs leading-relaxed">{t(state.channel ? 'channelHint' : 'adjustOnMain')}</p>
+                {/* Presets need the echo: only a 0.8 or newer PC. */}
+                {state.channel && state.channel.echo !== null ? (
+                  <Presets t={t} current={{ bass: state.channel.bass, treble: state.channel.treble, reverb: state.channel.reverb, echo: state.channel.echo }}
+                    onApply={(sound) => engine.setChannel(sound)} />
+                ) : null}
                 {/* A PC before 0.8 has no echo (null): that control is left out. */}
                 {state.channel ? CONTROLS.filter(({ key }) => state.channel![key] !== null).map(({ key, min, max, step, format }) => (
                   <div key={key} className="grid gap-2">

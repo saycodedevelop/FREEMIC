@@ -160,7 +160,7 @@ Ketuk tombol pengaturan pada saluran di mixer perangkat utama (Android atau PC) 
 - **Bass / Treble:** ±12 dB di setiap saluran.
 - **Reverb:** satu reverb bersama; tiap saluran memilih seberapa banyak yang dikirim, 0–100%.
 - **Echo (0.8):** satu echo karaoke bersama yang mengulang suara setiap 200 ms lalu memudar, tanpa menunda suara; tiap saluran memilih seberapa banyak yang dikirim, 0–100%. Seperti volume, bass/treble, dan reverb, echo dibagikan dengan ponsel dan mikrofon web (perangkat utama 0.8 atau lebih baru).
-- **Preset suara (0.8):** hanya saluran mikrofon: Alami, Hangat, Cerah, Ruang, Aula, dan Karaoke mengatur bass, treble, reverb, dan echo sekali ketuk; **Simpan sebagai Suara saya** menyimpan setelan Anda di perangkat itu.
+- **Preset suara (0.8):** hanya saluran mikrofon: Alami, Hangat, Cerah, Ruang, Aula, dan Karaoke mengatur bass, treble, reverb, dan echo sekali ketuk; **Simpan sebagai Suara saya** menyimpan setelan Anda di perangkat itu. Mulai 0.8.1 ponsel dan mikrofon web juga menampilkan preset yang sama di kontrol salurannya sendiri.
 - **Kecilkan saat ada suara (0.8):** hanya saluran musik, bawaannya mati: musik turun 10 dB saat ada yang bernyanyi atau berbicara ke mikrofon dan kembali sekitar 1 detik kemudian; selama itu saluran menampilkan **Dikecilkan**.
 - Pengaturan dikelompokkan dalam tiga tab: **Suara** (nada, reverb, echo, kunci, preset), **Alat bantu** (filter pop & angin, peredam feedback, level otomatis, hapus vokal, kecilkan saat ada suara) dan **Perangkat** (nama, buffer, latensi, putuskan/blokir, reset, lupakan).
 - **Hapus vokal:** hanya saluran musik stereo. Mengurangi vokal di tengah lagu sambil menjaga bass; efektif untuk lagu dengan vokal di tengah.

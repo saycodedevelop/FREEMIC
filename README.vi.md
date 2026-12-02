@@ -160,7 +160,7 @@ Nhấn nút cài đặt trên một kênh trong bộ trộn của thiết bị c
 - **Âm trầm / Âm cao:** ±12 dB cho mọi kênh.
 - **Vang:** một bộ vang dùng chung; mỗi kênh chọn mức gửi vào 0–100%.
 - **Echo (0.8):** một bộ echo karaoke dùng chung, lặp lại giọng mỗi 200 ms rồi nhỏ dần, không làm giọng bị trễ; mỗi kênh chọn mức gửi vào 0–100%. Giống âm lượng, trầm/cao và vang, nó được dùng chung với điện thoại và micro web (máy chính 0.8 trở lên).
-- **Âm thanh có sẵn (0.8):** chỉ kênh micrô: Tự nhiên, Ấm, Sáng, Phòng, Hội trường và Karaoke đặt trầm, cao, vang và echo chỉ với một chạm; **Lưu thành Âm thanh của tôi** giữ thiết lập riêng trên thiết bị đó.
+- **Âm thanh có sẵn (0.8):** chỉ kênh micrô: Tự nhiên, Ấm, Sáng, Phòng, Hội trường và Karaoke đặt trầm, cao, vang và echo chỉ với một chạm; **Lưu thành Âm thanh của tôi** giữ thiết lập riêng trên thiết bị đó. Từ 0.8.1, điện thoại và micro web cũng có cùng các mức có sẵn trong phần điều khiển kênh của mình.
 - **Giảm nhạc khi có giọng (0.8):** chỉ kênh nhạc, mặc định tắt: nhạc giảm 10 dB khi có người hát hoặc nói vào micrô và trở lại khoảng 1 giây sau; trong lúc đó kênh hiện **Đang giảm**.
 - Cài đặt được chia thành ba thẻ: **Âm thanh** (trầm/cao, vang, echo, tông, âm thanh có sẵn), **Hỗ trợ** (lọc tiếng bụp & gió, chống hú, tự cân bằng âm lượng, loại bỏ giọng hát, giảm nhạc khi có giọng) và **Thiết bị** (tên, bộ đệm, độ trễ, ngắt kết nối/cấm, đặt lại, quên).
 - **Loại bỏ giọng hát:** chỉ cho kênh nhạc stereo. Giảm giọng hát ở giữa bài nhưng giữ âm trầm; hiệu quả với bài có giọng hát ở giữa.

@@ -38,7 +38,10 @@ class FakeRepository : SessionRepository {
     override fun setMicMuted(muted: Boolean) { if (state.value.mode == Mode.MIC) { mutes++; state.value = state.value.copy(micMuted = muted, micMutedByHost = false) } }
     val ownChannel = mutableListOf<List<Float?>>()
     val ownEchoes = mutableListOf<Float>()
+    /** Every request with all five values (null = unchanged). */
+    val ownRequests = mutableListOf<List<Float?>>()
     override fun setOwnChannel(gain: Float?, bass: Float?, treble: Float?, reverb: Float?, echo: Float?) {
+        ownRequests += listOf(gain, bass, treble, reverb, echo)
         if (echo != null) ownEchoes += echo else ownChannel += listOf(gain, bass, treble, reverb)
         state.value.ownChannel?.let { mix -> state.value = state.value.copy(ownChannel = mix.copy(gain = gain ?: mix.gain,
             bass = bass ?: mix.bass, treble = treble ?: mix.treble, reverb = reverb ?: mix.reverb, echo = echo ?: mix.echo)) }

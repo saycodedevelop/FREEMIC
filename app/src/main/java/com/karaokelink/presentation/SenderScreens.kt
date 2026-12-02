@@ -255,6 +255,12 @@ private fun VoiceCard(session: SessionState, actions: AppActions) {
     KlCard(Modifier.testTag("mic-controls")) {
         SectionTitle(stringResource(R.string.your_voice), detail = stringResource(if (mix != null) R.string.own_channel_hint else R.string.adjust_on_main))
         if (mix != null) {
+            // Presets need the echo: only a main device that has it (0.8+). One request sets all four values.
+            mix.echo?.let { echo ->
+                PresetChips(SoundPreset(mix.bass, mix.treble, mix.reverb, echo), "own", "own") { p ->
+                    actions.setOwnChannel(bass = p.bass, treble = p.treble, reverb = p.reverb, echo = p.echo)
+                }
+            }
             LiveSlider(stringResource(R.string.mic_gain), mix.gain, { actions.setOwnChannel(gain = it) }, 0f..2f, ::percent, Modifier.testTag("own-gain"))
             LiveSlider(stringResource(R.string.bass), mix.bass, { actions.setOwnChannel(bass = it) }, -12f..12f, ::decibels, Modifier.testTag("own-bass"))
             LiveSlider(stringResource(R.string.treble), mix.treble, { actions.setOwnChannel(treble = it) }, -12f..12f, ::decibels, Modifier.testTag("own-treble"))

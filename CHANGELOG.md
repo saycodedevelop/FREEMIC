@@ -4,6 +4,28 @@
 
 ### [en] English
 
+- Sound presets on the singer’s side too: phones (Your voice) and the web microphone show the same presets (Natural, Warm, Bright, Room, Hall, Karaoke) and My sound when the main device is 0.8 or newer. One tap asks the main device for bass, treble, reverb and echo together; the main device still applies them and remembers them per device.
+
+### [th] ไทย
+
+- เสียงสำเร็จรูปฝั่งคนร้องด้วย: มือถือ (เสียงของคุณ) และเว็บไมค์มีเสียงสำเร็จรูปชุดเดียวกัน (ธรรมชาติ อุ่น ใส ห้อง ฮอลล์ คาราโอเกะ) และ เสียงของฉัน เมื่อเครื่องหลักเป็นรุ่น 0.8 ขึ้นไป กดครั้งเดียวส่งค่าทุ้ม แหลม เสียงก้อง และเอคโค่ไปที่เครื่องหลักพร้อมกัน เครื่องหลักยังเป็นคนปรับเสียงและจำค่าแยกตามเครื่องเหมือนเดิม
+
+### [zh-CN] 简体中文
+
+- 歌手一侧也有音色预设：主设备为 0.8 或更新版本时，手机（你的声音）和网页麦克风显示同样的预设（自然、温暖、明亮、房间、大厅、卡拉 OK）和“我的音色”。一次点击就把低音、高音、混响和回声一起发给主设备；仍由主设备处理并按设备记住。
+
+### [vi] Tiếng Việt
+
+- Âm thanh có sẵn cả ở phía người hát: điện thoại (Giọng của bạn) và micro web có cùng các mức có sẵn (Tự nhiên, Ấm, Sáng, Phòng, Hội trường, Karaoke) và Âm thanh của tôi khi thiết bị chính là 0.8 trở lên. Một chạm gửi trầm, cao, vang và echo cùng lúc đến thiết bị chính; thiết bị chính vẫn xử lý và ghi nhớ theo từng thiết bị.
+
+### [id] Bahasa Indonesia
+
+- Preset suara juga di sisi penyanyi: ponsel (Suara Anda) dan mikrofon web menampilkan preset yang sama (Alami, Hangat, Cerah, Ruang, Aula, Karaoke) dan Suara saya bila perangkat utama versi 0.8 atau lebih baru. Satu ketukan meminta bass, treble, gema, dan echo sekaligus ke perangkat utama; perangkat utama tetap yang menerapkan dan mengingatnya per perangkat.
+
+## [0.8.0] - 2026-12-02 13:12:36 +07:00
+
+### [en] English
+
 - Channel settings are grouped in three tabs on the PC and Android: Sound (bass, treble, reverb, key), Helpers (pop filter, feedback suppression, auto level, vocal removal) and Device (name, buffer, latency, disconnect/ban, reset, forget). The Helpers tab is marked while feedback is being stopped.
 - PC main screen: one "Scan to connect" card holds the QR, the link, Built-in Wi-Fi (with its state) and the IP addresses. Desktop settings (low-latency mode, remembered devices) moved to the gear button in the header.
 - Karaoke echo: an Echo slider (0–100 %) next to Reverb for every channel on the main device (PC and Android). The repeats come 200 ms apart and fade out like a karaoke box, without delaying the voice. Phones and web microphones get the same slider in "Your voice" when the main device is 0.8 or newer; it is remembered per device.

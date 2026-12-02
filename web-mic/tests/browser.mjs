@@ -211,11 +211,18 @@ async function lanRun(page, pathLabel) {
   assert.equal(await text(page, '#channel-hint'), messages.en.channelHint);
   assert.equal(await text(page, '#treble-value'), '-3 dB');
   assert.equal(await text(page, '#reverb-value'), '20%');
-  // A 0.7 PC has no echo: no echo control.
+  // A 0.7 PC has no echo: no echo control and no presets.
   assert.equal(await page.$('#echo'), null);
+  assert.equal(await page.$('#presets'), null);
   // A 0.8 PC adds the echo.
   await page.evaluate(() => { qa.pc = { ...qa.pc, echo: 0.3, v: qa.pc.v + 1 }; });
   await page.waitForFunction(() => document.getElementById('echo-value')?.textContent === '30%', null, { timeout: 5000 });
+  // 0.8.1: presets (only with a 0.8 PC): one tap, one request with the four values; the chip is pressed.
+  await page.click('#preset-karaoke');
+  await page.waitForFunction(() => qa.pc.bass === 2 && qa.pc.treble === 3 && qa.pc.reverb === 0.25 && qa.pc.echo === 0.35, null, { timeout: 3000 });
+  assert.equal(await page.getAttribute('#preset-karaoke', 'aria-pressed'), 'true');
+  assert.equal(await text(page, '#echo-value'), '35%');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no horizontal scroll with the presets');
   if (shots && pathLabel.startsWith('direct')) await page.screenshot({ path: path.join(shots, 'web-mic-en-channel.png'), fullPage: true });
   // The page's slider asks the PC (shown at once, applied there); the sound sent stays raw.
   await page.focus('#gain [role=slider]'); await page.keyboard.press('End');
@@ -227,7 +234,7 @@ async function lanRun(page, pathLabel) {
   const setsBefore = await page.evaluate(() => qa.sets);
   await page.focus('#bass [role=slider]');
   for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => qa.pc.bass === 10, null, { timeout: 3000 });
+  await page.waitForFunction(() => qa.pc.bass === 12, null, { timeout: 3000 }); // from the Karaoke preset's +2
   const sets = await page.evaluate(before => qa.sets - before, setsBefore);
   assert.ok(sets <= 12, 'requests while dragging: ' + sets);
   // The PC changes the treble: the page follows; nothing is sent back for it.

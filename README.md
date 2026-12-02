@@ -160,7 +160,7 @@ Tap the settings button on a channel in the main device's mixer (Android or PC) 
 - **Bass / Treble:** ±12 dB on every channel.
 - **Reverb:** one shared reverb; each channel chooses how much it sends, 0–100%.
 - **Echo (0.8):** one shared karaoke echo that repeats the voice every 200 ms and fades out, without delaying it; each channel chooses how much it sends, 0–100%. Like volume, bass/treble and reverb it is shared with the phone and the web microphone (main device 0.8 or newer).
-- **Sound presets (0.8):** microphone channels: Natural, Warm, Bright, Room, Hall and Karaoke set bass, treble, reverb and echo in one tap; **Save as My sound** keeps your own on that device.
+- **Sound presets (0.8):** microphone channels: Natural, Warm, Bright, Room, Hall and Karaoke set bass, treble, reverb and echo in one tap; **Save as My sound** keeps your own on that device. From 0.8.1 phones and the web microphone show the same presets in their own channel controls.
 - **Lower under voices (0.8):** music channels only, off by default: the music goes down 10 dB while someone sings or talks into a microphone and comes back about a second later; the channel shows **Lowered** meanwhile.
 - Settings are grouped in three tabs: **Sound** (tone, reverb, echo, key, presets), **Helpers** (pop & wind filter, feedback suppression, auto level, vocal removal, lower under voices) and **Device** (name, buffer, latency, disconnect/ban, reset, forget).
 - **Remove vocals:** stereo music channels only. Reduces vocals in the centre of the song while keeping the bass; works with songs whose vocals are centred.

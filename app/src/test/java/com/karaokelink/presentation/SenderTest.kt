@@ -92,6 +92,7 @@ class SenderTest {
         fake.state.value = fake.state.value.copy(ownChannel = ChannelMix(gain = 1.5f, bass = 3f, treble = -2f, reverb = 0.25f))
         rule.waitForIdle()
         rule.onNodeWithTag("own-echo").assertDoesNotExist()
+        rule.onNodeWithTag("own-presets").assertDoesNotExist() // presets need the echo
         // A 0.8 main device: the echo too.
         fake.state.value = fake.state.value.copy(ownChannel = ChannelMix(gain = 1.5f, bass = 3f, treble = -2f, reverb = 0.25f, echo = 0.1f))
         rule.waitForIdle()
@@ -101,6 +102,11 @@ class SenderTest {
         echo.performSemanticsAction(SemanticsActions.SetProgress) { it(0.45f) }
         rule.waitForIdle()
         assertEquals(0.45f, fake.ownEchoes.last(), 0.01f)
+        // 0.8.1: presets on the phone, one request with the four values; the matching chip is selected.
+        rule.onNodeWithTag("own-preset-natural").performScrollTo().assertIsNotSelected()
+        rule.clickTag("own-preset-karaoke")
+        assertEquals(listOf(null, 2f, 3f, 0.25f, 0.35f), fake.ownRequests.last())
+        rule.onNodeWithTag("own-preset-karaoke").assertIsSelected()
         rule.onNodeWithText(app.getString(com.karaokelink.R.string.own_channel_hint)).assertExists()
         rule.onNodeWithText("150%").assertExists()
         rule.onNodeWithText("25%").assertExists()
