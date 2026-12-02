@@ -52,7 +52,13 @@ export interface PeerInfo {
   duck?: boolean;
   /** Format of the channel's audio right now: "pcm", "opus" (0.8.3) or "" before its first packet. */
   codec?: string;
+  /** Signal light (0.8.4): "good", "fair" or "poor" from the channel's dropouts in the last 10 s. */
+  signal?: string;
 }
+
+/** Signal light of a channel (0.8.4). */
+export type Signal = 'good' | 'fair' | 'poor';
+export function signal(value: unknown): Signal { return value === 'fair' || value === 'poor' ? value : 'good'; }
 
 /** Audio transport (set_transport, 0.8.3): Auto, Lowest latency (PCM) or Save Wi-Fi (Opus). */
 export type TransportMode = 'auto' | 'low' | 'save';
@@ -248,6 +254,8 @@ export interface Channel {
   duck: boolean;
   /** The audio arrives as Opus right now (set_transport). */
   opus: boolean;
+  /** Dropouts in the last 10 s: green, yellow or red light. */
+  signal: Signal;
 }
 
 export const EQ_DB = 12;
@@ -289,6 +297,7 @@ export function channels(status: HostStatus): Channel[] {
       banned: peer.banned === true,
       duck: peer.kind === 'music' && peer.duck === true,
       opus: peer.codec === 'opus',
+      signal: signal(peer.signal),
     };
   });
 }

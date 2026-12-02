@@ -146,6 +146,10 @@
     <string name="quality_high">Cao</string>
     <string name="quality_hint">Cho kênh nhạc và nhạc cụ gửi dạng nén: Cao dùng nhiều Wi-Fi hơn (stereo 256 thay vì 160 kbit/s). Micrô luôn là 64 kbit/s.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Tín hiệu tốt</string>
+    <string name="signal_fair">Tín hiệu chập chờn</string>
+    <string name="signal_poor">Tín hiệu kém</string>
+    <string name="signal_poor_hint">Âm thanh kênh này hay bị ngắt: hãy đưa điện thoại lại gần bộ phát Wi-Fi, hoặc chọn Tiết kiệm Wi-Fi trong Cài đặt.</string>
     <string name="latency_tips">Để độ trễ thấp nhất: độ trễ thêm 0, dùng Wi-Fi gần và ít nghẽn (5 GHz nếu có) hoặc điểm phát của máy chính.</string>
     <string name="hotspot_qr_label">Quét để kết nối Wi-Fi máy chính</string>
     <string name="hotspot_qr_hint">Trên mỗi máy gửi, mở cài đặt Wi-Fi và quét mã này, rồi quay lại KaraokeLink và chọn máy chính này. Nếu được hỏi, hãy giữ kết nối dù không có Internet.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Máy chính đã ngắt kết nối</string>
     <string name="rejoin_countdown">Có thể vào lại sau %1$d giây</string>
     <string name="rejoin_hint">Điện thoại này tự kết nối lại khi hết thời gian. Chạm Hủy kết nối để thôi chờ.</string>
+    <string name="reconnecting_title">Đang kết nối lại…</string>
+    <string name="reconnecting_detail">Mất kết nối. Đang thử lại trong tối đa 2 phút</string>
+    <string name="reconnecting_hint">Âm thanh và cài đặt của kênh này tự trở lại khi Wi-Fi có lại. Chạm Hủy kết nối để thôi thử.</string>
+    <string name="weak_wifi">Sóng Wi-Fi yếu: hãy lại gần bộ phát Wi-Fi hoặc thiết bị chính</string>
     <string name="channel_mic_off">Micrô tắt</string>
     <string name="channel_muted_here_only">Chỉ tắt tiếng ở đây: ứng dụng trên điện thoại là bản cũ</string>
     <string name="latency_channel_gone">Kênh đã ngắt kết nối trong lúc đo.</string>

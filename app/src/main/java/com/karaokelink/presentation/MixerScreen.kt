@@ -1,7 +1,9 @@
 package com.karaokelink.presentation
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -10,18 +12,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.karaokelink.R
 import com.karaokelink.core.network.ConnectQr
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.LinkQuality
 import com.karaokelink.domain.Channel
 import com.karaokelink.domain.ChannelKind
 import com.karaokelink.domain.LatencyMeasurement
@@ -215,6 +220,7 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
         ChannelMenu(menu, channel, actions, onSettings) { menu = false }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+            SignalBadge(channel)
             if (channel.banned) KlBadge(stringResource(R.string.channel_banned), Modifier.testTag("channel-banned-${channel.id}"),
                 color = Kl.danger, filled = true)
             // One shared mute: "Mic off" when the phone muted itself, "Muted" when this device did.
@@ -237,6 +243,8 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
                 KlBadge(text, Modifier.testTag("channel-latency-${channel.id}"), color = color, filled = true)
             }
         }
+        if (channel.signal == LinkQuality.POOR) Text(stringResource(R.string.signal_poor_hint), style = MaterialTheme.typography.bodySmall,
+            color = Kl.danger, modifier = Modifier.padding(top = 4.dp).testTag("channel-signal-hint-${channel.id}"))
         // An older sender cannot be muted from here: only this device's speaker is silent.
         if (channel.muted && !channel.synced && !music) Text(stringResource(R.string.channel_muted_here_only),
             style = MaterialTheme.typography.bodySmall, color = Kl.muted,
@@ -263,6 +271,25 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
                 Modifier.widthIn(min = 96.dp).testTag("channel-mute-${channel.id}"),
                 if (channel.muted) ButtonVariant.PRIMARY else ButtonVariant.SECONDARY)
         }
+    }
+}
+
+/** Signal light (0.8.4): green, yellow or red from the channel's dropouts in the last 10 s. */
+@Composable
+private fun SignalBadge(channel: Channel) {
+    val (text, color) = when (channel.signal) {
+        LinkQuality.GOOD -> R.string.signal_good to Kl.live
+        LinkQuality.FAIR -> R.string.signal_fair to Kl.warning
+        LinkQuality.POOR -> R.string.signal_poor to Kl.danger
+    }
+    val label = stringResource(text)
+    val shape = RoundedCornerShape(50)
+    Row(Modifier.clip(shape).border(1.dp, Kl.border, shape).padding(horizontal = 8.dp, vertical = 2.dp)
+        .testTag("channel-signal-${channel.id}").semantics(mergeDescendants = true) { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically) {
+        StatusDot(color, Modifier.size(7.dp))
+        Text(label, color = if (channel.signal == LinkQuality.GOOD) Kl.muted else color, style = MaterialTheme.typography.labelSmall,
+            maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 5.dp))
     }
 }
 

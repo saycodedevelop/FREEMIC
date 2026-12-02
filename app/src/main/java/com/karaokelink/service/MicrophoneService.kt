@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.net.wifi.WifiManager
 import android.os.*
 import com.karaokelink.R
 import com.karaokelink.data.SessionRuntime
@@ -34,7 +33,7 @@ open class MicrophoneService : Service() {
     private var updates: Job? = null
     private var lease: Job? = null
     private var cpu: PowerManager.WakeLock? = null
-    private var wifi: WifiManager.WifiLock? = null
+    private val wifi = AudioWifiLock(this, "audio-wifi")
     protected open fun createRepository(): SessionRepository = SessionRuntime.get(this)
 
     override fun attachBaseContext(newBase: Context) {
@@ -99,8 +98,7 @@ open class MicrophoneService : Service() {
     @Suppress("DEPRECATION")
     private fun acquireNetworkLease() {
         if (cpu == null) cpu = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KaraokeLink:live-microphone").apply { setReferenceCounted(false) }
-        if (wifi == null) wifi = applicationContext.getSystemService(WifiManager::class.java)
-            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KaraokeLink:audio-wifi").apply { setReferenceCounted(false); acquire() }
+        wifi.acquire()
         if (lease == null) lease = scope.launch {
             // A bounded, refreshed CPU lease; destruction always releases both locks.
             while (isActive) { cpu?.acquire(60_000); delay(30_000) }
@@ -116,7 +114,7 @@ open class MicrophoneService : Service() {
             scope.launch { repository.pause() }
         }
         cpu?.let { if (it.isHeld) it.release() }; cpu = null
-        wifi?.let { if (it.isHeld) it.release() }; wifi = null
+        wifi.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         scope.cancel()
         super.onDestroy()

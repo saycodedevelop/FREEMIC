@@ -146,6 +146,10 @@
     <string name="quality_high">Tinggi</string>
     <string name="quality_hint">Untuk saluran musik dan alat musik yang dikirim terkompresi: Tinggi memakai lebih banyak Wi-Fi (stereo 256, bukan 160 kbit/s). Mikrofon selalu 64 kbit/s.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Sinyal bagus</string>
+    <string name="signal_fair">Sinyal tidak stabil</string>
+    <string name="signal_poor">Sinyal buruk</string>
+    <string name="signal_poor_hint">Suara saluran ini sering putus: dekatkan ponselnya ke router Wi-Fi, atau pilih Hemat Wi-Fi di Pengaturan.</string>
     <string name="latency_tips">Untuk jeda terendah: jeda tambahan 0, gunakan Wi-Fi terdekat yang tidak padat (5 GHz jika ada) atau hotspot perangkat utama.</string>
     <string name="hotspot_qr_label">Pindai untuk terhubung ke Wi-Fi perangkat utama</string>
     <string name="hotspot_qr_hint">Di setiap pengirim, buka pengaturan Wi-Fi dan pindai kode ini, lalu kembali ke KaraokeLink dan pilih perangkat utama ini. Jika ditanya, tetap terhubung tanpa Internet.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Diputus oleh perangkat utama</string>
     <string name="rejoin_countdown">Bisa bergabung lagi dalam %1$d dtk</string>
     <string name="rejoin_hint">Ponsel ini tersambung lagi sendiri saat waktunya habis. Ketuk Batalkan koneksi untuk berhenti menunggu.</string>
+    <string name="reconnecting_title">Menyambung ulang…</string>
+    <string name="reconnecting_detail">Koneksi terputus. Mencoba lagi hingga 2 menit</string>
+    <string name="reconnecting_hint">Suara dan pengaturan saluran ini kembali sendiri saat Wi-Fi tersambung lagi. Ketuk Batalkan koneksi untuk berhenti mencoba.</string>
+    <string name="weak_wifi">Sinyal Wi-Fi lemah: mendekatlah ke router Wi-Fi atau perangkat utama</string>
     <string name="channel_mic_off">Mik mati</string>
     <string name="channel_muted_here_only">Dibisukan di sini saja: aplikasi di ponsel versi lama</string>
     <string name="latency_channel_gone">Kanal terputus selama pengukuran.</string>

@@ -193,6 +193,10 @@ Terms (use consistently; `%d` = whole seconds):
 | unban | ยกเลิกแบน | Unban | 取消禁止 | Bỏ cấm | Cabut larangan | Снять запрет | 禁止を解除 | 금지 해제 | Quitar veto | Desbanir | Lever le bannissement | Entsperren | रोक हटाएँ |
 | rejoin | เชื่อมต่อใหม่ได้ใน %d วินาที | You can rejoin in %d s | %d 秒后可重新加入 | Có thể vào lại sau %d giây | Bisa bergabung lagi dalam %d dtk | Можно вернуться через %d с | %d 秒後に再参加できます | %d초 후 다시 참여할 수 있습니다 | Podrás volver en %d s | Você pode voltar em %d s | Vous pourrez revenir dans %d s | Wieder beitreten in %d s | %d सेकंड में फिर से जुड़ सकते हैं |
 
+## Signal light (0.8.4, main device)
+
+Every connected channel shows a light from its dropouts (concealed 5 ms blocks of its playout) in the last 10 s: **green** (fewer than 10, 0.5 %), **yellow** "Signal unstable" (10–59) or **red** "Signal poor" (60 or more, 3 %; with what to do: move the phone closer to the Wi-Fi router, or choose Save Wi-Fi). A new session starts green. PC: `link.rs` `LinkMeter`, updated by the host worker every 200 ms into `ChannelMeta.signal` and `host_status().peers[].signal`; Android: `core/network/LinkQuality.kt` `LinkMeter`, updated on the 500 ms tick into `Channel.signal`. On the phone that sends (Android 0.8.4+), a **weak Wi-Fi** note appears while its own signal is at or below −75 dBm (until it is back above −70 dBm; `WifiSignal`), and a dropped session is retried by itself for up to 2 minutes with a "Reconnecting…" status (`SessionState.reconnecting`, docs/PROTOCOL.md "Control messages").
+
 ## Latency measurement
 
 Redesigned in 0.7.5 (`app/src/main/cpp/LatencyProbe.h`, `kl::LatencyProbe`, one implementation for both main devices; simulations in `tests/latency_probe_test.cpp`). The 0.6–0.7.4 probe (five 10 ms chirps at −9 dBFS, 683 ms apart, starting the instant the user tapped) rarely worked on real devices: see "Why the old probe failed" below.
@@ -232,10 +236,10 @@ Status `peers[]` entries (`PeerInfo`, camelCase JSON):
   "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
   "pitch": 0, "bufferMode": "auto" | "low" | "stable", "popFilter": true,
   "feedback": true, "feedbackActive": 0, "autoLevel": "off" | "light" | "medium",
-  "banned": false }
+  "banned": false, "duck": false, "codec": "pcm" | "opus" | "", "signal": "good" | "fair" | "poor" }
 ```
 
-(`pitch` (0.7) is the key change in semitones, −6..6, always 0 for microphones; `bufferMode` (0.7) is the requested buffer mode, `bufferMs` its effect; `slot` is 1-based as today; `stereo` is true for a music channel that negotiated stereo; `name`/`deviceId` are "" until the sender sent HELLO (0.5 senders never do), `name` is also "" for a channel without any name; `vocalRemoval` is always false for mono channels; (0.8) `feedback` is the feedback suppression switch, `feedbackActive` the notches in use (0–8), `autoLevel` the auto level mode; music channels report false / 0 / "off"; (0.8) `banned` is true while the channel's device is banned.)
+(`pitch` (0.7) is the key change in semitones, −6..6, always 0 for microphones; `bufferMode` (0.7) is the requested buffer mode, `bufferMs` its effect; `slot` is 1-based as today; `stereo` is true for a music channel that negotiated stereo; `name`/`deviceId` are "" until the sender sent HELLO (0.5 senders never do), `name` is also "" for a channel without any name; `vocalRemoval` is always false for mono channels; (0.8) `feedback` is the feedback suppression switch, `feedbackActive` the notches in use (0–8), `autoLevel` the auto level mode; music channels report false / 0 / "off"; (0.8) `banned` is true while the channel's device is banned; (0.8) `duck` is "Lower under voices" (music only); (0.8.3) `codec` is the format of the channel's audio right now ("" before its first packet); (0.8.4) `signal` is the channel's signal light, see "Signal light".)
 
 `host_status().cooldowns` (0.8; devices refused after "Disconnect ▸ Block N s", soonest to end first; also listed while the host is stopped, cleared when the app restarts):
 

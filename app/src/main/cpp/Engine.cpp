@@ -10,6 +10,7 @@
 #include <oboe/Oboe.h>
 #include <jni.h>
 #include <arpa/inet.h>
+#include <netinet/in.h>
 #include <android/multinetwork.h>
 #include <sys/socket.h>
 #include <sys/resource.h>
@@ -214,6 +215,10 @@ public:
         int buffer=262144;
         setsockopt(socketFd,SOL_SOCKET,SO_RCVBUF,&buffer,sizeof(buffer));
         if (mic) {
+            // 0.8.4: DSCP EF (46) puts the audio in Wi-Fi's voice queue (WMM AC_VO): it goes ahead
+            // of bulk traffic and waits less for the air. Routers that ignore it change nothing.
+            int tos=AudioTos;
+            setsockopt(socketFd,IPPROTO_IP,IP_TOS,&tos,sizeof(tos));
             destination.sin_family=AF_INET; destination.sin_port=htons(AudioPort);
             if (inet_pton(AF_INET,ip,&destination.sin_addr)!=1) { stop(); return false; }
         } else {

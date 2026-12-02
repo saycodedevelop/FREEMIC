@@ -146,6 +146,10 @@
     <string name="quality_high">Высокое</string>
     <string name="quality_hint">Для каналов музыки и инструментов со сжатием: «Высокое» расходует больше Wi-Fi (стерео 256 вместо 160 кбит/с). Микрофоны всегда 64 кбит/с.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Сигнал хороший</string>
+    <string name="signal_fair">Сигнал нестабилен</string>
+    <string name="signal_poor">Сигнал плохой</string>
+    <string name="signal_poor_hint">Звук этого канала часто прерывается: поднесите телефон ближе к роутеру или выберите «Экономия Wi-Fi» в настройках.</string>
     <string name="latency_tips">Для минимальной задержки: доп. задержка 0, близкий незагруженный Wi-Fi (по возможности 5 ГГц) или точка доступа основного устройства.</string>
     <string name="hotspot_qr_label">Отсканируйте, чтобы подключиться к Wi-Fi основного устройства</string>
     <string name="hotspot_qr_hint">На каждом передатчике откройте настройки Wi-Fi и отсканируйте этот код, затем вернитесь в KaraokeLink и выберите это основное устройство. Если спросят, оставайтесь подключены без интернета.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Основное устройство отключило вас</string>
     <string name="rejoin_countdown">Можно вернуться через %1$d с</string>
     <string name="rejoin_hint">Телефон подключится сам, когда время истечёт. «Отменить подключение» прекращает ожидание.</string>
+    <string name="reconnecting_title">Переподключение…</string>
+    <string name="reconnecting_detail">Связь прервалась. Повторные попытки до 2 минут</string>
+    <string name="reconnecting_hint">Звук и настройки этого канала вернутся сами, когда появится Wi-Fi. «Отменить подключение» прекращает попытки.</string>
+    <string name="weak_wifi">Слабый сигнал Wi-Fi: подойдите ближе к роутеру или главному устройству</string>
     <string name="channel_mic_off">Микрофон выкл.</string>
     <string name="channel_muted_here_only">Без звука только здесь: на телефоне старая версия приложения</string>
     <string name="latency_channel_gone">Канал отключился во время измерения.</string>

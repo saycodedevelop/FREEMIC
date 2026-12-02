@@ -4,7 +4,6 @@ import android.app.*
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.net.wifi.WifiManager
 import android.os.*
 import com.karaokelink.R
 import com.karaokelink.data.SessionRuntime
@@ -34,7 +33,7 @@ open class PlayerService : Service() {
     private var updates: Job? = null
     private var lease: Job? = null
     private var cpu: PowerManager.WakeLock? = null
-    private var wifi: WifiManager.WifiLock? = null
+    private val wifi = AudioWifiLock(this, "player-wifi")
     protected open fun createRepository(): SessionRepository = SessionRuntime.get(this)
 
     override fun attachBaseContext(newBase: Context) {
@@ -107,8 +106,7 @@ open class PlayerService : Service() {
     private fun acquireLease() {
         if (cpu == null) cpu = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KaraokeLink:live-player").apply { setReferenceCounted(false) }
-        if (wifi == null) wifi = applicationContext.getSystemService(WifiManager::class.java)
-            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KaraokeLink:player-wifi").apply { setReferenceCounted(false); acquire() }
+        wifi.acquire()
         if (lease == null) lease = scope.launch {
             while (isActive) { cpu?.acquire(60_000); delay(30_000) }
         }
@@ -122,7 +120,7 @@ open class PlayerService : Service() {
         }
         ownsSession = false
         cpu?.let { if (it.isHeld) it.release() }; cpu = null
-        wifi?.let { if (it.isHeld) it.release() }; wifi = null
+        wifi.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         scope.cancel()
         super.onDestroy()

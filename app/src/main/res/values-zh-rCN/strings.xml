@@ -146,6 +146,10 @@
     <string name="quality_high">高</string>
     <string name="quality_hint">用于以压缩方式发送的音乐和乐器声道：“高”会占用更多 Wi-Fi（立体声 256 而非 160 kbit/s）。麦克风始终为 64 kbit/s。</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">信号良好</string>
+    <string name="signal_fair">信号不稳定</string>
+    <string name="signal_poor">信号差</string>
+    <string name="signal_poor_hint">此声道的声音经常断续：请让该手机靠近 Wi-Fi 路由器，或在设置中选择“节省 Wi-Fi”。</string>
     <string name="latency_tips">想要最低延迟：附加延迟设为 0，使用附近且不拥挤的 Wi-Fi（尽量 5 GHz）或主设备热点。</string>
     <string name="hotspot_qr_label">扫码连接主设备 Wi-Fi</string>
     <string name="hotspot_qr_hint">在每台发送设备上打开 Wi-Fi 设置并扫描此码，然后回到 KaraokeLink 选择此主设备。如有提示，请保持连接（无互联网）。</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">已被主设备断开连接</string>
     <string name="rejoin_countdown">%1$d 秒后可重新加入</string>
     <string name="rejoin_hint">时间到后本机会自动重新连接。点按“取消连接”可停止等待。</string>
+    <string name="reconnecting_title">正在重新连接…</string>
+    <string name="reconnecting_detail">连接已中断，将在 2 分钟内持续重试</string>
+    <string name="reconnecting_hint">Wi-Fi 恢复后，声音和此声道的设置会自动恢复。点按“取消连接”可停止重试。</string>
+    <string name="weak_wifi">Wi-Fi 信号弱：请靠近 Wi-Fi 路由器或主设备</string>
     <string name="channel_mic_off">麦克风已关</string>
     <string name="channel_muted_here_only">仅在此处静音：手机上的应用版本较旧</string>
     <string name="latency_channel_gone">测量期间此声道已断开。</string>

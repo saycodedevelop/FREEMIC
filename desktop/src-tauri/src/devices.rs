@@ -9,6 +9,7 @@
 //! only to a music channel; the buffer mode separately for the device as a microphone and as a
 //! music sender). At most [`MAX_DEVICES`] devices,
 //! most recently used first, in `devices.json` in the app data directory.
+use crate::link::LinkQuality;
 use crate::mixer::{AutoLevel, BufferMode, ChannelDsp, DuckRole, Mixer, MAX_EQ_DB, MAX_PITCH};
 use crate::protocol::MAX_MICS;
 use base64::Engine as _;
@@ -437,6 +438,8 @@ pub struct ChannelMeta {
     pub custom_name: Option<String>,
     /// Requested buffer mode (`Auto` for a new session, like the mixer).
     pub buffer_mode: BufferMode,
+    /// Signal light (0.8.4): the session's dropouts in the last 10 s (host worker, every 200 ms).
+    pub signal: LinkQuality,
 }
 impl ChannelMeta {
     /// Custom name, else the sender's name, else empty (the dashboard shows its own label).

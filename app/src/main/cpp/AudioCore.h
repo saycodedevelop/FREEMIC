@@ -7,6 +7,8 @@
 
 namespace kl {
 constexpr int Rate = 48000, Frames = 240, AudioPort = 40102;
+/** IP TOS byte of sender packets: DSCP EF (46 << 2), Wi-Fi voice access category (0.8.4). */
+constexpr int AudioTos = 0xB8;
 /** KLA1 carries mono (channels=1: microphones, music to older hosts) or interleaved L/R
  *  stereo (channels=2: music senders, only after a STEREO handshake; docs/PROTOCOL.md). */
 constexpr int MaxChannels = 2;

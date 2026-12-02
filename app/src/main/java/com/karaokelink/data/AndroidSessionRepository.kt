@@ -24,6 +24,8 @@ import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.core.network.SenderHandshake
 import com.karaokelink.core.network.Cooldowns
 import com.karaokelink.core.network.SenderRejoin
+import com.karaokelink.core.network.SenderReconnect
+import com.karaokelink.core.network.WifiSignal
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
 import com.karaokelink.data.recording.AndroidRecordingTarget
@@ -79,6 +81,10 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private val peers = HostSessions(::now, native::allowPeer, native::removePeer, cooldowns) { message, ip, port -> lan.command(message, ip, port) }
     /** Sender: the main device disconnected this phone (KL1 KICK / FULL … BLOCKED): count down, then rejoin. */
     private val rejoin = SenderRejoin()
+    /** Sender (0.8.4): the live session stopped answering; asking the same main device again. */
+    private val reconnect = SenderReconnect()
+    /** Sender (0.8.4): this phone's Wi-Fi signal, for the "weak Wi-Fi" warning. */
+    private val wifiSignal = WifiSignal()
     /** Main device: KL1 MEASURE ON/OFF to the sender of the channel being measured. */
     private val measureSignal = MeasureSignal { id, on -> peers.sendTo(id, MeasureMessage.of(id, on)) }
     /** Sender: the main device asked for the raw microphone (KL1 MEASURE). */
@@ -236,6 +242,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         else native.startMic(ip.hostAddress!!, id, input)
                     if (started) {
                         session = id; lastReply = now()
+                        // Back after a dropped session (0.8.4): free the old one if the main device still holds it.
+                        if (reconnect.active) reconnect.accepted(id).takeIf { it != 0 }?.let { lan.command("KL1 BYE $it", ip) }
                         if (rejoin.waiting || state.value.rejoinIn != null) { rejoin.reset(); mutable.update { it.copy(rejoinIn = null) } }
                         // Who this sender is (0.6+ main devices name the channel and restore its
                         // settings; older ones ignore it). Repeated on the next ticks.
@@ -252,18 +260,19 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                             sendSync()
                         }
                         // A player change keeps the current mute choice (native restores it on start).
-                        mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1, stereo = accepted.stereo) }
+                        mutable.update { it.copy(status = "ส่งเสียงไปยัง ${ip.hostAddress}", peers = 1, stereo = accepted.stereo, reconnecting = false) }
                     } else {
                         lan.command("KL1 BYE $id", ip)
-                        target = null; stopBackgroundMicrophone()
-                        mutable.update { it.copy(status = "เปิดไมค์ไม่ได้ ตรวจสิทธิ์หรืออุปกรณ์เสียง") }
+                        target = null; reconnect.reset(); stopBackgroundMicrophone()
+                        mutable.update { it.copy(status = "เปิดไมค์ไม่ได้ ตรวจสิทธิ์หรืออุปกรณ์เสียง", reconnecting = false) }
                     }
                 }
                 "FULL" -> if (session == 0 && handshake?.owns(p[2]) == true) {
                     // 0.8: refused during a cooldown (5 parts); a plain FULL: all slots are taken.
                     val blocked = SenderRejoin.parseBlocked(p) { handshake?.owns(it) == true }
                     if (blocked != null) waitToRejoin(blocked)
-                    else { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
+                    // Reconnecting: another phone may hold the slot for now; keep asking.
+                    else if (!reconnect.active) { disconnectMic(); mutable.update { it.copy(peers = 0, rttMs = null, status = "Host มีไมค์ครบ ${HostSessions.MAX_MICROPHONES} เครื่องแล้ว") } }
                 }
                 "KICK" -> SenderRejoin.parseKick(p, session)?.let(::waitToRejoin)
                 "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
@@ -288,8 +297,18 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             }
             if (rejoin.waiting && state.value.rejoinIn != rejoin.secondsLeft(time)) mutable.update { it.copy(rejoinIn = rejoin.secondsLeft(time)) }
         } else if (target != null) {
-            if (time - lastReply > 4000) {
-                disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) }
+            if (reconnect.active) {
+                if (reconnect.expired(time)) {
+                    disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) }
+                } else {
+                    // Keeps asking until the limit (the 4 s answer timeout does not apply).
+                    lastReply = time
+                    if (time - lastConnect > 500) { lastConnect = time; sendConnect(time) }
+                }
+            } else if (time - lastReply > 4000) {
+                // A live session that stops answering is asked again (0.8.4); a first connect gives up.
+                if (session != 0 && backgroundRequested) startReconnect(time)
+                else { disconnectMic(); mutable.update { it.copy(status = "Host ไม่ตอบกลับ กรุณาเชื่อมต่อใหม่", peers = 0, rttMs = null) } }
             } else if (session != 0) {
                 senderMeasure.tick(time)
                 pendingPing = time.toString(); lan.command("KL1 PING $session $pendingPing", target!!)
@@ -315,14 +334,38 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         }
         val blocked = if (host) cooldowns.list() else emptyList()
         val ducking = host && native.ducking()
-        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked, ducking = ducking,
+        // Sender (0.8.4): warn while this phone's own Wi-Fi signal is weak (connected or reconnecting).
+        val weakWifi = if (!host && target != null) lan.wifiRssi()?.let(wifiSignal::update) ?: wifiSignal.weak
+            else { wifiSignal.reset(); false }
+        mutable.update { it.copy(hosts = it.hosts.filter { h -> time - h.seenAt < 5000 }, cooldowns = blocked, ducking = ducking, weakWifi = weakWifi,
             vu = m[0], underruns = m[1].toInt(), queuedMs = m[2].toInt(),
             peers = if (it.mode == Mode.HOST) peers.size else if (session != 0) 1 else 0,
             engineError = m[3] != 0f, channels = hostChannels, latency = latency, recording = recording) }
     }
     /** Sender: a fresh CONNECT/ACCEPT state (new nonce) for the same main device. */
-    private fun newHandshake(time: Long) {
-        handshake = SenderHandshake(kind, time) { java.lang.Long.toUnsignedString(random.nextLong(), 16) }
+    private fun newHandshake(time: Long, stereoOnly: Boolean = false) {
+        handshake = SenderHandshake(kind, time, stereoOnly) { java.lang.Long.toUnsignedString(random.nextLong(), 16) }
+    }
+    /**
+     * Sender (0.8.4): the live session stopped answering (Wi-Fi dropped, out of range). Stops sending
+     * but keeps the service, main device and mute, and asks the same main device again (one nonce,
+     * CONNECT every 500 ms) for up to [SenderReconnect.LIMIT_MS]; the main device restores the
+     * channel's settings from the HELLO after ACCEPT.
+     */
+    private fun startReconnect(time: Long) {
+        val address = target ?: return
+        // In case only the answers were lost: free the slot now (again after the new ACCEPT).
+        lan.command("KL1 BYE $session", address)
+        native.stop()
+        senderMeasure.reset(); senderSync.reset(); hello.reset()
+        val stereo = kind == ChannelKind.MUSIC && state.value.stereo
+        reconnect.start(time, session, stereo)
+        session = 0
+        newHandshake(time, stereoOnly = stereo)
+        lastConnect = time; lastReply = time
+        mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null,
+            reconnecting = true, status = "กำลังเชื่อมต่อใหม่ ${address.hostAddress}") }
+        sendConnect(time)
     }
     /**
      * Sender: the main device removed this phone (KL1 KICK) or refused it for a while (FULL …
@@ -333,27 +376,27 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (target == null) return
         // The main device already dropped the session: no BYE.
         if (session != 0) native.stop()
-        senderMeasure.reset(); senderSync.reset(); hello.reset()
+        senderMeasure.reset(); senderSync.reset(); hello.reset(); reconnect.reset()
         session = 0; handshake = null
         val time = now()
         if (seconds <= 0) { rejoin.reset(); rejoinNow(time); return }
         rejoin.start(time, seconds)
         mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null,
-            rejoinIn = rejoin.secondsLeft(time), status = "เครื่องหลักตัดการเชื่อมต่อ รอเชื่อมต่อใหม่") }
+            rejoinIn = rejoin.secondsLeft(time), reconnecting = false, status = "เครื่องหลักตัดการเชื่อมต่อ รอเชื่อมต่อใหม่") }
     }
     /** Sender: the countdown ended (or was 0): connect again like a new connect to the same main device. */
     private fun rejoinNow(time: Long) {
         val address = target ?: return
         newHandshake(time)
         lastConnect = time; lastReply = time
-        mutable.update { it.copy(peers = 0, rttMs = null, stereo = false, rejoinIn = null, measuring = false,
+        mutable.update { it.copy(peers = 0, rttMs = null, stereo = false, rejoinIn = null, reconnecting = false, measuring = false,
             micMutedByHost = false, ownChannel = null, status = "กำลังเชื่อมต่อ ${address.hostAddress}") }
         sendConnect(time)
     }
     private fun disconnectMic(stopService: Boolean = true) {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        senderMeasure.reset(); senderSync.reset(); rejoin.reset()
-        if (state.value.rejoinIn != null) mutable.update { it.copy(rejoinIn = null) }
+        senderMeasure.reset(); senderSync.reset(); rejoin.reset(); reconnect.reset()
+        if (state.value.rejoinIn != null || state.value.reconnecting) mutable.update { it.copy(rejoinIn = null, reconnecting = false) }
         // The mute itself carries over to the next main device; "by the main device" does not.
         if (state.value.micMutedByHost || state.value.ownChannel != null) mutable.update { it.copy(micMutedByHost = false, ownChannel = null) }
         native.stop(); target = null; session = 0; handshake = null; hello.reset()
@@ -377,7 +420,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         recorder.stop()
         generation++; timer?.cancel(); timer = null
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
-        senderMeasure.reset(); senderSync.reset(); measureSignal.clear(); syncLater?.cancel(); rejoin.reset()
+        senderMeasure.reset(); senderSync.reset(); measureSignal.clear(); syncLater?.cancel(); rejoin.reset(); reconnect.reset(); wifiSignal.reset()
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
         hello.reset()
         kind = ChannelKind.MIC

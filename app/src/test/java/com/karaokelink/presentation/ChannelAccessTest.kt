@@ -113,6 +113,32 @@ class ChannelAccessTest {
         controller.pause().stop().destroy()
     }
 
+    /** 0.8.4: a dropped connection is retried by itself; a weak Wi-Fi signal is pointed out. */
+    @Test fun theSenderShowsReconnectingAndWeakWifi() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        val controller = Robolectric.buildActivity(TestActivity::class.java).setup()
+        val fake = controller.get().fake
+        fake.background = true
+        fake.state.value = SessionState(mode = Mode.MIC, peers = 0, reconnecting = true, weakWifi = true)
+        rule.waitForIdle()
+        rule.onNodeWithText(s(R.string.reconnecting_title)).assertExists()
+        rule.onNodeWithText(s(R.string.reconnecting_detail)).assertExists()
+        rule.onNodeWithTag("reconnecting-hint").assertTextEquals(s(R.string.reconnecting_hint))
+        rule.onNodeWithTag("weak-wifi").assertTextEquals(s(R.string.weak_wifi))
+        rule.onNodeWithTag("disconnect").performScrollTo().assertTextEquals(s(R.string.cancel_connection))
+        // Back in with a good signal: both notes are gone.
+        fake.state.value = fake.state.value.copy(reconnecting = false, peers = 1, weakWifi = false)
+        rule.waitForIdle()
+        rule.onNodeWithTag("reconnecting-hint").assertDoesNotExist()
+        rule.onNodeWithTag("weak-wifi").assertDoesNotExist()
+        rule.onNodeWithText(s(R.string.mic_ready)).assertExists()
+        // Live with a weak signal: the warning alone.
+        fake.state.value = fake.state.value.copy(weakWifi = true)
+        rule.waitForIdle()
+        rule.onNodeWithTag("weak-wifi").assertExists()
+        controller.pause().stop().destroy()
+    }
+
     @Test fun theSenderCountsDownAndShowsItReconnectsByItself() {
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
         val controller = Robolectric.buildActivity(TestActivity::class.java).setup()

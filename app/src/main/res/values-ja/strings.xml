@@ -146,6 +146,10 @@
     <string name="quality_high">高音質</string>
     <string name="quality_hint">圧縮して送る音楽・楽器チャンネル用です。高音質は Wi-Fi を多く使います（ステレオ 160 ではなく 256 kbit/s）。マイクは常に 64 kbit/s です。</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">電波良好</string>
+    <string name="signal_fair">電波が不安定</string>
+    <string name="signal_poor">電波が悪い</string>
+    <string name="signal_poor_hint">このチャンネルの音がよく途切れます。スマホを Wi-Fi ルーターに近づけるか、設定で「Wi-Fi節約」を選んでください。</string>
     <string name="latency_tips">遅延を最小にするには: 追加遅延 0、近くの混雑していない Wi-Fi（できれば 5 GHz）またはメインデバイスのホットスポットを使います。</string>
     <string name="hotspot_qr_label">スキャンしてメインデバイスの Wi-Fi に接続</string>
     <string name="hotspot_qr_hint">各送信デバイスで Wi-Fi 設定を開いてこのコードをスキャンし、KaraokeLink に戻ってこのメインデバイスを選びます。確認された場合はインターネットなしで接続を維持してください。</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">メインデバイスが切断しました</string>
     <string name="rejoin_countdown">%1$d 秒後に再参加できます</string>
     <string name="rejoin_hint">時間が来るとこのスマホは自動で再接続します。「接続をキャンセル」で待つのをやめます。</string>
+    <string name="reconnecting_title">再接続中…</string>
+    <string name="reconnecting_detail">接続が切れました。最大 2 分間再試行します</string>
+    <string name="reconnecting_hint">Wi-Fi が戻ると、音とこのチャンネルの設定は自動で元に戻ります。「接続をキャンセル」で再試行をやめます。</string>
+    <string name="weak_wifi">Wi-Fi の電波が弱いです。Wi-Fi ルーターかメイン端末に近づいてください</string>
     <string name="channel_mic_off">マイクオフ</string>
     <string name="channel_muted_here_only">ここだけミュート：スマートフォンのアプリが古い版です</string>
     <string name="latency_channel_gone">測定中にチャンネルが切断されました。</string>

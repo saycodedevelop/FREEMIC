@@ -9,8 +9,8 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { BLOCK_SECONDS, type Channel, type Cooldown } from '@/tauri';
-import { translateError } from '@/i18n';
+import { BLOCK_SECONDS, type Channel, type Cooldown, type Signal } from '@/tauri';
+import { translateError, type MessageKey } from '@/i18n';
 import { formatElapsed, type useDashboard } from '@/useDashboard';
 import { bufferLabel, canChangeKey, channelLabel, formatKey } from './ChannelSettings';
 import { LabeledSwitch } from './LabeledSwitch';
@@ -129,6 +129,23 @@ function BlockedStrip({ d, slot, cooldown }: { d: Dashboard; slot: number; coold
   );
 }
 
+const SIGNAL_LABELS: Record<Signal, MessageKey> = { good: 'signalGood', fair: 'signalFair', poor: 'signalPoor' };
+
+/** Signal light (0.8.4): green, yellow or red from the channel's dropouts in the last 10 s; what to
+ *  do about a poor signal is in its tooltip. */
+function SignalLight({ signal, label }: { signal: Signal; label: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-slot="channel-signal"
+      data-signal={signal}
+      className={cn('size-2 shrink-0 rounded-full', signal === 'poor' ? 'bg-danger' : signal === 'fair' ? 'bg-warn' : 'bg-live')}
+    />
+  );
+}
+
 function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channel?: Channel }) {
   const { t } = d;
   const name = channelLabel(d, slot, channel);
@@ -192,6 +209,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       <div className="flex min-w-0 items-center gap-1">
         <KindIcon className={cn('size-3.5 shrink-0 narrow:hidden', channel.mutedBySender && 'text-warn')} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]" data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
+        <SignalLight signal={channel.signal} label={t(SIGNAL_LABELS[channel.signal])} />
         {/* Icon-only transport badge: the channel name gets the room; the word stays for screen readers and as a tooltip. */}
         <Badge variant="outline" className="h-5 shrink-0 px-1 text-muted-foreground" data-slot="channel-transport" data-transport={channel.transport} title={transport}>
           <TransportIcon aria-hidden="true" />

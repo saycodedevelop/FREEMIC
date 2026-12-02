@@ -112,6 +112,21 @@ class MixerTest {
         controller.pause().stop().destroy()
     }
 
+    /** 0.8.4: every strip has a signal light; a poor signal also says what to do. */
+    @Test fun signalLightShowsEachChannelsDropouts() {
+        val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21"),
+            Channel(2, ChannelKind.MIC, "192.168.1.22", signal = com.karaokelink.core.network.LinkQuality.FAIR),
+            Channel(3, ChannelKind.MUSIC, "192.168.1.23", signal = com.karaokelink.core.network.LinkQuality.POOR))
+        val controller = mixer(channels)
+        rule.onNodeWithTag("channel-signal-1").performScrollTo().assertContentDescriptionEquals(s(R.string.signal_good))
+        rule.onNodeWithTag("channel-signal-2").performScrollTo().assertContentDescriptionEquals(s(R.string.signal_fair))
+        rule.onNodeWithTag("channel-signal-3").performScrollTo().assertContentDescriptionEquals(s(R.string.signal_poor))
+        rule.onNodeWithTag("channel-signal-hint-3").performScrollTo().assertTextEquals(s(R.string.signal_poor_hint))
+        rule.onNodeWithTag("channel-signal-hint-1").assertDoesNotExist()
+        rule.onNodeWithTag("channel-signal-hint-2").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
     @Test fun feedbackBadgeShowsWhileMicrophoneNotchesAreInUse() {
         val channels = listOf(Channel(1, ChannelKind.MIC, "192.168.1.21", feedbackActive = 3),
             Channel(2, ChannelKind.MIC, "192.168.1.22"),

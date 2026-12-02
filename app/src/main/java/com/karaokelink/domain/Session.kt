@@ -104,6 +104,8 @@ data class Channel(
     val duck: Boolean = false,
     /** The channel's audio arrives as Opus right now (0.8.3; see [SessionRepository.setTransport]). */
     val opus: Boolean = false,
+    /** Signal quality (0.8.4): dropouts of this channel in the last 10 s ([com.karaokelink.core.network.LinkMeter]). */
+    val signal: com.karaokelink.core.network.LinkQuality = com.karaokelink.core.network.LinkQuality.GOOD,
     /** Vocal removal active (stereo channels only; always false for mono ones). */
     val vocalRemoval: Boolean = false,
     /** Key change in semitones, -6..6 (default 0 = original key). Music channels only (always 0
@@ -278,7 +280,12 @@ data class SessionState(
     val ducking: Boolean = false,
     /** Sender role: the main device disconnected this phone (KL1 KICK or a refused CONNECT); whole
      *  seconds until it reconnects by itself (0: reconnecting now). Null otherwise. */
-    val rejoinIn: Int? = null
+    val rejoinIn: Int? = null,
+    /** Sender role (0.8.4): the live session stopped answering (Wi-Fi dropped?); the phone asks the
+     *  same main device again by itself for up to 2 minutes. */
+    val reconnecting: Boolean = false,
+    /** Sender role (0.8.4): this phone's Wi-Fi signal is weak (move closer to the router or main device). */
+    val weakWifi: Boolean = false
 )
 /** A sender's channel settings on the main device (processed there, not on the phone). */
 data class ChannelMix(

@@ -146,6 +146,10 @@
     <string name="quality_high">Alta</string>
     <string name="quality_hint">Para canales de música e instrumentos enviados comprimidos: Alta usa más Wi-Fi (estéreo 256 en vez de 160 kbit/s). Los micrófonos siempre van a 64 kbit/s.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Señal buena</string>
+    <string name="signal_fair">Señal inestable</string>
+    <string name="signal_poor">Señal mala</string>
+    <string name="signal_poor_hint">El sonido de este canal se corta a menudo: acerca el teléfono al router Wi-Fi o elige Ahorrar Wi-Fi en Ajustes.</string>
     <string name="latency_tips">Para el menor retraso: retraso añadido 0, una Wi-Fi cercana y poco congestionada (5 GHz si es posible) o el punto de acceso del dispositivo principal.</string>
     <string name="hotspot_qr_label">Escanea para conectarte a la Wi-Fi del dispositivo principal</string>
     <string name="hotspot_qr_hint">En cada emisor, abre los ajustes de Wi-Fi y escanea este código; luego vuelve a KaraokeLink y elige este dispositivo principal. Si te lo pregunta, mantente conectado sin Internet.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Desconectado por el dispositivo principal</string>
     <string name="rejoin_countdown">Podrás volver en %1$d s</string>
     <string name="rejoin_hint">Este teléfono se vuelve a conectar solo cuando acabe el tiempo. Cancelar conexión deja de esperar.</string>
+    <string name="reconnecting_title">Reconectando…</string>
+    <string name="reconnecting_detail">Se perdió la conexión. Reintentando hasta 2 minutos</string>
+    <string name="reconnecting_hint">El sonido y los ajustes de este canal vuelven solos cuando vuelva el Wi-Fi. Cancelar conexión deja de intentarlo.</string>
+    <string name="weak_wifi">Señal Wi-Fi débil: acércate al router Wi-Fi o al dispositivo principal</string>
     <string name="channel_mic_off">Micro apagado</string>
     <string name="channel_muted_here_only">Silenciado solo aquí: la app del teléfono es antigua</string>
     <string name="latency_channel_gone">El canal se desconectó durante la medición.</string>

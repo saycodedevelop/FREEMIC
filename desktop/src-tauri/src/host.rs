@@ -4,6 +4,7 @@ use crate::{
     codec::{CodecTable, TransportSettings},
     devices::{ChannelTable, DeviceMemory},
     discovery,
+    link::{LinkMeter, LinkQuality},
     mixer::{AutoLevel, BufferMode, DuckRole, LatencyPhase, Mixer},
     protocol::{
         kick_message, measure_message, Blocked, CooldownInfo, Cooldowns, Kind, Sessions,
@@ -240,6 +241,8 @@ pub struct PeerInfo {
     /// Music channel turned down while microphones are heard (`set_channel_duck`, 0.8); always
     /// false for microphones.
     pub duck: bool,
+    /// Signal light (0.8.4): "good", "fair" or "poor" from the channel's dropouts in the last 10 s.
+    pub signal: LinkQuality,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -312,6 +315,7 @@ fn peer_infos(
                     2 => "opus",
                     _ => "",
                 },
+                signal: meta.map_or(LinkQuality::Good, |m| m.signal),
             })
         })
         .collect()
@@ -655,6 +659,8 @@ pub fn start(
             let mut sessions = Sessions::with_cooldowns(cooldowns);
             // Audio transport per slot (0.8.3; docs/PROTOCOL.md "CODECS / CODEC").
             let mut codecs = CodecTable::default();
+            // Signal light per slot (0.8.4).
+            let mut meters: [LinkMeter; MAX_MICS] = Default::default();
             // Slots whose device is banned (looked up every loop: a ban applies at once).
             let mut banned = [false; MAX_MICS];
             let mut bytes = [0u8; 2048];
@@ -996,6 +1002,26 @@ pub fn start(
                         flushed = Instant::now();
                     }
                     if updated.elapsed() >= Duration::from_millis(200) {
+                        {
+                            // Signal light: each channel's dropouts in the last 10 s.
+                            let now = Instant::now();
+                            let mut table = worker_channels.lock().unwrap();
+                            for (slot, peer) in sessions.peers.iter().enumerate() {
+                                let meter = &mut meters[slot];
+                                let Some(peer) = peer else {
+                                    meter.sync(0);
+                                    continue;
+                                };
+                                meter.sync(peer.id);
+                                let quality =
+                                    meter.observe(worker_mixer.channel_missing(slot), now);
+                                if let Some(meta) =
+                                    table.slots.get_mut(slot).filter(|m| m.session == peer.id)
+                                {
+                                    meta.signal = quality;
+                                }
+                            }
+                        }
                         let peers = peer_infos(
                             &sessions,
                             &browser_sessions,
@@ -1172,7 +1198,7 @@ mod tests {
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": ""
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good"
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1442,7 +1468,7 @@ mod tests {
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": ""
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "codec": "", "signal": "good"
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.

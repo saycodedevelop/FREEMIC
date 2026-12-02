@@ -8,6 +8,7 @@ mod devices;
 mod discovery;
 mod host;
 mod hotspot;
+mod link;
 mod mixer;
 mod protocol;
 mod recording;

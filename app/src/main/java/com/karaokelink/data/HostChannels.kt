@@ -4,6 +4,8 @@ import com.karaokelink.core.audio.PeerStats
 import com.karaokelink.core.network.ChannelSync
 import com.karaokelink.core.network.Hello
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.LinkMeter
+import com.karaokelink.core.network.LinkQuality
 import com.karaokelink.core.network.SharedState
 import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.domain.AutoLevel
@@ -52,7 +54,9 @@ internal interface ChannelMixer {
  */
 internal class HostChannels(
     private val mixer: ChannelMixer,
-    private val memory: DeviceMemory = DeviceMemory()
+    private val memory: DeviceMemory = DeviceMemory(),
+    /** Monotonic milliseconds, for the signal-quality window. */
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }
 ) {
     /** Fader/mute only (tests, older callers). */
     constructor(applyGain: (Int, Float) -> Unit, applyMuted: (Int, Boolean) -> Unit) : this(object : ChannelMixer {
@@ -84,6 +88,8 @@ internal class HostChannels(
     private val controls = mutableMapOf<Int, Controls>()
     /** Shared settings per live session (KL1 STATE / SET). */
     private val syncs = mutableMapOf<Int, ChannelSync>()
+    /** Dropouts per live session over the last 10 s (0.8.4 signal light). */
+    private val meters = mutableMapOf<Int, LinkMeter>()
     private var sessions = emptyMap<Int, HostSessions.Session>()
     var channels: List<Channel> = emptyList()
         private set
@@ -94,6 +100,7 @@ internal class HostChannels(
         val live = sessions.map { it.id }.toSet()
         controls.keys.retainAll(live)
         syncs.keys.retainAll(live)
+        meters.keys.retainAll(live)
         this.sessions = sessions.associateBy { it.id }
         // A new session: the native slot follows the Low latency switch; auto music is stable.
         for (session in sessions) if (session.id !in controls) {
@@ -109,6 +116,7 @@ internal class HostChannels(
         for (session in sessions) applyBan(session.id)
         val previous = channels.associateBy { it.id }
         val measured = stats?.associateBy { it.id }
+        val time = if (measured != null) clock() else 0L
         channels = sessions.map { session ->
             val old = previous[session.id]
             val stat = measured?.get(session.id)
@@ -116,7 +124,9 @@ internal class HostChannels(
                 feedbackActive = if (measured != null) stat?.feedbackNotches ?: 0 else old?.feedbackActive ?: 0).copy(
                 level = if (measured != null) (stat?.level ?: 0f).coerceIn(0f, 1f) else old?.level ?: 0f,
                 bufferMs = if (measured != null) stat?.bufferMs ?: 0 else old?.bufferMs ?: 0,
-                opus = if (measured != null) stat?.format == 2 else old?.opus ?: false)
+                opus = if (measured != null) stat?.format == 2 else old?.opus ?: false,
+                signal = if (stat != null) meters.getOrPut(session.id) { LinkMeter() }.observe(stat.missing, time)
+                    else old?.signal ?: LinkQuality.GOOD)
         }
         return channels
     }
@@ -183,7 +193,7 @@ internal class HostChannels(
         val updated = change(controls[id] ?: Controls())
         controls[id] = updated
         channels = channels.map {
-            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs, opus = it.opus) else it
+            if (it.id == id) channel(session, updated, feedbackActive = it.feedbackActive).copy(level = it.level, bufferMs = it.bufferMs, opus = it.opus, signal = it.signal) else it
         }
         val device = updated.device
         val music = session.kind == ChannelKind.MUSIC
@@ -344,5 +354,5 @@ internal class HostChannels(
     }
     /** Writes remembered settings changed since the last call. */
     fun flush() = memory.flush()
-    fun clear() { controls.clear(); syncs.clear(); sessions = emptyMap(); channels = emptyList(); memory.flush() }
+    fun clear() { controls.clear(); syncs.clear(); meters.clear(); sessions = emptyMap(); channels = emptyList(); memory.flush() }
 }

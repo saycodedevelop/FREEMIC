@@ -37,6 +37,8 @@ object SessionPresenter {
                     // The main device disconnected this phone for a while; it reconnects by itself.
                     state.rejoinIn != null && state.peers == 0 -> SessionPresentation(context.getString(R.string.rejoin_title),
                         context.getString(R.string.rejoin_countdown, state.rejoinIn), StatusTone.WAITING)
+                    // 0.8.4: the live session stopped answering; it asks the main device again by itself.
+                    state.reconnecting && state.peers == 0 -> message(R.string.reconnecting_title, R.string.reconnecting_detail, StatusTone.WAITING)
                     music && state.captureIssue != null -> message(R.string.capture_ended,
                         if (state.captureIssue == CaptureIssue.FAILED) R.string.capture_failed else R.string.capture_stopped, StatusTone.ERROR)
                     state.peers > 0 && state.micMuted -> if (music) message(R.string.music_muted, R.string.music_muted_detail, StatusTone.WAITING)

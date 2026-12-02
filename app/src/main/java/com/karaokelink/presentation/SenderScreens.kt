@@ -115,6 +115,12 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
         // The main device disconnected this phone for a while (KL1 KICK): it reconnects by itself.
         if (!live && session.rejoinIn != null) Text(stringResource(R.string.rejoin_hint), style = MaterialTheme.typography.bodySmall,
             color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("rejoin-hint"))
+        // 0.8.4: the connection dropped; sound and settings come back by themselves.
+        if (!live && session.reconnecting) Text(stringResource(R.string.reconnecting_hint), style = MaterialTheme.typography.bodySmall,
+            color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("reconnecting-hint"))
+        // 0.8.4: this phone's own Wi-Fi signal is weak (dropouts are likely).
+        if ((live || session.reconnecting) && session.weakWifi) Text(stringResource(R.string.weak_wifi), style = MaterialTheme.typography.bodySmall,
+            color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("weak-wifi").semantics { liveRegion = LiveRegionMode.Polite })
         if (silentTooLong) Text(stringResource(R.string.music_silent), style = MaterialTheme.typography.bodySmall, color = Kl.warning,
             modifier = Modifier.padding(top = 10.dp).testTag("music-silent"))
         if (music && live) SpeakerControl(ui, actions)

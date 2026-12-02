@@ -146,6 +146,10 @@
     <string name="quality_high">Hoch</string>
     <string name="quality_hint">Für komprimiert gesendete Musik- und Instrumentenkanäle: Hoch braucht mehr WLAN (Stereo 256 statt 160 kbit/s). Mikrofone immer 64 kbit/s.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Signal gut</string>
+    <string name="signal_fair">Signal instabil</string>
+    <string name="signal_poor">Signal schlecht</string>
+    <string name="signal_poor_hint">Der Ton dieses Kanals setzt oft aus: Bringen Sie das Telefon näher an den Router oder wählen Sie „WLAN sparen“ in den Einstellungen.</string>
     <string name="latency_tips">Für minimale Verzögerung: zusätzliche Verzögerung 0, ein nahes, wenig genutztes Wi-Fi (möglichst 5 GHz) oder der Hotspot des Hauptgeräts.</string>
     <string name="hotspot_qr_label">Scannen, um sich mit dem Wi-Fi des Hauptgeräts zu verbinden</string>
     <string name="hotspot_qr_hint">Öffne auf jedem Sender die Wi-Fi-Einstellungen und scanne diesen Code, kehre dann zu KaraokeLink zurück und wähle dieses Hauptgerät. Falls gefragt, bleib ohne Internet verbunden.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Vom Hauptgerät getrennt</string>
     <string name="rejoin_countdown">Wieder beitreten in %1$d s</string>
     <string name="rejoin_hint">Dieses Telefon verbindet sich nach Ablauf der Zeit von selbst neu. „Verbindung abbrechen“ beendet das Warten.</string>
+    <string name="reconnecting_title">Verbindung wird wiederhergestellt…</string>
+    <string name="reconnecting_detail">Verbindung unterbrochen. Neuer Versuch bis zu 2 Minuten</string>
+    <string name="reconnecting_hint">Ton und Kanaleinstellungen kommen von selbst zurück, sobald das WLAN wieder da ist. „Verbindung abbrechen“ beendet die Versuche.</string>
+    <string name="weak_wifi">Schwaches WLAN-Signal: Gehen Sie näher an den Router oder das Hauptgerät</string>
     <string name="channel_mic_off">Mikro aus</string>
     <string name="channel_muted_here_only">Nur hier stumm: Die App auf dem Handy ist älter</string>
     <string name="latency_channel_gone">Der Kanal wurde während der Messung getrennt.</string>

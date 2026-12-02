@@ -146,6 +146,10 @@
     <string name="quality_high">สูง</string>
     <string name="quality_hint">สำหรับช่องเพลงและเครื่องดนตรีที่ส่งแบบบีบอัด สูง ใช้ Wi-Fi มากขึ้น (สเตอริโอ 256 แทน 160 kbit/s) ไมค์ใช้ 64 kbit/s เสมอ</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">สัญญาณดี</string>
+    <string name="signal_fair">สัญญาณไม่นิ่ง</string>
+    <string name="signal_poor">สัญญาณแย่</string>
+    <string name="signal_poor_hint">เสียงจากช่องนี้ขาดบ่อย: ให้มือถือเครื่องนั้นขยับเข้าใกล้เราเตอร์ Wi-Fi หรือเลือก «ประหยัด Wi-Fi» ในการตั้งค่า</string>
     <string name="latency_tips">เพื่อให้หน่วงน้อยที่สุด: ตั้งดีเลย์เพิ่มเป็น 0 ใช้ Wi-Fi ที่อยู่ใกล้และไม่แออัด (5 GHz ถ้ามี) หรือ Hotspot ของเครื่องหลัก</string>
     <string name="hotspot_qr_label">สแกนเพื่อต่อ Wi-Fi ของเครื่องหลัก</string>
     <string name="hotspot_qr_hint">บนเครื่องส่งเสียง เปิดการตั้งค่า Wi-Fi แล้วสแกนรหัสนี้ จากนั้นกลับมาที่ KaraokeLink แล้วเลือกเครื่องหลักนี้ ถ้าถูกถาม ให้เชื่อมต่อต่อไปแม้ไม่มีอินเทอร์เน็ต</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">เครื่องหลักตัดการเชื่อมต่อ</string>
     <string name="rejoin_countdown">เชื่อมต่อใหม่ได้ใน %1$d วินาที</string>
     <string name="rejoin_hint">มือถือนี้จะเชื่อมต่อใหม่เองเมื่อครบเวลา แตะ «ยกเลิกการเชื่อมต่อ» เพื่อหยุดรอ</string>
+    <string name="reconnecting_title">กำลังเชื่อมต่อใหม่…</string>
+    <string name="reconnecting_detail">การเชื่อมต่อหลุด กำลังลองใหม่นานสุด 2 นาที</string>
+    <string name="reconnecting_hint">เสียงและการตั้งค่าของช่องนี้จะกลับมาเองเมื่อ Wi-Fi กลับมา แตะ «ยกเลิกการเชื่อมต่อ» เพื่อหยุดลอง</string>
+    <string name="weak_wifi">สัญญาณ Wi-Fi อ่อน: ขยับเข้าใกล้เราเตอร์ Wi-Fi หรือเครื่องหลักอีกนิด</string>
     <string name="channel_mic_off">ปิดไมค์</string>
     <string name="channel_muted_here_only">ปิดเสียงเฉพาะที่เครื่องนี้: แอปในมือถือเป็นรุ่นเก่า</string>
     <string name="latency_channel_gone">ช่องนี้ตัดการเชื่อมต่อระหว่างวัด</string>

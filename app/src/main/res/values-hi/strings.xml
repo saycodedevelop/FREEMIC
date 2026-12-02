@@ -146,6 +146,10 @@
     <string name="quality_high">उच्च</string>
     <string name="quality_hint">कम्प्रेस होकर भेजे जाने वाले संगीत और वाद्य चैनलों के लिए: उच्च ज़्यादा Wi-Fi लेता है (स्टीरियो 160 की जगह 256 kbit/s)। माइक हमेशा 64 kbit/s।</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">सिग्नल अच्छा</string>
+    <string name="signal_fair">सिग्नल अस्थिर</string>
+    <string name="signal_poor">सिग्नल खराब</string>
+    <string name="signal_poor_hint">इस चैनल की आवाज़ बार-बार कट रही है: फ़ोन को Wi-Fi राउटर के पास लाएँ, या सेटिंग में Wi-Fi बचत चुनें।</string>
     <string name="latency_tips">सबसे कम देरी के लिए: जोड़ी गई देरी 0, पास का कम भीड़ वाला Wi-Fi (हो सके तो 5 GHz) या मुख्य डिवाइस का हॉटस्पॉट।</string>
     <string name="hotspot_qr_label">मुख्य डिवाइस के Wi-Fi से जुड़ने के लिए स्कैन करें</string>
     <string name="hotspot_qr_hint">हर भेजने वाले डिवाइस पर Wi-Fi सेटिंग खोलकर यह कोड स्कैन करें, फिर KaraokeLink पर लौटकर यह मुख्य डिवाइस चुनें। पूछे जाने पर बिना इंटरनेट जुड़े रहें।</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">मुख्य डिवाइस ने डिस्कनेक्ट किया</string>
     <string name="rejoin_countdown">%1$d सेकंड में फिर से जुड़ सकते हैं</string>
     <string name="rejoin_hint">समय पूरा होने पर यह फ़ोन अपने आप फिर जुड़ जाएगा। इंतज़ार रोकने के लिए कनेक्शन रद्द करें टैप करें।</string>
+    <string name="reconnecting_title">फिर से कनेक्ट हो रहा है…</string>
+    <string name="reconnecting_detail">कनेक्शन टूट गया। 2 मिनट तक फिर से कोशिश की जा रही है</string>
+    <string name="reconnecting_hint">Wi-Fi लौटने पर आवाज़ और इस चैनल की सेटिंग अपने आप लौट आएँगी। कोशिश रोकने के लिए कनेक्शन रद्द करें टैप करें।</string>
+    <string name="weak_wifi">Wi-Fi सिग्नल कमज़ोर है: Wi-Fi राउटर या मुख्य डिवाइस के पास आएँ</string>
     <string name="channel_mic_off">माइक बंद</string>
     <string name="channel_muted_here_only">सिर्फ़ यहाँ म्यूट: फ़ोन का ऐप पुराना है</string>
     <string name="latency_channel_gone">माप के दौरान चैनल डिस्कनेक्ट हो गया।</string>

@@ -3,6 +3,9 @@ package com.karaokelink.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
@@ -16,8 +19,13 @@ class LanTransport(
     private val discoveryPort: Int = DISCOVERY,
     private val broadcastTargets: () -> Set<InetAddress> = ::lanBroadcasts
 ) {
-    companion object { const val CONTROL = 40100; const val DISCOVERY = 40101 }
+    companion object {
+        const val CONTROL = 40100; const val DISCOVERY = 40101
+        /** IP TOS of control and audio packets: DSCP EF (46), Wi-Fi's voice access category (WMM AC_VO). */
+        const val VOICE_TOS = 0xB8
+    }
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val wifiManager = context.applicationContext.getSystemService(WifiManager::class.java)
     /** Sender: native handle of the Wi-Fi the LAN sockets are bound to (0: none), for the audio socket. */
     var networkHandle: Long = 0
         private set
@@ -47,7 +55,11 @@ class LanTransport(
         val owner = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = owner
         try {
-            control = DatagramSocket(if (host) controlPort else 0).apply { soTimeout = 500 }
+            // 0.8.4: control (PING/PONG, CONNECT) rides Wi-Fi's voice queue like the audio (DSCP EF).
+            control = DatagramSocket(if (host) controlPort else 0).apply {
+                soTimeout = 500
+                runCatching { trafficClass = VOICE_TOS }
+            }
             discovery = DatagramSocket(null).apply {
                 reuseAddress = true; broadcast = true
                 bind(InetSocketAddress(if (host) discoveryPort else 0)); soTimeout = 500
@@ -129,6 +141,18 @@ class LanTransport(
     private fun probe(socket: DatagramSocket, address: InetAddress) {
         send(socket, "KL1 DISCOVER", address, discoveryPort)
         send(socket, "KL1 DISCOVER", address, controlPort)
+    }
+    /** Sender (0.8.4): the signal of the Wi-Fi the sockets use, in dBm; null when unknown. */
+    @Suppress("DEPRECATION")
+    fun wifiRssi(): Int? {
+        val network = microphoneWifi ?: return null
+        // The connected Wi-Fi (a phone has one: the one bound above), refreshed by Android's RSSI
+        // polling; -127 when it has no reading.
+        val polled = runCatching { wifiManager?.connectionInfo?.rssi }.getOrNull()
+        if (polled != null && polled > -127) return polled
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val strength = runCatching { connectivity?.getNetworkCapabilities(network)?.signalStrength }.getOrNull()
+        return strength?.takeIf { it != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED }
     }
     /** Local addresses of the open sockets (the main device listens on the wildcard address). */
     internal fun localAddresses(): List<InetAddress> = listOfNotNull(control?.localAddress, discovery?.localAddress)

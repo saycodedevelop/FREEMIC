@@ -3,6 +3,7 @@ package com.karaokelink.data
 import com.karaokelink.core.audio.PeerStats
 import com.karaokelink.core.audio.parsePeerStats
 import com.karaokelink.core.network.HostSessions
+import com.karaokelink.core.network.LinkQuality
 import com.karaokelink.core.network.SharedChanges
 import com.karaokelink.core.network.SyncMessage
 import com.karaokelink.domain.AutoLevel
@@ -196,5 +197,27 @@ class HostChannelsTest {
         assertTrue(channels.channels.all { it.muted && !it.mutedBySender && !it.synced })
         assertFalse(channels.request(SyncMessage.Set(99, 1, SharedChanges(muted = true)))) // unknown session
         assertTrue(channels.syncMessages(0).isEmpty())
+    }
+    /** 0.8.4: each channel's signal light from its dropouts (concealed blocks) in the last 10 s. */
+    @Test fun signalQualityFollowsDropoutsOfTheLastTenSeconds() {
+        var time = 0L
+        val rated = HostChannels(object : ChannelMixer {
+            override fun gain(id: Int, gain: Float) {}
+            override fun muted(id: Int, muted: Boolean) {}
+        }, DeviceMemory(), { time })
+        fun poll(micMissing: Int, musicMissing: Int) =
+            rated.update(listOf(mic, music), listOf(PeerStats(11, 0f, 10, missing = micMissing), PeerStats(22, 0f, 10, missing = musicMissing))).map { it.signal }
+        assertEquals(listOf(LinkQuality.GOOD, LinkQuality.GOOD), poll(0, 0))
+        time = 500; assertEquals(listOf(LinkQuality.FAIR, LinkQuality.GOOD), poll(12, 3))
+        time = 1_000; assertEquals(listOf(LinkQuality.POOR, LinkQuality.GOOD), poll(80, 3))
+        // A control-message refresh (no stats) and a setting change keep the light.
+        assertEquals(LinkQuality.POOR, rated.update(listOf(mic, music), null)[0].signal)
+        rated.setGain(11, 0.5f)
+        assertEquals(LinkQuality.POOR, rated.channels[0].signal)
+        // Ten quiet seconds later: green again.
+        time = 11_500; assertEquals(listOf(LinkQuality.GOOD, LinkQuality.GOOD), poll(80, 3))
+        // A new session of the same slot id starts green.
+        rated.update(listOf(music), null)
+        time = 12_000; assertEquals(LinkQuality.GOOD, rated.update(listOf(mic), listOf(PeerStats(11, 0f, 10, missing = 200))).single().signal)
     }
 }

@@ -146,6 +146,10 @@
     <string name="quality_high">High</string>
     <string name="quality_hint">For music and instrument channels sent compressed: High uses more Wi-Fi (stereo 256 instead of 160 kbit/s). Microphones are always 64 kbit/s.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Signal good</string>
+    <string name="signal_fair">Signal unstable</string>
+    <string name="signal_poor">Signal poor</string>
+    <string name="signal_poor_hint">Sound from this channel keeps dropping out: move the phone closer to the Wi-Fi router, or choose Save Wi-Fi in Settings.</string>
     <string name="latency_tips">For the lowest delay: added delay 0, a nearby uncongested Wi-Fi (5 GHz if possible) or the main device hotspot.</string>
     <string name="hotspot_qr_label">Scan to connect to the main device Wi-Fi</string>
     <string name="hotspot_qr_hint">On each sender, open Wi-Fi settings and scan this code, then return to KaraokeLink and choose this main device. If asked, stay connected without Internet.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Disconnected by the main device</string>
     <string name="rejoin_countdown">You can rejoin in %1$d s</string>
     <string name="rejoin_hint">This phone reconnects by itself when the time is up. Cancel connection stops waiting.</string>
+    <string name="reconnecting_title">Reconnecting…</string>
+    <string name="reconnecting_detail">The connection dropped. Trying again for up to 2 minutes</string>
+    <string name="reconnecting_hint">Sound and this channel\'s settings come back by themselves when the Wi-Fi does. Cancel connection stops trying.</string>
+    <string name="weak_wifi">Weak Wi-Fi signal: move closer to the Wi-Fi router or main device</string>
     <string name="channel_mic_off">Mic off</string>
     <string name="channel_muted_here_only">Muted here only: the phone\'s app is older</string>
     <string name="latency_channel_gone">The channel disconnected during the measurement.</string>

@@ -4,6 +4,38 @@
 
 ### [en] English
 
+- A phone that loses the main device (Wi-Fi dropped, out of range) reconnects by itself for up to 2 minutes, showing "Reconnecting…", instead of stopping after 4 seconds. Its channel comes back with its settings, and the old slot is freed.
+- Steadier sound on busy Wi-Fi: phones mark their audio as voice traffic (Wi-Fi voice priority, DSCP EF) and keep Wi-Fi power saving off while sending (low-latency Wi-Fi on Android 10+).
+- Signal light on every channel of the main device (PC and Android): green, yellow "Signal unstable" or red "Signal poor" from its dropouts in the last 10 seconds, with what to do about a poor signal. The phone that sends warns when its own Wi-Fi signal is weak.
+
+### [th] ไทย
+
+- มือถือที่หลุดจากเครื่องหลัก (Wi-Fi หลุด หรือเดินออกนอกระยะ) จะเชื่อมต่อใหม่เองนานสุด 2 นาที พร้อมขึ้นว่า "กำลังเชื่อมต่อใหม่…" แทนการหยุดหลัง 4 วินาที ช่องจะกลับมาพร้อมการตั้งค่าเดิม และช่องเก่าจะถูกปล่อยคืน
+- เสียงนิ่งขึ้นบน Wi-Fi ที่มีคนใช้เยอะ: มือถือติดป้ายแพ็กเก็ตเสียงเป็นข้อมูลเสียงพูด (ลำดับความสำคัญเสียงของ Wi-Fi, DSCP EF) และปิดการประหยัดพลังงาน Wi-Fi ระหว่างส่งเสียง (Wi-Fi หน่วงต่ำบน Android 10 ขึ้นไป)
+- ไฟสัญญาณในทุกช่องบนเครื่องหลัก (PC และ Android): เขียว, เหลือง "สัญญาณไม่นิ่ง" หรือแดง "สัญญาณแย่" ตามจำนวนครั้งที่เสียงขาดใน 10 วินาทีที่ผ่านมา พร้อมบอกวิธีแก้เมื่อสัญญาณแย่ ส่วนมือถือที่ส่งเสียงจะเตือนเมื่อสัญญาณ Wi-Fi ของตัวเองอ่อน
+
+### [zh-CN] 简体中文
+
+- 与主设备断开的手机（Wi-Fi 中断或走出范围）会在最多 2 分钟内自动重新连接，并显示“正在重新连接…”，而不是 4 秒后就停止。声道会带着原来的设置恢复，旧的声道位会被释放。
+- 繁忙 Wi-Fi 上的声音更稳定：手机把音频标记为语音流量（Wi-Fi 语音优先级，DSCP EF），并在发送时关闭 Wi-Fi 省电（Android 10 及以上为低延迟 Wi-Fi）。
+- 主设备（电脑和 Android）上每个声道都有信号灯：根据过去 10 秒的断续次数显示绿色、黄色“信号不稳定”或红色“信号差”，信号差时会说明怎么做。发送声音的手机在自身 Wi-Fi 信号弱时会提示。
+
+### [vi] Tiếng Việt
+
+- Điện thoại mất kết nối với thiết bị chính (Wi-Fi rớt, đi ra ngoài vùng phủ) tự kết nối lại trong tối đa 2 phút và hiện "Đang kết nối lại…", thay vì dừng sau 4 giây. Kênh trở lại với cài đặt cũ, và ô cũ được giải phóng.
+- Âm thanh ổn định hơn trên Wi-Fi đông người: điện thoại đánh dấu âm thanh là lưu lượng thoại (ưu tiên thoại của Wi-Fi, DSCP EF) và tắt tiết kiệm pin Wi-Fi khi đang gửi (Wi-Fi độ trễ thấp trên Android 10 trở lên).
+- Đèn tín hiệu trên mọi kênh của thiết bị chính (PC và Android): xanh, vàng "Tín hiệu chập chờn" hoặc đỏ "Tín hiệu kém" theo số lần ngắt tiếng trong 10 giây qua, kèm cách khắc phục khi tín hiệu kém. Điện thoại đang gửi sẽ cảnh báo khi sóng Wi-Fi của chính nó yếu.
+
+### [id] Bahasa Indonesia
+
+- Ponsel yang terputus dari perangkat utama (Wi-Fi putus, keluar jangkauan) tersambung lagi sendiri hingga 2 menit sambil menampilkan "Menyambung ulang…", alih-alih berhenti setelah 4 detik. Salurannya kembali dengan pengaturannya, dan slot lama dibebaskan.
+- Suara lebih stabil di Wi-Fi yang ramai: ponsel menandai audionya sebagai lalu lintas suara (prioritas suara Wi-Fi, DSCP EF) dan mematikan hemat daya Wi-Fi saat mengirim (Wi-Fi latensi rendah di Android 10+).
+- Lampu sinyal di setiap saluran perangkat utama (PC dan Android): hijau, kuning "Sinyal tidak stabil" atau merah "Sinyal buruk" dari putusnya suara dalam 10 detik terakhir, dengan cara mengatasi sinyal buruk. Ponsel pengirim memberi peringatan saat sinyal Wi-Fi-nya sendiri lemah.
+
+## [0.8.3] - 2026-12-02 16:52:20 +07:00
+
+### [en] English
+
 - Echo is for microphones only: music and instrument channels no longer show an Echo slider, and an echo remembered for a phone used as a microphone is not played when it sends music.
 - Audio transport on the main device (PC: Desktop settings; Android: Settings tab): Auto (default; uncompressed, and a phone whose sound keeps dropping out switches to compressed Opus by itself), Lowest latency (always uncompressed) or Save Wi-Fi (Opus: about a sixth of the data and half the packets, about 7 ms more delay), plus Music quality Standard / High for compressed music. Needs the 0.8.3 app on the phones; older phones and the web microphone stay uncompressed. Channels that arrive compressed show "Opus".
 

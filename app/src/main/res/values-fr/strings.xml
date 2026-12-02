@@ -146,6 +146,10 @@
     <string name="quality_high">Haute</string>
     <string name="quality_hint">Pour les canaux de musique et d’instruments envoyés compressés : Haute utilise plus de Wi-Fi (stéréo 256 au lieu de 160 kbit/s). Les micros sont toujours à 64 kbit/s.</string>
     <string name="codec_opus">Opus</string>
+    <string name="signal_good">Signal bon</string>
+    <string name="signal_fair">Signal instable</string>
+    <string name="signal_poor">Signal mauvais</string>
+    <string name="signal_poor_hint">Le son de ce canal coupe souvent : rapprochez le téléphone du routeur Wi-Fi ou choisissez Économie Wi-Fi dans les réglages.</string>
     <string name="latency_tips">Pour un retard minimal : délai ajouté 0, un Wi-Fi proche et peu chargé (5 GHz si possible) ou le point d’accès de l’appareil principal.</string>
     <string name="hotspot_qr_label">Scannez pour rejoindre le Wi-Fi de l’appareil principal</string>
     <string name="hotspot_qr_hint">Sur chaque émetteur, ouvrez les réglages Wi-Fi et scannez ce code, puis revenez dans KaraokeLink et choisissez cet appareil principal. Si on vous le demande, restez connecté sans Internet.</string>
@@ -381,6 +385,10 @@
     <string name="rejoin_title">Déconnecté par l’appareil principal</string>
     <string name="rejoin_countdown">Vous pourrez revenir dans %1$d s</string>
     <string name="rejoin_hint">Ce téléphone se reconnecte tout seul à la fin du délai. Annuler la connexion arrête l’attente.</string>
+    <string name="reconnecting_title">Reconnexion…</string>
+    <string name="reconnecting_detail">Connexion perdue. Nouvel essai pendant 2 minutes au plus</string>
+    <string name="reconnecting_hint">Le son et les réglages de ce canal reviennent tout seuls avec le Wi-Fi. Annuler la connexion arrête les essais.</string>
+    <string name="weak_wifi">Signal Wi-Fi faible : rapprochez-vous du routeur Wi-Fi ou de l’appareil principal</string>
     <string name="channel_mic_off">Micro coupé</string>
     <string name="channel_muted_here_only">Coupé ici seulement : l\'app du téléphone est ancienne</string>
     <string name="latency_channel_gone">Le canal s’est déconnecté pendant la mesure.</string>

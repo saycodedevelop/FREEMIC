@@ -10,10 +10,14 @@ import com.karaokelink.domain.ChannelKind
  * replies `KL1 ACCEPT <nonce> <id> STEREO`). A 0.5.0 host ignores that 5-part message, so after
  * [STEREO_WAIT_MS] the sender switches to a fresh nonce and the 0.5.0 `KL1 CONNECT <nonce> MUSIC`
  * and sends mono. A microphone always sends the 0.4 `KL1 CONNECT <nonce>`.
+ *
+ * [stereoOnly] (0.8.4 reconnect): the main device already answered STEREO in the session that
+ * dropped, so a music sender keeps asking for stereo however long the Wi-Fi takes to come back.
  */
 internal class SenderHandshake(
     val kind: ChannelKind,
     private val started: Long,
+    private val stereoOnly: Boolean = false,
     private val newNonce: () -> String
 ) {
     companion object {
@@ -28,7 +32,7 @@ internal class SenderHandshake(
 
     /** The CONNECT to send at [time]; a music sender switches to mono after [STEREO_WAIT_MS]. */
     fun message(time: Long): String {
-        if (monoNonce == null && time - started >= STEREO_WAIT_MS) monoNonce = newNonce()
+        if (monoNonce == null && !stereoOnly && time - started >= STEREO_WAIT_MS) monoNonce = newNonce()
         val mono = monoNonce
         return if (mono != null) HostSessions.connectMessage(mono, kind)
             else HostSessions.connectMessage(stereoNonce!!, kind, stereo = true)
