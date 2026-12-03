@@ -2,13 +2,15 @@
 // docs/PRIVACY.md and docs/TERMS.md, so the repository Markdown is the only source of the text.
 // vite.config.ts replaces the `<!-- legal:privacy -->` / `<!-- legal:terms -->` placeholder in
 // the page templates with renderLegal(). Each language is one `<a id="code"></a>` + `## Name`
-// part of the Markdown; it becomes `<section data-lang="code">`, and src/legal/legal.ts shows the
-// one picked from ?lang=, the web microphone's saved language or navigator.languages.
+// part of the Markdown; it becomes `<section data-lang="code">` (with dir="rtl" for Arabic), and
+// src/legal/legal.ts shows the one picked from ?lang=, the web microphone's saved language or
+// navigator.languages.
 // Only the small Markdown subset the documents use is supported: `###` (page title), `####`,
 // paragraphs, `- ` lists, **bold**, `code` and [links](...). Everything is HTML-escaped.
 import fs from 'node:fs';
 import path from 'node:path';
 import { LANGUAGES } from '../src/engine/messages.js';
+import { textDirection } from '../src/engine/locale.js';
 
 export const LEGAL_PAGES = { privacy: 'PRIVACY.md', terms: 'TERMS.md' };
 const DOCS = path.resolve(import.meta.dirname, '..', '..', 'docs');
@@ -88,8 +90,9 @@ export function renderLegal(page, markdown = fs.readFileSync(path.join(DOCS, LEG
   const missing = CODES.filter(code => !byCode.has(code));
   if (missing.length || parts.length !== CODES.length) throw new Error(LEGAL_PAGES[page] + ': languages missing or repeated: ' + missing.join(' '));
   const nav = LANGUAGES.map(([code, name]) => '<a href="?lang=' + code + '" hreflang="' + code + '" lang="' + code + '" data-lang="' + code + '">' + escape(name) + '</a>').join('\n');
-  // Sections in the switcher's order; without JavaScript all of them are shown, one after another.
-  const sections = CODES.map(code => '<section id="' + code + '" data-lang="' + code + '" lang="' + code + '">\n' + renderPart(byCode.get(code).lines).html + '\n</section>').join('\n');
+  // Sections in the switcher's order; without JavaScript all of them are shown, one after another
+  // (Arabic right to left even then).
+  const sections = CODES.map(code => '<section id="' + code + '" data-lang="' + code + '" lang="' + code + '"' + (textDirection(code) === 'rtl' ? ' dir="rtl"' : '') + '>\n' + renderPart(byCode.get(code).lines).html + '\n</section>').join('\n');
   return '<header class="bar"><a class="brand" href="./">KaraokeLink</a>\n<nav class="languages" aria-label="Language">\n' + nav + '\n</nav></header>\n'
     + '<main>\n' + sections + '\n</main>\n'
     + '<footer><a href="https://github.com/saycodedevelop/FREEMIC">KaraokeLink</a> · saycode development</footer>';

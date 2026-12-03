@@ -73,7 +73,8 @@ private fun Typography.withFamily(family: FontFamily): Typography {
 
 private val thaiTypography = typography.withFamily(Sarabun)
 
-/** Sarabun for the Thai UI (app language or system locale "th"); the system font for every other language. */
+/** Sarabun for the Thai UI (app language or system locale "th"); the system font for every other language,
+ *  including Arabic, which Sarabun has no glyphs for (Android's Arabic font draws it, right to left). */
 fun typographyFor(locale: Locale): Typography = if (locale.language == "th") thaiTypography else typography
 
 @Composable

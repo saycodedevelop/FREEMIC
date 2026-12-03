@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
+import { Direction } from 'radix-ui';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ChannelSettingsDialog, RememberedDevicesDialog } from '@/components/ChannelSettings';
 import { HelpDialog } from '@/components/HelpDialog';
@@ -8,16 +9,22 @@ import { QuitDialog, TitleBar } from '@/components/TitleBar';
 import { ConnectCard, Footer, Header, HostCard, SettingsDialog } from '@/components/Panels';
 import { UpdateDialog } from '@/components/Update';
 import { SetupDialog } from '@/components/Setup';
+import { languageDirection } from '@/i18n';
 import { useDashboard } from '@/useDashboard';
 
 export function App() {
   const d = useDashboard();
   const language = d.language;
-  useEffect(() => {
+  const dir = languageDirection(language);
+  // Before the first paint: Arabic (0.9) lays the whole window out right to left. The Radix
+  // direction below mirrors sliders, tabs, menus and their keyboard arrows, also in dialogs.
+  useLayoutEffect(() => {
     document.documentElement.lang = language;
+    document.documentElement.dir = dir;
     document.title = d.t('appTitle');
-  }, [language, d]);
+  }, [language, dir, d]);
   return (
+    <Direction.Provider dir={dir}>
     <TooltipProvider delayDuration={300}>
       <div className="flex h-full w-full flex-col" data-slot="window">
         <TitleBar d={d} />
@@ -44,5 +51,6 @@ export function App() {
       <HotspotDialog d={d} />
       <QuitDialog d={d} />
     </TooltipProvider>
+    </Direction.Provider>
   );
 }

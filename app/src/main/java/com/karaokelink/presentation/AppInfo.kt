@@ -21,7 +21,7 @@ object AppInfo {
     const val PRIVACY_URL = "https://saycodedevelop.github.io/FREEMIC/privacy.html"
     const val TERMS_URL = "https://saycodedevelop.github.io/FREEMIC/terms.html"
     /** The pages' language codes (`?lang=`); anything else falls back to English there. */
-    private val LEGAL_LANGUAGES = listOf("th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi")
+    private val LEGAL_LANGUAGES = listOf("th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi", "ar")
 
     /** [PRIVACY_URL] or [TERMS_URL] in the app language, e.g. `…/privacy.html?lang=pt-BR`. */
     fun legalUrl(page: String, locale: java.util.Locale): String {

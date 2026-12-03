@@ -2,6 +2,8 @@
 // as React text children (never as HTML). Release headings carry their publish time:
 // `## [0.7.8] - 2026-12-02 02:02:20 +07:00`, a range `## [0.5.x] - <start> – <end>` for aggregated
 // sections, optionally followed by a suffix (`— Preview`).
+import { intlLocale } from './locale.js';
+
 export const WebMicChangelog = (() => {
   const LANGUAGE = /^\[([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?)\]\s*/;
   const TIMESTAMP = String.raw`(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)\s*(Z|[+-]\d{2}:?\d{2})`;
@@ -25,10 +27,11 @@ export const WebMicChangelog = (() => {
     }
     return { times: [], rest };
   }
-  /** Date and time in the UI language and the viewer's time zone (or timeZone); a range reads "start – end". */
+  /** Date and time in the UI language and the viewer's time zone (or timeZone); a range reads "start – end".
+   *  Western digits in every language (Arabic: ar-u-nu-latn, not ٠-٩). */
   function formatTimes(times, language, timeZone) {
     let format;
-    try { format = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
+    try { format = new Intl.DateTimeFormat(intlLocale(language), { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
     catch { format = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
     return times.map(time => format.format(new Date(time))).join(' – ');
   }

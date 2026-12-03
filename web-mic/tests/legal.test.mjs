@@ -1,4 +1,4 @@
-// Privacy Policy and Terms of Use: docs/PRIVACY.md and docs/TERMS.md (13 languages, same
+// Privacy Policy and Terms of Use: docs/PRIVACY.md and docs/TERMS.md (14 languages, same
 // structure), the Markdown -> HTML renderer (scripts/legal.mjs) and the built privacy.html /
 // terms.html (strict no-network CSP, no inline code, every language, no remote resources).
 import { test } from 'node:test';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import { LANGUAGES, messages } from '../src/engine/messages.js';
 import { LEGAL_PAGES, legalHref, parseLegal, renderLegal, renderPart } from '../scripts/legal.mjs';
 import { LEGAL_CSP } from '../csp.mjs';
+import { textDirection } from '../src/engine/locale.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const docs = path.join(root, '..', 'docs');
@@ -64,9 +65,24 @@ test('the apps label the policy links in every language', () => {
   for (const file of ['docs/PRIVACY.md', 'docs/TERMS.md']) assert.ok(workflow.includes("- '" + file + "'"), 'Pages rebuild when ' + file + ' changes');
 });
 
+test('Arabic is shown right to left: html dir set by the page script, logical sides in the stylesheet', () => {
+  const script = fs.readFileSync(path.join(root, 'src/legal/legal.ts'), 'utf8');
+  assert.match(script, /document\.documentElement\.lang = language;[\s\S]*?document\.documentElement\.dir = shown\?\.dir === 'rtl' \? 'rtl' : 'ltr';/);
+  // One script per page: the direction comes from the section, not from a shared module.
+  assert.doesNotMatch(script, /^import (?!'\.\/legal\.css')/m);
+  const css = fs.readFileSync(path.join(root, 'src/legal/legal.css'), 'utf8');
+  assert.match(css, /ul \{ padding-inline-start: 22px; \}/);
+  assert.match(css, /code \{[^}]*direction: ltr;\s*unicode-bidi: isolate;/, 'host names and paths stay left to right');
+  for (const page of Object.keys(LEGAL_PAGES)) {
+    const html = renderLegal(page);
+    assert.equal((html.match(/ dir="rtl"/g) || []).length, 1, page + ': only the Arabic section');
+    assert.match(html, /<section id="ar" data-lang="ar" lang="ar" dir="rtl">\n<h1>/, page);
+  }
+});
+
 const dist = path.join(root, 'dist');
 const built = fs.existsSync(path.join(dist, 'privacy.html'));
-test('the built privacy.html and terms.html have the no-network CSP, external code only and all 13 languages', { skip: !built && 'run npm run build first' }, () => {
+test('the built privacy.html and terms.html have the no-network CSP, external code only and all 14 languages', { skip: !built && 'run npm run build first' }, () => {
   assert.deepEqual(Object.fromEntries(LEGAL_CSP.split('; ').map(part => { const [name, ...values] = part.split(' '); return [name, values.join(' ')]; })), {
     'default-src': "'none'", 'script-src': "'self'", 'style-src': "'self'", 'font-src': "'self'", 'img-src': "'self'", 'base-uri': "'none'", 'form-action': "'none'",
   });
@@ -81,9 +97,11 @@ test('the built privacy.html and terms.html have the no-network CSP, external co
     assert.doesNotMatch(html, /\sstyle=|<style|\son\w+=|<img|<iframe|="\/(?!\/)/, page + ': no inline styles or handlers, no images, no absolute paths');
     // Only <a href> may point to another site; resources (src, <link href>) stay on this site.
     for (const match of html.matchAll(/<(\w+)\b[^>]*\b(?:src|href)="([^"]+)"/g)) if (match[1] !== 'a') assert.match(match[2], /^\.\//, page + ': ' + match[0]);
-    assert.deepEqual([...html.matchAll(/<section id="([\w-]+)" data-lang="\1" lang="\1">/g)].map(match => match[1]), CODES, page);
+    // Every language in the switcher's order; Arabic right to left, even without JavaScript.
+    assert.deepEqual([...html.matchAll(/<section id="([\w-]+)" data-lang="\1" lang="\1"(?: dir="(rtl)")?>/g)].map(match => [match[1], match[2] || 'ltr']), CODES.map(code => [code, textDirection(code)]), page);
+    assert.match(html, /<section id="ar" data-lang="ar" lang="ar" dir="rtl">/, page);
     assert.deepEqual([...html.matchAll(/<a href="\?lang=([\w-]+)" hreflang="\1" lang="\1" data-lang="\1">([^<]+)<\/a>/g)].map(match => [match[1], match[2]]), LANGUAGES, page);
-    assert.equal((html.match(/<h1>/g) || []).length, 13);
+    assert.equal((html.match(/<h1>/g) || []).length, CODES.length);
   }
   const css = fs.readdirSync(path.join(dist, 'assets')).filter(name => /^legal-.*\.css$/.test(name)).map(name => fs.readFileSync(path.join(dist, 'assets', name), 'utf8')).join('\n');
   assert.match(css, /font-family:\s*"?Sarabun"?/);

@@ -44,5 +44,5 @@ test('the notice is translated in every language and says to hold the phone stil
     assert.match(table.manualSound, /5/, language);
     assert.match(table.manualSound, /10/, language);
   }
-  assert.equal(new Set(Object.values(messages).map(table => table.measuring)).size, 13);
+  assert.equal(new Set(Object.values(messages).map(table => table.measuring)).size, 14);
 });

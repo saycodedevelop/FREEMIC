@@ -30,7 +30,7 @@ KaraokeLink sends no data to the developers. The apps make network connections o
 
 No accounts, analytics, advertising or tracking are used.
 
-The full [Privacy Policy](docs/PRIVACY.md) (web page: [saycodedevelop.github.io/FREEMIC/privacy.html](https://saycodedevelop.github.io/FREEMIC/privacy.html), in 13 languages) also explains what is stored on your devices, the Windows Mobile hotspot and why each Android permission is needed. See also the [Terms of Use](docs/TERMS.md).
+The full [Privacy Policy](docs/PRIVACY.md) (web page: [saycodedevelop.github.io/FREEMIC/privacy.html](https://saycodedevelop.github.io/FREEMIC/privacy.html), in 14 languages) also explains what is stored on your devices, the Windows Mobile hotspot and why each Android permission is needed. See also the [Terms of Use](docs/TERMS.md).
 
 ## License
 

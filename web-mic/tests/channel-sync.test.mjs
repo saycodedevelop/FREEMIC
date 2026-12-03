@@ -112,5 +112,5 @@ test('the hints and control names are translated in every language', () => {
     for (const key of ['gain', 'bass', 'treble', 'reverb', 'echo', 'channelHint', 'adjustOnMain', 'mutedByHost', 'manualMute']) assert.ok(table[key]?.trim(), language + '.' + key);
     assert.ok(table.mutedByHost.includes(table.unmute), language + ': names the Unmute button');
   }
-  assert.equal(new Set(Object.values(messages).map(table => table.mutedByHost)).size, 13);
+  assert.equal(new Set(Object.values(messages).map(table => table.mutedByHost)).size, 14);
 });

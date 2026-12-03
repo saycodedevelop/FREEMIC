@@ -225,4 +225,5 @@ class UiPreviewTest {
     @Test fun renderFrench() = renderAll("fr")
     @Test fun renderGerman() = renderAll("de")
     @Test fun renderHindi() = renderAll("hi")
+    @Test fun renderArabic() = renderAll("ar")
 }

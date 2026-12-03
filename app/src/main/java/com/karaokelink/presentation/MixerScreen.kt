@@ -83,7 +83,7 @@ private fun MixerStatus(ui: AppUiState, copy: SessionPresentation) {
                 KlBadge(stringResource(R.string.hotspot_on), color = Kl.live, filled = true)
         }
         Text(copy.detail, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp))
-        Text(stringResource(R.string.this_device, ui.deviceName, ui.localIps), style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.this_device, bidi(ui.deviceName), bidi(ui.localIps)), style = MaterialTheme.typography.bodySmall,
             color = Kl.foreground, modifier = Modifier.padding(top = 8.dp).testTag("main-ip"))
     }
 }
@@ -215,7 +215,7 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, color = Kl.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("channel-name-${channel.id}"))
-                Text(stringResource(R.string.channel_title, number, kindName) + " · " + channel.address, style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.channel_title, number, kindName) + " · " + bidi(channel.address), style = MaterialTheme.typography.bodySmall,
                     color = Kl.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             KlIconButton(R.drawable.ic_settings, settingsLabel, onSettings, Modifier.testTag("channel-settings-${channel.id}"))
@@ -241,7 +241,7 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             // The channel's audio arrives compressed (Opus, 0.8.3).
             if (channel.opus) KlBadge(stringResource(R.string.codec_opus), Modifier.testTag("channel-opus-${channel.id}"))
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
-            if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, keyLabel(channel.pitch)), Modifier.testTag("channel-key-${channel.id}"))
+            if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, bidi(keyLabel(channel.pitch))), Modifier.testTag("channel-key-${channel.id}"))
             KlBadge(stringResource(R.string.channel_buffer, channel.bufferMs))
             latencyBadge(latency, channel.id)?.let { (text, color) ->
                 KlBadge(text, Modifier.testTag("channel-latency-${channel.id}"), color = color, filled = true)
@@ -271,7 +271,7 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
                 LiveSlider(stringResource(R.string.channel_gain_label, number), channel.gain, { actions.setChannelGain(channel.id, it) },
                     0f..2f, ::percent, showLabel = false)
             }
-            Text(percent(channel.gain), style = MaterialTheme.typography.labelMedium, color = Kl.foreground,
+            Text(bidi(percent(channel.gain)), style = MaterialTheme.typography.labelMedium, color = Kl.foreground,
                 modifier = Modifier.widthIn(min = 44.dp))
             KlButton(stringResource(if (channel.muted) R.string.channel_unmute else R.string.channel_mute),
                 { actions.setChannelMuted(channel.id, !channel.muted) },
@@ -332,7 +332,7 @@ private fun RecordingControls(ui: AppUiState, actions: AppActions) {
         if (recording.state == RecordingState.RECORDING) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusDot(Kl.danger, Modifier.size(10.dp))
-                Text(stringResource(R.string.record_active, recordingTime(recording.seconds)), style = MaterialTheme.typography.titleSmall,
+                Text(stringResource(R.string.record_active, bidi(recordingTime(recording.seconds))), style = MaterialTheme.typography.titleSmall,
                     color = Kl.foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp).weight(1f).testTag("record-elapsed"))
                 KlButton(stringResource(R.string.record_stop), actions::stopRecording, Modifier.testTag("record-stop"),
@@ -380,7 +380,7 @@ private fun ConnectTab(ui: AppUiState, actions: AppActions) {
                 modifier = Modifier.padding(bottom = 12.dp))
         }
         Text(stringResource(R.string.use_this_ip), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 4.dp))
-        Text(ui.localIps, style = MaterialTheme.typography.titleLarge, color = Kl.foreground, modifier = Modifier.padding(vertical = 4.dp))
+        Text(bidi(ui.localIps), style = MaterialTheme.typography.titleLarge, color = Kl.foreground, modifier = Modifier.padding(vertical = 4.dp))
         KlButton(stringResource(R.string.copy_ip), { actions.copyIp(ui.localIps) }, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)
     }
     KlCard(Modifier.testTag("hotspot")) {
@@ -405,7 +405,7 @@ private fun AppHotspotPanel(ui: AppUiState, actions: AppActions) {
     Text(when {
         hotspot.starting -> stringResource(R.string.hotspot_starting)
         hotspot.failed -> stringResource(R.string.hotspot_failed)
-        hotspot.ssid != null -> stringResource(R.string.hotspot_details, hotspot.ssid, hotspot.password ?: "—")
+        hotspot.ssid != null -> stringResource(R.string.hotspot_details, bidi(hotspot.ssid), bidi(hotspot.password ?: "—"))
         else -> stringResource(R.string.hotspot_idle)
     }, style = MaterialTheme.typography.bodyMedium, color = if (hotspot.failed) Kl.danger else Kl.foreground,
         modifier = Modifier.padding(vertical = 8.dp).testTag("hotspot-status"))
@@ -431,7 +431,7 @@ private fun SystemHotspotPanel(ui: AppUiState, actions: AppActions) {
         Text(stringResource(R.string.system_hotspot_on), style = MaterialTheme.typography.bodyMedium, color = Kl.live,
             modifier = Modifier.padding(top = 8.dp).testTag("system-hotspot-status").semantics { liveRegion = LiveRegionMode.Polite })
         Text(stringResource(R.string.use_this_ip), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 8.dp))
-        Text(addresses.joinToString(", "), style = MaterialTheme.typography.titleLarge, color = Kl.foreground,
+        Text(bidi(addresses.joinToString(", ")), style = MaterialTheme.typography.titleLarge, color = Kl.foreground,
             modifier = Modifier.padding(vertical = 4.dp).testTag("system-hotspot-ip"))
         val qr = remember(addresses) { ConnectQr.payload(addresses) }
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {

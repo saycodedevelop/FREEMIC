@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · **[Tiếng Việt](README.vi.md)** · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · **[Tiếng Việt](README.vi.md)** · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Máy gửi **Nhạc/nhạc cụ** gửi âm thanh mà các ứng dụng khác tr
 <details>
 <summary><b>Micrô web (iPhone và Android)</b></summary>
 
-Micrô web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Đây là máy gửi **Micrô** chỉ dùng được **với máy chính PC Windows** (không dùng với máy chính Android). Mở trang bằng cách quét mã QR trong ứng dụng PC; mã chứa địa chỉ LAN của PC và một khóa dùng một lần. Trang có nút bắt đầu, tắt tiếng, dừng, thanh âm lượng, trầm, cao và vang của kênh mình (đồng bộ với PC), đồng hồ mức, mục **Chẩn đoán** và 13 ngôn ngữ.
+Micrô web là trang [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Đây là máy gửi **Micrô** chỉ dùng được **với máy chính PC Windows** (không dùng với máy chính Android). Mở trang bằng cách quét mã QR trong ứng dụng PC; mã chứa địa chỉ LAN của PC và một khóa dùng một lần. Trang có nút bắt đầu, tắt tiếng, dừng, thanh âm lượng, trầm, cao và vang của kênh mình (đồng bộ với PC), đồng hồ mức, mục **Chẩn đoán** và 14 ngôn ngữ.
 
 - **Android (Chrome):** trang kết nối thẳng tới PC trong LAN và đọc giọng trực tiếp từ micrô để giảm độ trễ. Lần đầu, Chrome hỏi quyền **Mạng cục bộ (Local Network)**; hãy cho phép cùng với micro.
 - **iPhone (Safari):** Safari không cho trang web liên lạc trực tiếp với PC trong LAN, nên việc ghép đôi đi qua relay công cộng [ntfy.sh](https://ntfy.sh). Tin nhắn ghép đôi được mã hóa đầu cuối (AES-256-GCM) bằng khóa trong mã QR, nên relay chỉ thấy dữ liệu không đọc được. Cả điện thoại và PC cần Internet trong vài giây đó.
@@ -248,10 +248,10 @@ Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để 
 <details>
 <summary><b>Ngôn ngữ</b></summary>
 
-Ứng dụng Android, ứng dụng PC và micrô web có 13 ngôn ngữ: tiếng Thái, tiếng Anh, tiếng Trung giản thể, tiếng Việt, tiếng Indonesia, tiếng Nga, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Pháp, tiếng Đức và tiếng Hindi. Lịch sử phiên bản và ghi chú phát hành chỉ có 5 ngôn ngữ đầu; ngôn ngữ khác hiển thị tiếng Anh.
+Ứng dụng Android, ứng dụng PC và micrô web có 14 ngôn ngữ: tiếng Thái, tiếng Anh, tiếng Trung giản thể, tiếng Việt, tiếng Indonesia, tiếng Nga, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Pháp, tiếng Đức, tiếng Hindi và tiếng Ả Rập (viết từ phải sang trái). Lịch sử phiên bản và ghi chú phát hành chỉ có 5 ngôn ngữ đầu; ngôn ngữ khác hiển thị tiếng Anh.
 
 - **Android:** theo ngôn ngữ của điện thoại (tiếng Anh nếu chưa hỗ trợ). Chọn **Ngôn ngữ** ở màn hình đầu, hoặc dùng cài đặt ngôn ngữ theo ứng dụng của Android 13+.
-- **PC:** chọn ngôn ngữ ở đầu cửa sổ (theo hệ thống hoặc một trong 13 ngôn ngữ); lựa chọn được ghi nhớ.
+- **PC:** chọn ngôn ngữ ở đầu cửa sổ (theo hệ thống hoặc một trong 14 ngôn ngữ); lựa chọn được ghi nhớ.
 - **Micrô web:** theo ngôn ngữ trình duyệt; đổi bằng bộ chọn ở đầu trang.
 
 </details>

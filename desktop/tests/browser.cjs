@@ -14,7 +14,11 @@ const NONCE = 'browser-test-nonce';
 const conf = require('../src-tauri/tauri.conf.json');
 // Tauri stamps a nonce on <style> elements and adds it to style-src; emulate exactly that.
 const csp = conf.app.security.csp.replace("style-src 'self'", `style-src 'self' 'nonce-${NONCE}'`);
-const languages = ['en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
+const languages = ['en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi', 'ar'];
+// Arabic (0.9) is right to left; its dates and numbers use Western digits (src/i18n.ts intlLocale).
+const intlLocale = (language) => (language === 'ar' ? 'ar-u-nu-latn' : language);
+// Bidi isolates (LRI, RLI, FSI, PDI) that Arabic messages put around numbers and names.
+const BIDI_ISOLATES = new RegExp(`[${String.fromCodePoint(0x2066)}-${String.fromCodePoint(0x2069)}]`, 'g');
 
 function mockTauri(changelogText) {
   const peers = [
@@ -185,12 +189,16 @@ function mockTauri(changelogText) {
 // Elements that must not overflow (clip) and texts that must be shown in full.
 function layoutFailures() {
   const failures = [];
+  // Arabic lays the window out right to left: the same rules, mirrored.
+  const rtl = document.documentElement.dir === 'rtl';
   const label = (el) => (el.id || el.dataset.slot || el.className.toString().slice(0, 40)) + ':' + el.textContent.slice(0, 30);
   if (document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth) failures.push('page scroll');
+  // Right to left, overflow would go out on the left: scrollWidth also counts it, scrollLeft moves.
+  if (document.scrollingElement.scrollLeft !== 0 || document.body.scrollLeft !== 0) failures.push('page scrolled sideways');
   for (const el of document.querySelectorAll('[data-slot=card], [data-slot=app-header], [data-slot=app-footer], [data-slot=channel], [data-slot=section-heading], [data-slot=labeled-switch], [data-slot=master], [data-slot=badge], [data-slot=update-banner]')) {
     if (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) failures.push('overflow ' + label(el) + ' ' + el.scrollWidth + '/' + el.clientWidth + ',' + el.scrollHeight + '/' + el.clientHeight);
     const r = el.getBoundingClientRect();
-    if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
+    if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) failures.push('outside ' + label(el));
   }
   // Texts that must never be cut off in any language.
   const full = [...document.querySelectorAll('h1, h2, [data-slot=labeled-switch] label, [data-slot=channel-kind], [data-slot=channel-transport], [data-slot=channel-buffer], [data-slot=channel-gain-value], [data-slot=channel-muted], #web-hint, #master-gain-label, [data-state=connected] [data-slot=channel-address], #count, #muted-badge, #status, #web-status, #help-open, #refresh-outputs, #copy-web, #update-now, #update-later, #update-details, #window-title, label[for=output-device], #uptime')];
@@ -202,13 +210,14 @@ function layoutFailures() {
   const cooldowns = document.getElementById('cooldowns');
   if (!cooldowns) failures.push('no cooldown row');
   else {
-    // In the mixer heading, left of the "All sound" switch: the countdown, a readable name and Allow back now.
+    // In the mixer heading, before the "All sound" switch (left of it, right of it in Arabic): the
+    // countdown, a readable name and Allow back now.
     const row = cooldowns.getBoundingClientRect();
     const heading = document.querySelector('[data-section=mixer] [data-slot=section-heading]').getBoundingClientRect();
     const sound = document.getElementById('master-sound').getBoundingClientRect();
-    if (row.top < heading.top - 0.5 || row.bottom > heading.bottom + 0.5 || row.right > sound.left) failures.push('cooldown row ' + [row.top, row.bottom, row.right, sound.left].map(Math.round).join(','));
+    if (row.top < heading.top - 0.5 || row.bottom > heading.bottom + 0.5 || (rtl ? row.left < sound.right : row.right > sound.left)) failures.push('cooldown row ' + [row.top, row.bottom, row.left, row.right, sound.left, sound.right].map(Math.round).join(','));
     const button = cooldowns.querySelector('[data-action=allow-back]').getBoundingClientRect();
-    if (button.width < 16 || button.right > row.right + 0.5) failures.push('allow back button');
+    if (button.width < 16 || button.right > row.right + 0.5 || button.left < row.left - 0.5) failures.push('allow back button');
     // The name may shrink (it is in the chip's tooltip); the countdown and the button never do.
     if (!cooldowns.querySelector('[role=timer]').getAttribute('aria-label')) failures.push('cooldown timer label');
   }
@@ -245,19 +254,22 @@ function layoutFailures() {
   }
   for (const el of document.querySelectorAll('[data-slot=channel-address]')) if (el.getBoundingClientRect().height < 10) failures.push('hidden address');
   // The title bar: on top, full width, 32 px; four caption buttons in a row at the right edge,
-  // inside the bar, not overlapping each other or the title.
+  // inside the bar, not overlapping each other or the title. Right to left (Arabic) it mirrors like
+  // a right-to-left Windows title bar: the buttons at the left edge with × at the far left.
   const bar = document.querySelector('[data-slot=title-bar]');
   const b = bar ? bar.getBoundingClientRect() : null;
   if (!b || b.top !== 0 || b.left !== 0 || Math.abs(b.width - innerWidth) > 0.5 || Math.abs(b.height - 32) > 0.5) failures.push('title bar ' + (b && [b.left, b.top, b.width, b.height].join(',')));
   else {
     const title = document.getElementById('window-title').getBoundingClientRect();
-    let left = title.right;
-    for (const id of ['window-minimize', 'window-tray', 'window-maximize', 'window-close']) {
+    const buttons = ['window-minimize', 'window-tray', 'window-maximize', 'window-close'];
+    // From left to right: the title, then minimize … close; mirrored: close … minimize, then the title.
+    let left = rtl ? 0 : title.right;
+    for (const id of rtl ? [...buttons].reverse() : buttons) {
       const r = document.getElementById(id).getBoundingClientRect();
-      if (r.width < 40 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5 || r.left < left - 0.5) failures.push('caption button ' + id + ' ' + [r.left, r.width, left].map(Math.round).join(','));
+      if (r.width < 40 || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5 || r.left < left - 0.5 || (rtl && id === 'window-close' && Math.abs(r.left) > 0.5)) failures.push('caption button ' + id + ' ' + [r.left, r.width, left].map(Math.round).join(','));
       left = r.right;
     }
-    if (Math.abs(left - innerWidth) > 0.5) failures.push('caption buttons not at the right edge');
+    if (rtl ? left > title.left + 0.5 : Math.abs(left - innerWidth) > 0.5) failures.push(`caption buttons not at the ${rtl ? 'left' : 'right'} edge`);
     const shell = document.querySelector('[data-slot=app-shell]').getBoundingClientRect();
     if (shell.top < b.bottom - 0.5) failures.push('dashboard under the title bar');
   }
@@ -274,6 +286,9 @@ function layoutFailures() {
     const settings = el.querySelector('[data-slot=channel-settings]').getBoundingClientRect();
     const card = el.getBoundingClientRect();
     if (slider.width < 30 || slider.bottom > card.bottom || mute.bottom > card.bottom || mute.right > card.right || settings.right > card.right - 1 || settings.bottom > card.bottom || settings.width < 18) failures.push('channel controls ' + el.id + ' ' + [slider.width, slider.bottom, mute.bottom, mute.right, settings.right, card.bottom, card.right].map(Math.round).join(','));
+    // Inside on the left too (where the settings button is in Arabic), in reading order: mute, slider, settings.
+    if (Math.min(slider.left, mute.left, settings.left) < card.left + 1) failures.push('channel controls left ' + el.id);
+    if (rtl ? !(mute.left > slider.right - 1 && slider.left > settings.right - 1) : !(mute.right < slider.left + 1 && slider.right < settings.left + 1)) failures.push('channel control order ' + el.id);
   }
   if (document.querySelectorAll('[data-slot=channel-buffer]').length !== 8) failures.push('buffer count');
   const banner = document.getElementById('update-banner');
@@ -311,11 +326,20 @@ function channelSettingsFailures() {
   return failures;
 }
 
-// The channel context menu and its Disconnect submenu: inside the window, nothing cut.
-function channelMenuFailures() {
+// The channel context menu and its Disconnect submenu: inside the window, nothing cut; the menu
+// opens beside the pointer and the submenu beside the menu on the reading side (left in Arabic).
+function channelMenuFailures(pointerX) {
   const failures = [];
   const menus = [...document.querySelectorAll('[role=menu]')];
   if (menus.length !== 2) failures.push('menus ' + menus.length);
+  else {
+    const rtl = document.documentElement.dir === 'rtl';
+    const main = document.querySelector('[data-slot=channel-menu]').getBoundingClientRect();
+    const sub = document.querySelector('[data-slot=channel-menu-disconnect]').getBoundingClientRect();
+    if (rtl ? main.right > pointerX + 4 : main.left < pointerX - 4) failures.push('menu side ' + [main.left, main.right, pointerX].map(Math.round).join(','));
+    if (rtl ? sub.right > main.left + 8 : sub.left < main.right - 8) failures.push('submenu side ' + [sub.left, sub.right, main.left, main.right].map(Math.round).join(','));
+    if (document.querySelector('[data-slot=channel-menu]').getAttribute('dir') !== (rtl ? 'rtl' : 'ltr')) failures.push('menu dir');
+  }
   for (const menu of menus) {
     const box = menu.getBoundingClientRect();
     if (box.x < 0 || box.y < 0 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) failures.push('menu outside ' + [box.x, box.y, box.right, box.bottom].map(Math.round).join(','));
@@ -422,12 +446,15 @@ function dragRegionFailures() {
   const bar = document.querySelector('[data-slot=title-bar]').getBoundingClientRect();
   const header = document.querySelector('[data-slot=app-header]').getBoundingClientRect();
   const language = document.getElementById('language').getBoundingClientRect();
+  const minimize = document.getElementById('window-minimize').getBoundingClientRect();
+  // Right to left the empty space is on the other side of the buttons and the language select.
+  const rtl = document.documentElement.dir === 'rtl';
   const expected = {
     'title text': [center('#window-title'), true],
-    'title bar empty space': [[document.getElementById('window-minimize').getBoundingClientRect().left - 20, bar.top + bar.height / 2], true],
+    'title bar empty space': [[rtl ? minimize.right + 20 : minimize.left - 20, bar.top + bar.height / 2], true],
     'header title': [center('[data-slot=app-header] h1'), true],
     'header logo': [center('[data-slot=app-header] svg'), true],
-    'header empty space': [[language.left - 60, header.top + 3], true],
+    'header empty space': [[rtl ? language.right + 60 : language.left - 60, header.top + 3], true],
     'language select': [center('#language'), false],
     'help button': [center('#help-open'), false],
     'settings button': [center('#settings-open'), false],
@@ -463,6 +490,104 @@ function quitDialogFailures() {
   const overlay = document.elementFromPoint(host.left + 5, host.top + 5)?.closest('[data-slot=dialog-overlay]');
   if (!overlay || getComputedStyle(overlay).backgroundColor === 'rgba(0, 0, 0, 0)') failures.push('dashboard not covered');
   return failures;
+}
+
+// The reading direction in every language (Arabic mirrored): the document, the order of the parts,
+// level meters and sliders filled from the start side, On switches at the end side, the channel
+// accent border on the start side, and numbers, times and addresses left to right.
+function directionFailures(expected) {
+  const failures = [];
+  const rtl = expected === 'rtl';
+  if (document.documentElement.dir !== expected) failures.push('html dir ' + document.documentElement.dir);
+  if (getComputedStyle(document.body).direction !== expected) failures.push('body direction ' + getComputedStyle(document.body).direction);
+  const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+  const center = (r) => r.left + r.width / 2;
+  const before = (a, b, name) => { if (rtl ? a.left < b.right - 1 : a.right > b.left + 1) failures.push('order ' + name + ' ' + [a.left, a.right, b.left, b.right].map(Math.round).join(',')); };
+  before(rect('[data-slot=app-header] svg'), rect('[data-slot=app-header] h1'), 'logo/title');
+  before(rect('[data-section=mixer]'), rect('[data-section=web-mic]'), 'mixer/connect card');
+  before(rect('#channel-1'), rect('#channel-2'), 'channel 1/2');
+  before(rect('#window-title'), rect('#window-minimize'), 'title/caption buttons');
+  // Channel 1's level meter (40 %) fills from the start side.
+  const meter = rect('#channel-1 [data-slot=meter]');
+  const fill = rect('#channel-1 [data-slot=meter] > div');
+  if (fill.width < 4 || (rtl ? Math.abs(fill.right - meter.right) : Math.abs(fill.left - meter.left)) > 1) failures.push('meter fill ' + [meter.left, meter.right, fill.left, fill.right].map(Math.round).join(','));
+  // Sliders run from the start side; channel 3 (80 of 200) has its thumb before the middle.
+  for (const selector of ['[data-slot=master] [data-slot=slider]', '#channel-3 [data-slot=channel-gain]']) {
+    const slider = document.querySelector(selector);
+    const track = slider.querySelector('[data-slot=slider-track]').getBoundingClientRect();
+    const range = slider.querySelector('[data-slot=slider-range]').getBoundingClientRect();
+    if (slider.getAttribute('dir') !== expected) failures.push('slider dir ' + selector);
+    if (range.width < 4 || (rtl ? Math.abs(range.right - track.right) : Math.abs(range.left - track.left)) > 1) failures.push('slider range ' + selector + ' ' + [track.left, track.right, range.left, range.right].map(Math.round).join(','));
+  }
+  // Channel 3 (80 of 200): the range covers 40 % of the track from the start edge and the thumb sits at its end.
+  const track = rect('#channel-3 [data-slot=slider-track]');
+  const range = rect('#channel-3 [data-slot=slider-range]');
+  const thumb = rect('#channel-3 [role=slider]');
+  const share = range.width / track.width;
+  if (share < 0.35 || share > 0.45 || Math.abs(center(thumb) - (rtl ? range.left : range.right)) > thumb.width / 2 + 1) failures.push('channel 3 thumb ' + [share, center(thumb), range.left, range.right].map((value) => Math.round(value * 100) / 100).join(','));
+  // On switches: the thumb at the end side, inside the switch.
+  for (const id of ['master-sound', 'host-switch']) {
+    const control = document.getElementById(id);
+    if (control.getAttribute('aria-checked') !== 'true') { failures.push('switch off ' + id); continue; }
+    const knob = control.querySelector('[data-slot=switch-thumb]').getBoundingClientRect();
+    const box = control.getBoundingClientRect();
+    if (rtl ? center(knob) > center(box) : center(knob) < center(box)) failures.push('switch thumb side ' + id);
+    if (knob.left < box.left - 0.5 || knob.right > box.right + 0.5) failures.push('switch thumb outside ' + id);
+  }
+  // A long Latin channel name keeps its own direction: cut at its end ("Karaoke tablet…"), also in Arabic.
+  const name = document.querySelector('#channel-3 [data-slot=channel-name]');
+  if (name.scrollWidth > name.clientWidth) {
+    const range = document.createRange();
+    range.setStart(name.firstChild, 0); range.setEnd(name.firstChild, 1);
+    if (Math.abs(range.getBoundingClientRect().left - name.getBoundingClientRect().left) > 1) failures.push('long channel name cut at its start');
+  }
+  // A connected, unmuted channel has its accent border on the start side.
+  const card = getComputedStyle(document.getElementById('channel-2'));
+  if ((rtl ? card.borderRightWidth : card.borderLeftWidth) !== '2px') failures.push('channel accent border ' + card.borderLeftWidth + '/' + card.borderRightWidth);
+  // As drawn: a number with its unit reads left to right, each character right of the one before
+  // (Arabic: the bidi isolates of the messages and the dir="ltr" values). Not checked where the text
+  // is shortened with an ellipsis or the language words the unit differently.
+  for (const [selector, run] of [['#channel-1 [data-slot=channel-buffer]', '≈15 ms'], ['#channel-1 [data-slot=channel-latency]', '84 ms'], ['#output-buffer', '≈10 ms'], ['#uptime', '00:01:02'], ['#master-gain-value', '100%']]) {
+    const el = document.querySelector(selector);
+    if (!el || el.scrollWidth > el.clientWidth) continue;
+    // Every character with its position, across text nodes ("100" and "%" are two in React).
+    const chars = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let i = 0; i < node.data.length; i++) {
+        const range = document.createRange();
+        range.setStart(node, i); range.setEnd(node, i + 1);
+        chars.push([node.data[i], range.getBoundingClientRect().left]);
+      }
+    }
+    const start = chars.map(([char]) => char).join('').indexOf(run);
+    const xs = start < 0 ? [] : chars.slice(start, start + run.length).filter(([char]) => char !== ' ').map(([, x]) => x);
+    if (start < 0 ? rtl : !xs.every((x, index) => index === 0 || x > xs[index - 1])) failures.push(`"${run}" not drawn left to right in ${selector}: ${xs.map(Math.round).join(',')}`);
+  }
+  // Numbers, times, versions and addresses stay left to right inside Arabic text.
+  for (const selector of ['#count', '#uptime', '#app-version', '#addresses', '#channel-1 [data-slot=channel-latency] bdi', '#channel-3 [data-slot=channel-key]', '#master-gain-value', '#channel-3 [data-slot=channel-gain-value]']) {
+    const el = document.querySelector(selector);
+    if (!el) failures.push('missing ' + selector);
+    else if (!el.matches('output') && getComputedStyle(el).direction !== 'ltr') failures.push('not left to right ' + selector);
+    // Percentages: aligned to the end of their column, next to the settings button (or the record controls).
+    else if (el.matches('output') && getComputedStyle(el).textAlign !== 'end') failures.push('value alignment ' + selector);
+  }
+  return failures;
+}
+
+/** The families the browser used to draw the text of `selector` (Chrome DevTools protocol). */
+async function platformFonts(page, selector) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    return fonts.map((font) => font.familyName);
+  } finally {
+    await cdp.detach();
+  }
 }
 
 async function closeDialog(page) {
@@ -513,7 +638,7 @@ async function closeDialog(page) {
       assert.equal(await page.$('#muted-badge'), null);
       // Measure channel 1 so every layout case also shows a measured latency on its card.
       await page.selectOption('#language', 'en');
-      // Language picker order: System, English, Thai, then the other eleven.
+      // Language picker order: System, English, Thai, then the other twelve (Arabic last).
       assert.deepEqual(await page.$$eval('#language option', (options) => options.map((option) => option.value)), ['system', ...languages]);
       await openChannelSettings(page, 1, 'device');
       await page.click('#channel-latency-measure');
@@ -557,11 +682,49 @@ async function closeDialog(page) {
             assert.equal(await page.$('#muted-badge'), null);
           }
         }
+        // Reading direction: mirrored in Arabic, left to right in the other languages.
+        {
+          const name = `${size.width}x${size.height}/${language}/direction`;
+          // The All sound switch was just turned back on: let its thumb finish sliding.
+          await page.waitForTimeout(300);
+          const failures = await page.evaluate(directionFailures, language === 'ar' ? 'rtl' : 'ltr');
+          if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
+          assert.deepEqual(failures, [], name);
+          if (language === 'ar') {
+            // Arabic is drawn in Segoe UI, Windows' Arabic UI font, not in a fallback font.
+            assert.match(await page.textContent('[data-slot=app-header] h1'), /\p{Script=Arabic}/u, name + ': Arabic headline');
+            const fonts = await platformFonts(page, '[data-slot=app-header] h1');
+            assert.ok(fonts.length > 0 && fonts.every((family) => /^Segoe UI/.test(family)), `${name}: Arabic headline fonts ${fonts.join(', ')}`);
+            // ← turns the master volume up right to left, → turns it down.
+            await page.evaluate(() => { window.qa.gain = []; });
+            await page.focus('#master-gain'); await page.keyboard.press('ArrowLeft');
+            await page.waitForFunction(() => document.getElementById('master-gain-value').textContent === '101%');
+            await page.keyboard.press('ArrowRight');
+            await page.waitForFunction(() => window.qa.gain.length === 2);
+            assert.deepEqual(await page.evaluate(() => window.qa.gain), [1.01, 1], name + ': master slider keys');
+            await page.evaluate(() => { window.qa.gain = []; });
+            // Shift+F10 on a channel's mute button opens the channel menu at the button's start (right)
+            // side, to the left of it, inside the window.
+            await page.focus('#channel-1 [data-slot=channel-mute]');
+            await page.keyboard.press('Shift+F10');
+            await page.waitForSelector('[data-slot=channel-menu]');
+            await page.waitForTimeout(150);
+            const menu = await page.evaluate(() => {
+              const r = document.querySelector('[data-slot=channel-menu]').getBoundingClientRect();
+              const mute = document.querySelector('#channel-1 [data-slot=channel-mute]').getBoundingClientRect();
+              return { left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), muteRight: Math.round(mute.right) };
+            });
+            assert.ok(menu.left >= 0 && menu.right <= menu.muteRight + 4 && menu.bottom <= size.height, `${name}: Shift+F10 menu ${JSON.stringify(menu)}`);
+            await page.keyboard.press('Escape');
+            await page.waitForSelector('[role=menu]', { state: 'detached' });
+            if (size.width === 900) await page.screenshot({ path: path.join(shots, 'desktop-rtl-900-ar.png') });
+          }
+        }
         // Title bar: drag regions, and × with 8 senders connected asks first (Cancel closes it).
         {
           const name = `${size.width}x${size.height}/${language}`;
           assert.deepEqual(await page.evaluate(dragRegionFailures), [], name + '/drag regions');
-          if (size.width === 900 && ['th', 'en', 'de'].includes(language)) {
+          if (size.width === 900 && ['th', 'en', 'de', 'ar'].includes(language)) {
             await page.hover('#window-close'); await page.waitForTimeout(150);
             await page.screenshot({ path: path.join(shots, `desktop-titlebar-900-${language}.png`), clip: { x: 0, y: 0, width: size.width, height: 120 } });
           }
@@ -571,7 +734,7 @@ async function closeDialog(page) {
           const failures = await page.evaluate(quitDialogFailures);
           if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
           assert.deepEqual(failures, [], name + '/quit dialog');
-          if (size.width === 900 && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-quit-900-${language}.png`) });
+          if (size.width === 900 && ['th', 'en', 'de', 'ar'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-quit-900-${language}.png`) });
           await page.click('#quit-cancel');
           await page.waitForSelector('#quit-dialog', { state: 'detached' });
           assert.deepEqual(await page.evaluate(() => window.qa.windowCalls.filter((call) => call === 'quit_app')), [], name + ': Cancel does not quit');
@@ -620,14 +783,22 @@ async function closeDialog(page) {
           }, tab);
           assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/${tab}`);
         }
-        const latest = await page.textContent('#changelog-list section h3');
+        // (Arabic isolates the version: "v9.8.7" stays one left-to-right run.)
+        const latest = (await page.textContent('#changelog-list section h3')).replace(BIDI_ISOLATES, '');
         assert.ok(latest.startsWith('v9.8.7'), latest);
         // Every release shows its time (the running version: the build's commit time) in the UI language.
         const times = await page.$$eval('#changelog-list section', (sections) => sections.map((section) => section.querySelector('time')?.textContent || ''));
         assert.ok(times.length > 2 && times.every(Boolean), `${language}: release times ${JSON.stringify(times.slice(0, 3))}`);
-        assert.equal(times[1], await page.evaluate(([value, language]) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)),
-          [await page.$eval('#changelog-list section:nth-child(2) time', (node) => node.getAttribute('datetime')), language]));
-        if (size.width === 900 && ['th', 'en'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-changelog-900-${language}.png`) });
+        assert.equal(times[1], await page.evaluate(([value, locale]) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)),
+          [await page.$eval('#changelog-list section:nth-child(2) time', (node) => node.getAttribute('datetime')), intlLocale(language)]));
+        // Western digits in every language (Arabic too), never ٠١٢….
+        assert.ok(times.every((time) => !/(?![0-9])\p{Nd}/u.test(time)), `${language}: digits in ${times[1]}`);
+        if (language === 'ar') {
+          // The notes are English in Arabic: they keep their own left-to-right direction in the mirrored dialog.
+          assert.deepEqual(await page.$$eval('#changelog-list [data-slot=release-notes]', (groups) => [...new Set(groups.slice(0, 3).map((group) => getComputedStyle(group).direction))]), ['ltr'], 'Arabic: English notes left to right');
+          assert.equal(await page.$eval('#changelog-list section h3', (node) => getComputedStyle(node).direction), 'rtl');
+        }
+        if (size.width === 900 && ['th', 'en', 'ar'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-changelog-900-${language}.png`) });
         assert.ok(await page.evaluate(() => !document.querySelector('#changelog-list a, #changelog-list b, #changelog-list code')));
         if (language === 'th' && size.width === 1100) {
           await page.click('[data-tab=manual]'); await page.waitForTimeout(200);
@@ -699,6 +870,23 @@ async function closeDialog(page) {
               assert.equal(await page.getAttribute('#channel-buffer-auto', 'aria-checked'), 'true', name + ' buffer auto');
               assert.ok((await page.textContent('#channel-buffer-help')).trim().length > 0, name + ' buffer hint');
               if (slot === 1) assert.match(await page.textContent('#channel-latency-status'), /84 (ms|мс)/);
+              if (slot === 1 && language === 'ar') {
+                // The Disconnect menu: right to left, under (or above) its button, aligned to the button's
+                // start edge (the right one), inside the window.
+                await page.click('#channel-disconnect');
+                await page.waitForSelector('#channel-disconnect-menu');
+                await page.waitForTimeout(150);
+                const box = await page.evaluate(() => {
+                  const menu = document.getElementById('channel-disconnect-menu');
+                  const r = menu.getBoundingClientRect();
+                  const button = document.getElementById('channel-disconnect').getBoundingClientRect();
+                  return { dir: menu.getAttribute('dir'), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), button: Math.round(button.right) };
+                });
+                assert.ok(box.dir === 'rtl' && Math.abs(box.right - box.button) <= 2 && box.left >= 0 && box.bottom <= size.height, `${name}: Disconnect menu ${JSON.stringify(box)}`);
+                await page.keyboard.press('Escape');
+                await page.waitForSelector('#channel-disconnect-menu', { state: 'detached' });
+                assert.ok(await page.$('#channel-settings'), name + ': Escape closes only the menu');
+              }
             }
             await page.mouse.move(0, 0);
             await page.screenshot({ path: path.join(shots, `desktop-channel-settings-${size.width}-${language}-${slot}-${tab}.png`) });
@@ -706,16 +894,17 @@ async function closeDialog(page) {
           await closeDialog(page);
         }
         // Channel context menu (right-click on the card) with the Disconnect submenu.
+        const pointerX = await page.$eval('#channel-1 [data-slot=channel-name]', (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; });
         await page.click('#channel-1 [data-slot=channel-name]', { button: 'right' });
         await page.waitForSelector('[data-slot=channel-menu]');
         await page.hover('[data-slot=channel-menu] [data-action=disconnect]');
         await page.waitForSelector('[data-slot=channel-menu-disconnect]');
         await page.waitForTimeout(200);
         {
-          const failures = await page.evaluate(channelMenuFailures);
+          const failures = await page.evaluate(channelMenuFailures, pointerX);
           if (failures.length) await page.screenshot({ path: path.join(shots, 'desktop-fail.png') });
           assert.deepEqual(failures, [], `${size.width}x${size.height}/${language}/channel-menu`);
-          if (size.width === 900 && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-channel-menu-900-${language}.png`) });
+          if (size.width === 900 && ['th', 'en', 'de', 'ar'].includes(language)) await page.screenshot({ path: path.join(shots, `desktop-channel-menu-900-${language}.png`) });
         }
         await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
@@ -1019,12 +1208,14 @@ async function closeDialog(page) {
     assert.equal(await page.evaluate(() => window.qa.installs), 1);
     assert.equal(await page.evaluate(() => window.qa.updateChecks), 1, "one automatic check per launch");
     // Sarabun: bundled (font-src 'self'), Thai block only, first in the font stack of every UI language
-    // (Japanese/Korean have their own stacks), loaded in the three weights the UI uses.
-    for (const language of ['en', 'ja', 'ko', 'th']) {
+    // (Japanese/Korean/Arabic have their own stacks), loaded in the three weights the UI uses.
+    for (const language of ['en', 'ja', 'ko', 'th', 'ar']) {
       await page.selectOption('#language', language);
       await page.waitForFunction((language) => document.documentElement.lang === language, language);
       await page.evaluate(() => document.fonts.ready);
       assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /^"?Sarabun"?,/, `${language}: Sarabun first`);
+      // Arabic: Segoe UI right after Sarabun (it has the Arabic glyphs), no CJK or Thai UI font before it.
+      if (language === 'ar') assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /^"?Sarabun"?, "?Segoe UI"?,/, 'ar: Segoe UI for Arabic');
       assert.equal(await page.evaluate(() => document.fonts.check('16px Sarabun', 'ก') && document.fonts.check('600 16px Sarabun', 'ไทย')), true, `${language}: Sarabun loaded for Thai`);
     }
     assert.deepEqual(await page.evaluate(() => [...document.fonts].filter((face) => face.family.replace(/"/g, '') === 'Sarabun')
@@ -1079,7 +1270,7 @@ async function closeDialog(page) {
     await broken.waitForSelector('#boot-error:not([hidden])');
     assert.match(await broken.textContent('#boot-error'), /Startup error/);
     await broken.close();
-    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x752 and 900x632 windows with the title bar, normal, muted, recording and the built-in Wi-Fi dialog; title bar drag regions and the quit confirmation in every case) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed; pop filter, feedback suppression with its status, auto level; disconnect and ban), the channel context menu with its Disconnect submenu, the Banned badge, the blocked-device row and remembered devices dialogs in every case, disconnect with a block / Allow back now / ban and unban (mouse and Shift+F10), "Stopping feedback" card badges, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard), the title bar buttons (minimize, hide to tray, maximize/restore, quit with Hide to tray/Quit), no text selection or context menu outside copyable values, and the startup-error fallback`);
+    console.log(`PASS: ${cases} desktop language/layout cases (${languages.length} languages x 1100x752 and 900x632 windows with the title bar, normal, muted, recording and the built-in Wi-Fi dialog; title bar drag regions, the quit confirmation and the reading direction in every case) with 8 mixer channels and the update banner under the Tauri CSP, channel settings (microphone, stereo music, unnamed; pop filter, feedback suppression with its status, auto level; disconnect and ban), the channel context menu with its Disconnect submenu, the Banned badge, the blocked-device row and remembered devices dialogs in every case, disconnect with a block / Allow back now / ban and unban (mouse and Shift+F10), "Stopping feedback" card badges, latency measurement, key change, recording (Record/Stop/saved notice/Open folder), About/manual/history and update dialogs, update download progress, Host/master/channel controls (mouse and keyboard), Arabic right to left (mirrored layout, title bar with the window buttons on the left, level meters, sliders with their arrow keys, switches, channel and Disconnect menus with Shift+F10, left-to-right numbers, Western digits, English history notes left to right, Segoe UI for Arabic text), the title bar buttons (minimize, hide to tray, maximize/restore, quit with Hide to tray/Quit), no text selection or context menu outside copyable values, and the startup-error fallback`);
   } finally {
     await browser?.close();
     await new Promise((resolve) => server.close(resolve));

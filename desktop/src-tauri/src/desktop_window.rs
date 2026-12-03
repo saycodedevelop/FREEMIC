@@ -74,6 +74,7 @@ pub fn set_language(app: &tauri::AppHandle, language: &str) -> Result<(), String
         "fr" => ("Afficher KaraokeLink", "Quitter"),
         "de" => ("KaraokeLink anzeigen", "Beenden"),
         "hi" => ("KaraokeLink दिखाएँ", "बाहर निकलें"),
+        "ar" => ("إظهار KaraokeLink", "خروج"),
         _ => ("Show KaraokeLink", "Quit"),
     };
     if let Some((show, exit)) = state.tray.items.lock().unwrap().as_ref() {

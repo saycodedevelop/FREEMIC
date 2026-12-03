@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { languageNames, languages, translateError, type MessageKey } from '@/i18n';
+import { intlLocale, languageNames, languages, translateError, type MessageKey } from '@/i18n';
 import { MUSIC_QUALITIES, TRANSPORT_MODES, type MusicQuality, type TransportMode } from '@/tauri';
 import { Segmented } from './ChannelSettings';
 import { cn } from '@/lib/utils';
@@ -76,7 +76,8 @@ export function OutputOptions({ d }: { d: Dashboard }) {
     <>
       <NativeSelectOption value="">{t('defaultOutput')}</NativeSelectOption>
       {m.devices.map((device) => (
-        <NativeSelectOption key={device.id} value={device.id} disabled={!device.supported}>
+        // Windows device names keep their own direction in Arabic ("Speakers (Realtek(R) Audio)").
+        <NativeSelectOption key={device.id} value={device.id} disabled={!device.supported} dir="auto">
           {device.supported ? device.name : `${device.name} (${t('outputUnsupportedSuffix')})`}
         </NativeSelectOption>
       ))}
@@ -135,11 +136,11 @@ export function HostCard({ d }: { d: Dashboard }) {
       <div className="flex min-w-0 items-baseline gap-4 text-xs text-muted-foreground">
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5" title={outputName}>
           <span className="shrink-0">{t('outputLabel')}:</span>
-          <strong id="output" className="truncate font-medium text-foreground">{outputName}</strong>
+          <strong id="output" dir="auto" className="truncate font-medium text-foreground">{outputName}</strong>
         </span>
         <span className="flex shrink-0 items-baseline gap-1.5">
           <span>{t('uptime')}</span>
-          <strong id="uptime" className="font-medium text-foreground tabular-nums">{uptime(status.uptimeMs)}</strong>
+          <strong id="uptime" dir="ltr" className="font-medium text-foreground tabular-nums">{uptime(status.uptimeMs)}</strong>
         </span>
       </div>
       <p className="truncate text-xs text-muted-foreground short:hidden" title={t('outputHint')}>{t('outputHint')}</p>
@@ -201,7 +202,7 @@ export function ConnectCard({ d }: { d: Dashboard }) {
       <HotspotButton d={d} />
       <div className="min-w-0" data-slot="connect-addresses">
         <p className="text-[11px] text-muted-foreground">{t('addresses')}</p>
-        <p id="addresses" className="line-clamp-2 font-mono text-xs break-all select-text" title={addresses}>{addresses || t('addressesEmpty')}</p>
+        <p id="addresses" dir={addresses ? 'ltr' : undefined} className="line-clamp-2 font-mono text-xs break-all select-text rtl:text-right" title={addresses}>{addresses || t('addressesEmpty')}</p>
       </div>
     </Card>
   );
@@ -281,15 +282,15 @@ export function SettingsDialog({ d }: { d: Dashboard }) {
 
 export function Footer({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
-  const format = new Intl.NumberFormat(d.language);
+  const format = new Intl.NumberFormat(intlLocale(d.language));
   const bufferMs = m.status.outputBufferMs || 0;
   return (
     <footer className="flex min-w-0 items-center justify-between gap-3 text-[11px] whitespace-nowrap text-muted-foreground" data-slot="app-footer">
       <span id="packets" className="truncate">{t('packets', { packets: format.format(m.status.packets || 0), dropped: format.format(m.status.dropped || 0) })}</span>
       <span id="output-buffer" className="truncate">{m.running && bufferMs > 0 ? t('outputBuffer', { ms: format.format(Math.round(bufferMs * 10) / 10) }) : ''}</span>
       {/* A found update takes the place of the format line: the dashboard keeps its size. */}
-      {d.updateBannerVisible() ? <UpdateBanner d={d} /> : <span className="truncate narrow:hidden">48 kHz · PCM / WebRTC · LAN</span>}
-      <span id="app-version" className="shrink-0 select-text">{m.appVersion ? `v${m.appVersion}` : ''}</span>
+      {d.updateBannerVisible() ? <UpdateBanner d={d} /> : <span dir="ltr" className="truncate narrow:hidden">48 kHz · PCM / WebRTC · LAN</span>}
+      <span id="app-version" dir="ltr" className="shrink-0 select-text">{m.appVersion ? `v${m.appVersion}` : ''}</span>
     </footer>
   );
 }

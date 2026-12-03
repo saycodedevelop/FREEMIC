@@ -51,7 +51,7 @@ class UpdaterTest {
         assertTrue(english[0], english[0].startsWith("Music & instruments is now sent in stereo"))
         // Languages missing from the fixture fall back to English; markup is removed.
         assertEquals(english, ReleaseParser.notes(release.body, "vi"))
-        for (locale in listOf("pt-BR", "ru", "ja", "hi", "de"))
+        for (locale in listOf("pt-BR", "ru", "ja", "hi", "de", "ar"))
             assertEquals(locale, english, ReleaseParser.notes(release.body, com.karaokelink.presentation.Changelog.tagFor(java.util.Locale.forLanguageTag(locale))))
         assertTrue((thai + english).none { it.contains("**") || it.contains("`") || it.contains("<") })
         assertEquals(listOf("Plain", "List"), ReleaseParser.notes("Intro\n- Plain\n- **List**", "th"))

@@ -27,17 +27,31 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.karaokelink.R
+
+/**
+ * [text] between FSI and PDI (Unicode first-strong isolate): a number, unit, IP address, version or
+ * name keeps its own reading order inside right-to-left text, so Arabic shows "+3 dB", "1.2.3.4, 5.6.7.8"
+ * and "−2" as written instead of "dB 3+" or "2−". Runs without letters read left to right.
+ */
+fun isolate(text: String): String = "\u2068$text\u2069"
+
+/** [isolate] in a right-to-left layout (Arabic); the text unchanged in left-to-right languages. */
+@Composable
+fun bidi(text: String): String = if (LocalLayoutDirection.current == LayoutDirection.Rtl) isolate(text) else text
 
 /** Small shadcn/ui-style component set on top of Material 3 primitives (dark zinc only). */
 enum class ButtonVariant { PRIMARY, SECONDARY, OUTLINE, GHOST, DESTRUCTIVE }
@@ -165,7 +179,7 @@ fun KlSlider(
     Column(modifier.fillMaxWidth()) {
         if (showLabel) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = Kl.foreground, modifier = Modifier.weight(1f))
-            Text(format(value), style = MaterialTheme.typography.labelMedium, color = Kl.muted)
+            Text(bidi(format(value)), style = MaterialTheme.typography.labelMedium, color = Kl.muted)
         }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, enabled = enabled,
@@ -203,11 +217,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, detail: String? = 
     }
 }
 
+/** Single-line field. The default phone pad is for IP addresses: typed left to right in every language,
+ *  so a right-to-left UI (Arabic) never shows "192." as ".192" while typing. */
 @Composable
 fun KlTextField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
                 error: String? = null, onDone: () -> Unit = {}, keyboardType: KeyboardType = KeyboardType.Phone) {
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
+        textStyle = if (keyboardType == KeyboardType.Phone) LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
         placeholder = { Text(placeholder, color = Kl.subtle) },
         isError = error != null,
         supportingText = error?.let { { Text(it, color = Kl.danger) } },

@@ -15,7 +15,7 @@ import type { MicEngine, MicState } from '@/engine';
 import { loadBuild } from '@/engine/info.js';
 import { loadMyPreset, normalized, PRESETS, sameSound, saveMyPreset } from '@/engine/presets.js';
 import { cn } from '@/lib/utils';
-import { LANGUAGES, useI18n } from '@/i18n';
+import { LANGUAGES, useI18n, withLtr } from '@/i18n';
 
 // Status colours only for state (docs/MIXER.md): live green, muted/connecting amber, error red.
 function tone(state: MicState) {
@@ -54,7 +54,7 @@ function Presets({ current, onApply, t }: { current: Sound; onApply: (sound: Sou
     <div id="presets" className="grid gap-2" role="group" aria-labelledby="presets-label">
       <div className="flex items-center justify-between gap-2 text-sm">
         <span id="presets-label" className="text-muted-foreground">{t('presetsTitle')}</span>
-        <Button id="preset-save" size="sm" variant="ghost" className="h-auto min-h-9 whitespace-normal py-1 text-right" disabled={mine !== null && sameSound(current, mine)}
+        <Button id="preset-save" size="sm" variant="ghost" className="h-auto min-h-9 whitespace-normal py-1 text-end" disabled={mine !== null && sameSound(current, mine)}
           onClick={() => { setMine(saveMyPreset(current)); setSaved(true); }}>
           {t('presetSave')}
         </Button>
@@ -63,7 +63,7 @@ function Presets({ current, onApply, t }: { current: Sound; onApply: (sound: Sou
         {PRESETS.map(({ id, sound }) => chip(id, t(PRESET_KEYS[id as keyof typeof PRESET_KEYS]), sound))}
         {mine && chip('mine', t('presetMine'), mine)}
       </div>
-      {saved && <p id="preset-saved" role="status" className="text-live text-left text-xs">{t('presetSaved')}</p>}
+      {saved && <p id="preset-saved" role="status" className="text-live text-start text-xs">{t('presetSaved')}</p>}
     </div>
   );
 }
@@ -77,8 +77,9 @@ export function App({ engine }: { engine: MicEngine }) {
   useEffect(() => { loadBuild().then(setBuild).catch(() => {}); }, []);
   const status = state.muted && state.status === 'live' ? 'muted' : state.status;
   const kind = tone(state);
-  // The PC disconnected this microphone: a live countdown until the page pairs again by itself.
-  const statusText = state.status === 'rejoin' ? t('rejoin').replace('{seconds}', String(state.rejoinIn ?? 0)) : t(status);
+  // The PC disconnected this microphone: a live countdown until the page pairs again by itself
+  // (the seconds stay a left-to-right number inside Arabic text).
+  const statusText = state.status === 'rejoin' ? withLtr(t('rejoin'), 'seconds', String(state.rejoinIn ?? 0)) : t(status);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -123,26 +124,26 @@ export function App({ engine }: { engine: MicEngine }) {
             <LevelMeter engine={engine} label={t('level')} />
 
             {state.mutedByHost && state.status === 'live' ? (
-              <p id="muted-by-host" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+              <p id="muted-by-host" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-start text-sm leading-relaxed break-words">
                 {t('mutedByHost')}
               </p>
             ) : null}
 
             {state.status === 'rejoin' ? (
-              <p id="rejoin-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+              <p id="rejoin-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-start text-sm leading-relaxed break-words">
                 {t('rejoinHint')}
               </p>
             ) : null}
 
             {/* 0.8.6: the link to the PC dropped; the page pairs again by itself for up to 2 minutes. */}
             {state.status === 'reconnecting' ? (
-              <p id="reconnect-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+              <p id="reconnect-hint" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-start text-sm leading-relaxed break-words">
                 {t('reconnectHint')}
               </p>
             ) : null}
 
             {state.measuring && state.status === 'live' ? (
-              <p id="measuring" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-left text-sm leading-relaxed break-words">
+              <p id="measuring" role="status" aria-live="polite" className="border-warning/50 bg-warning/10 w-full rounded-lg border p-3 text-start text-sm leading-relaxed break-words">
                 {t('measuring')}
               </p>
             ) : null}
@@ -168,7 +169,7 @@ export function App({ engine }: { engine: MicEngine }) {
             {state.status === 'live' ? (
               // This channel's settings on the PC (processed there): shown and changed here.
               <div id="channel" className="grid w-full gap-3 pt-1">
-                <p id="channel-hint" className="text-muted-foreground text-left text-xs leading-relaxed">{t(state.channel ? 'channelHint' : 'adjustOnMain')}</p>
+                <p id="channel-hint" className="text-muted-foreground text-start text-xs leading-relaxed">{t(state.channel ? 'channelHint' : 'adjustOnMain')}</p>
                 {/* Presets need the echo: only a 0.8 or newer PC. */}
                 {state.channel && state.channel.echo !== null ? (
                   <Presets t={t} current={{ bass: state.channel.bass, treble: state.channel.treble, reverb: state.channel.reverb, echo: state.channel.echo }}
@@ -179,7 +180,7 @@ export function App({ engine }: { engine: MicEngine }) {
                   <div key={key} className="grid gap-2">
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="text-muted-foreground" id={key + '-label'}>{t(key)}</span>
-                      <output id={key + '-value'} className="tabular-nums">{format(state.channel![key]!)}</output>
+                      <output id={key + '-value'} dir="ltr" className="tabular-nums">{format(state.channel![key]!)}</output>
                     </div>
                     <Slider id={key} min={min} max={max} step={step} value={[state.channel![key]!]} aria-label={t(key)}
                       onValueChange={([value]) => engine.setChannel({ [key]: value })} />
@@ -188,7 +189,7 @@ export function App({ engine }: { engine: MicEngine }) {
               </div>
             ) : null}
 
-            <p id="message" role="status" aria-live="polite" className={cn('w-full text-sm leading-relaxed break-words', state.problem ? 'border-danger/40 bg-danger/10 text-foreground rounded-lg border p-3 text-left' : 'sr-only')}>
+            <p id="message" role="status" aria-live="polite" className={cn('w-full text-sm leading-relaxed break-words', state.problem ? 'border-danger/40 bg-danger/10 text-foreground rounded-lg border p-3 text-start' : 'sr-only')}>
               {state.problem ? t(state.problem) : ''}
             </p>
           </CardContent>

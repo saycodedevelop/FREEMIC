@@ -45,6 +45,16 @@ jobs:
         run: npm run build
       - name: Unit tests (engine, relay vectors, i18n, CSP and build output)
         run: npm test
+      - name: Arabic font for the browser layout checks
+        # The browser test measures Arabic (right-to-left) text at 360x740: without a font that has
+        # Arabic glyphs Chrome draws boxes of another width, and its glyph check fails. DejaVu Sans
+        # (fonts-dejavu-core) covers Arabic, but fontconfig can also be satisfied by Chrome's
+        # fonts-liberation (no Arabic), so DejaVu is installed only when no installed font covers it.
+        run: |
+          if ! fc-list ':lang=ar' family 2>/dev/null | grep -q .; then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fontconfig fonts-dejavu-core
+          fi
+          fc-list ':lang=ar' family | sort -u
       - name: Browser test (Chrome, fake media, mock host and relay)
         env:
           BROWSER_PATH: /usr/bin/google-chrome

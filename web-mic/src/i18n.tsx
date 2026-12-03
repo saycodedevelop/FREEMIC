@@ -1,8 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { Direction } from 'radix-ui';
 import { messages, LANGUAGES, pickLanguage } from './engine/messages.js';
+import { textDirection } from './engine/locale.js';
 
 export type Language = keyof typeof messages;
 export type MessageKey = keyof (typeof messages)['en'];
+export type TextDirection = 'ltr' | 'rtl';
 export { LANGUAGES };
 
 const STORAGE = 'karaokelink.webLanguage';
@@ -14,12 +17,17 @@ export function detectLanguage(): Language {
   return isLanguage(language) ? language : 'en';
 }
 
-type I18n = { language: Language; setLanguage: (value: string) => void; t: (key: MessageKey | string) => string };
+type I18n = { language: Language; dir: TextDirection; setLanguage: (value: string) => void; t: (key: MessageKey | string) => string };
 const Context = createContext<I18n | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setState] = useState<Language>(detectLanguage);
-  useEffect(() => { document.documentElement.lang = language; }, [language]);
+  const dir: TextDirection = textDirection(language);
+  // Before the first paint, so Arabic is laid out right to left from the start.
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = dir;
+  }, [language, dir]);
   const setLanguage = useCallback((value: string) => {
     const next = isLanguage(value) ? value : 'en';
     try { localStorage.setItem(STORAGE, next); } catch { /* storage blocked */ }
@@ -29,12 +37,23 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const table = messages[language] as Record<string, string>, fallback = messages.en as Record<string, string>;
     return table[key] || fallback[key] || key;
   }, [language]);
-  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const value = useMemo(() => ({ language, dir, setLanguage, t }), [language, dir, setLanguage, t]);
+  // Radix components (the sliders) follow the reading direction too.
+  return <Context.Provider value={value}><Direction.Provider dir={dir}>{children}</Direction.Provider></Context.Provider>;
 }
 
 export function useI18n(): I18n {
   const value = useContext(Context);
   if (!value) throw new Error('I18nProvider missing');
   return value;
+}
+
+/**
+ * A translated text with {name} filled in by a number, time or version that keeps reading left to
+ * right inside right-to-left text (an isolated dir="ltr" run). The text content stays the same.
+ */
+export function withLtr(text: string, name: string, value: string): ReactNode {
+  const [before, ...after] = text.split('{' + name + '}');
+  if (!after.length) return text;
+  return <>{before}<span dir="ltr">{value}</span>{after.join(value)}</>;
 }

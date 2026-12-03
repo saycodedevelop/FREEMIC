@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · **[简体中文](README.zh-CN.md)** · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · **[简体中文](README.zh-CN.md)** · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ _点击下面的主题展开详情。_
 <details>
 <summary><b>网页麦克风（iPhone 和 Android）</b></summary>
 
-网页麦克风是网页 [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/)，属于 **麦克风** 发送设备，**只能配合 Windows 电脑主设备使用**（不能配合 Android 主设备）。扫描电脑程序中的二维码打开，二维码包含电脑的局域网地址和一次性密钥。页面提供启动、静音、停止按钮、本通道的音量、低音、高音和混响滑块（与电脑同步）、电平表、**诊断信息** 部分和 13 种语言。
+网页麦克风是网页 [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/)，属于 **麦克风** 发送设备，**只能配合 Windows 电脑主设备使用**（不能配合 Android 主设备）。扫描电脑程序中的二维码打开，二维码包含电脑的局域网地址和一次性密钥。页面提供启动、静音、停止按钮、本通道的音量、低音、高音和混响滑块（与电脑同步）、电平表、**诊断信息** 部分和 14 种语言。
 
 - **Android（Chrome）：** 页面在局域网内直接连接电脑，并直接从麦克风读取声音以减少延迟。首次使用时 Chrome 会请求 **本地网络（Local Network）** 权限，请与麦克风一起允许。
 - **iPhone（Safari）：** Safari 不允许网页直接访问局域网内的电脑，因此改为通过公共中继 [ntfy.sh](https://ntfy.sh) 配对。配对消息使用二维码中的密钥进行端到端加密（AES-256-GCM），中继只能看到无法读取的数据。手机和电脑在这几秒内都需要联网。
@@ -248,10 +248,10 @@ Android 主设备的 **低延迟模式** 默认开启（在 **混音台** 页）
 <details>
 <summary><b>语言</b></summary>
 
-Android 应用、电脑程序和网页麦克风支持 13 种语言：泰语、英语、简体中文、越南语、印度尼西亚语、俄语、日语、韩语、西班牙语、葡萄牙语（巴西）、法语、德语和印地语。版本历史和发行说明只有前 5 种语言，其他语言显示英语。
+Android 应用、电脑程序和网页麦克风支持 14 种语言：泰语、英语、简体中文、越南语、印度尼西亚语、俄语、日语、韩语、西班牙语、葡萄牙语（巴西）、法语、德语、印地语和阿拉伯语（从右向左）。版本历史和发行说明只有前 5 种语言，其他语言显示英语。
 
 - **Android：** 跟随手机语言（不支持时使用英语）。可在首页选择 **语言**，或使用 Android 13+ 的应用语言设置。
-- **电脑：** 在窗口顶部选择语言（跟随系统或 13 种语言之一），程序会记住。
+- **电脑：** 在窗口顶部选择语言（跟随系统或 14 种语言之一），程序会记住。
 - **网页麦克风：** 跟随浏览器语言，可在页面顶部的选择器中更改。
 
 </details>

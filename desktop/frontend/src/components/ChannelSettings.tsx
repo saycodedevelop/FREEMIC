@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { AudioWaveform, Ban, ChevronDown, Loader2, Mic, Minus, Music, Plus, RotateCcw, ShieldCheck, Timer, Trash2, Unplug } from 'lucide-react';
+import { Direction } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { translateError, type MessageKey } from '@/i18n';
+import { intlLocale, translateError, type MessageKey } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { PRESETS, sameSound, type PresetId, type SoundPreset } from '@/presets';
 import { AUTO_LEVELS, autoLevel, BLOCK_SECONDS, BUFFER_MODES, bufferMode, EQ_DB, PITCH_MAX, type AutoLevel, type BufferMode, type Channel, type RememberedDevice } from '@/tauri';
@@ -64,7 +65,8 @@ function ControlRow({ id, label, value, min, max, valueText, onChange, centered 
           thumbProps={{ id, 'aria-labelledby': `${id}-label`, 'aria-valuetext': valueText }}
         />
       </div>
-      <output id={`${id}-value`} className="text-right text-xs tabular-nums text-muted-foreground">{valueText}</output>
+      {/* "−3 dB", "50%": left to right in every language, at the end of the row. */}
+      <output id={`${id}-value`} className="text-end text-xs tabular-nums text-muted-foreground"><bdi dir="ltr">{valueText}</bdi></output>
     </div>
   );
 }
@@ -87,6 +89,8 @@ function NameEditor({ d, slot, channel }: { d: Dashboard; slot: number; channel:
           maxLength={NAME_MAX}
           autoComplete="off"
           spellCheck={false}
+          // A typed name keeps its own direction; the (translated) placeholder follows the UI.
+          dir={value ? 'auto' : undefined}
           placeholder={channel.customName || !channel.name ? t('channelNamePlaceholder') : channel.name}
           onChange={(event) => setValue(event.target.value)}
         />
@@ -116,7 +120,7 @@ function LatencySection({ d, slot }: { d: Dashboard; slot: number }) {
   const busy = d.latencyBusy();
   const run = d.latencyRun(slot);
   const result = run ? null : d.latencyResult(slot);
-  const time = result ? new Intl.DateTimeFormat(d.language, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(result.at) : '';
+  const time = result ? new Intl.DateTimeFormat(intlLocale(d.language), { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(result.at) : '';
   let status: { text: string; tone: 'muted' | 'live' | 'warn' | 'strong' } | null = null;
   let detail = '';
   if (run?.state === 'preparing') { status = { text: t('latencyPrepare'), tone: 'strong' }; detail = t('latencyCountdown', { seconds: Math.max(1, run.countdown) }); }
@@ -200,6 +204,7 @@ function KeySection({ d, slot, channel }: { d: Dashboard; slot: number; channel:
           </Button>
           <output
             id="channel-key-value"
+            dir="ltr"
             aria-live="polite"
             aria-label={t('keyCard', { value })}
             className={cn('w-9 text-center text-sm font-semibold tabular-nums', channel.pitch !== 0 && 'text-live')}
@@ -238,13 +243,16 @@ const bufferKeys: Record<BufferMode, { label: MessageKey; help: MessageKey }> = 
 };
 export function bufferLabel(d: Dashboard, mode: BufferMode) { return d.t(bufferKeys[mode].label); }
 
-/** A segmented radio group: arrow keys move the choice; only the checked radio is in the tab order. */
+/** A segmented radio group: arrow keys move the choice; only the checked radio is in the tab order.
+ *  Right to left (Arabic) the row is mirrored, so ← moves to the next choice and → back. */
 export function Segmented<T extends string>({ id, labelledBy, describedBy, options, value, label, onChoose, className }: {
   id: string; labelledBy: string; describedBy: string; options: readonly T[]; value: T; label: (option: T) => string; onChoose: (option: T) => void; className?: string;
 }) {
+  const forward = Direction.useDirection() === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  const back = forward === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
   const choose = (option: T) => { if (option !== value) onChoose(option); };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    const step = event.key === forward || event.key === 'ArrowDown' ? 1 : event.key === back || event.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     event.preventDefault();
     const next = options[(options.indexOf(value) + step + options.length) % options.length];
@@ -356,7 +364,7 @@ function VoiceSection({ d, slot, channel }: { d: Dashboard; slot: number; channe
           />
         </div>
         <p id="channel-feedback-help" className="text-[11px] leading-snug text-muted-foreground">
-          {channel.feedback && channel.feedbackActive > 0 && <FeedbackBadge d={d} id="channel-feedback-status" className="mr-1 align-bottom" />}
+          {channel.feedback && channel.feedbackActive > 0 && <FeedbackBadge d={d} id="channel-feedback-status" className="me-1 align-bottom" />}
           {t('feedbackHelp')}
         </p>
       </div>
@@ -536,7 +544,7 @@ function DuckSection({ d, slot, channel }: { d: Dashboard; slot: number; channel
         />
       </div>
       <p id="channel-duck-help" className="text-[11px] leading-snug text-muted-foreground">
-        {channel.duck && d.ducking() && <DuckBadge d={d} id="channel-duck-status" className="mr-1 align-bottom" />}
+        {channel.duck && d.ducking() && <DuckBadge d={d} id="channel-duck-status" className="me-1 align-bottom" />}
         {t('duckHelp')}
       </p>
     </div>
@@ -558,7 +566,7 @@ function TalkoverSection({ d, slot, channel }: { d: Dashboard; slot: number; cha
         />
       </div>
       <p id="channel-talkover-help" className="text-[11px] leading-snug text-muted-foreground">
-        {channel.talkover && d.talkingOver() && <DuckBadge d={d} id="channel-talkover-status" className="mr-1 align-bottom" />}
+        {channel.talkover && d.talkingOver() && <DuckBadge d={d} id="channel-talkover-status" className="me-1 align-bottom" />}
         {t('talkoverHelp')}
       </p>
     </div>
@@ -686,7 +694,7 @@ export function ChannelSettingsDialog({ d }: { d: Dashboard }) {
                 {channel?.name && <span className="font-normal text-muted-foreground"> · {channel.name}</span>}
               </DialogTitle>
               <DialogDescription className="truncate text-xs" title={details}>
-                {channel?.banned && <span className="mr-1.5 font-semibold text-danger" id="channel-settings-banned" title={t('bannedTitle')}>{t('bannedBadge')} ·</span>}
+                {channel?.banned && <span className="me-1.5 font-semibold text-danger" id="channel-settings-banned" title={t('bannedTitle')}>{t('bannedBadge')} ·</span>}
                 {details}
               </DialogDescription>
             </div>
@@ -755,13 +763,13 @@ export function RememberedDevicesDialog({ d }: { d: Dashboard }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {device.banned === true && (
-                      <span className="mr-1.5 inline-flex items-center gap-0.5 rounded-sm bg-danger/15 px-1 align-[1px] text-[11px] leading-4 font-semibold text-danger" data-slot="device-banned" title={t('bannedTitle')}>
+                      <span className="me-1.5 inline-flex items-center gap-0.5 rounded-sm bg-danger/15 px-1 align-[1px] text-[11px] leading-4 font-semibold text-danger" data-slot="device-banned" title={t('bannedTitle')}>
                         <Ban className="size-3" aria-hidden="true" />
                         {t('bannedBadge')}
                       </span>
                     )}
-                    {device.name || t('unnamedDevice')}
-                    <span className="ml-2 font-mono text-[11px] font-normal text-muted-foreground">{device.deviceId}</span>
+                    <bdi>{device.name || t('unnamedDevice')}</bdi>
+                    <span dir="ltr" className="ms-2 font-mono text-[11px] font-normal text-muted-foreground">{device.deviceId}</span>
                   </p>
                   <p className="truncate text-[11px] text-muted-foreground" title={`${deviceSummary(d, device)}${device.vocalRemoval ? ` · ${t('vocalRemoval')}` : ''}`}>
                     {deviceSummary(d, device)}{device.vocalRemoval ? ` · ${t('vocalRemoval')}` : ''}

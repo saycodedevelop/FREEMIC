@@ -70,7 +70,7 @@ export function SetupDialog({ d }: { d: Dashboard }) {
             <div className="flex min-w-0 flex-col gap-2">
               <HotspotButton d={d} />
               <p className="text-xs text-muted-foreground">
-                {t('addresses')}: <span id="setup-addresses" className="font-mono select-text">{addresses || t('addressesEmpty')}</span>
+                {t('addresses')}: <span id="setup-addresses" dir={addresses ? 'ltr' : undefined} className="font-mono select-text">{addresses || t('addressesEmpty')}</span>
               </p>
             </div>
           )}

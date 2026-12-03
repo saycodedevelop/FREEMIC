@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **[हिन्दी](README.hi.md)**
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **[हिन्दी](README.hi.md)** · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ _विस्तार से देखने के लिए नीचे क�
 <details>
 <summary><b>वेब माइक (iPhone और Android)</b></summary>
 
-वेब माइक यह पेज है: [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/)। यह एक **माइक** भेजने वाला डिवाइस है जो **सिर्फ़ Windows PC मुख्य डिवाइस के साथ** चलता है (Android मुख्य डिवाइस के साथ नहीं)। इसे PC ऐप में QR कोड स्कैन करके खोलें; कोड में PC का LAN पता और एक बार इस्तेमाल होने वाली कुंजी होती है। पेज पर शुरू, म्यूट और रोकने के बटन, अपने चैनल के वॉल्यूम, बेस, ट्रेबल और रिवर्ब स्लाइडर (PC के साथ सिंक), लेवल मीटर, **डायग्नोस्टिक्स** सेक्शन और 13 भाषाएँ हैं।
+वेब माइक यह पेज है: [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/)। यह एक **माइक** भेजने वाला डिवाइस है जो **सिर्फ़ Windows PC मुख्य डिवाइस के साथ** चलता है (Android मुख्य डिवाइस के साथ नहीं)। इसे PC ऐप में QR कोड स्कैन करके खोलें; कोड में PC का LAN पता और एक बार इस्तेमाल होने वाली कुंजी होती है। पेज पर शुरू, म्यूट और रोकने के बटन, अपने चैनल के वॉल्यूम, बेस, ट्रेबल और रिवर्ब स्लाइडर (PC के साथ सिंक), लेवल मीटर, **डायग्नोस्टिक्स** सेक्शन और 14 भाषाएँ हैं।
 
 - **Android (Chrome):** पेज LAN पर सीधे PC से जुड़ता है और कम देरी के लिए आवाज़ सीधे माइक से पढ़ता है। पहली बार Chrome **लोकल नेटवर्क (Local Network)** ऐक्सेस माँगता है; माइक के साथ इसकी भी अनुमति दें।
 - **iPhone (Safari):** Safari वेब पेजों को LAN पर PC तक सीधे पहुँचने नहीं देता, इसलिए पेयरिंग सार्वजनिक [ntfy.sh](https://ntfy.sh) रिले के ज़रिए होती है। पेयरिंग संदेश QR कोड की कुंजी से एंड-टू-एंड एन्क्रिप्टेड (AES-256-GCM) होते हैं, इसलिए रिले को सिर्फ़ न पढ़ा जा सकने वाला डेटा दिखता है। उन कुछ सेकंड के लिए फ़ोन और PC दोनों पर इंटरनेट होना चाहिए।
@@ -248,10 +248,10 @@ PC मुख्य डिवाइस में सबसे छोटे PC ब
 <details>
 <summary><b>भाषाएँ</b></summary>
 
-Android ऐप, PC ऐप और वेब माइक 13 भाषाओं में उपलब्ध हैं: थाई, अंग्रेज़ी, सरलीकृत चीनी, वियतनामी, इंडोनेशियाई, रूसी, जापानी, कोरियाई, स्पैनिश, पुर्तगाली (ब्राज़ील), फ़्रेंच, जर्मन और हिन्दी। वर्शन इतिहास और रिलीज़ नोट्स पहली 5 भाषाओं में हैं; बाकी भाषाओं में अंग्रेज़ी दिखती है।
+Android ऐप, PC ऐप और वेब माइक 14 भाषाओं में उपलब्ध हैं: थाई, अंग्रेज़ी, सरलीकृत चीनी, वियतनामी, इंडोनेशियाई, रूसी, जापानी, कोरियाई, स्पैनिश, पुर्तगाली (ब्राज़ील), फ़्रेंच, जर्मन, हिन्दी और अरबी (दाएँ से बाएँ)। वर्शन इतिहास और रिलीज़ नोट्स पहली 5 भाषाओं में हैं; बाकी भाषाओं में अंग्रेज़ी दिखती है।
 
 - **Android:** फ़ोन की भाषा अपनाता है (भाषा समर्थित न हो तो अंग्रेज़ी)। शुरुआती स्क्रीन पर **भाषा** चुनें, या Android 13+ में हर ऐप की अलग भाषा वाली सेटिंग इस्तेमाल करें।
-- **PC:** विंडो के ऊपर भाषा चुनें (सिस्टम की भाषा या 13 भाषाओं में से एक); चुनी गई भाषा याद रहती है।
+- **PC:** विंडो के ऊपर भाषा चुनें (सिस्टम की भाषा या 14 भाषाओं में से एक); चुनी गई भाषा याद रहती है।
 - **वेब माइक:** ब्राउज़र की भाषा अपनाता है; पेज के ऊपर भाषा चुनने वाली सूची से बदलें।
 
 </details>

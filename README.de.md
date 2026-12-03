@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · **[Deutsch](README.de.md)** · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · **[Deutsch](README.de.md)** · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Ein Sender für **Musik & Instrumente** sendet, was andere Apps auf dem Handy ab
 <details>
 <summary><b>Web-Mikrofon (iPhone und Android)</b></summary>
 
-Das Web-Mikrofon ist die Seite [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Es ist ein **Mikrofon**-Sender und funktioniert **nur mit einem Windows-PC als Hauptgerät** (nicht mit einem Android-Hauptgerät). Du öffnest es, indem du den QR-Code in der PC-App scannst; der Code enthält die LAN-Adresse des PCs und einen Einmalschlüssel. Die Seite bietet Schaltflächen zum Starten, Stummschalten und Stoppen, Regler für Lautstärke, Bass, Höhen und Hall des eigenen Kanals (mit dem PC synchronisiert), eine Pegelanzeige, einen Bereich **Diagnose** und 13 Sprachen.
+Das Web-Mikrofon ist die Seite [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Es ist ein **Mikrofon**-Sender und funktioniert **nur mit einem Windows-PC als Hauptgerät** (nicht mit einem Android-Hauptgerät). Du öffnest es, indem du den QR-Code in der PC-App scannst; der Code enthält die LAN-Adresse des PCs und einen Einmalschlüssel. Die Seite bietet Schaltflächen zum Starten, Stummschalten und Stoppen, Regler für Lautstärke, Bass, Höhen und Hall des eigenen Kanals (mit dem PC synchronisiert), eine Pegelanzeige, einen Bereich **Diagnose** und 14 Sprachen.
 
 - **Android (Chrome):** Die Seite verbindet sich im LAN direkt mit dem PC und liest die Stimme direkt vom Mikrofon, für weniger Verzögerung. Beim ersten Mal fragt Chrome nach Zugriff auf das **lokale Netzwerk**; erlaube ihn zusammen mit dem Mikrofon.
 - **iPhone (Safari):** Safari lässt Webseiten einen PC im LAN nicht direkt erreichen, daher läuft die Kopplung stattdessen über das öffentliche Relay [ntfy.sh](https://ntfy.sh). Die Kopplungsnachrichten sind mit dem Schlüssel aus dem QR-Code Ende-zu-Ende-verschlüsselt (AES-256-GCM), sodass das Relay nur unlesbare Daten sieht. Handy und PC brauchen für diese wenigen Sekunden Internet.
@@ -248,10 +248,10 @@ Wenn Stimmen knacken oder aussetzen, schalte den Modus aus. Um die Verzögerung 
 <details>
 <summary><b>Sprachen</b></summary>
 
-Die Android-App, die PC-App und das Web-Mikrofon gibt es in 13 Sprachen: Thailändisch, Englisch, vereinfachtes Chinesisch, Vietnamesisch, Indonesisch, Russisch, Japanisch, Koreanisch, Spanisch, Portugiesisch (Brasilien), Französisch, Deutsch und Hindi. Versionsverlauf und Release Notes gibt es in den ersten 5; andere Sprachen zeigen Englisch.
+Die Android-App, die PC-App und das Web-Mikrofon gibt es in 14 Sprachen: Thailändisch, Englisch, vereinfachtes Chinesisch, Vietnamesisch, Indonesisch, Russisch, Japanisch, Koreanisch, Spanisch, Portugiesisch (Brasilien), Französisch, Deutsch, Hindi und Arabisch (von rechts nach links). Versionsverlauf und Release Notes gibt es in den ersten 5; andere Sprachen zeigen Englisch.
 
 - **Android:** folgt der Sprache des Handys (Englisch, falls nicht unterstützt). Wähle **Sprache** auf dem Startbildschirm oder nutze die App-Spracheinstellungen ab Android 13.
-- **PC:** Wähle die Sprache oben im Fenster (Systemsprache oder eine der 13 Sprachen); sie wird gespeichert.
+- **PC:** Wähle die Sprache oben im Fenster (Systemsprache oder eine der 14 Sprachen); sie wird gespeichert.
 - **Web-Mikrofon:** folgt der Browsersprache; ändere sie über die Auswahl oben auf der Seite.
 
 </details>

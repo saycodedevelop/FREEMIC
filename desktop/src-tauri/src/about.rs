@@ -30,8 +30,8 @@ const LINKS: [(&str, &str); 7] = [
 /// Pages that take the dashboard language as `<key>:<language>` (`privacy:th` opens
 /// `privacy.html?lang=th`); only these language codes are accepted.
 const LOCALIZED: [&str; 2] = ["privacy", "terms"];
-const LANGUAGES: [&str; 13] = [
-    "th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi",
+const LANGUAGES: [&str; 14] = [
+    "th", "en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi", "ar",
 ];
 pub fn link(key: &str) -> Option<String> {
     let find = |key: &str| {

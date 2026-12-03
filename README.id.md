@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · **[Bahasa Indonesia](README.id.md)** · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · **[Bahasa Indonesia](README.id.md)** · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Pengirim **Musik/instrumen** mengirim suara yang sedang diputar aplikasi lain di
 <details>
 <summary><b>Mikrofon web (iPhone dan Android)</b></summary>
 
-Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ini adalah pengirim **Mikrofon** yang **hanya bekerja dengan perangkat utama PC Windows** (tidak dengan perangkat utama Android). Buka dengan memindai kode QR di aplikasi PC; kode itu berisi alamat LAN PC dan kunci sekali pakai. Halaman ini punya tombol mulai, bisukan, berhenti, slider volume, bass, treble, dan reverb salurannya (tersinkron dengan PC), meter level, bagian **Diagnostik**, dan 13 bahasa.
+Mikrofon web adalah halaman [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ini adalah pengirim **Mikrofon** yang **hanya bekerja dengan perangkat utama PC Windows** (tidak dengan perangkat utama Android). Buka dengan memindai kode QR di aplikasi PC; kode itu berisi alamat LAN PC dan kunci sekali pakai. Halaman ini punya tombol mulai, bisukan, berhenti, slider volume, bass, treble, dan reverb salurannya (tersinkron dengan PC), meter level, bagian **Diagnostik**, dan 14 bahasa.
 
 - **Android (Chrome):** halaman terhubung langsung ke PC di LAN dan membaca suara langsung dari mikrofon agar jeda lebih kecil. Pertama kali, Chrome meminta akses **Jaringan Lokal (Local Network)**; izinkan bersama mikrofon.
 - **iPhone (Safari):** Safari tidak mengizinkan halaman web menghubungi PC di LAN secara langsung, jadi pemasangan lewat relay publik [ntfy.sh](https://ntfy.sh). Pesan pemasangan dienkripsi ujung ke ujung (AES-256-GCM) dengan kunci di kode QR, sehingga relay hanya melihat data yang tidak terbaca. Ponsel dan PC perlu internet selama beberapa detik itu.
@@ -248,10 +248,10 @@ Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, a
 <details>
 <summary><b>Bahasa</b></summary>
 
-Aplikasi Android, aplikasi PC, dan mikrofon web tersedia dalam 13 bahasa: Thai, Inggris, Tionghoa Sederhana, Vietnam, Indonesia, Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, dan Hindi. Riwayat versi dan catatan rilis hanya ada dalam 5 bahasa pertama; bahasa lain menampilkan bahasa Inggris.
+Aplikasi Android, aplikasi PC, dan mikrofon web tersedia dalam 14 bahasa: Thai, Inggris, Tionghoa Sederhana, Vietnam, Indonesia, Rusia, Jepang, Korea, Spanyol, Portugis (Brasil), Prancis, Jerman, Hindi, dan Arab (kanan ke kiri). Riwayat versi dan catatan rilis hanya ada dalam 5 bahasa pertama; bahasa lain menampilkan bahasa Inggris.
 
 - **Android:** mengikuti bahasa ponsel (bahasa Inggris jika tidak didukung). Pilih **Bahasa** di layar awal, atau gunakan pengaturan bahasa per aplikasi di Android 13+.
-- **PC:** pilih bahasa di bagian atas jendela (bahasa sistem atau salah satu dari 13 bahasa); pilihan diingat.
+- **PC:** pilih bahasa di bagian atas jendela (bahasa sistem atau salah satu dari 14 bahasa); pilihan diingat.
 - **Mikrofon web:** mengikuti bahasa browser; ubah dari pemilih di bagian atas halaman.
 
 </details>

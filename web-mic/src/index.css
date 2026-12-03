@@ -115,9 +115,17 @@
 }
 
 /* Level meter: the bar is scaled by the engine's meter sink through the CSSOM (no React
-   re-render per frame). */
+   re-render per frame). It grows from the start side: the left, or the right in Arabic. */
 .level-bar {
   transform-origin: left center;
   transform: scaleX(0);
   transition: transform 50ms linear;
+}
+[dir="rtl"] .level-bar {
+  transform-origin: right center;
+}
+
+/* Arabic is joined (cursive) script: letter-spacing would pull the joined letters apart. */
+:lang(ar) .tracking-tight {
+  letter-spacing: normal;
 }

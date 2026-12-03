@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · **[한국어](README.ko.md)** · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · **[한국어](README.ko.md)** · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ _아래 항목을 누르면 내용이 펼쳐집니다._
 <details>
 <summary><b>웹 마이크(iPhone 및 Android)</b></summary>
 
-웹 마이크는 [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) 페이지입니다. **Windows PC 메인 기기에서만** 작동하는(Android 메인 기기에서는 작동하지 않는) **마이크** 송신 기기입니다. PC 앱의 QR 코드를 스캔해 열며, 이 코드에는 PC의 LAN 주소와 일회용 키가 담겨 있습니다. 페이지에는 시작, 음소거, 중지 버튼, 자기 채널의 볼륨, 저음, 고음, 리버브 슬라이더(PC와 동기화), 레벨 미터, **진단 정보** 섹션이 있으며 13개 언어를 지원합니다.
+웹 마이크는 [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) 페이지입니다. **Windows PC 메인 기기에서만** 작동하는(Android 메인 기기에서는 작동하지 않는) **마이크** 송신 기기입니다. PC 앱의 QR 코드를 스캔해 열며, 이 코드에는 PC의 LAN 주소와 일회용 키가 담겨 있습니다. 페이지에는 시작, 음소거, 중지 버튼, 자기 채널의 볼륨, 저음, 고음, 리버브 슬라이더(PC와 동기화), 레벨 미터, **진단 정보** 섹션이 있으며 14개 언어를 지원합니다.
 
 - **Android(Chrome):** 페이지가 LAN에서 PC에 바로 연결하고, 지연을 줄이기 위해 마이크에서 목소리를 직접 읽습니다. 처음에는 Chrome이 **로컬 네트워크** 접근 권한을 요청하니 마이크와 함께 허용하세요.
 - **iPhone(Safari):** Safari는 웹 페이지가 LAN의 PC에 직접 접속하지 못하게 하므로, 대신 공개 릴레이 [ntfy.sh](https://ntfy.sh)를 거쳐 페어링합니다. 페어링 메시지는 QR 코드의 키로 종단 간 암호화(AES-256-GCM)되므로 릴레이는 읽을 수 없는 데이터만 봅니다. 이 몇 초 동안은 휴대폰과 PC 모두 인터넷이 필요합니다.
@@ -248,10 +248,10 @@ PC 메인 기기는 **데스크톱 설정**에 **저지연 모드**(기본 켜�
 <details>
 <summary><b>언어</b></summary>
 
-Android 앱, PC 앱, 웹 마이크는 13개 언어를 지원합니다: 태국어, 영어, 중국어 간체, 베트남어, 인도네시아어, 러시아어, 일본어, 한국어, 스페인어, 포르투갈어(브라질), 프랑스어, 독일어, 힌디어. 버전 기록과 릴리스 노트는 앞의 5개 언어로만 제공되며, 다른 언어에서는 영어로 표시됩니다.
+Android 앱, PC 앱, 웹 마이크는 14개 언어를 지원합니다: 태국어, 영어, 중국어 간체, 베트남어, 인도네시아어, 러시아어, 일본어, 한국어, 스페인어, 포르투갈어(브라질), 프랑스어, 독일어, 힌디어, 아랍어(오른쪽에서 왼쪽). 버전 기록과 릴리스 노트는 앞의 5개 언어로만 제공되며, 다른 언어에서는 영어로 표시됩니다.
 
 - **Android:** 휴대폰 언어를 따릅니다(지원하지 않으면 영어). 시작 화면에서 **언어**를 선택하거나 Android 13 이상의 앱별 언어 설정을 사용하세요.
-- **PC:** 창 위쪽에서 언어를 선택합니다(시스템 언어 또는 13개 언어 중 하나). 선택한 언어는 기억됩니다.
+- **PC:** 창 위쪽에서 언어를 선택합니다(시스템 언어 또는 14개 언어 중 하나). 선택한 언어는 기억됩니다.
 - **웹 마이크:** 브라우저 언어를 따르며, 페이지 위쪽의 선택 메뉴에서 바꿀 수 있습니다.
 
 </details>

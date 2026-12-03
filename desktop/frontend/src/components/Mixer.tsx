@@ -10,7 +10,7 @@ import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { BLOCK_SECONDS, type Channel, type Cooldown, type Signal, type SignalCause } from '@/tauri';
-import { translateError, type MessageKey } from '@/i18n';
+import { intlLocale, languageDirection, translateError, type MessageKey } from '@/i18n';
 import { formatElapsed, type useDashboard } from '@/useDashboard';
 import { bufferLabel, canChangeKey, channelLabel, formatKey } from './ChannelSettings';
 import { LabeledSwitch } from './LabeledSwitch';
@@ -35,6 +35,7 @@ function Meter({ level, muted, clipping, label, className }: { level: number; mu
       title={label}
       className={cn('h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-muted', className)}
     >
+      {/* A block: it fills from the start side, the right in Arabic. */}
       <div
         className={cn('h-full rounded-full transition-[width] duration-150', muted ? 'bg-warn/60' : clipping ? 'bg-danger' : 'bg-live')}
         style={{ width: `${Math.round(level * 100)}%` }}
@@ -112,7 +113,7 @@ function BlockedStrip({ d, slot, cooldown }: { d: Dashboard; slot: number; coold
         >
           <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
             <Hourglass className="size-3.5 shrink-0 text-warn" aria-hidden="true" />
-            <span className="truncate" title={label}>{label}</span>
+            <span className="truncate" dir="auto" title={label}>{label}</span>
           </div>
           <p role="timer" className="truncate text-xs font-medium text-warn tabular-nums" data-slot="channel-blocked" title={blocked}>{blocked}</p>
           <Button type="button" size="xs" variant="outline" className="h-6 max-w-full min-w-0 self-start px-2" data-action="allow-back" title={t('allowBack')} onClick={() => void d.allowBack(cooldown.id)}>
@@ -222,12 +223,14 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
       onKeyDown={openContextMenu}
       className={cn(
         'flex min-h-0 min-w-0 flex-col justify-between gap-1 overflow-hidden rounded-lg border bg-secondary/40 px-2.5 py-2 short:py-1.5 narrow:px-2',
-        channel.banned ? 'border-danger/50' : channel.muted ? 'border-warn/50' : 'border-l-2 border-l-live/80',
+        channel.banned ? 'border-danger/50' : channel.muted ? 'border-warn/50' : 'border-s-2 border-s-live/80',
       )}
     >
       <div className="flex min-w-0 items-center gap-1">
         <KindIcon className={cn('size-3.5 shrink-0 narrow:hidden', channel.mutedBySender && 'text-warn')} aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]" data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
+        {/* The name keeps its own direction, so a long Latin name in Arabic is cut at its end ("Karaoke
+            tablet…", not "…living rm"); it stays aligned to the start of the card. */}
+        <span dir="auto" className={cn('min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]', languageDirection(d.language) === 'rtl' ? 'text-right' : 'text-left')} data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
         <SignalLight signal={channel.signal} {...signalText(d, channel)} />
         {/* Icon-only transport badge: the channel name gets the room; the word stays for screen readers and as a tooltip. */}
         <Badge variant="outline" className="h-5 shrink-0 px-1 text-muted-foreground" data-slot="channel-transport" data-transport={channel.transport} title={transport}>
@@ -310,7 +313,8 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             aria-label={t('latencyCard', { ms: measured })}
           >
             <Timer className="size-3" aria-hidden="true" />
-            {`${measured} ms`}
+            {/* Numbers with a Latin unit read left to right, also in Arabic. */}
+            <bdi dir="ltr">{`${measured} ms`}</bdi>
           </span>
         )}
         {keyText && (
@@ -318,6 +322,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
           <span
             className="shrink-0 rounded-sm bg-live/15 px-1 text-[11px] leading-4 font-semibold text-live tabular-nums"
             data-slot="channel-key"
+            dir="ltr"
             title={keyText}
             aria-label={keyText}
           >
@@ -353,7 +358,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
           thumbProps={{ 'aria-label': t('channelGain', { number: slot }), 'aria-valuetext': `${percent}%` }}
           data-slot="channel-gain"
         />
-        <output className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground narrow:w-8 narrow:text-[11px]" data-slot="channel-gain-value">{percent}%</output>
+        <output className="w-9 shrink-0 text-end text-xs tabular-nums text-muted-foreground narrow:w-8 narrow:text-[11px]" data-slot="channel-gain-value">{percent}%</output>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -379,7 +384,7 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
 
 /** "23s" / "23 วิ" (the full "Blocked 23 s" is the label): the heading has little room. */
 function shortSeconds(language: string, seconds: number) {
-  try { return new Intl.NumberFormat(language, { style: 'unit', unit: 'second', unitDisplay: 'narrow' }).format(seconds); }
+  try { return new Intl.NumberFormat(intlLocale(language), { style: 'unit', unit: 'second', unitDisplay: 'narrow' }).format(seconds); }
   catch { return `${seconds} s`; }
 }
 
@@ -395,9 +400,9 @@ function CooldownList({ d, slots }: { d: Dashboard; slots: Set<number> }) {
         const label = d.cooldownLabel(entry);
         const blocked = t('cooldownBlocked', { seconds: entry.seconds });
         return (
-          <span key={entry.id} role="listitem" data-cooldown={entry.id} className="flex min-w-0 shrink items-center gap-1 rounded-md border border-warn/40 bg-warn/10 py-px pr-px pl-1.5" title={`${t('cooldownsTitle')}: ${label} · ${blocked}`}>
+          <span key={entry.id} role="listitem" data-cooldown={entry.id} className="flex min-w-0 shrink items-center gap-1 rounded-md border border-warn/40 bg-warn/10 py-px ps-1.5 pe-px" title={`${t('cooldownsTitle')}: ${label} · ${blocked}`}>
             <Hourglass className="size-3 shrink-0 text-warn" aria-hidden="true" />
-            <span className="min-w-0 truncate" data-slot="cooldown-name">{label}</span>
+            <span className="min-w-0 truncate" dir="auto" data-slot="cooldown-name">{label}</span>
             <span className="shrink-0 font-medium whitespace-nowrap text-warn tabular-nums" role="timer" aria-label={blocked}>{shortSeconds(d.language, entry.seconds)}</span>
             <Button type="button" size="icon-xs" variant="ghost" className="size-5 shrink-0" data-action="allow-back" aria-label={`${t('allowBack')} · ${label}`} title={t('allowBack')} onClick={() => void d.allowBack(entry.id)}>
               <DoorOpen />
@@ -461,7 +466,7 @@ function RecordingNotice({ d }: { d: Dashboard }) {
       role={error ? 'alert' : 'status'}
       data-kind={notice.kind}
       className={cn(
-        'absolute right-0 bottom-full z-10 mb-2 flex w-max max-w-full min-w-0 items-center gap-2 rounded-lg border bg-popover px-3 py-2 shadow-lg',
+        'absolute end-0 bottom-full z-10 mb-2 flex w-max max-w-full min-w-0 items-center gap-2 rounded-lg border bg-popover px-3 py-2 shadow-lg',
         error ? 'border-danger/50' : 'border-live/50',
       )}
     >
@@ -510,7 +515,7 @@ export function MixerCard({ d }: { d: Dashboard }) {
       <div className="flex min-w-0 items-center justify-between gap-3" data-slot="section-heading">
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
           <h2 className="shrink-0 truncate text-base font-semibold short:text-sm">{t('mixerTitle')}</h2>
-          <Badge variant="secondary" id="count" className="tabular-nums">{`${list.length} / ${m.maxMicrophones}`}</Badge>
+          <Badge variant="secondary" id="count" dir="ltr" className="tabular-nums">{`${list.length} / ${m.maxMicrophones}`}</Badge>
           {m.micMuted && <Badge id="muted-badge" className="bg-warn/15 text-warn">{t('mutedBadge')}</Badge>}
           {!d.cooldowns().some((entry) => !free.has(entry.slot))
             ? <span className="truncate text-xs text-muted-foreground short:hidden narrow:hidden">{t('effectsHint')}</span>
@@ -549,7 +554,7 @@ export function MixerCard({ d }: { d: Dashboard }) {
             className="min-w-0 flex-1"
             thumbProps={{ id: 'master-gain', 'aria-labelledby': 'master-gain-label', 'aria-valuetext': `${m.masterGain}%` }}
           />
-          <output id="master-gain-value" className="w-11 shrink-0 text-right text-sm font-medium tabular-nums">{m.masterGain}%</output>
+          <output id="master-gain-value" className="w-11 shrink-0 text-end text-sm font-medium tabular-nums">{m.masterGain}%</output>
           <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
           <RecordControls d={d} />
         </div>

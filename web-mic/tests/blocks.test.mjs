@@ -89,7 +89,7 @@ test('the capture worker only loads same-origin scripts and the page falls back 
 
 const { messages, LANGUAGES } = await import('../src/engine/messages.js');
 test('diagnostics labels exist in every language', () => {
-  assert.equal(LANGUAGES.length, 13);
+  assert.equal(LANGUAGES.length, 14);
   for (const [language] of LANGUAGES) {
     for (const key of ['diagnostics', 'diagPath', 'diagInput', 'diagTrack', 'diagContext', 'diagAge', 'diagRtt', 'diagQueue']) {
       assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);

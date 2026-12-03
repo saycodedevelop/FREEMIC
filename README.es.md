@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **[Español](README.es.md)** · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **[Español](README.es.md)** · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Un emisor de **Música e instrumentos** envía lo que reproducen otras apps del 
 <details>
 <summary><b>Micrófono web (iPhone y Android)</b></summary>
 
-El micrófono web es la página [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Es un emisor de **Micrófono** que funciona **solo con un PC con Windows como dispositivo principal** (no con un dispositivo principal Android). Ábrelo escaneando el código QR de la app de PC; el código lleva la dirección LAN del PC y una clave de un solo uso. La página tiene botones para iniciar, silenciar y detener, controles deslizantes de volumen, graves, agudos y reverberación para su canal (sincronizados con el PC), un medidor de nivel, una sección de **Diagnóstico** y 13 idiomas.
+El micrófono web es la página [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Es un emisor de **Micrófono** que funciona **solo con un PC con Windows como dispositivo principal** (no con un dispositivo principal Android). Ábrelo escaneando el código QR de la app de PC; el código lleva la dirección LAN del PC y una clave de un solo uso. La página tiene botones para iniciar, silenciar y detener, controles deslizantes de volumen, graves, agudos y reverberación para su canal (sincronizados con el PC), un medidor de nivel, una sección de **Diagnóstico** y 14 idiomas.
 
 - **Android (Chrome):** la página se conecta directamente al PC en la LAN y lee la voz directamente del micrófono para reducir el retraso. La primera vez, Chrome pide acceso a la **Red local** (Local Network); permítelo junto con el micrófono.
 - **iPhone (Safari):** Safari no deja que las páginas web accedan directamente a un PC en la LAN, así que el emparejamiento pasa por el relé público [ntfy.sh](https://ntfy.sh). Los mensajes de emparejamiento están cifrados de extremo a extremo (AES-256-GCM) con la clave del código QR, por lo que el relé solo ve datos ilegibles. Tanto el teléfono como el PC necesitan internet durante esos pocos segundos.
@@ -248,10 +248,10 @@ Si las voces tienen chasquidos o se cortan, desactiva el modo. Para comparar el 
 <details>
 <summary><b>Idiomas</b></summary>
 
-La app de Android, la app de PC y el micrófono web están disponibles en 13 idiomas: tailandés, inglés, chino simplificado, vietnamita, indonesio, ruso, japonés, coreano, español, portugués (Brasil), francés, alemán e hindi. El historial de versiones y las notas de la versión están en los 5 primeros; los demás idiomas los muestran en inglés.
+La app de Android, la app de PC y el micrófono web están disponibles en 14 idiomas: tailandés, inglés, chino simplificado, vietnamita, indonesio, ruso, japonés, coreano, español, portugués (Brasil), francés, alemán, hindi y árabe (de derecha a izquierda). El historial de versiones y las notas de la versión están en los 5 primeros; los demás idiomas los muestran en inglés.
 
 - **Android:** sigue el idioma del teléfono (inglés si no es compatible). Elige **Idioma** en la pantalla de inicio o usa los ajustes de idioma por app de Android 13+.
-- **PC:** elige el idioma en la parte superior de la ventana (Idioma del sistema o uno de los 13 idiomas); se recuerda.
+- **PC:** elige el idioma en la parte superior de la ventana (Idioma del sistema o uno de los 14 idiomas); se recuerda.
 - **Micrófono web:** sigue el idioma del navegador; cámbialo con el selector de la parte superior de la página.
 
 </details>

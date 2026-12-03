@@ -17,11 +17,11 @@ test('the real CHANGELOG.md gives each UI language its unreleased notes and keep
   }
 });
 
-test('UI languages without changelog notes (ru, ja, ko, es, pt-BR, fr, de, hi) get the English notes', () => {
+test('UI languages without changelog notes (ru, ja, ko, es, pt-BR, fr, de, hi, ar) get the English notes', () => {
   const sample = '## [Unreleased]\n### [th] ไทย\n- ไทย\n### [en] English\n- English note\n### [zh-CN] 简体中文\n- 中文\n## [0.5.0] 2026-01-01\n### Added\n- Older\n';
   const english = entries(sample, 'en');
   expect(english[0].groups[0].items).toEqual(['English note']);
-  for (const language of ['ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi']) expect(entries(sample, language), language).toEqual(english);
+  for (const language of ['ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi', 'ar']) expect(entries(sample, language), language).toEqual(english);
 });
 
 test('parser strips markdown, joins continuation lines and falls back to English', () => {
@@ -65,6 +65,12 @@ test('times are shown as date and time in the UI language and converted to the l
   expect(formatTimes(['2026-12-02T02:02:20+07:00'], 'th', 'Asia/Bangkok')).toBe('2 ธ.ค. 2569 02:02:20');
   expect(formatTimes(['2026-11-30T20:24:55+07:00', '2026-11-30T23:41:15+07:00'], 'th', 'Asia/Bangkok')).toBe('30 พ.ย. 2569 20:24:55 – 30 พ.ย. 2569 23:41:15');
   expect(formatTimes(['2026-12-02T02:02:20+07:00'], 'de', 'Asia/Bangkok')).toBe('02.12.2026, 02:02:20');
+  // Arabic: Arabic month names with Western digits (not ٠١٢…), as on the web microphone.
+  const arabic = formatTimes(['2026-12-02T02:02:20+07:00'], 'ar', 'Asia/Bangkok');
+  expect(arabic).toMatch(/2026/);
+  expect(arabic).toMatch(/2:02:20/);
+  expect(arabic).toMatch(/\p{Script=Arabic}/u);
+  expect(arabic).not.toMatch(/(?![0-9])\p{Nd}/u);
   // Without a time zone: the viewer's own.
   expect(formatTimes(['2026-12-02T02:02:20+07:00'], 'en')).toBe(new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date('2026-12-01T19:02:20Z')));
 });

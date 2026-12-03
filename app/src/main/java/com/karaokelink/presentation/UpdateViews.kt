@@ -26,10 +26,10 @@ private fun updateMessage(state: UpdateState): String? = when (state) {
     UpdateState.Idle -> null
     UpdateState.Checking -> stringResource(R.string.update_checking)
     UpdateState.UpToDate -> stringResource(R.string.update_latest)
-    is UpdateState.Available -> stringResource(R.string.update_available, state.release.version.toString())
+    is UpdateState.Available -> stringResource(R.string.update_available, bidi(state.release.version.toString()))
     is UpdateState.Downloading -> stringResource(R.string.update_downloading, state.percent.coerceAtLeast(0))
     is UpdateState.Verifying -> stringResource(R.string.update_verifying)
-    is UpdateState.Ready -> stringResource(if (state.needsPermission) R.string.update_permission else R.string.update_ready, state.release.version.toString())
+    is UpdateState.Ready -> stringResource(if (state.needsPermission) R.string.update_permission else R.string.update_ready, bidi(state.release.version.toString()))
     is UpdateState.Failed -> stringResource(when (state.error) {
         UpdateError.NETWORK -> R.string.update_error_network
         UpdateError.RATE_LIMITED -> R.string.update_error_busy

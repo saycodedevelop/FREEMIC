@@ -136,6 +136,11 @@
   html:lang(ko) body {
     font-family: "Sarabun", "Segoe UI", "Segoe UI Variable Text", "Malgun Gothic", system-ui, sans-serif;
   }
+  /* Arabic (0.9, right to left): Segoe UI has the Arabic glyphs on Windows 10 and 11, Tahoma is the
+     fallback; no CJK or Thai UI font before them (Sarabun first only covers Thai). */
+  html:lang(ar) body {
+    font-family: "Sarabun", "Segoe UI", Tahoma, system-ui, sans-serif;
+  }
 }
 
 /* Startup failure fallback written by public/boot-error.js before React mounts. */

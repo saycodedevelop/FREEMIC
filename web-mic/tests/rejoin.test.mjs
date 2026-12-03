@@ -1,5 +1,5 @@
 // The PC disconnected this microphone (docs/PROTOCOL.md "KICK and cooldowns"): parsing of
-// {"error":"kicked","seconds":N}, the countdown and its wording in all 13 languages.
+// {"error":"kicked","seconds":N}, the countdown and its wording in all 14 languages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,13 +42,13 @@ test('the countdown text follows docs/MIXER.md "rejoin" in every language', () =
   const doc = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'docs', 'MIXER.md'), 'utf8');
   const row = (name) => doc.match(new RegExp('^\\| ' + name + ' \\| (.+) \\|$', 'm'))[1].split(' | ');
   const columns = row('key'), terms = row('rejoin');
-  assert.equal(terms.length, 13);
+  assert.equal(terms.length, 14);
   columns.forEach((language, index) => {
     assert.equal(messages[language].rejoin, terms[index].replace('%d', '{seconds}'), language + '.rejoin');
     assert.ok(messages[language].rejoinHint.trim() && messages[language].manualRejoin.trim(), language);
     assert.ok(messages[language].manualRejoin.includes(messages[language].stop), language + ': the manual names the Stop button');
   });
-  assert.equal(new Set(Object.values(messages).map(table => table.rejoinHint)).size, 13, 'translated, not copied');
+  assert.equal(new Set(Object.values(messages).map(table => table.rejoinHint)).size, 14, 'translated, not copied');
 });
 
 test('the engine stops sending, keeps the capture and pairs again by itself after a kick', () => {

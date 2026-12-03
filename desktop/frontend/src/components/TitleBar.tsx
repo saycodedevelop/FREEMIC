@@ -40,7 +40,9 @@ function CaptionButton({ id, label, hint, danger, onClick, children }: { id: str
 
 /** The window's own title bar (the system frame is off, tauri.conf.json `decorations: false`).
  *  Dragging it moves the window and a double-click maximizes (data-tauri-drag-region); the
- *  buttons are excluded from dragging because they are buttons. */
+ *  buttons are excluded from dragging because they are buttons. In Arabic it mirrors like a
+ *  right-to-left Windows title bar: the title on the right, the buttons on the left with × at the
+ *  far left. */
 export function TitleBar({ d }: { d: Dashboard }) {
   const { t, model: m } = d;
   return (
@@ -51,7 +53,7 @@ export function TitleBar({ d }: { d: Dashboard }) {
       style={{ pointerEvents: 'auto' }}
       className="relative z-[60] flex h-(--title-bar) shrink-0 items-stretch border-b border-border/70 bg-background"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2 pl-3" data-slot="title-bar-title">
+      <div className="flex min-w-0 flex-1 items-center gap-2 ps-3" data-slot="title-bar-title">
         <Logo className="size-4" />
         <span id="window-title" className="truncate text-xs text-muted-foreground">{t('appTitle')}</span>
       </div>

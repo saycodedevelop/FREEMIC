@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -198,7 +199,7 @@ private fun QrConnect(state: QrConnectState, actions: AppActions) {
         KlCard(Modifier.padding(top = 8.dp).testTag("qr-searching"), raised = true, padding = 12.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), color = Kl.foreground, trackColor = Kl.border, strokeWidth = 2.dp)
-                Text(stringResource(R.string.qr_searching, state.hosts.joinToString(", ")), style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(R.string.qr_searching, bidi(state.hosts.joinToString(", "))), style = MaterialTheme.typography.bodyMedium,
                     color = Kl.foreground, modifier = Modifier.padding(start = 12.dp).weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
             }
             KlButton(stringResource(R.string.cancel), actions::cancelQr, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("qr-cancel"), ButtonVariant.GHOST)
@@ -210,7 +211,7 @@ private fun QrConnect(state: QrConnectState, actions: AppActions) {
     if (state is QrConnectState.Failed) {
         val text = when (state.error) {
             QrError.INVALID -> stringResource(R.string.qr_invalid)
-            QrError.NOT_FOUND -> stringResource(R.string.qr_not_found, state.hosts.joinToString(", "))
+            QrError.NOT_FOUND -> stringResource(R.string.qr_not_found, bidi(state.hosts.joinToString(", ")))
             QrError.CAMERA_DENIED -> stringResource(R.string.qr_camera_denied)
             QrError.CAMERA_BLOCKED -> stringResource(R.string.qr_camera_blocked)
             QrError.NO_CAMERA -> stringResource(R.string.qr_no_camera)
@@ -246,10 +247,10 @@ private fun HostRow(host: Host, onConnect: () -> Unit) {
             IconTile(R.drawable.ic_speaker, size = 36.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(host.name, style = MaterialTheme.typography.titleSmall, color = Kl.foreground)
-                Text(host.ip, style = MaterialTheme.typography.bodySmall, color = Kl.muted)
+                Text(bidi(host.ip), style = MaterialTheme.typography.bodySmall, color = Kl.muted)
             }
         }
-        KlButton(stringResource(R.string.connect_host, host.name), onConnect, Modifier.fillMaxWidth().padding(top = 10.dp))
+        KlButton(stringResource(R.string.connect_host, bidi(host.name)), onConnect, Modifier.fillMaxWidth().padding(top = 10.dp))
     }
 }
 
@@ -282,13 +283,15 @@ internal fun MicSettingsSheet(ui: AppUiState, actions: AppActions, onDismiss: ()
     val fx = ui.fx
     var advanced by rememberSaveable { mutableStateOf(false) }
     val off = stringResource(R.string.off)
+    // The app language's decimal mark, always with digits 0-9 (Arabic too, like the PC app and the web).
+    val locale = AppLanguage.withLatinDigits(LocalConfiguration.current.locales[0])
     KlSheet(stringResource(R.string.mic_settings), stringResource(R.string.mic_settings_hint), onDismiss, Modifier.testTag("settings-sheet")) {
         KlButton(stringResource(R.string.select_input), actions::pickInput, Modifier.fillMaxWidth(), ButtonVariant.OUTLINE)
         Text(stringResource(R.string.input_hint), style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(vertical = 8.dp))
         KlButton((if (advanced) "− " else "+ ") + stringResource(R.string.advanced_voice), { advanced = !advanced }, Modifier.fillMaxWidth(), ButtonVariant.GHOST)
         if (advanced) {
             KlSlider(stringResource(R.string.noise_gate), fx.gate, { actions.effects(fx.copy(gate = it)) }, 0f..0.08f,
-                { if (it <= 0f) off else "%.3f".format(it) })
+                { if (it <= 0f) off else String.format(locale, "%.3f", it) })
         }
     }
 }

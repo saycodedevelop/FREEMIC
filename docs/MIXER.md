@@ -11,14 +11,14 @@ Shared contract for the 0.5.0 redesign. Every platform implements against this f
 | ↳ Microphone | Phone microphone (APK, or web mic in a browser with a PC main device). |
 | ↳ Music & instruments | APK only, Android 10+: captures audio played by other apps on the phone (music app, piano app...) with AudioPlaybackCapture (MediaProjection consent each session; apps that disallow capture stay silent). |
 
-Localized names live in each app's strings; use the names in the table below consistently (the web microphone and dashboard tests read it). The Android app has 13 UI languages (the 5 below plus ru, ja, ko, es, pt-BR, fr, de, hi); the changelog and release notes stay in the first 5 and other languages read English.
+Localized names live in each app's strings; use the names in the table below consistently (the web microphone and dashboard tests read it). The apps have 14 UI languages (the 5 first columns plus ru, ja, ko, es, pt-BR, fr, de, hi and, since 0.9, ar: Arabic, right to left); the changelog and release notes stay in the first 5 and other languages read English.
 
-| key | th | en | zh-CN | vi | id | ru | ja | ko | es | pt-BR | fr | de | hi |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| main | เครื่องหลัก | Main device | 主设备 | Máy chính | Perangkat utama | Основное устройство | メインデバイス | 메인 기기 | Dispositivo principal | Dispositivo principal | Appareil principal | Hauptgerät | मुख्य डिवाइस |
-| sender | เครื่องส่งเสียง | Sender | 发送设备 | Máy gửi âm thanh | Pengirim suara | Передатчик | 送信デバイス | 송신 기기 | Emisor | Transmissor | Émetteur | Sender | भेजने वाला डिवाइस |
-| mic | ไมค์ | Microphone | 麦克风 | Micrô | Mikrofon | Микрофон | マイク | 마이크 | Micrófono | Microfone | Micro | Mikrofon | माइक |
-| music | เพลง/เครื่องดนตรี | Music & instruments | 音乐/乐器 | Nhạc/nhạc cụ | Musik/instrumen | Музыка и инструменты | 音楽・楽器 | 음악·악기 | Música e instrumentos | Música e instrumentos | Musique et instruments | Musik & Instrumente | संगीत और वाद्य |
+| key | th | en | zh-CN | vi | id | ru | ja | ko | es | pt-BR | fr | de | hi | ar |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| main | เครื่องหลัก | Main device | 主设备 | Máy chính | Perangkat utama | Основное устройство | メインデバイス | 메인 기기 | Dispositivo principal | Dispositivo principal | Appareil principal | Hauptgerät | मुख्य डिवाइस | الجهاز الرئيسي |
+| sender | เครื่องส่งเสียง | Sender | 发送设备 | Máy gửi âm thanh | Pengirim suara | Передатчик | 送信デバイス | 송신 기기 | Emisor | Transmissor | Émetteur | Sender | भेजने वाला डिवाइस | جهاز الإرسال |
+| mic | ไมค์ | Microphone | 麦克风 | Micrô | Mikrofon | Микрофон | マイク | 마이크 | Micrófono | Microfone | Micro | Mikrofon | माइक | الميكروفون |
+| music | เพลง/เครื่องดนตรี | Music & instruments | 音乐/乐器 | Nhạc/nhạc cụ | Musik/instrumen | Музыка и инструменты | 音楽・楽器 | 음악·악기 | Música e instrumentos | Música e instrumentos | Musique et instruments | Musik & Instrumente | संगीत और वाद्य | الموسيقى والآلات |
 
 ## Channels
 
@@ -190,17 +190,17 @@ Two ways to deal with an unwanted or stuck sender, on every channel of both main
 
 Terms (use consistently; `%d` = whole seconds):
 
-| key | th | en | zh-CN | vi | id | ru | ja | ko | es | pt-BR | fr | de | hi |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| disconnect | ตัดการเชื่อมต่อ | Disconnect | 断开连接 | Ngắt kết nối | Putuskan | Отключить | 切断 | 연결 끊기 | Desconectar | Desconectar | Déconnecter | Trennen | डिस्कनेक्ट करें |
-| now | ตอนนี้ (เข้าใหม่ได้) | Now (can rejoin) | 立即（可重新加入） | Ngay (vào lại được) | Sekarang (boleh gabung lagi) | Сейчас (можно вернуться) | 今すぐ（再参加可） | 지금 (다시 참여 가능) | Ahora (puede volver) | Agora (pode voltar) | Maintenant (peut revenir) | Jetzt (darf zurück) | अभी (फिर जुड़ सकता है) |
-| block | บล็อก %d วินาที | Block %d s | 屏蔽 %d 秒 | Chặn %d giây | Blokir %d dtk | Блокировать на %d с | %d 秒ブロック | %d초 차단 | Bloquear %d s | Bloquear %d s | Bloquer %d s | %d s blockieren | %d सेकंड ब्लॉक करें |
-| blocked | บล็อกอยู่ %d วินาที | Blocked %d s | 已屏蔽 %d 秒 | Đang chặn %d giây | Diblokir %d dtk | Заблокировано %d с | ブロック中 %d 秒 | 차단 중 %d초 | Bloqueado %d s | Bloqueado %d s | Bloqué %d s | Blockiert %d s | ब्लॉक %d सेकंड |
-| allowBack | ให้กลับเข้ามาได้เลย | Allow back now | 立即允许重新加入 | Cho vào lại ngay | Izinkan kembali sekarang | Пустить сейчас | 今すぐ再参加を許可 | 지금 다시 허용 | Permitir volver ya | Permitir voltar agora | Autoriser le retour | Jetzt wieder zulassen | अभी वापस आने दें |
-| ban | แบนเครื่องนี้ | Ban this device | 禁止此设备 | Cấm thiết bị này | Larang perangkat ini | Запретить устройство | このデバイスを禁止 | 이 기기 금지 | Vetar este dispositivo | Banir este dispositivo | Bannir cet appareil | Dieses Gerät sperren | इस डिवाइस पर रोक लगाएँ |
-| banned | ถูกแบน | Banned | 已禁止 | Bị cấm | Dilarang | Запрещено | 禁止中 | 금지됨 | Vetado | Banido | Banni | Gesperrt | रोक लगी |
-| unban | ยกเลิกแบน | Unban | 取消禁止 | Bỏ cấm | Cabut larangan | Снять запрет | 禁止を解除 | 금지 해제 | Quitar veto | Desbanir | Lever le bannissement | Entsperren | रोक हटाएँ |
-| rejoin | เชื่อมต่อใหม่ได้ใน %d วินาที | You can rejoin in %d s | %d 秒后可重新加入 | Có thể vào lại sau %d giây | Bisa bergabung lagi dalam %d dtk | Можно вернуться через %d с | %d 秒後に再参加できます | %d초 후 다시 참여할 수 있습니다 | Podrás volver en %d s | Você pode voltar em %d s | Vous pourrez revenir dans %d s | Wieder beitreten in %d s | %d सेकंड में फिर से जुड़ सकते हैं |
+| key | th | en | zh-CN | vi | id | ru | ja | ko | es | pt-BR | fr | de | hi | ar |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| disconnect | ตัดการเชื่อมต่อ | Disconnect | 断开连接 | Ngắt kết nối | Putuskan | Отключить | 切断 | 연결 끊기 | Desconectar | Desconectar | Déconnecter | Trennen | डिस्कनेक्ट करें | قطع الاتصال |
+| now | ตอนนี้ (เข้าใหม่ได้) | Now (can rejoin) | 立即（可重新加入） | Ngay (vào lại được) | Sekarang (boleh gabung lagi) | Сейчас (можно вернуться) | 今すぐ（再参加可） | 지금 (다시 참여 가능) | Ahora (puede volver) | Agora (pode voltar) | Maintenant (peut revenir) | Jetzt (darf zurück) | अभी (फिर जुड़ सकता है) | الآن (يمكنه العودة) |
+| block | บล็อก %d วินาที | Block %d s | 屏蔽 %d 秒 | Chặn %d giây | Blokir %d dtk | Блокировать на %d с | %d 秒ブロック | %d초 차단 | Bloquear %d s | Bloquear %d s | Bloquer %d s | %d s blockieren | %d सेकंड ब्लॉक करें | منع %d ث |
+| blocked | บล็อกอยู่ %d วินาที | Blocked %d s | 已屏蔽 %d 秒 | Đang chặn %d giây | Diblokir %d dtk | Заблокировано %d с | ブロック中 %d 秒 | 차단 중 %d초 | Bloqueado %d s | Bloqueado %d s | Bloqué %d s | Blockiert %d s | ब्लॉक %d सेकंड | ممنوع %d ث |
+| allowBack | ให้กลับเข้ามาได้เลย | Allow back now | 立即允许重新加入 | Cho vào lại ngay | Izinkan kembali sekarang | Пустить сейчас | 今すぐ再参加を許可 | 지금 다시 허용 | Permitir volver ya | Permitir voltar agora | Autoriser le retour | Jetzt wieder zulassen | अभी वापस आने दें | السماح بالعودة الآن |
+| ban | แบนเครื่องนี้ | Ban this device | 禁止此设备 | Cấm thiết bị này | Larang perangkat ini | Запретить устройство | このデバイスを禁止 | 이 기기 금지 | Vetar este dispositivo | Banir este dispositivo | Bannir cet appareil | Dieses Gerät sperren | इस डिवाइस पर रोक लगाएँ | حظر هذا الجهاز |
+| banned | ถูกแบน | Banned | 已禁止 | Bị cấm | Dilarang | Запрещено | 禁止中 | 금지됨 | Vetado | Banido | Banni | Gesperrt | रोक लगी | محظور |
+| unban | ยกเลิกแบน | Unban | 取消禁止 | Bỏ cấm | Cabut larangan | Снять запрет | 禁止を解除 | 금지 해제 | Quitar veto | Desbanir | Lever le bannissement | Entsperren | रोक हटाएँ | إلغاء الحظر |
+| rejoin | เชื่อมต่อใหม่ได้ใน %d วินาที | You can rejoin in %d s | %d 秒后可重新加入 | Có thể vào lại sau %d giây | Bisa bergabung lagi dalam %d dtk | Можно вернуться через %d с | %d 秒後に再参加できます | %d초 후 다시 참여할 수 있습니다 | Podrás volver en %d s | Você pode voltar em %d s | Vous pourrez revenir dans %d s | Wieder beitreten in %d s | %d सेकंड में फिर से जुड़ सकते हैं | يمكنك العودة بعد %d ث |
 
 ## Signal light (0.8.4, main device)
 

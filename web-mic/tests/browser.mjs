@@ -7,9 +7,11 @@
 // without capture, the strict CSP (no violations), the "Your name on the PC" field (hello with the
 // name, renamed while live, kept after a reload), the PC disconnecting the microphone (countdown,
 // pairing again by itself without reopening the microphone, 0 = at once, Stop while waiting, in
-// all 13 languages), About/manual/history sheets and no horizontal
-// scroll in all 13 languages at 360x740, and the privacy/terms pages (language choice, no external
-// requests). SCREENSHOT_DIR=<dir> saves screenshots.
+// all 14 languages), About/manual/history sheets and no horizontal
+// scroll in all 14 languages at 360x740, Arabic right to left (mirrored layout, level meter and
+// sliders from the right, numbers left to right, real Arabic glyphs), and the privacy/terms pages
+// (language choice, Arabic right to left, no external requests). SCREENSHOT_DIR=<dir> saves
+// screenshots.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -17,6 +19,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { messages, LANGUAGES as LANGUAGE_LIST } from '../src/engine/messages.js';
+import { intlLocale, textDirection } from '../src/engine/locale.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
@@ -24,7 +27,7 @@ if (!existsSync(path.join(dist, 'index.html'))) { console.error('dist/ missing: 
 const shots = process.env.SCREENSHOT_DIR ? path.resolve(process.env.SCREENSHOT_DIR) : '';
 if (shots) mkdirSync(shots, { recursive: true });
 const LANGUAGES = LANGUAGE_LIST.map(([code]) => code);
-assert.equal(LANGUAGES.length, 13);
+assert.equal(LANGUAGES.length, 14);
 const KEY = 'b'.repeat(64);
 const VIEWPORT = { width: 360, height: 740 };
 
@@ -160,6 +163,8 @@ const lanHost = () => {
 };
 
 const text = (page, selector) => page.$eval(selector, node => node.textContent);
+// In the page: no horizontal scroll and every element inside the viewport (left and right, also when mirrored).
+const fits = () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('body *')].every(node => { const r = node.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); });
 async function newPage(browser, ...scripts) {
   const page = await browser.newPage({ viewport: VIEWPORT });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -404,6 +409,8 @@ try {
       await page.waitForFunction(language => document.documentElement.lang === language, language);
       assert.match(await text(page, '#status'), new RegExp('^' + messages[language].rejoin.replace('{seconds}', '(60|59|58|57)') + '$'), language);
       assert.equal(await text(page, '#rejoin-hint'), messages[language].rejoinHint);
+      // The seconds are an isolated left-to-right number (inside Arabic text too).
+      assert.match(await page.$eval('#status span[dir=ltr]', node => node.textContent + ' ' + getComputedStyle(node).unicodeBidi), /^(60|59|58|57) isolate$/, language);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-slot=badge], #rejoin-hint, button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': countdown clipped or overflowing');
       if (shots && ['th', 'en', 'de'].includes(language)) await page.screenshot({ path: path.join(shots, 'web-mic-' + language + '-rejoin.png'), fullPage: true });
     }
@@ -478,6 +485,98 @@ try {
     await page.close();
   }
 
+  // Arabic, right to left (0.9.0): the page mirrors (html dir="rtl"; the language picker, its
+  // chevron and the sheet's close button at the other side), the level meter and the Radix sliders
+  // run from the right (ArrowLeft raises), numbers stay left to right ("-3 dB", diagnostics) and
+  // nothing leaves the screen. Then English again: everything from the left. The layout checks
+  // need real Arabic glyphs (a missing font draws boxes of another width), so that is checked first.
+  {
+    const { page, errors } = await newPage(browser, () => localStorage.setItem('karaokelink.webLanguage', 'ar'), lanHost);
+    await page.goto(pageUrl);
+    await page.waitForSelector('#start:not([disabled])');
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dir, document.getElementById('language').value]), ['ar', 'rtl', 'ar']);
+    assert.equal(await text(page, '#start'), messages.ar.start);
+    await page.evaluate(() => document.fonts.ready);
+    const glyphs = await page.evaluate(() => {
+      const context = document.createElement('canvas').getContext('2d');
+      context.font = '16px ' + getComputedStyle(document.body).fontFamily;
+      const width = (text) => Math.round(context.measureText(text).width * 10) / 10;
+      return { alef: width('ا'), meem: width('م'), joined: width('ببب'), apart: 3 * width('ب') };
+    });
+    assert.ok(glyphs.alef > 0 && Math.abs(glyphs.alef - glyphs.meem) >= 1 && glyphs.joined < glyphs.apart - 1, 'a font with Arabic glyphs and joining is installed: ' + JSON.stringify(glyphs));
+    const header = await page.evaluate(() => {
+      const center = (node) => { const r = node.getBoundingClientRect(); return r.left + r.width / 2; };
+      return { logo: center(document.querySelector('header svg')), picker: center(document.getElementById('language')), chevron: center(document.querySelector('[data-slot=native-select-icon]')), middle: innerWidth / 2 };
+    });
+    assert.ok(header.logo > header.middle && header.picker < header.middle && header.chevron < header.picker, 'Arabic: header mirrored ' + JSON.stringify(header));
+    assert.ok(await page.evaluate(fits), 'Arabic: start screen overflows');
+    await page.click('#start');
+    await page.waitForFunction(live => document.getElementById('status').textContent === live, messages.ar.live, { timeout: 30000 });
+    await page.waitForFunction(() => qa.audible > 10, null, { timeout: 10000 });
+    // The meter's bar edges (px from the track's edges) while it shows a level between 0 and 100.
+    const meterEdges = () => page.waitForFunction(() => {
+      const track = document.getElementById('level').getBoundingClientRect(), bar = document.querySelector('#level .level-bar').getBoundingClientRect();
+      return bar.width > 2 && bar.width < track.width - 2 && { left: Math.round(bar.left - track.left), right: Math.round(track.right - bar.right) };
+    }, null, { timeout: 10000 }).then(handle => handle.jsonValue());
+    const rtlMeter = await meterEdges();
+    assert.ok(rtlMeter.right <= 1 && rtlMeter.left > 1, 'Arabic: the level meter grows from the right ' + JSON.stringify(rtlMeter));
+    // A 0.8 PC shares the channel: the sliders fill from the right.
+    await page.evaluate(() => { qa.pc = { v: 1, ack: 0, muted: false, gain: 1.5, bass: 0, treble: -3, reverb: 0.2, echo: 0.3 }; });
+    await page.waitForFunction(() => document.getElementById('gain-value')?.textContent === '150%', null, { timeout: 5000 });
+    const sliderView = () => page.evaluate(() => {
+      const root = document.getElementById('gain'), track = root.querySelector('[data-slot=slider-track]').getBoundingClientRect();
+      const range = root.querySelector('[data-slot=slider-range]').getBoundingClientRect(), thumb = root.querySelector('[role=slider]').getBoundingClientRect();
+      const share = (value) => Math.round(value / track.width * 100) / 100;
+      return { dir: root.getAttribute('dir'), left: share(range.left - track.left), right: share(track.right - range.right), thumb: share(thumb.left + thumb.width / 2 - track.left) };
+    });
+    const rtlSlider = await sliderView();
+    assert.ok(rtlSlider.dir === 'rtl' && rtlSlider.right <= 0.01 && Math.abs(rtlSlider.left - 0.25) <= 0.03 && Math.abs(rtlSlider.thumb - 0.25) <= 0.08, 'Arabic: the 150% volume slider fills from the right ' + JSON.stringify(rtlSlider));
+    await page.focus('#gain [role=slider]'); await page.keyboard.press('ArrowLeft');
+    assert.equal(await text(page, '#gain-value'), '151%', 'Arabic: ArrowLeft raises the slider');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await text(page, '#gain-value'), '150%');
+    await page.waitForFunction(() => qa.pc.gain === 1.5, null, { timeout: 3000 });
+    // "-3 dB" reads left to right: the minus left of the 3, the unit after it.
+    const treble = await page.evaluate(() => {
+      const output = document.getElementById('treble-value'), node = output.firstChild;
+      const left = (index) => { const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + 1); return range.getBoundingClientRect().left; };
+      return { text: output.textContent, direction: getComputedStyle(output).direction, order: left(0) < left(1) && left(1) < left(3) };
+    });
+    assert.deepEqual(treble, { text: '-3 dB', direction: 'ltr', order: true }, 'Arabic: the dB value reads left to right');
+    await page.click('#diagnostics-trigger');
+    await page.waitForFunction(() => /\d ms/.test(document.getElementById('diagnostics-body')?.textContent || ''), null, { timeout: 10000 });
+    assert.ok(await page.$$eval('#diagnostics-body > div', rows => rows.length > 2 && rows.every(row => {
+      const label = row.querySelector('dt').getBoundingClientRect(), value = row.querySelector('dd > span[dir=ltr]');
+      return value && getComputedStyle(value).unicodeBidi === 'isolate' && label.left > value.getBoundingClientRect().left;
+    })), 'Arabic: diagnostics labels on the right, values left to right');
+    assert.ok(await page.evaluate(fits), 'Arabic: live screen with the channel controls overflows');
+    if (shots) await page.screenshot({ path: path.join(shots, 'web-mic-ar-channel.png'), fullPage: true });
+    await page.click('#about-open');
+    await page.waitForSelector('#about[data-state=open]');
+    await page.waitForTimeout(550); // open animation
+    const about = await page.evaluate(() => {
+      const close = document.querySelector('#about [data-slot=sheet-close]').getBoundingClientRect(), sheet = document.getElementById('about').getBoundingClientRect();
+      return { closeLeft: close.left + close.width / 2 < sheet.left + sheet.width / 2, version: getComputedStyle(document.getElementById('about-version')).direction, external: getComputedStyle(document.querySelector('#about li svg')).scale };
+    });
+    assert.deepEqual(about, { closeLeft: true, version: 'ltr', external: '-1 1' }, 'Arabic: About sheet mirrored');
+    assert.ok(await page.evaluate(fits), 'Arabic: About sheet overflows');
+    if (shots) await page.screenshot({ path: path.join(shots, 'web-mic-ar-about-rtl.png') });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#about', { state: 'detached' });
+    // English again: left to right, the meter and the slider from the left.
+    await page.selectOption('#language', 'en');
+    await page.waitForFunction(() => document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en');
+    const ltrMeter = await meterEdges();
+    assert.ok(ltrMeter.left <= 1 && ltrMeter.right > 1, 'English: the level meter grows from the left ' + JSON.stringify(ltrMeter));
+    const ltrSlider = await sliderView();
+    assert.ok(ltrSlider.dir === 'ltr' && ltrSlider.left <= 0.01 && Math.abs(ltrSlider.right - 0.25) <= 0.03 && Math.abs(ltrSlider.thumb - 0.75) <= 0.08, 'English: the slider fills from the left ' + JSON.stringify(ltrSlider));
+    await page.click('#stop');
+    await page.waitForFunction(() => qa.tracks.every(track => track.readyState === 'ended'));
+    assert.equal(await page.evaluate(() => qa.invalid), undefined);
+    await noViolations(page); assert.deepEqual(errors, []);
+    await page.close();
+  }
+
   // Every language: no horizontal scroll on the main screen, in the name editor or in the sheets
   // (with a long 32-character name).
   await mic.click('#name-edit'); await mic.fill('#name-input', 'Ｗ'.repeat(32)); await mic.click('#name-save');
@@ -487,7 +586,7 @@ try {
     await mic.waitForFunction(language => document.documentElement.lang === language, language);
     await mic.evaluate(() => document.fonts.ready); // Sarabun (font-display: swap) settles before measuring
     assert.equal(await text(mic, '#start'), messages[language].start);
-    const fits = () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('body *')].every(node => { const r = node.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); });
+    assert.equal(await mic.evaluate(() => document.documentElement.dir), textDirection(language), language + ': page direction');
     assert.ok(await mic.evaluate(fits), language + ': main screen overflows');
     assert.ok(await mic.evaluate(() => [...document.querySelectorAll('[data-slot=badge], button')].every(node => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1)), language + ': clipped text');
     // Truncated (ellipsis) Start label, and Mute/Unmute/Stop in the half-width live buttons: they may wrap to two lines but never clip.
@@ -529,7 +628,8 @@ try {
         assert.ok(times.length > 2 && times.every(([, shown]) => shown), language + ': release times ' + JSON.stringify(times.slice(0, 2)));
         const latest = messages[language].latest.replace('{version}', (/^\d/.test(built.version) ? 'v' : '') + built.version);
         if (built.time && await text(mic, '#changelog-body .release h3') === latest) assert.equal(times[0][0], built.time, language + ': latest entry shows the build time');
-        assert.equal(times[1][1], await mic.evaluate(([value, language]) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)), [times[1][0], language]), language + ': localized time');
+        assert.equal(times[1][1], await mic.evaluate(([value, locale]) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)), [times[1][0], intlLocale(language)]), language + ': localized time');
+        assert.ok(times.every(([, shown]) => /\d/.test(shown) && !/[٠-٩۰-۹]/.test(shown)), language + ': Western digits ' + times[1][1]);
       }
       if (sheet === 'about') assert.match(await text(mic, '#about-version'), /^(dev|v?[\w.+-]+)( \([0-9a-f]{7}\))?$/);
       if (sheet === 'about') {
@@ -573,9 +673,10 @@ try {
     ['sarabun-thai-medium', 'sarabun-thai-regular', 'sarabun-thai-semibold'], 'Sarabun served from the page');
 
   // Privacy Policy and Terms of Use pages: one language shown (?lang=, else the browser's), the
-  // switcher, Sarabun for Thai, no horizontal scroll, no CSP violations and no request leaving
-  // the site (the CSP has no connect-src; links are only navigations).
-  for (const [locale, page, query, expected] of [['en-US', 'privacy', '?lang=th', 'th'], ['en-US', 'terms', '?lang=en', 'en'], ['th-TH', 'privacy', '', 'th'], ['de-DE', 'terms', '', 'de'], ['ar-SA', 'privacy', '?lang=xx', 'en']]) {
+  // switcher, Sarabun for Thai, Arabic right to left, no horizontal scroll, no CSP violations and
+  // no request leaving the site (the CSP has no connect-src; links are only navigations).
+  for (const [locale, page, query, expected] of [['en-US', 'privacy', '?lang=th', 'th'], ['en-US', 'terms', '?lang=en', 'en'], ['th-TH', 'privacy', '', 'th'], ['de-DE', 'terms', '', 'de'],
+    ['sw-KE', 'privacy', '?lang=xx', 'en'], ['ar-SA', 'privacy', '', 'ar'], ['en-US', 'terms', '?lang=ar', 'ar']]) {
     const context = await browser.newContext({ viewport: VIEWPORT, locale });
     const legal = await context.newPage();
     const legalErrors = []; legal.on('pageerror', e => legalErrors.push(e.message));
@@ -588,10 +689,29 @@ try {
       current: document.querySelector('nav a[aria-current]')?.dataset.lang, title: document.title, h1: document.querySelector('section:not([hidden]) h1')?.textContent,
       fits: document.documentElement.scrollWidth <= innerWidth, headings: document.querySelectorAll('section:not([hidden]) h2').length,
       background: getComputedStyle(document.body).backgroundColor, font: getComputedStyle(document.body).fontFamily,
+      dir: document.documentElement.dir, direction: getComputedStyle(document.querySelector('section:not([hidden])')).direction,
+      brandRight: document.querySelector('.brand').getBoundingClientRect().left > innerWidth / 2,
+      listPadding: (({ paddingLeft, paddingRight }) => paddingLeft + ' ' + paddingRight)(getComputedStyle(document.querySelector('section:not([hidden]) ul'))),
+      code: [...new Set([...document.querySelectorAll('section:not([hidden]) code')].map(node => getComputedStyle(node).direction))],
     }));
     assert.deepEqual(view.shown, [expected], page + ' ' + query + ' in ' + locale);
     assert.equal(view.current, expected); assert.equal(view.title, view.h1); assert.match(view.title, /KaraokeLink/);
     assert.equal(view.headings, 8); assert.ok(view.fits, page + ' ' + expected + ': scrolls sideways');
+    assert.ok(await legal.evaluate(fits), page + ' ' + expected + ': content outside the screen');
+    // Arabic right to left: the brand on the right, list bullets and their indent on the right; host names stay left to right.
+    const rtl = textDirection(expected) === 'rtl';
+    assert.deepEqual([view.dir, view.direction, view.brandRight, view.listPadding], rtl ? ['rtl', 'rtl', true, '0px 22px'] : ['ltr', 'ltr', false, '22px 0px'], page + ' ' + expected + ': direction');
+    assert.ok(view.code.every(direction => direction === 'ltr'), page + ' ' + expected + ': code spans left to right');
+    if (shots && rtl) await legal.screenshot({ path: path.join(shots, 'web-mic-' + page + '-ar.png'), fullPage: false });
+    if (rtl && query) {
+      // The switcher stays usable from the mirrored page: English (left to right), then Arabic again.
+      await legal.click('nav a[data-lang=en]');
+      await legal.waitForFunction(() => document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr');
+      await legal.click('nav a[data-lang=ar]');
+      await legal.waitForFunction(() => document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl');
+      assert.equal(new URL(legal.url()).search, '?lang=ar');
+      assert.equal(await legal.evaluate(() => document.querySelector('nav a[aria-current]')?.dataset.lang), 'ar');
+    }
     assert.equal(view.background, 'rgb(9, 9, 11)', 'dark page'); assert.match(view.font, /^"?Sarabun"?,/);
     if (expected === 'th') {
       await legal.evaluate(() => document.fonts.ready);
@@ -688,7 +808,7 @@ try {
   await noViolations(mic);
   assert.deepEqual(micErrors, []); assert.deepEqual(hostErrors, []);
   await mic.close(); await host.close();
-  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; kicked by the PC: countdown, automatic re-pairing with the same capture, 0 = at once, Stop while waiting; a dropped link (no pongs, PC unreachable): reconnecting with the same capture and mute, re-paired by itself, Stop while reconnecting; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; privacy/terms pages (?lang=, browser language, switcher, Thai font, no requests leaving the site); no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
+  console.log('PASS: web microphone in ' + path.basename(executablePath) + ' at 360x740: QR fragment handling (/FREEMIC/ and /), direct capture + AudioWorklet fallback each delivering real PCM over WebRTC with level meter, gain, mute/unmute, stop and diagnostics path/RTT; name in hello, renamed live and kept after reload; kicked by the PC: countdown, automatic re-pairing with the same capture, 0 = at once, Stop while waiting; a dropped link (no pongs, PC unreachable): reconnecting with the same capture and mute, re-paired by itself, Stop while reconnecting; name editor, sheets (About with the support link) and no horizontal scroll in ' + LANGUAGES.length + ' languages; Arabic right to left (mirrored header and sheets, level meter and sliders from the right, numbers left to right, Arabic glyphs present);LAN-blocked pairing through the encrypted relay with real audio (relay bodies ' + sizes.join('/') + ' bytes); relay-down error without capture; privacy/terms pages (?lang=, browser language, switcher, Thai font, Arabic right to left, no requests leaving the site); no CSP violations' + (shots ? '; screenshots in ' + shots : ''));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

@@ -11,13 +11,13 @@ function NativeSelect({ className, wrapperClassName, ...props }: React.Component
       <select
         data-slot="native-select"
         className={cn(
-          'border-input bg-input/30 hover:bg-input/50 h-9 w-full min-w-0 appearance-none rounded-md border py-2 pr-9 pl-3 text-sm shadow-xs transition-[color,box-shadow] outline-none disabled:pointer-events-none disabled:cursor-not-allowed',
+          'border-input bg-input/30 hover:bg-input/50 h-9 w-full min-w-0 appearance-none rounded-md border py-2 ps-3 pe-9 text-sm shadow-xs transition-[color,box-shadow] outline-none disabled:pointer-events-none disabled:cursor-not-allowed',
           'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
           className,
         )}
         {...props}
       />
-      <ChevronDownIcon className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 opacity-50 select-none" aria-hidden="true" data-slot="native-select-icon" />
+      <ChevronDownIcon className="text-muted-foreground pointer-events-none absolute top-1/2 end-3 size-4 -translate-y-1/2 opacity-50 select-none" aria-hidden="true" data-slot="native-select-icon" />
     </div>
   );
 }

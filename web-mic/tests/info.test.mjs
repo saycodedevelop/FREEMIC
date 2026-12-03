@@ -8,7 +8,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const parse = (text) => plain(changelog.parse(text)), localize = (release, language) => plain(changelog.localize(release, language)), clean = changelog.clean;
 // The changelog keeps five languages; the other UI languages read its English section.
 const CHANGELOG_LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id'];
-const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
+const LANGUAGES = ['th', 'en', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi', 'ar'];
 const SAMPLE = `# Changelog
 
 ## [Unreleased]
@@ -63,7 +63,7 @@ test('localizes the unreleased release with English fallback and keeps Thai-only
   const [latest, older] = parse(SAMPLE);
   assert.deepEqual(localize(latest, 'zh-CN'), [{ heading: '', language: 'zh-CN', items: ['支持 8 个麦克风'] }]);
   assert.equal(localize(latest, 'vi')[0].language, 'en');
-  for (const language of ['ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi']) assert.deepEqual(localize(latest, language), localize(latest, 'en'), language);
+  for (const language of ['ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi', 'ar']) assert.deepEqual(localize(latest, language), localize(latest, 'en'), language);
   assert.equal(localize(latest, 'th')[0].items.length, 2);
   assert.deepEqual(localize(older, 'en'), older.sections);
 });
@@ -93,6 +93,13 @@ test('release times show date and time in the UI language, converted to the loca
   assert.equal(changelog.formatTimes(['2026-11-30T20:24:55+07:00', '2026-11-30T23:41:15+07:00'], 'th', 'Asia/Bangkok'), '30 พ.ย. 2569 20:24:55 – 30 พ.ย. 2569 23:41:15');
   assert.equal(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], 'en'), new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date('2026-12-01T19:02:20Z')));
   for (const language of LANGUAGES) assert.match(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], language, 'Asia/Bangkok'), /02[:.]20/, language);
+  // Arabic: Western digits (ar-u-nu-latn), also for a regional tag whose default is ٠-٩, and the right time.
+  for (const language of ['ar', 'ar-SA', 'ar-EG']) {
+    const shown = changelog.formatTimes(['2026-12-02T02:02:20+07:00'], language, 'Asia/Bangkok');
+    assert.doesNotMatch(shown, /[٠-٩۰-۹]/, language + ': ' + shown);
+    assert.match(shown, /2026/, language + ': ' + shown); assert.match(shown, /\b2:02:20\b/, language + ': ' + shown);
+  }
+  assert.match(changelog.formatTimes(['2026-12-02T02:02:20+07:00'], 'ar', 'UTC'), /2026.*7:02:20/, 'converted to the time zone');
 });
 
 test('parses the repository CHANGELOG with every web language for the latest release', () => {
@@ -110,7 +117,7 @@ test('parses the repository CHANGELOG with every web language for the latest rel
   assert.deepEqual(parse('not a changelog'), []);
 });
 
-test('every message key exists and is non-empty in all 13 languages', () => {
+test('every message key exists and is non-empty in all 14 languages', () => {
   assert.deepEqual(Object.keys(messages).sort(), [...LANGUAGES].sort());
   const keys = new Set(LANGUAGES.flatMap(language => Object.keys(messages[language])));
   for (const language of LANGUAGES) for (const key of keys) assert.ok(typeof messages[language][key] === 'string' && messages[language][key].trim(), language + '.' + key);

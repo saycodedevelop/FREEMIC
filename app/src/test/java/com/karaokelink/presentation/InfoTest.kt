@@ -102,7 +102,10 @@ class InfoTest {
         assertEquals("${AppInfo.PRIVACY_URL}?lang=zh-CN", url("zh-TW"))
         assertEquals("${AppInfo.PRIVACY_URL}?lang=pt-BR", url("pt-PT"))
         assertEquals("${AppInfo.PRIVACY_URL}?lang=hi", url("hi"))
-        assertEquals(AppInfo.PRIVACY_URL, url("ar"))
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=ar", url("ar"))
+        // The app's Arabic locale carries digits 0-9 ("ar-u-nu-latn"): still the Arabic page.
+        assertEquals("${AppInfo.PRIVACY_URL}?lang=ar", AppInfo.legalUrl(AppInfo.PRIVACY_URL, AppLanguage.locale("ar")))
+        assertEquals(AppInfo.PRIVACY_URL, url("it"))
         assertEquals("${AppInfo.TERMS_URL}?lang=en", AppInfo.legalUrl(AppInfo.TERMS_URL, java.util.Locale.US))
     }
 

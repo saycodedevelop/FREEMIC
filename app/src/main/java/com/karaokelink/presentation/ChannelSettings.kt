@@ -30,14 +30,16 @@ import com.karaokelink.presentation.ui.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Slider changes reach the repository at most this often while dragging (the last value always does). */
 internal const val SLIDER_THROTTLE_MS = 50L
 
+/** "+3 dB", "-2 dB", "0 dB": digits 0-9 in every app language (Locale.ROOT, Arabic too). */
 internal fun decibels(value: Float): String {
     val db = value.roundToInt()
-    return if (db == 0) "0 dB" else "%+d dB".format(db)
+    return if (db == 0) "0 dB" else String.format(Locale.ROOT, "%+d dB", db)
 }
 
 /** Key change limits in semitones (docs/MIXER.md "Pitch shift"). */
@@ -153,7 +155,7 @@ internal fun channelTabs(channel: Channel): List<ChannelTab> = ChannelTab.entrie
 internal fun ChannelSettingsSheet(id: Int, number: Int, channel: Channel?, latency: LatencyMeasurement?, actions: AppActions, onDismiss: () -> Unit) {
     var confirmForget by rememberSaveable(id) { mutableStateOf(false) }
     val title = channel?.let { channelName(it, number) } ?: stringResource(R.string.channel_number, number)
-    val subtitle = channel?.let { stringResource(R.string.channel_title, number, stringResource(sourceName(it.kind))) + " · " + it.address }
+    val subtitle = channel?.let { stringResource(R.string.channel_title, number, stringResource(sourceName(it.kind))) + " · " + bidi(it.address) }
     KlSheet(stringResource(R.string.channel_settings), "$title${subtitle?.let { "\n$it" } ?: ""}", onDismiss, Modifier.testTag("channel-sheet")) {
         val mine = latency?.takeIf { it.channelId == id }
         if (channel == null) {
@@ -249,7 +251,7 @@ private fun KeyControl(pitch: Int, set: (Int) -> Unit) {
     val up = stringResource(R.string.channel_key_up)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("channel-key")) {
         KeyStep("−", down, pitch > -MAX_KEY, "channel-key-down") { set(pitch - 1) }
-        Text(keyLabel(pitch), style = MaterialTheme.typography.titleLarge, color = Kl.foreground, textAlign = TextAlign.Center,
+        Text(bidi(keyLabel(pitch)), style = MaterialTheme.typography.titleLarge, color = Kl.foreground, textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 64.dp).testTag("channel-key-value").semantics { liveRegion = LiveRegionMode.Polite })
         KeyStep("+", up, pitch < MAX_KEY, "channel-key-up") { set(pitch + 1) }
         Spacer(Modifier.weight(1f))
@@ -361,10 +363,10 @@ internal fun RememberedDevicesCard(channels: List<Channel>, actions: AppActions)
                         if (device.banned) KlBadge(stringResource(R.string.channel_banned), Modifier.padding(start = 6.dp).testTag("remembered-banned-${device.deviceId}"),
                             color = Kl.danger, filled = true)
                     }
-                    Hint(stringResource(R.string.remembered_summary, percent(device.gain), decibels(device.bass), decibels(device.treble), percent(device.reverb)) +
-                        (if (device.echo > 0f) " · " + stringResource(R.string.channel_echo) + " " + percent(device.echo) else "") +
+                    Hint(stringResource(R.string.remembered_summary, bidi(percent(device.gain)), bidi(decibels(device.bass)), bidi(decibels(device.treble)), bidi(percent(device.reverb))) +
+                        (if (device.echo > 0f) " · " + stringResource(R.string.channel_echo) + " " + bidi(percent(device.echo)) else "") +
                         (if (device.vocalRemoval) " · " + stringResource(R.string.vocal_removal) else "") +
-                        (if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, keyLabel(device.pitch)) else "") +
+                        (if (device.pitch != 0) " · " + stringResource(R.string.channel_key_badge, bidi(keyLabel(device.pitch))) else "") +
                         rememberedBuffer(device.bufferModeMic, ChannelKind.MIC) + rememberedBuffer(device.bufferModeMusic, ChannelKind.MUSIC) +
                         (if (!device.popFilter) " · " + stringResource(R.string.pop_filter_off) else "") +
                         (if (device.duck) " · " + stringResource(R.string.duck) else "") +
@@ -390,7 +392,7 @@ private fun rememberedBuffer(mode: BufferMode, kind: ChannelKind) = if (mode == 
     " · " + stringResource(R.string.buffer_badge, bufferModeName(mode) + " (" + stringResource(sourceName(kind)) + ")")
 
 @Composable
-private fun deviceName(device: RememberedDevice) = device.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.device_unnamed, device.deviceId.take(6))
+private fun deviceName(device: RememberedDevice) = device.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.device_unnamed, bidi(device.deviceId.take(6)))
 
 /** Sender: the name this phone shows on the main device's mixer, editable. */
 @Composable

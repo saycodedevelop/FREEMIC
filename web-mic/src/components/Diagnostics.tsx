@@ -5,6 +5,7 @@ import type { MicEngine, MicState } from '@/engine';
 import { useI18n } from '@/i18n';
 
 // Capture path and per-second timings. Read from the engine once a second, only while open.
+// The values (Hz, ms, path names) stay left to right inside Arabic text.
 export function Diagnostics({ engine, state }: { engine: MicEngine; state: MicState }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -22,11 +23,11 @@ export function Diagnostics({ engine, state }: { engine: MicEngine; state: MicSt
         <ChevronDownIcon className={'size-3.5 transition-transform ' + (open ? 'rotate-180' : '')} aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <dl id="diagnostics-body" className="bg-muted/50 mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg border p-3 text-left text-xs tabular-nums">
+        <dl id="diagnostics-body" className="bg-muted/50 mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg border p-3 text-start text-xs tabular-nums">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">
               <dt className="text-muted-foreground">{t(label)}</dt>
-              <dd className="m-0 break-words">{value}</dd>
+              <dd className="m-0 break-words"><span dir="ltr">{value}</span></dd>
             </div>
           ))}
         </dl>

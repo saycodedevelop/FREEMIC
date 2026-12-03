@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { messages, LANGUAGES, pickLanguage } from '../src/engine/messages.js';
+import { RTL_LANGUAGES, intlLocale, textDirection } from '../src/engine/locale.js';
 import { ERROR_KEYS } from '../src/engine/mic-engine.js';
 import { CSP } from '../csp.mjs';
 
@@ -11,8 +12,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const sources = (dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).filter(name => /\.(tsx?|jsx?)$/.test(name)).map(name => path.join(dir, name));
 const ui = sources('src').map(file => [file, read(file)]);
-const CODES = ['en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi'];
-const NATIVE = ['English', 'ไทย', '简体中文', 'Tiếng Việt', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', 'Español', 'Português (Brasil)', 'Français', 'Deutsch', 'हिन्दी'];
+const CODES = ['en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi', 'ar'];
+const NATIVE = ['English', 'ไทย', '简体中文', 'Tiếng Việt', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', 'Español', 'Português (Brasil)', 'Français', 'Deutsch', 'हिन्दी', 'العربية'];
 
 // Keys the components pass to t() at runtime instead of as literals.
 const DYNAMIC = {
@@ -25,24 +26,66 @@ const DYNAMIC = {
   channel: ['gain', 'bass', 'treble', 'reverb', 'echo', 'channelHint', 'adjustOnMain'],
 };
 
-test('languages are the 13 supported ones in a fixed order with native names', () => {
+test('languages are the 14 supported ones in a fixed order with native names', () => {
   assert.deepEqual(LANGUAGES.map(([code]) => code), CODES);
   assert.deepEqual(LANGUAGES.map(([, name]) => name), NATIVE);
   assert.deepEqual(Object.keys(messages), CODES);
-  assert.ok(!CODES.includes('ar'), 'Arabic is deliberately not offered');
 });
 
 test('the browser language list picks the first supported language', () => {
   for (const [preferred, expected] of [
     [['de-DE', 'en'], 'de'], [['pt-PT'], 'pt-BR'], [['pt'], 'pt-BR'], [['pt-BR'], 'pt-BR'], [['zh-TW'], 'zh-CN'], [['zh-Hans-CN'], 'zh-CN'],
-    [['ar-SA', 'fr-CA', 'en'], 'fr'], [['hi-IN'], 'hi'], [['ja-JP'], 'ja'], [['ko-KR'], 'ko'], [['es-419'], 'es'], [['ru'], 'ru'], [['th-TH'], 'th'],
-    [['ar'], 'en'], [[], 'en'], [undefined, 'en'], [[''], 'en'], [['VI-vn'], 'vi'],
+    [['ar-SA', 'fr-CA', 'en'], 'ar'], [['sw-KE', 'fr-CA', 'en'], 'fr'], [['hi-IN'], 'hi'], [['ja-JP'], 'ja'], [['ko-KR'], 'ko'], [['es-419'], 'es'], [['ru'], 'ru'], [['th-TH'], 'th'],
+    [['ar'], 'ar'], [['ar-EG'], 'ar'], [['AR-ma', 'en'], 'ar'], [['he-IL', 'fa'], 'en'], [[], 'en'], [undefined, 'en'], [[''], 'en'], [['VI-vn'], 'vi'],
   ]) assert.equal(pickLanguage(preferred), expected, JSON.stringify(preferred));
   assert.match(read('src/i18n.tsx'), /pickLanguage\(navigator\.languages/);
   assert.match(read('src/i18n.tsx'), /document\.documentElement\.lang = language/);
 });
 
-test('every key the components use is translated in all 13 languages', () => {
+test('Arabic is right to left with Western digits; every other language left to right', () => {
+  assert.deepEqual(RTL_LANGUAGES, ['ar']);
+  for (const code of CODES) assert.equal(textDirection(code), code === 'ar' ? 'rtl' : 'ltr', code);
+  for (const tag of ['ar-SA', 'ar-EG', 'AR', 'ar-u-nu-arab']) assert.equal(textDirection(tag), 'rtl', tag);
+  for (const tag of ['', null, undefined, 'xx', 'en-AR', 'arn']) assert.equal(textDirection(tag), 'ltr', String(tag));
+  // Dates and numbers through Intl: 0-9 in every language, also where Arabic defaults to ٠-٩ (ar-SA).
+  assert.equal(intlLocale('ar'), 'ar-u-nu-latn');
+  assert.equal(intlLocale('pt-BR'), 'pt-BR-u-nu-latn');
+  assert.equal(intlLocale('ar-SA-u-nu-arab'), 'ar-SA-u-nu-arab', 'an explicit extension is kept');
+  for (const code of [...CODES, 'ar-SA', 'ar-EG']) {
+    const text = new Intl.DateTimeFormat(intlLocale(code), { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-12-02T19:02:20Z')) + ' ' + new Intl.NumberFormat(intlLocale(code)).format(1234.5);
+    assert.doesNotMatch(text, /[٠-٩۰-۹०-९๐-๙]/, code + ': ' + text);
+    assert.match(text, /02[:.]20/, code + ': ' + text);
+  }
+  // The whole page mirrors: html dir before the first paint, Radix (the sliders) through its provider.
+  const i18n = read('src/i18n.tsx');
+  assert.match(i18n, /useLayoutEffect\(\(\) => \{\s*document\.documentElement\.lang = language;\s*document\.documentElement\.dir = dir;/);
+  assert.match(i18n, /const dir: TextDirection = textDirection\(language\);/);
+  assert.match(i18n, /<Direction\.Provider dir=\{dir\}>\{children\}<\/Direction\.Provider>/);
+  assert.match(read('src/main.tsx'), /<I18nProvider>\s*<App engine=\{engine\} \/>\s*<\/I18nProvider>/);
+  // The level meter grows from the start side; numbers, versions and values stay left to right.
+  assert.match(read('src/index.css'), /\[dir="rtl"\] \.level-bar \{\s*transform-origin: right center;/);
+  assert.match(read('src/App.tsx'), /withLtr\(t\('rejoin'\), 'seconds', /);
+  assert.match(read('src/App.tsx'), /<output id=\{key \+ '-value'\} dir="ltr"/);
+  assert.match(read('src/components/InfoSheets.tsx'), /withLtr\(t\('latest'\), 'version', /);
+  assert.match(read('src/components/InfoSheets.tsx'), /<strong id="about-version" dir="ltr"/);
+  assert.match(read('src/components/Diagnostics.tsx'), /<dd [^>]*><span dir="ltr">\{value\}<\/span><\/dd>/);
+  assert.match(read('src/engine/changelog.js'), /new Intl\.DateTimeFormat\(intlLocale\(language\)/);
+});
+
+test('layout classes follow the reading direction: start/end instead of left/right', () => {
+  // Tailwind utilities with a physical side in the components' string literals (ml-2, right-3,
+  // text-left, border-l, rounded-r-md ...); the side sheets keep theirs (side="left" / "right").
+  const physical = /(?<![\w-])(?:-?(?:m[lr]|p[lr]|left|right|scroll-[mp][lr])-[\w[\]./%()]+|(?:border-[lr]|rounded-[lr]|rounded-[tb][lr])(?:-[\w[\]./%()]+)?|text-(?:left|right)|origin-(?:left|right|top-left|top-right|bottom-left|bottom-right)|float-(?:left|right)|clear-(?:left|right))(?![\w-])/g;
+  const found = [];
+  for (const [file, code] of ui.filter(([file]) => /\.tsx?$/.test(file))) {
+    const source = code.split('\n').filter(line => !/side === '(left|right)' &&/.test(line)).join('\n').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    for (const string of source.match(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/g) || []) for (const match of string.matchAll(physical)) found.push(file + ': ' + match[0]);
+  }
+  assert.deepEqual(found, []);
+  assert.doesNotMatch(read('src/legal/legal.css'), /(?:padding|margin|border)-(?:left|right)\s*:|text-align:\s*(?:left|right)/);
+});
+
+test('every key the components use is translated in all 14 languages', () => {
   const literal = new Set();
   for (const [, code] of ui) for (const match of code.matchAll(/\bt\(\s*'([A-Za-z0-9]+)'\s*\)/g)) literal.add(match[1]);
   for (const key of ['title', 'subtitle', 'start', 'stop', 'level', 'foreground', 'privacy', 'about', 'manual', 'changelog', 'aboutTitle', 'manualTitle', 'troubleTitle', 'changelogTitle', 'developer', 'manualRoles', 'roleSender', 'roleMic', 'brandTagline', 'language', 'close', 'version', 'nameLabel', 'nameEdit', 'nameSave', 'nameCancel', 'nameHint', 'manualName', 'manualMute', 'manualSound', 'mutedByHost', 'rejoin', 'rejoinHint', 'manualRejoin', 'reconnectHint', 'manualReconnect']) assert.ok(literal.has(key), 'component uses ' + key);

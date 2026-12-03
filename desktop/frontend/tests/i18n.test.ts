@@ -13,11 +13,11 @@ function sources(dir: string): string[] {
 const src = path.resolve(__dirname, '../src');
 
 describe('i18n', () => {
-  test('all thirteen locales have every key, non-empty, with the same placeholders', () => {
+  test('all fourteen locales have every key, non-empty, with the same placeholders', () => {
     const english = messages.en;
-    expect(languages).toHaveLength(13);
-    // Picker order: System, English, Thai, then the other eleven.
-    expect(languageChoices).toEqual(['system', 'en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi']);
+    expect(languages).toHaveLength(14);
+    // Picker order: System, English, Thai, then the other twelve (Arabic, 0.9, last).
+    expect(languageChoices).toEqual(['system', 'en', 'th', 'zh-CN', 'vi', 'id', 'ru', 'ja', 'ko', 'es', 'pt-BR', 'fr', 'de', 'hi', 'ar']);
     expect(Object.keys(messages).sort()).toEqual([...languages].sort());
     for (const language of languages) expect(languageNames[language].trim(), language).not.toBe('');
     for (const language of languages) {
@@ -60,7 +60,8 @@ describe('i18n', () => {
     expect(resolveLanguage('system', 'ja-JP')).toBe('ja');
     expect(resolveLanguage('system', 'ko-KR')).toBe('ko');
     expect(resolveLanguage('system', 'hi-IN')).toBe('hi');
-    expect(resolveLanguage('system', 'ar-SA')).toBe('en');
+    expect(resolveLanguage('system', 'ar-SA')).toBe('ar');
+    expect(resolveLanguage('system', 'ar')).toBe('ar');
     expect(resolveLanguage('system', 'it-IT')).toBe('en');
     expect(resolveLanguage('pt-BR', 'th')).toBe('pt-BR');
     expect(resolveLanguage('id', 'th')).toBe('id');
@@ -81,6 +82,7 @@ describe('i18n', () => {
       fr: ['Appareil principal', 'Émetteur', 'Micro', 'Musique et instruments'],
       de: ['Hauptgerät', 'Sender', 'Mikrofon', 'Musik & Instrumente'],
       hi: ['मुख्य डिवाइस', 'भेजने वाला डिवाइस', 'माइक', 'संगीत और वाद्य'],
+      ar: ['الجهاز الرئيسي', 'جهاز الإرسال', 'الميكروفون', 'الموسيقى والآلات'],
     } as const;
     for (const language of languages) {
       const [main, sender, mic, music] = terms[language];
@@ -108,6 +110,7 @@ describe('i18n', () => {
       fr: ['Micro web', 'Canal', 'Supprimer la voix', 'Mesurer la latence', 'Graves', 'Aigus', 'Réverbération', 'Mode faible latence'],
       de: ['Web-Mikrofon', 'Kanal', 'Gesang entfernen', 'Latenz messen', 'Bass', 'Höhen', 'Hall', 'Niedrige Latenz'],
       hi: ['वेब माइक', 'चैनल', 'वोकल हटाएँ', 'लेटेंसी मापें', 'बेस', 'ट्रेबल', 'रिवर्ब', 'कम लेटेंसी मोड'],
+      ar: ['ميكروفون الويب', 'القناة', 'إزالة الغناء', 'قياس التأخير', 'الجهير', 'الحادّ', 'الارتداد', 'وضع التأخير المنخفض'],
     } as const;
     for (const [language, [web, channel, vocals, latency, bass, treble, reverb, lowLatency]] of Object.entries(glossary)) {
       const values = messages[language as keyof typeof glossary];
@@ -161,7 +164,7 @@ describe('i18n', () => {
     const glossary = {
       th: ['คีย์เพลง', 'อัดเสียง'], en: ['Key', 'Record'], 'zh-CN': ['音调', '录音'], vi: ['Tông', 'Ghi âm'], id: ['Kunci nada', 'Rekam'],
       ru: ['Тональность', 'Запись'], ja: ['キー', '録音'], ko: ['키', '녹음'], es: ['Tono', 'Grabar'], 'pt-BR': ['Tom', 'Gravar'],
-      fr: ['Tonalité', 'Enregistrer'], de: ['Tonart', 'Aufnehmen'], hi: ['की (स्केल)', 'रिकॉर्ड करें'],
+      fr: ['Tonalité', 'Enregistrer'], de: ['Tonart', 'Aufnehmen'], hi: ['की (स्केल)', 'रिकॉर्ड करें'], ar: ['مفتاح الأغنية', 'تسجيل'],
     } as const;
     for (const language of languages) {
       const values = messages[language];

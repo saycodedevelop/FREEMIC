@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **[Português (Brasil)](README.pt-BR.md)** · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **[Português (Brasil)](README.pt-BR.md)** · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Um transmissor de **Música e instrumentos** envia o que outros apps do celular 
 <details>
 <summary><b>Microfone web (iPhone e Android)</b></summary>
 
-O microfone web é a página [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ele é um transmissor de **Microfone** que funciona **só com um PC com Windows como dispositivo principal** (não com um dispositivo principal Android). Abra escaneando o QR code no app para PC; o código traz o endereço LAN do PC e uma chave de uso único. A página tem botões de iniciar, silenciar e parar, controles de volume, graves, agudos e reverb do seu canal (sincronizados com o PC), um medidor de nível, uma seção **Diagnóstico** e 13 idiomas.
+O microfone web é a página [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). Ele é um transmissor de **Microfone** que funciona **só com um PC com Windows como dispositivo principal** (não com um dispositivo principal Android). Abra escaneando o QR code no app para PC; o código traz o endereço LAN do PC e uma chave de uso único. A página tem botões de iniciar, silenciar e parar, controles de volume, graves, agudos e reverb do seu canal (sincronizados com o PC), um medidor de nível, uma seção **Diagnóstico** e 14 idiomas.
 
 - **Android (Chrome):** a página se conecta direto ao PC na LAN e lê a voz diretamente do microfone, com menos atraso. Na primeira vez, o Chrome pede acesso à **Rede local**; permita junto com o microfone.
 - **iPhone (Safari):** o Safari não deixa páginas web acessarem diretamente um PC na LAN, então o pareamento passa pelo relay público [ntfy.sh](https://ntfy.sh). As mensagens de pareamento têm criptografia de ponta a ponta (AES-256-GCM) com a chave do QR code, então o relay só vê dados ilegíveis. O celular e o PC precisam de internet durante esses poucos segundos.
@@ -248,10 +248,10 @@ Se as vozes estalarem ou falharem, desligue o modo. Para comparar o atraso, defi
 <details>
 <summary><b>Idiomas</b></summary>
 
-O app Android, o app para PC e o microfone web estão disponíveis em 13 idiomas: tailandês, inglês, chinês simplificado, vietnamita, indonésio, russo, japonês, coreano, espanhol, português (Brasil), francês, alemão e hindi. O histórico de versões e as notas de versão existem nos 5 primeiros; os outros idiomas mostram o inglês.
+O app Android, o app para PC e o microfone web estão disponíveis em 14 idiomas: tailandês, inglês, chinês simplificado, vietnamita, indonésio, russo, japonês, coreano, espanhol, português (Brasil), francês, alemão, hindi e árabe (da direita para a esquerda). O histórico de versões e as notas de versão existem nos 5 primeiros; os outros idiomas mostram o inglês.
 
 - **Android:** segue o idioma do celular (inglês, se não houver suporte). Escolha **Idioma** na tela inicial ou use as configurações de idioma por app do Android 13+.
-- **PC:** escolha o idioma no topo da janela (Idioma do sistema ou um dos 13 idiomas); a escolha fica salva.
+- **PC:** escolha o idioma no topo da janela (Idioma do sistema ou um dos 14 idiomas); a escolha fica salva.
 - **Microfone web:** segue o idioma do navegador; mude pelo seletor no topo da página.
 
 </details>

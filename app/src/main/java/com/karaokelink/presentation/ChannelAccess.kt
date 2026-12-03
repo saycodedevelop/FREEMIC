@@ -11,9 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.karaokelink.R
 import com.karaokelink.domain.Channel
@@ -34,11 +36,15 @@ internal fun disconnectLabel(seconds: Int) =
 @Composable
 internal fun ChannelMenu(expanded: Boolean, channel: Channel, actions: AppActions, onSettings: () -> Unit, onDismiss: () -> Unit) {
     var disconnect by remember(expanded) { mutableStateOf(false) }
+    // The submenu arrow points to the end, "back" to the start: these glyphs do not mirror by themselves.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val forward = if (rtl) "◂" else "▸"
+    val backward = if (rtl) "▸" else "◂"
     val colors = MenuDefaults.itemColors(textColor = Kl.foreground, disabledTextColor = Kl.subtle)
     DropdownMenu(expanded, onDismiss, Modifier.testTag("channel-menu-${channel.id}"), containerColor = Kl.raised,
         shape = RoundedCornerShape(Kl.radius), border = BorderStroke(1.dp, Kl.border)) {
         if (!disconnect) {
-            DropdownMenuItem({ Text(stringResource(R.string.disconnect_channel) + "  ▸") }, { disconnect = true },
+            DropdownMenuItem({ Text(stringResource(R.string.disconnect_channel) + "  " + forward) }, { disconnect = true },
                 Modifier.testTag("menu-disconnect"), colors = colors)
             DropdownMenuItem({ Text(stringResource(if (channel.banned) R.string.unban_device else R.string.ban_device)) },
                 { actions.setDeviceBanned(channel.deviceId, !channel.banned); onDismiss() },
@@ -46,7 +52,7 @@ internal fun ChannelMenu(expanded: Boolean, channel: Channel, actions: AppAction
             DropdownMenuItem({ Text(stringResource(R.string.channel_settings_more)) }, { onDismiss(); onSettings() },
                 Modifier.testTag("menu-settings"), colors = colors)
         } else {
-            DropdownMenuItem({ Text("◂  " + stringResource(R.string.back)) }, { disconnect = false }, Modifier.testTag("menu-back"), colors = colors)
+            DropdownMenuItem({ Text(backward + "  " + stringResource(R.string.back)) }, { disconnect = false }, Modifier.testTag("menu-back"), colors = colors)
             DISCONNECT_CHOICES.forEach { seconds ->
                 DropdownMenuItem({ Text(disconnectLabel(seconds)) }, { onDismiss(); actions.disconnectChannel(channel.id, seconds) },
                     Modifier.testTag("menu-disconnect-$seconds"), colors = colors)

@@ -1,5 +1,6 @@
 // Parses the embedded CHANGELOG.md into plain-text entries. Rendering uses React text nodes
 // only (never innerHTML), so markup in the changelog is displayed as text.
+import { intlLocale } from './i18n';
 
 // Release headings carry their publish time: `## [0.7.8] - 2026-12-02 02:02:20 +07:00`, a range
 // `## [0.5.x] - <start> – <end>` for aggregated sections, optionally followed by a suffix (`— Preview`).
@@ -38,10 +39,11 @@ function dated(rest: string): { times: string[]; suffix: string } {
   return { times: [], suffix: rest.trim() };
 }
 
-/** Date and time in the UI language and the viewer's time zone (or timeZone); a range reads "start – end". */
+/** Date and time in the UI language (Western digits, also in Arabic) and the viewer's time zone (or
+ *  timeZone); a range reads "start – end". */
 export function formatTimes(times: string[], language: string, timeZone?: string): string {
   let format: Intl.DateTimeFormat;
-  try { format = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
+  try { format = new Intl.DateTimeFormat(intlLocale(language), { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
   catch { format = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'medium', timeZone }); }
   return times.map((time) => format.format(new Date(time))).join(' – ');
 }

@@ -98,7 +98,7 @@ internal fun LanguageDialog(onSelect: (String) -> Unit, onDismiss: () -> Unit) {
         ) {
             Text(stringResource(R.string.language), style = MaterialTheme.typography.titleLarge, color = Kl.foreground,
                 modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp).semantics { heading() })
-            // 13 languages + system default: scroll on short screens, keeping the title and Cancel visible.
+            // 14 languages + system default: scroll on short screens, keeping the title and Cancel visible.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("language-options")) {
                 AppLanguage.tags.forEachIndexed { index, tag ->
                     Row(
@@ -129,12 +129,12 @@ private fun Paragraph(text: String, muted: Boolean = false) {
 internal fun AboutSheet(actions: AppActions, update: com.karaokelink.update.UpdateState, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val version = remember { AppInfo.version(context) }
-    KlSheet(stringResource(R.string.info_about), stringResource(R.string.about_version, version), onDismiss, Modifier.testTag("about-sheet")) {
+    KlSheet(stringResource(R.string.info_about), stringResource(R.string.about_version, bidi(version)), onDismiss, Modifier.testTag("about-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(R.drawable.ic_launcher_foreground, size = 48.dp, iconSize = 48.dp)
             Column(Modifier.padding(start = 12.dp)) {
                 Text("KaraokeLink", style = MaterialTheme.typography.titleLarge, color = Kl.foreground)
-                Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.labelMedium, color = Kl.muted,
+                Text(stringResource(R.string.about_version, bidi(version)), style = MaterialTheme.typography.labelMedium, color = Kl.muted,
                     modifier = Modifier.testTag("about-version"))
             }
         }

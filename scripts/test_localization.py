@@ -6,7 +6,7 @@ from pathlib import Path
 
 RES = Path(__file__).resolve().parents[1] / "app/src/main/res"
 FOLDERS = ["values-th", "values-zh-rCN", "values-vi", "values-in", "values-ru", "values-ja",
-           "values-ko", "values-es", "values-pt-rBR", "values-fr", "values-de", "values-hi"]
+           "values-ko", "values-es", "values-pt-rBR", "values-fr", "values-de", "values-hi", "values-ar"]
 
 class LocalizationTest(unittest.TestCase):
     def test_every_translation_folder_is_checked_and_in_locale_config(self):
@@ -14,7 +14,7 @@ class LocalizationTest(unittest.TestCase):
         self.assertEqual(set(FOLDERS), on_disk)
         config = ET.parse(RES / "xml/locales_config.xml").getroot()
         names = {e.attrib["{http://schemas.android.com/apk/res/android}name"] for e in config}
-        self.assertEqual({"en", "th", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi"}, names)
+        self.assertEqual({"en", "th", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi", "ar"}, names)
 
 
     def test_all_languages_are_complete_and_preserve_format_arguments(self):

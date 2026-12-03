@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · **[ไทย](README.th.md)** · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · **[ไทย](README.th.md)** · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Wi-Fi สำหรับแขก, AP/client isolation, hotspot มือถื�
 <details>
 <summary><b>เว็บไมค์ (iPhone และ Android)</b></summary>
 
-เว็บไมค์คือหน้าเว็บ [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) เป็นเครื่องส่งเสียงแบบ **ไมค์** ที่ใช้ได้กับ **เครื่องหลัก PC Windows เท่านั้น** (ใช้กับเครื่องหลัก Android ไม่ได้) เปิดโดยสแกน QR ในโปรแกรม PC ซึ่งมี IP ของ PC ในวง LAN และกุญแจใช้ครั้งเดียว หน้าเว็บมีปุ่มเริ่ม ปิดเสียง หยุด แถบปรับระดับเสียง ทุ้ม แหลม และเสียงก้องของช่องตัวเอง (ซิงก์กับ PC) มิเตอร์เสียง หัวข้อ **ข้อมูลวินิจฉัย** และ 13 ภาษา
+เว็บไมค์คือหน้าเว็บ [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) เป็นเครื่องส่งเสียงแบบ **ไมค์** ที่ใช้ได้กับ **เครื่องหลัก PC Windows เท่านั้น** (ใช้กับเครื่องหลัก Android ไม่ได้) เปิดโดยสแกน QR ในโปรแกรม PC ซึ่งมี IP ของ PC ในวง LAN และกุญแจใช้ครั้งเดียว หน้าเว็บมีปุ่มเริ่ม ปิดเสียง หยุด แถบปรับระดับเสียง ทุ้ม แหลม และเสียงก้องของช่องตัวเอง (ซิงก์กับ PC) มิเตอร์เสียง หัวข้อ **ข้อมูลวินิจฉัย** และ 14 ภาษา
 
 - **Android (Chrome):** หน้าเว็บเชื่อมต่อตรงไปที่ PC ในวง LAN และรับเสียงตรงจากไมโครโฟนเพื่อลดดีเลย์ ครั้งแรก Chrome จะขอสิทธิ์ **Local Network** ให้อนุญาตพร้อมกับไมโครโฟน
 - **iPhone (Safari):** Safari ไม่ยอมให้หน้าเว็บติดต่อ PC ในวง LAN ตรง ๆ จึงจับคู่ผ่านรีเลย์สาธารณะ [ntfy.sh](https://ntfy.sh) แทน ข้อความจับคู่เข้ารหัสต้นทางถึงปลายทาง (AES-256-GCM) ด้วยกุญแจใน QR รีเลย์จึงเห็นแค่ข้อมูลที่อ่านไม่ออก ทั้งมือถือและ PC ต้องมีอินเทอร์เน็ตในช่วงไม่กี่วินาทีนั้น
@@ -248,10 +248,10 @@ Wi-Fi สำหรับแขก, AP/client isolation, hotspot มือถื�
 <details>
 <summary><b>ภาษา</b></summary>
 
-แอป Android, โปรแกรม PC และเว็บไมค์ รองรับ 13 ภาษา: ไทย อังกฤษ จีนตัวย่อ เวียดนาม อินโดนีเซีย รัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน และฮินดี ประวัติเวอร์ชันและบันทึกรุ่นมีเฉพาะ 5 ภาษาแรก ภาษาอื่นแสดงเป็นภาษาอังกฤษ
+แอป Android, โปรแกรม PC และเว็บไมค์ รองรับ 14 ภาษา: ไทย อังกฤษ จีนตัวย่อ เวียดนาม อินโดนีเซีย รัสเซีย ญี่ปุ่น เกาหลี สเปน โปรตุเกส (บราซิล) ฝรั่งเศส เยอรมัน ฮินดี และอาหรับ (ขวาไปซ้าย) ประวัติเวอร์ชันและบันทึกรุ่นมีเฉพาะ 5 ภาษาแรก ภาษาอื่นแสดงเป็นภาษาอังกฤษ
 
 - **Android:** ใช้ภาษาตามมือถือ (ใช้ภาษาอังกฤษถ้าไม่รองรับ) เลือก **ภาษา** ที่หน้าแรก หรือใช้การตั้งค่าภาษาแอปของ Android 13 ขึ้นไป
-- **PC:** เลือกภาษาด้านบนของหน้าต่าง (ตามภาษาระบบ หรือเลือกหนึ่งใน 13 ภาษา) โปรแกรมจำไว้
+- **PC:** เลือกภาษาด้านบนของหน้าต่าง (ตามภาษาระบบ หรือเลือกหนึ่งใน 14 ภาษา) โปรแกรมจำไว้
 - **เว็บไมค์:** ใช้ภาษาตามเบราว์เซอร์ เปลี่ยนได้จากตัวเลือกด้านบนของหน้า
 
 </details>

@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · **[Français](README.fr.md)** · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · **[Français](README.fr.md)** · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ Un émetteur **Musique et instruments** envoie ce que jouent les autres apps du 
 <details>
 <summary><b>Micro web (iPhone et Android)</b></summary>
 
-Le micro web est la page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). C’est un émetteur **Micro** qui fonctionne **uniquement avec un PC Windows comme appareil principal** (pas avec un appareil principal Android). Ouvrez-le en scannant le QR code de l’app PC ; le code contient l’adresse LAN du PC et une clé à usage unique. La page propose des boutons pour démarrer, couper et arrêter, des curseurs de volume, graves, aigus et réverbération pour son canal (synchronisés avec le PC), un vumètre, une section **Diagnostic** et 13 langues.
+Le micro web est la page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). C’est un émetteur **Micro** qui fonctionne **uniquement avec un PC Windows comme appareil principal** (pas avec un appareil principal Android). Ouvrez-le en scannant le QR code de l’app PC ; le code contient l’adresse LAN du PC et une clé à usage unique. La page propose des boutons pour démarrer, couper et arrêter, des curseurs de volume, graves, aigus et réverbération pour son canal (synchronisés avec le PC), un vumètre, une section **Diagnostic** et 14 langues.
 
 - **Android (Chrome) :** la page se connecte directement au PC sur le LAN et capte la voix directement depuis le micro pour réduire la latence. La première fois, Chrome demande l’accès au **Réseau local** (Local Network) ; autorisez-le en même temps que le micro.
 - **iPhone (Safari) :** Safari ne laisse pas les pages web joindre directement un PC sur le LAN ; l’appairage passe donc par le relais public [ntfy.sh](https://ntfy.sh). Les messages d’appairage sont chiffrés de bout en bout (AES-256-GCM) avec la clé du QR code : le relais ne voit que des données illisibles. Le téléphone et le PC ont tous deux besoin d’Internet pendant ces quelques secondes.
@@ -248,10 +248,10 @@ Si les voix grésillent ou coupent, désactivez le mode. Pour comparer le retard
 <details>
 <summary><b>Langues</b></summary>
 
-L’app Android, l’app PC et le micro web sont disponibles en 13 langues : thaï, anglais, chinois simplifié, vietnamien, indonésien, russe, japonais, coréen, espagnol, portugais (Brésil), français, allemand et hindi. L’historique des versions et les notes de version existent dans les 5 premières ; les autres langues affichent l’anglais.
+L’app Android, l’app PC et le micro web sont disponibles en 14 langues : thaï, anglais, chinois simplifié, vietnamien, indonésien, russe, japonais, coréen, espagnol, portugais (Brésil), français, allemand, hindi et arabe (de droite à gauche). L’historique des versions et les notes de version existent dans les 5 premières ; les autres langues affichent l’anglais.
 
 - **Android :** suit la langue du téléphone (anglais si elle n’est pas prise en charge). Choisissez **Langue** sur l’écran d’accueil, ou utilisez les réglages de langue par app d’Android 13+.
-- **PC :** choisissez la langue en haut de la fenêtre (Langue du système ou l’une des 13 langues) ; elle est mémorisée.
+- **PC :** choisissez la langue en haut de la fenêtre (Langue du système ou l’une des 14 langues) ; elle est mémorisée.
 - **Micro web :** suit la langue du navigateur ; changez-la avec le sélecteur en haut de la page.
 
 </details>

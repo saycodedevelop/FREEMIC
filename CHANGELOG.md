@@ -4,6 +4,33 @@
 
 ### [en] English
 
+- Arabic (العربية) is the 14th language of the Android app, the PC app and the web microphone, with the whole interface laid out right to left (sliders, meters and arrows included); numbers, times, dB, ms and IP addresses stay left to right. The privacy policy, terms of use and the project page (README) are in Arabic too; the version history and release notes stay in five languages (English in Arabic).
+- Version 0.9 begins: see docs/ROADMAP.md for the plan (Arabic first, then encrypted audio from Android microphones and fixes from real-device tests).
+
+### [th] ไทย
+
+- ภาษาอาหรับ (العربية) เป็นภาษาที่ 14 ของแอป Android โปรแกรม PC และเว็บไมค์ หน้าจอทั้งหมดจัดจากขวาไปซ้าย (รวมสไลเดอร์ มาตรวัดเสียง และลูกศร) ส่วนตัวเลข เวลา dB ms และที่อยู่ IP ยังเขียนซ้ายไปขวา นโยบายความเป็นส่วนตัว ข้อกำหนดการใช้งาน และหน้าโปรเจกต์ (README) มีภาษาอาหรับด้วย ส่วนประวัติเวอร์ชันและ release notes ยังเป็น 5 ภาษาเดิม (ในภาษาอาหรับแสดงเป็นภาษาอังกฤษ)
+- เริ่มรุ่น 0.9: ดูแผนใน docs/ROADMAP.md (ภาษาอาหรับก่อน แล้วตามด้วยเข้ารหัสเสียงจากไมค์ Android และแก้ตามผลทดสอบเครื่องจริง)
+
+### [zh-CN] 简体中文
+
+- 阿拉伯语（العربية）成为 Android 应用、电脑程序和网页麦克风的第 14 种语言，整个界面从右向左排列（包括滑块、电平表和箭头）；数字、时间、dB、ms 和 IP 地址仍从左向右显示。隐私政策、使用条款和项目主页（README）也提供阿拉伯语；版本历史和发布说明仍为五种语言（阿拉伯语界面显示英语）。
+- 0.9 版开始：计划见 docs/ROADMAP.md（先做阿拉伯语，然后是 Android 麦克风音频加密和根据真机测试的修复）。
+
+### [vi] Tiếng Việt
+
+- Tiếng Ả Rập (العربية) là ngôn ngữ thứ 14 của ứng dụng Android, ứng dụng PC và micrô web, toàn bộ giao diện bố trí từ phải sang trái (kể cả thanh trượt, đồng hồ mức và mũi tên); số, giờ, dB, ms và địa chỉ IP vẫn viết từ trái sang phải. Chính sách quyền riêng tư, điều khoản sử dụng và trang dự án (README) cũng có tiếng Ả Rập; lịch sử phiên bản và ghi chú phát hành vẫn ở năm ngôn ngữ (hiển thị tiếng Anh khi dùng tiếng Ả Rập).
+- Bắt đầu phiên bản 0.9: xem kế hoạch trong docs/ROADMAP.md (tiếng Ả Rập trước, sau đó là mã hóa âm thanh từ micrô Android và các bản sửa theo thử nghiệm trên thiết bị thật).
+
+### [id] Bahasa Indonesia
+
+- Bahasa Arab (العربية) menjadi bahasa ke-14 aplikasi Android, aplikasi PC, dan mikrofon web, dengan seluruh tampilan disusun dari kanan ke kiri (termasuk slider, meter, dan panah); angka, waktu, dB, ms, dan alamat IP tetap dari kiri ke kanan. Kebijakan privasi, ketentuan penggunaan, dan halaman proyek (README) juga tersedia dalam bahasa Arab; riwayat versi dan catatan rilis tetap dalam lima bahasa (bahasa Inggris saat memakai bahasa Arab).
+- Versi 0.9 dimulai: lihat rencananya di docs/ROADMAP.md (bahasa Arab lebih dulu, lalu enkripsi audio dari mikrofon Android dan perbaikan dari uji perangkat nyata).
+
+## [0.8.11] - 2026-12-03 02:25:59 +07:00
+
+### [en] English
+
 - Web microphone: the mute button keeps its short label in Russian and Portuguese (Brazil), so it fits on narrow phones (0.8.10 made it too long for the button).
 
 ### [th] ไทย

@@ -2,7 +2,9 @@
 // docs/TERMS.md by scripts/legal.mjs). Every language is in the page; this shows one: ?lang=xx
 // (the apps' links), else the language chosen in the web microphone on this site, else the first
 // supported browser language (same rules as pickLanguage in src/engine/messages.js), else English.
-// Reads nothing else and sends nothing: the page's CSP has no connect-src.
+// Arabic is shown right to left: html dir follows the section's dir, which scripts/legal.mjs
+// writes from src/engine/locale.js (not imported here, so the page keeps one script). Reads nothing else and sends nothing: the page's
+// CSP has no connect-src.
 import './legal.css';
 
 const STORAGE = 'karaokelink.webLanguage';
@@ -26,7 +28,9 @@ function saved(): string | null {
 function show(language: string) {
   for (const section of sections) section.hidden = section.dataset.lang !== language;
   document.documentElement.lang = language;
-  const title = sections.find(section => section.dataset.lang === language)?.querySelector('h1')?.textContent;
+  const shown = sections.find(section => section.dataset.lang === language);
+  document.documentElement.dir = shown?.dir === 'rtl' ? 'rtl' : 'ltr';
+  const title = shown?.querySelector('h1')?.textContent;
   if (title) document.title = title;
   for (const link of document.querySelectorAll<HTMLAnchorElement>('nav a[data-lang]')) {
     if (link.dataset.lang === language) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');

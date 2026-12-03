@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 **[English](README.md)** · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 **[English](README.md)** · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ A **Music & instruments** sender sends what other apps on the phone are playing 
 <details>
 <summary><b>Web microphone (iPhone and Android)</b></summary>
 
-The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, volume, bass, treble and reverb sliders for its channel (synced with the PC), a level meter, a **Diagnostics** section and 13 languages.
+The web microphone is the page [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/). It is a **Microphone** sender that works **only with a Windows PC main device** (not with an Android main device). Open it by scanning the QR code in the PC app; the code carries the PC's LAN address and a one-time key. The page has start, mute and stop buttons, volume, bass, treble and reverb sliders for its channel (synced with the PC), a level meter, a **Diagnostics** section and 14 languages.
 
 - **Android (Chrome):** the page connects straight to the PC on the LAN and reads the voice directly from the microphone for less delay. The first time, Chrome asks for **Local Network** access; allow it together with the microphone.
 - **iPhone (Safari):** Safari does not let web pages reach a PC on the LAN directly, so pairing goes through the public [ntfy.sh](https://ntfy.sh) relay instead. Pairing messages are end-to-end encrypted (AES-256-GCM) with the key in the QR code, so the relay only sees unreadable data. Both the phone and the PC need internet for those few seconds.
@@ -248,10 +248,10 @@ If voices crackle or drop out, turn the mode off. To compare delay, set **Added 
 <details>
 <summary><b>Languages</b></summary>
 
-The Android app, PC app and web microphone are available in 13 languages: Thai, English, Simplified Chinese, Vietnamese, Indonesian, Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German and Hindi. Version history and release notes are in the first 5; other languages show English.
+The Android app, PC app and web microphone are available in 14 languages: Thai, English, Simplified Chinese, Vietnamese, Indonesian, Russian, Japanese, Korean, Spanish, Portuguese (Brazil), French, German, Hindi and Arabic (right to left). Version history and release notes are in the first 5; other languages show English.
 
 - **Android:** follows the phone language (English if unsupported). Choose **Language** on the start screen, or use Android 13+ per-app language settings.
-- **PC:** choose the language at the top of the window (System language or one of the 13 languages); it is remembered.
+- **PC:** choose the language at the top of the window (System language or one of the 14 languages); it is remembered.
 - **Web microphone:** follows the browser language; change it from the picker at the top of the page.
 
 </details>

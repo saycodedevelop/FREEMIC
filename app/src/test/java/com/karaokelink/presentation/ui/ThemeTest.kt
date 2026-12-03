@@ -15,7 +15,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Sarabun for the Thai UI only: every typography style in Thai, the system font in other languages. */
+/** Sarabun for the Thai UI only: every typography style in Thai, the system font in other languages
+ *  (Arabic too: Sarabun has no Arabic letters, so Android's Arabic font must draw them). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ThemeTest {
@@ -34,7 +35,7 @@ class ThemeTest {
 
     @Test fun typographyForPicksSarabunOnlyForThai() {
         for (tag in listOf("th", "th-TH")) assertTrue(tag, typographyFor(Locale.forLanguageTag(tag)).styles().all { it.fontFamily == Sarabun })
-        for (tag in listOf("en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi")) {
+        for (tag in listOf("en", "zh-CN", "vi", "id", "ru", "ja", "ko", "es", "pt-BR", "fr", "de", "hi", "ar", "ar-u-nu-latn")) {
             assertTrue(tag, typographyFor(Locale.forLanguageTag(tag)).styles().none { it.fontFamily == Sarabun })
         }
     }
@@ -44,6 +45,9 @@ class ThemeTest {
     @Test @Config(qualifiers = "en") fun englishAppKeepsTheSystemFont() = assertTrue(themeFamilies().let { it.size == 15 && Sarabun !in it })
 
     @Test @Config(qualifiers = "ja") fun japaneseAppKeepsTheSystemFont() = assertTrue(themeFamilies().let { it.size == 15 && Sarabun !in it })
+
+    /** The same system families as English (never Sarabun): their fallback chain has Android's Arabic font. */
+    @Test @Config(qualifiers = "ar") fun arabicAppUsesTheSystemArabicFont() = assertEquals(typographyFor(Locale.ENGLISH).styles().map { it.fontFamily }, themeFamilies())
 
     @Test fun bundledWeightsLoad() {
         val context = RuntimeEnvironment.getApplication()

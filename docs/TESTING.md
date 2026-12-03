@@ -88,7 +88,7 @@ Test reports (lint, unit tests, UI preview PNGs in `app/build/reports/ui-preview
 | Network | `HostSessionsTest` (8 slots, FULL, retries, music kind, source checks, timeouts), `SenderHandshakeTest` (stereo negotiation and mono fallback), `HelloTest`, `SenderIdentityTest`, `NsdDiscoveryTest` (fake NSD, API 32/35), `LanTransportTest` (real loopback UDP: two senders, PC found by subnet unicast), `DiscoveryTargetsTest`, `ConnectQrTest`, `WifiRoutingTest` (Wi-Fi without Internet, no VPN, unbound host sockets), `PlayerHotspotTest`, `WifiQrCodeTest` |
 | Main device | `HostChannelsTest`, `DeviceMemoryTest`, `MixerTest` (8 strips, master volume, Low latency, hotspot QR, rotation, screen off), `ChannelSettingsTest`, `KeyAndRecordingTest`, `MixRecorderTest`, `PlayerServiceTest` |
 | Sender | `RoleFlowTest` (role choice, discovery, Connect by IP, capture consent, Android 9 limits), `SenderTest`, `QrConnectTest`, `QrDecoderTest`, `MicrophoneServiceTest`, `MusicCaptureServiceTest`, `SpeakerSilencerTest` |
-| UI and app | `SessionPresenterTest`, `AppLanguageTest` (13 languages), `ChangelogTest`, `InfoTest`, `WifiQrTest`, `UiPreviewTest` (renders screens per language to PNG), `UpdaterTest`, `UpdateUiTest` |
+| UI and app | `SessionPresenterTest`, `AppLanguageTest` (14 languages, Arabic right to left), `RtlTest` (mirrored layout, Western digits), `ChangelogTest`, `InfoTest`, `WifiQrTest`, `UiPreviewTest` (renders screens per language to PNG), `UpdaterTest`, `UpdateUiTest` |
 
 `GitHubSmokeTest` checks the latest real GitHub release and is skipped unless `KARAOKELINK_NETWORK_TESTS=1`.
 

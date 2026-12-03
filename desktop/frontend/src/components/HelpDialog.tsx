@@ -38,10 +38,11 @@ function Changelog({ d }: { d: Dashboard }) {
               <time dateTime={release.times[0]}>{formatTimes(release.times, d.language)}</time>
             </p>
           )}
+          {/* Notes keep their own direction: Arabic shows the English notes left to right. */}
           {release.groups.map((group, groupIndex) => (
-            <div key={groupIndex}>
+            <div key={groupIndex} dir="auto" data-slot="release-notes">
               {group.heading && <h4 className="mt-2 mb-1 text-xs font-semibold text-muted-foreground">{group.heading}</h4>}
-              <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed break-words">
+              <ul className="list-disc space-y-1 ps-5 text-sm leading-relaxed break-words">
                 {group.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
               </ul>
             </div>
@@ -90,14 +91,14 @@ export function HelpDialog({ d }: { d: Dashboard }) {
                   <p id="support-hint" className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">{t('supportHint')}</p>
                 </div>
                 <p>{t('aboutDescription')}</p>
-                <p className="rounded-lg border border-l-2 border-l-live bg-secondary/40 px-3 py-2">{t('aboutPrivacy')}</p>
+                <p className="rounded-lg border border-s-2 border-s-live bg-secondary/40 px-3 py-2">{t('aboutPrivacy')}</p>
                 <div className="grid grid-cols-3 gap-2" data-slot="links">
                   {linkKeys.map((key) => (
                     <Button
                       key={key}
                       id={`link-${key}`}
                       variant="outline"
-                      className="h-auto min-w-0 flex-col items-start gap-0.5 px-3 py-2 text-left whitespace-normal"
+                      className="h-auto min-w-0 flex-col items-start gap-0.5 px-3 py-2 text-start whitespace-normal"
                       onClick={() => void d.openLink(key)}
                     >
                       <span className="flex items-center gap-1.5 font-semibold"><ExternalLink className="size-3.5" />{t(links[key].label)}</span>
@@ -115,7 +116,7 @@ export function HelpDialog({ d }: { d: Dashboard }) {
               </TabsContent>
               <TabsContent value="manual" data-pane="manual" className="flex flex-col gap-3">
                 <p className="rounded-lg border bg-secondary/40 px-3 py-2">{t('manualRoles')}</p>
-                <ol className="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-muted-foreground">
+                <ol className="list-decimal space-y-2 ps-5 marker:font-semibold marker:text-muted-foreground">
                   {manualSteps.map((key) => <li key={key}>{t(key)}</li>)}
                 </ol>
                 <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-warn">{t('manualTip')}</p>

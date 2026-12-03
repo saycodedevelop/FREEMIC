@@ -20,7 +20,7 @@ export function LabeledSwitch({ id, label, checked, onChange, disabled, busy, on
     <div
       data-slot="labeled-switch"
       className={cn(
-        'flex h-9 shrink-0 items-center gap-2 rounded-full border bg-background/60 pr-2.5 pl-3.5 short:h-8',
+        'flex h-9 shrink-0 items-center gap-2 rounded-full border bg-background/60 ps-3.5 pe-2.5 short:h-8',
         checked && tone === 'live' && 'border-live/40',
         warnOff && 'border-warn/50 bg-warn/10',
         className,

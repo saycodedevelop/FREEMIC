@@ -78,7 +78,7 @@ class ChangelogTest {
         assertEquals("id", Changelog.tagFor(Locale.forLanguageTag("id-ID")))
         assertEquals("en", Changelog.tagFor(Locale.FRENCH))
         // Languages added to the UI in 0.6 have no changelog section yet: they read English.
-        for (tag in listOf("ru", "ja", "ko", "es", "pt-BR", "pt", "pt-PT", "fr", "de", "hi"))
+        for (tag in listOf("ru", "ja", "ko", "es", "pt-BR", "pt", "pt-PT", "fr", "de", "hi", "ar", "ar-u-nu-latn"))
             assertEquals(tag, "en", Changelog.tagFor(Locale.forLanguageTag(tag)))
         assertEquals("Support up to 8 microphones, see README", Changelog.parse(sample, Changelog.tagFor(Locale.forLanguageTag("pt-BR")), "latest")[0].lines.first().text)
     }
@@ -119,6 +119,9 @@ class ChangelogTest {
         assertEquals("2 ธ.ค. 2569 02:02:20", Changelog.formatTimes(time, Locale.forLanguageTag("th"), ZoneId.of("Asia/Bangkok")))
         val range = listOf(Instant.parse("2026-11-30T13:24:55Z"), Instant.parse("2026-11-30T16:41:15Z"))
         assertEquals("30 พ.ย. 2569 20:24:55 – 30 พ.ย. 2569 23:41:15", Changelog.formatTimes(range, Locale.forLanguageTag("th"), ZoneId.of("Asia/Bangkok")))
+        // Arabic: Gregorian dates with digits 0-9, like the rest of the app.
+        val arabic = Changelog.formatTimes(time, AppLanguage.locale("ar"), ZoneId.of("Asia/Bangkok"))
+        assertTrue(arabic, arabic.contains("2026") && arabic.contains("2:02:20") && arabic.none { it in '\u0660'..'\u0669' })
         assertEquals(Instant.parse("2026-12-01T19:02:20Z"), Changelog.instant("2026-12-02T02:02:20+07:00"))
         assertEquals(Instant.parse("2026-12-01T19:02:20Z"), Changelog.instant("2026-12-02 02:02:20 +0700"))
         assertNull(Changelog.instant(""))

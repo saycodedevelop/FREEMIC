@@ -1,6 +1,6 @@
 # KaraokeLink
 
-🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · **[日本語](README.ja.md)** · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+🌐 [English](README.md) · [ไทย](README.th.md) · [简体中文](README.zh-CN.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Русский](README.ru.md) · **[日本語](README.ja.md)** · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [हिन्दी](README.hi.md) · [العربية](README.ar.md)
 
 [![Build](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml/badge.svg)](https://github.com/saycodedevelop/FREEMIC/actions/workflows/android.yml)
 [![Release](https://img.shields.io/github/v/release/saycodedevelop/FREEMIC)](https://github.com/saycodedevelop/FREEMIC/releases/latest)
@@ -112,7 +112,7 @@ _下のトピックをタップすると詳細が開きます。_
 <details>
 <summary><b>Webマイク（iPhone と Android）</b></summary>
 
-Webマイクは [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) のページです。**マイク** の送信デバイスで、**Windows PC のメインデバイスでのみ使えます**（Android のメインデバイスでは使えません）。PC アプリの QR コードをスキャンして開きます。このコードには PC の LAN アドレスと 1 回限りのキーが含まれています。ページには開始・ミュート・停止ボタン、自分のチャンネルの音量・低音・高音・リバーブのスライダー（PC と同期）、レベルメーター、**診断情報** セクションがあり、13 言語に対応しています。
+Webマイクは [saycodedevelop.github.io/FREEMIC](https://saycodedevelop.github.io/FREEMIC/) のページです。**マイク** の送信デバイスで、**Windows PC のメインデバイスでのみ使えます**（Android のメインデバイスでは使えません）。PC アプリの QR コードをスキャンして開きます。このコードには PC の LAN アドレスと 1 回限りのキーが含まれています。ページには開始・ミュート・停止ボタン、自分のチャンネルの音量・低音・高音・リバーブのスライダー（PC と同期）、レベルメーター、**診断情報** セクションがあり、14 言語に対応しています。
 
 - **Android（Chrome）：** ページは LAN 上の PC に直接接続し、遅延を減らすためにマイクから直接音声を読み取ります。初回は Chrome が **ローカルネットワーク**（Local Network）へのアクセスを求めるので、マイクと一緒に許可してください。
 - **iPhone（Safari）：** Safari ではウェブページから LAN 上の PC に直接アクセスできないため、代わりに公開リレー [ntfy.sh](https://ntfy.sh) を経由してペアリングします。ペアリングのメッセージは QR コード内のキーでエンドツーエンド暗号化（AES-256-GCM）されるため、リレーからは読み取れないデータしか見えません。その数秒間は、スマホと PC の両方がインターネットに接続している必要があります。
@@ -248,10 +248,10 @@ PC のメインデバイスでは、**デスクトップ設定** に **低遅延
 <details>
 <summary><b>言語</b></summary>
 
-Android アプリ、PC アプリ、Webマイクは 13 言語に対応しています：タイ語、英語、簡体字中国語、ベトナム語、インドネシア語、ロシア語、日本語、韓国語、スペイン語、ポルトガル語（ブラジル）、フランス語、ドイツ語、ヒンディー語。バージョン履歴とリリースノートは最初の 5 言語のみで、それ以外の言語では英語で表示されます。
+Android アプリ、PC アプリ、Webマイクは 14 言語に対応しています：タイ語、英語、簡体字中国語、ベトナム語、インドネシア語、ロシア語、日本語、韓国語、スペイン語、ポルトガル語（ブラジル）、フランス語、ドイツ語、ヒンディー語、アラビア語（右から左）。バージョン履歴とリリースノートは最初の 5 言語のみで、それ以外の言語では英語で表示されます。
 
 - **Android：** スマホの言語に従います（未対応の言語の場合は英語）。スタート画面の **言語** で選ぶか、Android 13 以降のアプリごとの言語設定を使います。
-- **PC：** ウィンドウ上部で言語を選びます（システムの言語、または 13 言語のいずれか）。選んだ言語は記憶されます。
+- **PC：** ウィンドウ上部で言語を選びます（システムの言語、または 14 言語のいずれか）。選んだ言語は記憶されます。
 - **Webマイク：** ブラウザーの言語に従います。ページ上部の選択メニューから変更できます。
 
 </details>

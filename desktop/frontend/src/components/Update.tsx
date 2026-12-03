@@ -1,14 +1,14 @@
 import { CircleArrowUp, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { translateError } from '@/i18n';
+import { intlLocale, translateError } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { useDashboard } from '@/useDashboard';
 
 type Dashboard = ReturnType<typeof useDashboard>;
 
 function megabytes(bytes: number, language: string) {
-  const format = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const format = new Intl.NumberFormat(intlLocale(language), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `${format.format(bytes / 1048576)} MB`;
 }
 
@@ -57,14 +57,14 @@ export function UpdateBanner({ d }: { d: Dashboard }) {
       data-phase={u.phase}
       aria-live="polite"
       className={cn(
-        'flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md border pr-0.5 pl-2 text-xs whitespace-nowrap text-foreground',
+        'flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md border ps-2 pe-0.5 text-xs whitespace-nowrap text-foreground',
         failed ? 'border-danger/50 bg-danger/10' : 'border-live/40 bg-live/10',
       )}
     >
       <CircleArrowUp className={cn('size-3.5 shrink-0', failed ? 'text-danger' : 'text-live')} aria-hidden="true" />
       <p className="min-w-0 flex-1 truncate" title={detail ? `${title} · ${detail}` : title}>
         <strong className="font-semibold">{title}</strong>
-        {detail && <span id="update-banner-progress" className="ml-2 text-muted-foreground">{detail}</span>}
+        {detail && <span id="update-banner-progress" className="ms-2 text-muted-foreground">{detail}</span>}
       </p>
       {busy && <ProgressBar d={d} className="w-20 shrink-0 narrow:w-14" />}
       {busy ? (
@@ -106,7 +106,7 @@ export function UpdateDialog({ d }: { d: Dashboard }) {
         <div className="flex min-h-0 flex-col gap-1">
           <h3 className="text-xs font-semibold text-muted-foreground">{t('updateNotesTitle')}</h3>
           {/* Text only: release notes are never rendered as HTML. */}
-          <p id="update-notes" className="max-h-44 min-h-0 overflow-y-auto rounded-lg border bg-secondary/40 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-line short:max-h-32">
+          <p id="update-notes" dir="auto" className="max-h-44 min-h-0 overflow-y-auto rounded-lg border bg-secondary/40 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-line short:max-h-32">
             {info.notes || t('updateNotesEmpty')}
           </p>
         </div>

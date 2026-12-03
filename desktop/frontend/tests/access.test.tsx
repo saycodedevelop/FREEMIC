@@ -218,6 +218,7 @@ describe('translations', () => {
       fr: ['Déconnecter', 'Bannir cet appareil', 'Banni', 'Autoriser le retour'],
       de: ['Trennen', 'Dieses Gerät sperren', 'Gesperrt', 'Jetzt wieder zulassen'],
       hi: ['डिस्कनेक्ट करें', 'इस डिवाइस पर रोक लगाएँ', 'रोक लगी', 'अभी वापस आने दें'],
+      ar: ['قطع الاتصال', 'حظر هذا الجهاز', 'محظور', 'السماح بالعودة الآن'],
     };
     for (const language of languages) {
       const values = messages[language];

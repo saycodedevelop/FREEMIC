@@ -44,7 +44,7 @@ export function HotspotButton({ d }: { d: Dashboard }) {
       onClick={() => d.setHotspotOpen(true)}
     >
       <Wifi className={cn(state === 'live' && 'text-live')} />
-      <span className="min-w-0 flex-1 truncate text-left">{t('hotspotTitle')}</span>
+      <span className="min-w-0 flex-1 truncate text-start">{t('hotspotTitle')}</span>
       <span id="hotspot-row-state" data-state={state} className="flex min-w-0 shrink items-center gap-1 text-[11px] font-normal text-muted-foreground">
         <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full bg-muted-foreground/60', state === 'live' && 'bg-live', state === 'error' && 'bg-danger', state === 'busy' && 'animate-pulse bg-warn')} />
         <span className="min-w-0 truncate">{text}</span>
@@ -131,6 +131,7 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
                   disabled={locked}
                   autoComplete="off"
                   spellCheck={false}
+                  dir="auto"
                   aria-invalid={!ssidOk || undefined}
                   onChange={(event) => d.setHotspotField('ssid', event.target.value)}
                 />
@@ -147,6 +148,7 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
                     disabled={locked}
                     autoComplete="off"
                     spellCheck={false}
+                    dir="ltr"
                     className="font-mono"
                     aria-invalid={!passwordOk || undefined}
                     onChange={(event) => d.setHotspotField('password', event.target.value)}
@@ -180,6 +182,7 @@ export function HotspotDialog({ d }: { d: Dashboard }) {
                         size="xs"
                         variant={form.band === band ? 'default' : 'outline'}
                         aria-checked={form.band === band}
+                        dir="ltr"
                         disabled={locked}
                         onClick={() => d.setHotspotField('band', band)}
                       >
