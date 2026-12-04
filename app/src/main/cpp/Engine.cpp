@@ -8,6 +8,7 @@
 #include "RecordTap.h"
 #include "OpusTransport.h"
 #include "Resend.h"
+#include "PacketCrypto.h"
 #include <oboe/Oboe.h>
 #include <jni.h>
 #include <arpa/inet.h>
@@ -25,15 +26,15 @@
 
 using namespace kl;
 static_assert(std::atomic<float>::is_always_lock_free, "audio controls must be lock free");
-static_assert(MaxPacketBytes <= ResendHistory::MaxBytes, "the sender keeps any packet for resend");
+static_assert(MaxPacketBytes + TagBytes <= ResendHistory::MaxBytes, "the sender keeps any packet for resend, sealed too");
 
 // Microphone mixer slots. Keep equal to HostSessions.MAX_MICROPHONES (Kotlin).
 // ~220 KB per slot (inbound queue + 640 ms playout ring + 0.8.7 Opus hold of 16 packets), heap-allocated with the Engine; stereo
 // music sessions use the same blocks (PCM16, see AudioCore.h), so the size is unchanged.
 static constexpr size_t MaxPeers = 8;
 /** Values per slot in peerStats(): id, peak bits, playout ms, notches, format, concealed blocks,
- *  and (0.8.5) lost, recovered and late packets. */
-static constexpr size_t PeerStatsStride = 9;
+ *  (0.8.5) lost, recovered and late packets, and (0.9.1) 1 once its packets arrive encrypted. */
+static constexpr size_t PeerStatsStride = 10;
 static int64_t nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -61,6 +62,10 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
         sockaddr_in audioFrom{}; // Where the session's audio comes from (network thread only).
         uint32_t fromId=0; // Session of audioFrom (network thread only).
         std::atomic<uint32_t> lost{0}, recovered{0}, late{0}; // For the signal light's cause.
+        // 0.9.1: the session's audio key (KL1 KEY), and whether its packets arrive sealed; from the
+        // first sealed packet on, plain packets of the session are dropped.
+        SessionKey key;
+        std::atomic<bool> sealed{false};
         std::atomic<float> level{0}; // Pre-fader peak since the last peerStats() poll.
         std::atomic<int> bufferMs{0}; // Playout target, written by the audio callback.
         std::atomic<int> buffer{0}; // kl::BufferRequest; FollowGlobal for a new session.
@@ -108,6 +113,10 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
     ResendHistory history;
     SendPauses pauses;
     std::atomic<uint32_t> pausedBlocks{0};
+    // Sender (0.9.1): the session's audio key once the main device answered KL1 KEY; until then the
+    // audio is held back for KeyWaitMs after the start, then sent plain (older main devices).
+    SessionKey sendKey;
+    int64_t plainFrom=0;
     Ducker ducker; // Lowers music channels while microphones are heard (audio callback only).
     Ducker talker=Ducker::talkover(); // 0.8.8: lowers every music channel while the MC talks (audio callback only).
     std::atomic<bool> ducking{false}, talkingOver{false}; // Written by the callback, read by the repository's poll.
@@ -167,17 +176,24 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                     opusActive=kbps>0 && opus.configure(stereo ? 2 : 1, opusBlocks.load(std::memory_order_relaxed), kbps*1000, external,
                                                         opusRed.load(std::memory_order_relaxed));
                 }
+                uint8_t key[KeyBytes];
+                const bool secure=sendKey.get(session, key);
+                const bool hold=!secure && nowMs()<plainFrom; // waiting for the main device's key (0.9.1)
                 while (budget-- && captured.pop(b)) {
+                    if (hold) continue;
                     int length=opusActive ? opus.push(b, bytes.data()) : 0;
                     if (opusActive && length==0) continue; // collecting a 10 ms packet
                     const bool pcm=length<=0;
                     if (pcm) length=encode(b, bytes.data()); // PCM: 504 mono, 984 stereo
+                    if (secure) length=sealPacket(key, bytes.data(), length); // 0.9.1: + 16 bytes, KLE1
+                    if (length<=0) continue;
                     sendto(socketFd, bytes.data(), length, MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&destination), sizeof(destination));
-                    history.sent(get32(bytes.data()+8), bytes.data(), length); // by the packet's first sequence
+                    history.sent(get32(bytes.data()+8), bytes.data(), length); // by the packet's first sequence (sealed as sent)
                     pauses.sent(nowMs());
                     pausedBlocks.store(pauses.pausedBlocks(), std::memory_order_relaxed);
                 }
+                crypto_wipe(key, sizeof(key));
                 // Resend requests from the main device (0.8.5): the same packets again.
                 std::array<uint8_t,64> request{};
                 for (int n=0;n<8;++n) {
@@ -200,6 +216,9 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                     int count=recvfrom(socketFd, bytes.data(), bytes.size(), MSG_DONTWAIT,
                         reinterpret_cast<sockaddr*>(&from), &length);
                     if (count<0) break;
+                    // 0.9.1: a sealed packet opens only with its session's key (else it is dropped).
+                    const bool wasSealed=isSealed(bytes.data(),count);
+                    if (wasSealed && !(count=openSealed(bytes.data(),count,from.sin_addr.s_addr))) continue;
                     PacketInfo info;
                     if (!parsePacket(bytes.data(),count,info)) continue;
                     for (auto& peer:peers) {
@@ -207,6 +226,8 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
                         if (!id || id!=info.session || peer.ip.load()!=from.sin_addr.s_addr) continue;
                         // Stereo packets only from sessions that negotiated STEREO, mono otherwise.
                         if (info.channels!=peer.channels.load(std::memory_order_relaxed)) break;
+                        // An encrypted session's plain packets are not its own (0.9.1).
+                        if (!wasSealed && peer.sealed.load(std::memory_order_relaxed)) break;
                         peer.format.store(info.format,std::memory_order_relaxed);
                         // 0.8.5: sequence gaps (lost / recovered) and where to ask for missing packets
                         // (PCM; 0.8.7 Opus from senders that resend it; blocks carried by format 3 are recovered).
@@ -240,6 +261,21 @@ class Engine final : public oboe::AudioStreamDataCallback, public oboe::AudioStr
             }
         }
     }
+    /** Host, network thread (0.9.1): opens a sealed packet in place with the key of its live session
+     *  from that address; the KLA1 length, or 0 (no such session, no key yet, not authentic). */
+    int openSealed(uint8_t* packet, int length, in_addr_t ip) {
+        const uint32_t id=get32(packet+4);
+        for (auto& peer:peers) {
+            if (!id || peer.id.load(std::memory_order_acquire)!=id || peer.ip.load()!=ip) continue;
+            uint8_t key[KeyBytes];
+            if (!peer.key.get(id, key)) return 0;
+            const int plain=openPacket(key, packet, length);
+            crypto_wipe(key, sizeof(key));
+            if (plain) peer.sealed.store(true, std::memory_order_relaxed);
+            return plain;
+        }
+        return 0;
+    }
     /** Host, network thread: sends the resend requests that are due for one channel (0.8.5). */
     void askResend(Peer& peer) {
         const auto id=peer.id.load(std::memory_order_acquire);
@@ -272,6 +308,7 @@ public:
                bool stereoSource=false) {
         mic=isMic; external=isMic && externalSource; stereo=external && stereoSource; session=id;
         history.reset(isMic ? id : 0); pauses.reset(); pausedBlocks.store(0);
+        sendKey.clear(); plainFrom=nowMs()+KeyWaitMs;
         capture.session=id; capture.channels=stereo ? 2 : 1;
         if (!mic) { reverb=std::make_unique<Reverb>(); echo=std::make_unique<Echo>(); probe=std::make_unique<LatencyProbe>(); }
         socketFd=socket(AF_INET,SOCK_DGRAM,0);
@@ -315,6 +352,7 @@ public:
             p.feedback.resetControls(); p.leveler.resetControls(); p.level.store(0); p.duck.store(int(DuckRole::None)); p.format.store(0);
             p.buffer.store(int(BufferRequest::FollowGlobal)); p.channels.store(stereoPeer ? 2 : 1);
             p.resendOn.store(false); p.resendOpus.store(false); p.lost.store(0); p.recovered.store(0); p.late.store(0);
+            p.key.clear(); p.sealed.store(false);
             p.ip.store(address.s_addr); p.id.store(id,std::memory_order_release); return true;
         }
         return false;
@@ -343,6 +381,30 @@ public:
      *  [opus] (0.8.7, RED): Opus packets too. */
     void peerResend(uint32_t id, bool on, bool opus) {
         if (auto* p=find(id)) { p->resendOpus.store(on && opus); p->resendOn.store(on); }
+    }
+    /** Sender (0.9.1): the main device's public key from KL1 KEY; with this session's [secret] it gives
+     *  the audio key, and every packet from the next one on is sealed. False for a bad key. */
+    bool senderKey(const uint8_t secret[KeyBytes], const uint8_t hostPublic[KeyBytes]) {
+        if (!mic || !session) return false;
+        uint8_t own[KeyBytes], key[KeyBytes];
+        publicKey(secret, own);
+        const bool ok=audioKey(secret, hostPublic, own, hostPublic, session, key);
+        if (ok) sendKey.set(session, key);
+        crypto_wipe(key, sizeof(key));
+        return ok;
+    }
+    /** Main device (0.9.1): KL1 KEY of session [id] with the sender's public key; [secret] is this side's
+     *  fresh secret for the session. Installs the audio key and writes this side's public key to
+     *  [hostPublic]; false for an unknown session or a bad key. */
+    bool peerKey(uint32_t id, const uint8_t secret[KeyBytes], const uint8_t senderPublic[KeyBytes], uint8_t hostPublic[KeyBytes]) {
+        auto* p=find(id);
+        if (mic || !p) return false;
+        uint8_t key[KeyBytes];
+        publicKey(secret, hostPublic);
+        const bool ok=audioKey(secret, senderPublic, senderPublic, hostPublic, id, key);
+        if (ok) p->key.set(id, key);
+        crypto_wipe(key, sizeof(key));
+        return ok;
     }
     /** Sender (0.8.5): 5 ms blocks missing from pauses in what this phone sent (KL1 HEALTH paused=). */
     uint32_t senderPaused() const { return pausedBlocks.load(std::memory_order_relaxed); }
@@ -403,8 +465,8 @@ public:
                 static_cast<int32_t>(std::lround(r.progress*1000))};
     }
     /** Per slot: session id, pre-fader peak since the previous call (float bits), playout ms,
-     *  feedback notches in use, last packet format (0.8.3), concealed blocks of the session, and
-     *  (0.8.5) its lost, recovered and late packets. */
+     *  feedback notches in use, last packet format (0.8.3), concealed blocks of the session,
+     *  (0.8.5) its lost, recovered and late packets, and (0.9.1) 1 once its packets arrive sealed. */
     std::array<int32_t,MaxPeers*PeerStatsStride> peerStats() {
         std::array<int32_t,MaxPeers*PeerStatsStride> out{};
         for (size_t i=0;i<MaxPeers;++i) {
@@ -417,6 +479,7 @@ public:
             o[0]=static_cast<int32_t>(id); o[1]=bits; o[2]=p.bufferMs.load();
             o[3]=p.feedback.activeNotches(); o[4]=p.format.load(); o[5]=static_cast<int32_t>(p.missing.load());
             o[6]=static_cast<int32_t>(p.lost.load()); o[7]=static_cast<int32_t>(p.recovered.load()); o[8]=static_cast<int32_t>(p.late.load());
+            o[9]=p.sealed.load() ? 1 : 0;
         }
         return out;
     }
@@ -643,6 +706,37 @@ JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_allowPeer
     env->ReleaseStringUTFChars(ip,address); return ok ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_removePeer(JNIEnv*,jobject,jint id) { if(engine) engine->remove(id); }
+/** Copies a 32-byte key argument; false for null or another length. */
+static bool keyArgument(JNIEnv* env, jbyteArray array, uint8_t out[KeyBytes]) {
+    if (!array || env->GetArrayLength(array)!=KeyBytes) return false;
+    env->GetByteArrayRegion(array, 0, KeyBytes, reinterpret_cast<jbyte*>(out));
+    return !env->ExceptionCheck();
+}
+JNIEXPORT jbyteArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_securePublicKey(JNIEnv* env,jobject,jbyteArray secret) {
+    uint8_t own[KeyBytes], pub[KeyBytes];
+    if (!keyArgument(env, secret, own)) return nullptr;
+    publicKey(own, pub);
+    crypto_wipe(own, sizeof(own));
+    jbyteArray out=env->NewByteArray(KeyBytes);
+    if (out) env->SetByteArrayRegion(out, 0, KeyBytes, reinterpret_cast<const jbyte*>(pub));
+    return out;
+}
+JNIEXPORT jboolean JNICALL Java_com_karaokelink_core_audio_NativeAudio_setSenderKey(JNIEnv* env,jobject,jbyteArray secret,jbyteArray hostKey) {
+    uint8_t own[KeyBytes], host[KeyBytes];
+    const bool ok=keyArgument(env, secret, own) && keyArgument(env, hostKey, host) && engine && engine->senderKey(own, host);
+    crypto_wipe(own, sizeof(own));
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jbyteArray JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerKey(JNIEnv* env,jobject,jint id,jbyteArray secret,jbyteArray senderKey) {
+    uint8_t own[KeyBytes], sender[KeyBytes], host[KeyBytes];
+    const bool ok=keyArgument(env, secret, own) && keyArgument(env, senderKey, sender) && engine
+        && engine->peerKey(static_cast<uint32_t>(id), own, sender, host);
+    crypto_wipe(own, sizeof(own));
+    if (!ok) return nullptr;
+    jbyteArray out=env->NewByteArray(KeyBytes);
+    if (out) env->SetByteArrayRegion(out, 0, KeyBytes, reinterpret_cast<const jbyte*>(host));
+    return out;
+}
 JNIEXPORT void JNICALL Java_com_karaokelink_core_audio_NativeAudio_setPeerGain(JNIEnv*,jobject,jint id,jfloat gain) {
     if(engine) engine->peerGain(static_cast<uint32_t>(id),gain);
 }

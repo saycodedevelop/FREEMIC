@@ -60,6 +60,8 @@ export interface PeerInfo {
   signalCause?: string;
   /** The last 10 s (0.8.5): dropouts, packets lost / recovered / late, blocks the phone paused, its Wi-Fi (dBm). */
   link?: { dropouts?: number; lost?: number; recovered?: number; late?: number; paused?: number; rssi?: number | null };
+  /** The audio is encrypted on the network (0.9.1): always for browser channels; Android ones once their packets arrive encrypted. */
+  encrypted?: boolean;
 }
 
 /** Signal light of a channel (0.8.4). */
@@ -280,6 +282,8 @@ export interface Channel {
   talkover: boolean;
   /** The audio arrives as Opus right now (set_transport). */
   opus: boolean;
+  /** 0.9.1: an Android channel's audio arrives unencrypted (its app is older); false before its first packet. */
+  plainAudio: boolean;
   /** Dropouts in the last 10 s: green, yellow or red light. */
   signal: Signal;
   /** Main cause of a yellow or red light (0.8.5). */
@@ -328,6 +332,7 @@ export function channels(status: HostStatus): Channel[] {
       duck: peer.kind === 'music' && peer.duck === true,
       talkover: peer.kind !== 'music' && peer.talkover === true,
       opus: peer.codec === 'opus',
+      plainAudio: peer.transport !== 'browser' && (peer.codec === 'pcm' || peer.codec === 'opus') && peer.encrypted !== true,
       signal: signal(peer.signal),
       signalCause: signal(peer.signal) === 'good' ? '' : signalCause(peer.signalCause),
       link: linkStats(peer.link),

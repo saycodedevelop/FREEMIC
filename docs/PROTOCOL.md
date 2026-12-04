@@ -6,7 +6,7 @@ IPv4 UDP on one LAN. No Internet signaling. The main device ("host") listens on 
 |---|---:|---|
 | Discovery | 40101 | UTF-8 `KL1 DISCOVER`; reply `KL1 HOST <name>` (unicast to the sender's source port) |
 | Control | 40100 | UTF-8 text, at most 512 bytes |
-| Audio | 40102 | Binary `KLA1` packets: 504 bytes (mono) or 984 bytes (stereo, music channels that negotiated `STEREO`) |
+| Audio | 40102 | Binary `KLA1` packets: 504 bytes (mono) or 984 bytes (stereo, music channels that negotiated `STEREO`); 0.9.1: the same packets encrypted as `KLE1` (16 bytes more) |
 
 The Windows main device also runs the web microphone pairing server on TCP 40103 and advertises mDNS on UDP 5353 (see [web-mic/README.md](../web-mic/README.md)).
 
@@ -39,6 +39,8 @@ Host -> Sender  KL1 STATE <session-id> <version> <ack> muted=0|1 gain=G bass=B t
 Host -> Sender  KL1 KICK <session-id> <seconds>      # 0.8+, the main device removed this sender (0 = may rejoin at once)
 Host -> Sender  KL1 FULL <nonce> BLOCKED <seconds>   # 0.8+, refused: this device is in a cooldown (old senders read it as FULL)
 Sender -> Host  KL1 HEALTH <session-id> paused=<blocks> [rssi=<dBm>]   # 0.8.5+, every 2 s, no reply
+Sender -> Host  KL1 KEY <session-id> <base64url(32-byte public key)>   # 0.9.1+, after ACCEPT, until answered
+Host -> Sender  KL1 KEY <session-id> <base64url(32-byte public key)>   # 0.9.1+, the answer: audio is encrypted from then on
 ```
 
 - CONNECT is retried about every 500 ms with the same nonce, for up to 4 s. A retry from the same source IP/port with the same nonce, kind and stereo flag gets the same session, so a lost ACCEPT does no harm.
@@ -184,6 +186,26 @@ A sender that can resend says so in its codec announcement: `KL1 CODECS <session
 
 `KL1 HEALTH <session-id> paused=<blocks> [rssi=<dBm>]`, sent every 2 s by Android senders while live, no reply. `paused` counts the 5 ms blocks missing from pauses in what the phone sent since its session started (a gap between two packets longer than 50 ms and shorter than 2 s, minus a 20 ms capture chunk: `kl::SendPauses`); `rssi` is the phone's Wi-Fi signal (−126..−1 dBm; left out when unknown). The main device shows the main cause of a yellow or red signal light from it (docs/MIXER.md "Signal light"). Unknown keys are skipped (at most 8 are read); older main devices ignore the word (neither PING nor BYE).
 
+### KEY: encrypted audio (0.9.1)
+
+Audio from Android senders is encrypted on the network from 0.9.1 (the web microphone always was: WebRTC/DTLS). Each session agrees on its own key; nothing is stored, and there is no account or certificate.
+
+```text
+# the test keys of tests/packet_crypto_test.cpp (session 0x12345678)
+Sender -> Host  KL1 KEY 305419896 B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw   # the sender's public key
+Host -> Sender  KL1 KEY 305419896 VxR2nRFr92Q2rnS8eT0sMK0ZA8WaxSc4BcfiaYtBDDY   # the main device's public key
+```
+
+- **Key agreement**: X25519 (RFC 7748). After ACCEPT the sender makes a fresh random secret for the session and sends its public key (unpadded base64url, 43 characters) at once and again with every PING (500 ms), at most 20 times, until the main device answers. The main device makes its own fresh secret for the session, answers with its public key, and answers a repeat of the same key with the same answer (its first answer may be lost); a different key for a session that has one is ignored. Both sides then compute the **audio key** = BLAKE2b-256 of `KaraokeLink audio v1` (20 ASCII bytes) ‖ the X25519 shared secret ‖ the sender's public key ‖ the main device's public key ‖ the session id (4 bytes, big-endian). An all-zero shared secret (a degenerate public key) is refused: no answer, no key. The secrets are wiped once the key is derived.
+- **Packets** (`KLE1`, see "Audio packet"): from the packet after the answer arrived, the sender seals every packet, resends included. The 24-byte header stays readable (the main device routes, orders and checks sizes with it) and is authenticated; the payload is encrypted with XChaCha20-Poly1305 (the same construction as libsodium's `crypto_aead_xchacha20poly1305_ietf`), and a 16-byte tag follows. The 24-byte nonce is the header itself: unique for every packet under one key, because a key belongs to one session (fresh secrets on both sides) and a session never reuses a sequence number. A resend repeats the very same sealed bytes.
+- **Main device**: a sealed packet is opened with the key of the live session it names, from the session's address, else dropped (a wrong key, a changed byte, a forged packet). From the session's first sealed packet on, its plain `KLA1` packets are dropped too, so nobody else can talk into an encrypted channel. Before that it plays plain packets as before.
+- **Sender**: a new session holds its audio back for up to 1 s while the answer comes (normally one round trip, a few milliseconds), so even the first sound is encrypted; without an answer by then it sends plain packets and seals as soon as one arrives. After 20 offers it stops asking: an older main device.
+- **What it protects**: anyone who records the Wi-Fi cannot listen to the audio, and cannot inject sound into an encrypted channel. The control messages (names, settings, keys) stay readable as before. Like any key agreement without a shared secret, it does not prove which device answered: someone who can redirect traffic on the network (an active attacker) could still sit in the middle.
+- **Showing it**: the main device marks an Android channel whose audio arrives plain ("Not encrypted"; PC `encrypted: false` in `host_status().peers`, Android `PeerStats.encrypted`); the sender shows "Encrypted" while it seals, or says that the main device is older.
+- **Cost**: 16 bytes per packet (≈ 3.2 kB/s at 200 packets/s), and a few microseconds of CPU per packet on a phone (`tests/packet_crypto_test.cpp` measures it). No added delay or buffering: each packet is sealed and opened on its own.
+- **Code**: `app/src/main/cpp/PacketCrypto.h` (Monocypher 4.0.2, vendored in `third_party/monocypher`), used by the Android engine and, through `desktop/native/secure.cpp`, by the PC (`desktop/src-tauri/src/secure.rs`). Test vectors come from libsodium.
+- **Compatibility**: older main devices parse the session id, see neither PING nor BYE and do nothing, so a 0.9.1 sender stays plain with them (after its 1 s wait). Older senders never offer and stay plain; their channels are marked. A main device answers KEY only to a session's own control address and port.
+
 ## Audio packet (`KLA1`)
 
 All numeric fields are big-endian (network byte order), **including the PCM16 samples**, to avoid struct packing and endianness issues between ABIs.
@@ -204,6 +226,7 @@ All numeric fields are big-endian (network byte order), **including the PCM16 sa
 
 - **Opus packets** (format 2) use the same header; the sequence and timestamp are those of their first 5 ms block, and a 10 ms packet stands for two consecutive sequence numbers. The main device decodes them into 5 ms blocks for the playout buffer (`OpusTransport.h`: PC `kl_desktop_push`, Android `Engine.cpp`): a gap of up to 4 blocks before a packet is filled with Opus loss concealment, longer gaps are left to the playout buffer, and an older (reordered or repeated) packet is dropped. The packet length is not fixed; the channel count must match the session. Format 3 (0.8.7): when the packet right before is missing, its attached copy is decoded first (the decoder sees the same packets in the same order, so the audio is exactly as without the loss); a longer gap conceals only the rest. Music channels of senders that resend Opus may hold packets after a gap for a while ("Resend").
 
+- **Encrypted packets** (`KLE1`, 0.9.1, only after `KL1 KEY`): the same header with the magic `KLE1` (authenticated, readable), the payload encrypted with XChaCha20-Poly1305 (same length), then a 16-byte tag: 520 / 1000 bytes for PCM, 24 + Opus + 16 for Opus. The main device opens it into the `KLA1` packet above (magic `KLA1`, 16 bytes shorter) before every other check; see "KEY: encrypted audio".
 - Mono packets are exactly 504 bytes (every microphone, web microphones, and music without stereo). Stereo packets are 24 + 960 = 984 bytes.
 - The length must match byte 22 and the session's negotiated layout: hosts drop 984-byte packets from mono sessions and 504-byte packets from stereo sessions (PC: `Sessions::audio_slot` and `kl_desktop_push`; Android: the network worker in `Engine.cpp`). The web microphone's WebRTC channel accepts 504 bytes only.
 - Packets with an unknown format, rate, channel count, frame count, size, session or source IP are dropped.

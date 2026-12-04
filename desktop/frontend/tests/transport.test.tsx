@@ -58,9 +58,25 @@ describe('audio transport', () => {
     expect(channels({ running: true, peers: [{ slot: 1, kind: 'mic', codec: 'opus' }, { slot: 2, kind: 'mic' }] }).map((c) => c.opus)).toEqual([true, false]);
   });
 
+  test('Android channels whose audio arrives unencrypted are marked (0.9.1)', async () => {
+    const peers = namedPeers();
+    peers[0].codec = 'pcm'; peers[0].encrypted = false; // an older app
+    peers[1].codec = 'opus'; peers[1].encrypted = true; // 0.9.1: encrypted
+    peers[2].encrypted = false; // no audio yet: nothing to say
+    peers[3].codec = 'pcm'; // web microphone: WebRTC is always encrypted
+    await boot({}, { peers });
+    await waitFor(() => expect(strip(1).querySelector('[data-slot=channel-plain]')).toHaveTextContent(messages.en.notEncrypted));
+    expect(strip(1).querySelector('[data-slot=channel-plain]')).toHaveAttribute('title', `${messages.en.notEncrypted}\n${messages.en.notEncryptedHelp}`);
+    for (const slot of [2, 3, 4]) expect(strip(slot).querySelector('[data-slot=channel-plain]')).toBeNull();
+    expect(channels({ running: true, peers: [
+      { slot: 1, kind: 'mic', codec: 'pcm' }, { slot: 2, kind: 'mic', codec: 'pcm', encrypted: true },
+      { slot: 3, kind: 'mic', transport: 'browser', codec: 'pcm' }, { slot: 4, kind: 'mic', codec: '' },
+    ] }).map((c) => c.plainAudio)).toEqual([true, false, false, false]);
+  });
+
   test('every language has the transport strings', () => {
     const keys = ['transportTitle', 'transportAuto', 'transportLow', 'transportSave', 'transportAutoHelp', 'transportLowHelp', 'transportSaveHelp',
-      'qualityTitle', 'qualityStandard', 'qualityHigh', 'qualityHelp', 'codecOpus', 'codecOpusTitle'] as const;
+      'qualityTitle', 'qualityStandard', 'qualityHigh', 'qualityHelp', 'codecOpus', 'codecOpusTitle', 'notEncrypted', 'notEncryptedHelp'] as const;
     for (const language of languages) for (const key of keys) expect(messages[language][key].trim(), `${language}/${key}`).not.toBe('');
   });
 });

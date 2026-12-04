@@ -166,7 +166,7 @@
     <string name="info_about">เกี่ยวกับ KaraokeLink</string>
     <string name="about_version">เวอร์ชัน %1$s</string>
     <string name="about_description">เปลี่ยนมือถือเป็นไมค์คาราโอเกะไร้สายและเครื่องส่งเพลง เครื่องหลัก 1 เครื่อง (มือถือ Android หรือ PC Windows) เล่นเสียงออกลำโพงและผสมเสียงได้สูงสุด %1$d ช่องผ่าน Wi-Fi ในบ้าน</string>
-    <string name="about_privacy">ความเป็นส่วนตัว: เสียงอยู่ใน Wi-Fi ของคุณเท่านั้น ไม่ต้องมีบัญชีและไม่ใช้เซิร์ฟเวอร์ การส่งเพลงใช้เฉพาะเสียง ไม่บันทึกหน้าจอ การตรวจหาอัปเดตติดต่อเฉพาะ GitHub</string>
+    <string name="about_privacy">ความเป็นส่วนตัว: เสียงอยู่ใน Wi-Fi ของคุณเท่านั้น ไม่ต้องมีบัญชีและไม่ใช้เซิร์ฟเวอร์ การส่งเพลงใช้เฉพาะเสียง ไม่บันทึกหน้าจอ การตรวจหาอัปเดตติดต่อเฉพาะ GitHub เสียงจากมือถือเข้ารหัสระหว่างส่งผ่าน Wi-Fi (แอปรุ่น 0.9.1 ขึ้นไป)</string>
     <string name="about_developer">พัฒนาโดย saycode development</string>
     <string name="about_support">สนับสนุนผู้พัฒนา</string>
     <string name="about_support_hint">KaraokeLink ใช้ฟรีและเป็นโอเพนซอร์ส หากมีประโยชน์กับคุณ สามารถสนับสนุนการพัฒนาได้</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">การเชื่อมต่อหลุด กำลังลองใหม่นานสุด 2 นาที</string>
     <string name="reconnecting_hint">เสียงและการตั้งค่าของช่องนี้จะกลับมาเองเมื่อ Wi-Fi กลับมา แตะ «ยกเลิกการเชื่อมต่อ» เพื่อหยุดลอง</string>
     <string name="weak_wifi">สัญญาณ Wi-Fi อ่อน: ขยับเข้าใกล้เราเตอร์ Wi-Fi หรือเครื่องหลักอีกนิด</string>
+    <string name="encrypted">เข้ารหัสแล้ว</string>
+    <string name="not_encrypted">ไม่เข้ารหัส</string>
+    <string name="sender_not_encrypted">เครื่องหลักใช้แอปรุ่นเก่า เสียงจึงส่งผ่าน Wi-Fi แบบไม่เข้ารหัส อัปเดต KaraokeLink บนเครื่องหลักเพื่อเข้ารหัสเสียง</string>
     <string name="channel_mic_off">ปิดไมค์</string>
     <string name="channel_muted_here_only">ปิดเสียงเฉพาะที่เครื่องนี้: แอปในมือถือเป็นรุ่นเก่า</string>
     <string name="latency_channel_gone">ช่องนี้หลุดการเชื่อมต่อระหว่างวัด</string>

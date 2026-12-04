@@ -12,6 +12,9 @@ internal class HostSessions(
     private val remove: (Int) -> Unit,
     /** Devices refused for a while after a disconnect with a block (owned by the repository). */
     private val cooldowns: Cooldowns = Cooldowns(now),
+    /** 0.9.1 (`KL1 KEY`): installs session [Int]'s audio key from the sender's public key (native, with a
+     *  fresh secret of this side) and returns this side's public key; null when refused. */
+    private val agree: (Int, ByteArray) -> ByteArray? = { _, _ -> null },
     private val send: (String, InetAddress, Int) -> Unit
 ) {
     companion object {
@@ -36,7 +39,9 @@ internal class HostSessions(
     }
     private data class Peer(val id: Int, val ip: InetAddress, val port: Int, val nonce: String, val kind: ChannelKind,
                             val stereo: Boolean, var seen: Long, var device: String? = null, var name: String? = null,
-                            var paused: Int = 0, var rssi: Int? = null)
+                            var paused: Int = 0, var rssi: Int? = null,
+                            /** 0.9.1: the public keys of the session's key agreement (the first KEY counts). */
+                            var senderKey: ByteArray? = null, var hostKey: ByteArray? = null)
     /** A live channel as the mixer UI needs it. [stereo]: music that negotiated stereo.
      *  [device] ([Hello.deviceKey]) and [name] once the sender sent HELLO (0.6+). [paused] and [rssi]
      *  from its `KL1 HEALTH` (0.8.5): blocks missing from pauses in what it sent, its Wi-Fi signal. */
@@ -109,6 +114,14 @@ internal class HostSessions(
                 // The sender can send Opus (docs/PROTOCOL.md "CODECS / CODEC"); other names are skipped.
                 val words = parts.drop(3)
                 codecAnnouncements += CodecAnnouncement(id, resend = "RESEND" in words, red = "RED" in words)
+            }
+            else if (parts[1] == "KEY") {
+                // 0.9.1: the sender's public key. The first one sets the session's audio key; a repeat
+                // (our answer was lost) gets the same answer; another key is ignored.
+                val key = KeyMessage.parse(parts, id) ?: return
+                val answer = peer.hostKey?.takeIf { peer.senderKey.contentEquals(key) }
+                    ?: if (peer.hostKey == null) agree(id, key)?.also { peer.senderKey = key; peer.hostKey = it } else null
+                answer?.let { send(KeyMessage.of(id, it), ip, port) }
             }
             else if (parts[1] == "HEALTH") {
                 // 0.8.5: pauses in what the sender sent and its Wi-Fi signal (the signal light's cause).

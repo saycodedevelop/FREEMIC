@@ -228,7 +228,7 @@ Si les voix grésillent ou coupent, désactivez le mode. Pour comparer le retard
 - L’appareil principal lisse les aléas du réseau (remise en ordre des paquets, tampon adaptatif, masquage bref des pertes, correction de la dérive d’horloge), mais un Wi-Fi encombré peut quand même provoquer des coupures.
 - Les valeurs RTT et de file d’attente des réglages avancés sont des informations réseau, pas le retard de la bouche à l’enceinte.
 - Les micros sont en 48 kHz mono ; Musique et instruments est en 48 kHz stéréo (mono vers un appareil principal 0.5.0).
-- **L’audio des émetteurs Android n’est pas chiffré** sur le LAN (UDP simple) ; utilisez un réseau de confiance. L’audio du micro web est chiffré par WebRTC (DTLS).
+- **L’audio des émetteurs Android est chiffré** sur le LAN depuis la 0.9.1 (une nouvelle clé à chaque connexion, XChaCha20-Poly1305) ; un canal venant d’une ancienne app affiche « Non chiffré » sur l’appareil principal. L’audio du micro web est chiffré par WebRTC (DTLS).
 - Un Wi-Fi invité, l’isolation AP/client et les VPN peuvent empêcher la détection ou le son.
 
 </details>

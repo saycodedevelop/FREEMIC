@@ -53,6 +53,15 @@ class NativeAudio {
      *  packets (docs/PROTOCOL.md "Resend"); [opus] (0.8.7, it also announced RED): Opus packets too,
      *  and a music channel's Opus gaps wait a little for them. A new session starts without it. */
     external fun setPeerResend(id: Int, on: Boolean, opus: Boolean)
+    /** 0.9.1 (docs/PROTOCOL.md "KEY"): the X25519 public key of a 32-byte [secret]; null for another size. */
+    external fun securePublicKey(secret: ByteArray): ByteArray?
+    /** Sender (0.9.1): the main device's public key from `KL1 KEY`; with this session's [secret] it gives
+     *  the audio key, and every packet from the next one on is encrypted. False for a bad key or no sender. */
+    external fun setSenderKey(secret: ByteArray, hostKey: ByteArray): Boolean
+    /** Main device (0.9.1): `KL1 KEY` of session [id] with the sender's public key; [secret] is this side's
+     *  fresh secret for the session. Installs the audio key and returns this side's public key; null for
+     *  an unknown session or a bad key. From the first encrypted packet on, plain ones are dropped. */
+    external fun setPeerKey(id: Int, secret: ByteArray, senderKey: ByteArray): ByteArray?
     /** Sender (0.8.5): 5 ms blocks missing from pauses in what this phone sent (`KL1 HEALTH paused=`). */
     external fun senderPaused(): Int
     /** Host: vocal removal (applied to stereo sessions only). */
@@ -122,17 +131,18 @@ fun parseLatency(raw: IntArray): LatencyMeasurement? {
 }
 /** One occupied native mixer slot. [level] is the pre-fader peak (0..1) since the previous poll;
  *  [feedbackNotches] the feedback suppressor's notches in use (0..8); [format] the last packet's
- *  format (1 PCM, 2 Opus, 0 none yet); [missing] the session's concealed 5 ms blocks so far; (0.8.5)
- *  its packets [lost] on the way, [recovered] (resent or reordered) and [late] (after their turn). */
+ *  format (1 PCM, 2 Opus, 3 Opus with the previous packet, 0 none yet); [missing] the session's concealed 5 ms blocks so far; (0.8.5)
+ *  its packets [lost] on the way, [recovered] (resent or reordered) and [late] (after their turn);
+ *  (0.9.1) [encrypted] once its packets arrive encrypted. */
 data class PeerStats(val id: Int, val level: Float, val bufferMs: Int, val feedbackNotches: Int = 0, val format: Int = 0,
-                     val missing: Int = 0, val lost: Int = 0, val recovered: Int = 0, val late: Int = 0)
+                     val missing: Int = 0, val lost: Int = 0, val recovered: Int = 0, val late: Int = 0, val encrypted: Boolean = false)
 /** Values per slot in [NativeAudio.peerStats] (Engine.cpp PeerStatsStride). */
-const val PEER_STATS_STRIDE = 9
+const val PEER_STATS_STRIDE = 10
 /** Decodes [NativeAudio.peerStats]: id 0 marks an empty slot. */
 fun parsePeerStats(raw: IntArray): List<PeerStats> = (0 until raw.size / PEER_STATS_STRIDE).mapNotNull { slot ->
     val o = slot * PEER_STATS_STRIDE
     val id = raw[o]
     if (id == 0) null
-    else PeerStats(id, Float.fromBits(raw[o + 1]), raw[o + 2], raw[o + 3].coerceIn(0, 8), raw[o + 4].takeIf { it in 0..2 } ?: 0, raw[o + 5].coerceAtLeast(0),
-        raw[o + 6].coerceAtLeast(0), raw[o + 7].coerceAtLeast(0), raw[o + 8].coerceAtLeast(0))
+    else PeerStats(id, Float.fromBits(raw[o + 1]), raw[o + 2], raw[o + 3].coerceIn(0, 8), raw[o + 4].takeIf { it in 0..3 } ?: 0, raw[o + 5].coerceAtLeast(0),
+        raw[o + 6].coerceAtLeast(0), raw[o + 7].coerceAtLeast(0), raw[o + 8].coerceAtLeast(0), raw[o + 9] == 1)
 }

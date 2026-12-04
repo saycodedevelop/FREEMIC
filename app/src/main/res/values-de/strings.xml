@@ -166,7 +166,7 @@
     <string name="info_about">Über KaraokeLink</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Macht Handys zu kabellosen Karaoke-Mikrofonen und Musik-Sendern. Ein Hauptgerät (Android-Handy oder Windows-PC) spielt über den Lautsprecher und mischt bis zu %1$d Kanäle über dein lokales WLAN.</string>
-    <string name="about_privacy">Datenschutz: Audio bleibt in deinem lokalen WLAN. Kein Konto und kein Server nötig. Die Musikaufnahme nutzt nur Audio, nie den Bildschirm. Die Update-Prüfung kontaktiert nur GitHub.</string>
+    <string name="about_privacy">Datenschutz: Audio bleibt in deinem lokalen WLAN. Kein Konto und kein Server nötig. Die Musikaufnahme nutzt nur Audio, nie den Bildschirm. Die Update-Prüfung kontaktiert nur GitHub. Der Ton von Handys wird im WLAN verschlüsselt (Apps ab 0.9.1).</string>
     <string name="about_developer">Entwickelt von saycode development</string>
     <string name="about_support">Entwickler unterstützen</string>
     <string name="about_support_hint">KaraokeLink ist kostenlos und Open Source. Wenn es dir hilft, kannst du die Entwicklung unterstützen.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">Verbindung unterbrochen. Neuer Versuch bis zu 2 Minuten</string>
     <string name="reconnecting_hint">Ton und Kanaleinstellungen kommen von selbst zurück, sobald das WLAN wieder da ist. „Verbindung abbrechen“ beendet die Versuche.</string>
     <string name="weak_wifi">Schwaches WLAN-Signal: Gehen Sie näher an den Router oder das Hauptgerät</string>
+    <string name="encrypted">Verschlüsselt</string>
+    <string name="not_encrypted">Unverschlüsselt</string>
+    <string name="sender_not_encrypted">Das Hauptgerät hat eine ältere App: Der Ton geht unverschlüsselt durchs WLAN. Aktualisiere KaraokeLink dort, um ihn zu verschlüsseln.</string>
     <string name="channel_mic_off">Mikro aus</string>
     <string name="channel_muted_here_only">Nur hier stumm: Die App auf dem Handy ist älter</string>
     <string name="latency_channel_gone">Der Kanal wurde während der Messung getrennt.</string>

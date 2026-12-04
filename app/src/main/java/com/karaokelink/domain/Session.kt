@@ -107,6 +107,8 @@ data class Channel(
     val talkover: Boolean = false,
     /** The channel's audio arrives as Opus right now (0.8.3; see [SessionRepository.setTransport]). */
     val opus: Boolean = false,
+    /** 0.9.1: the channel's audio arrives unencrypted (a sender app older than 0.9.1); false until audio arrives. */
+    val plainAudio: Boolean = false,
     /** Signal quality (0.8.4): dropouts of this channel in the last 10 s ([com.karaokelink.core.network.LinkMeter]). */
     val signal: com.karaokelink.core.network.LinkQuality = com.karaokelink.core.network.LinkQuality.GOOD,
     /** Main cause of a yellow or red [signal] (0.8.5); null while green or when nothing explains it. */
@@ -296,7 +298,10 @@ data class SessionState(
      *  same main device again by itself for up to 2 minutes. */
     val reconnecting: Boolean = false,
     /** Sender role (0.8.4): this phone's Wi-Fi signal is weak (move closer to the router or main device). */
-    val weakWifi: Boolean = false
+    val weakWifi: Boolean = false,
+    /** Sender role (0.9.1): the live session's audio is encrypted (true), plain because the main device is
+     *  older (false), or not known yet (null). */
+    val encrypted: Boolean? = null
 )
 /** A sender's channel settings on the main device (processed there, not on the phone). */
 data class ChannelMix(

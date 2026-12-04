@@ -98,7 +98,11 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
                 }
                 Text(copy.detail, style = MaterialTheme.typography.bodySmall, color = Kl.muted, modifier = Modifier.padding(top = 2.dp))
             }
-            if (music && live && session.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("music-stereo"))
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (music && live && session.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("music-stereo"))
+                // 0.9.1: the sound is encrypted on the Wi-Fi.
+                if (live && session.encrypted == true) KlBadge(stringResource(R.string.encrypted), Modifier.testTag("sender-encrypted"), color = Kl.live)
+            }
         }
         val levelLabel = stringResource(when {
             music && silenced -> R.string.music_level_muted
@@ -119,6 +123,9 @@ private fun LiveCard(ui: AppUiState, copy: SessionPresentation, music: Boolean, 
         // 0.8.4: the connection dropped; sound and settings come back by themselves.
         if (!live && session.reconnecting) Text(stringResource(R.string.reconnecting_hint), style = MaterialTheme.typography.bodySmall,
             color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("reconnecting-hint"))
+        // 0.9.1: the main device is older: the sound crosses the Wi-Fi unencrypted.
+        if (live && session.encrypted == false) Text(stringResource(R.string.sender_not_encrypted), style = MaterialTheme.typography.bodySmall,
+            color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("sender-not-encrypted"))
         // 0.8.4: this phone's own Wi-Fi signal is weak (dropouts are likely).
         if ((live || session.reconnecting) && session.weakWifi) Text(stringResource(R.string.weak_wifi), style = MaterialTheme.typography.bodySmall,
             color = Kl.warning, modifier = Modifier.padding(top = 10.dp).testTag("weak-wifi").semantics { liveRegion = LiveRegionMode.Polite })

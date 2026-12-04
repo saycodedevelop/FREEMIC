@@ -166,7 +166,7 @@
     <string name="info_about">KaraokeLink के बारे में</string>
     <string name="about_version">वर्शन %1$s</string>
     <string name="about_description">फ़ोन को वायरलेस कराओके माइक और संगीत भेजने वाले डिवाइस में बदलें। एक मुख्य डिवाइस (Android फ़ोन या Windows PC) स्पीकर पर बजाता है और आपके लोकल Wi-Fi पर %1$d चैनल तक मिक्स करता है।</string>
-    <string name="about_privacy">गोपनीयता: आवाज़ आपके लोकल Wi-Fi पर ही रहती है। न अकाउंट चाहिए, न सर्वर। संगीत कैप्चर सिर्फ़ ऑडियो लेता है, स्क्रीन कभी नहीं। अपडेट जाँच सिर्फ़ GitHub से संपर्क करती है।</string>
+    <string name="about_privacy">गोपनीयता: आवाज़ आपके लोकल Wi-Fi पर ही रहती है। न अकाउंट चाहिए, न सर्वर। संगीत कैप्चर सिर्फ़ ऑडियो लेता है, स्क्रीन कभी नहीं। अपडेट जाँच सिर्फ़ GitHub से संपर्क करती है। फ़ोन से आने वाली आवाज़ Wi-Fi पर एन्क्रिप्टेड रहती है (ऐप 0.9.1 और नए)।</string>
     <string name="about_developer">saycode development द्वारा विकसित</string>
     <string name="about_support">डेवलपर का समर्थन करें</string>
     <string name="about_support_hint">KaraokeLink मुफ़्त और ओपन सोर्स है। अगर यह आपके काम आता है, तो आप इसके विकास में सहयोग कर सकते हैं।</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">कनेक्शन टूट गया। 2 मिनट तक फिर से कोशिश की जा रही है</string>
     <string name="reconnecting_hint">Wi-Fi लौटने पर आवाज़ और इस चैनल की सेटिंग अपने आप लौट आएँगी। कोशिश रोकने के लिए कनेक्शन रद्द करें टैप करें।</string>
     <string name="weak_wifi">Wi-Fi सिग्नल कमज़ोर है: Wi-Fi राउटर या मुख्य डिवाइस के पास आएँ</string>
+    <string name="encrypted">एन्क्रिप्टेड</string>
+    <string name="not_encrypted">एन्क्रिप्टेड नहीं</string>
+    <string name="sender_not_encrypted">मुख्य डिवाइस पर पुराना ऐप है: आवाज़ बिना एन्क्रिप्शन के Wi-Fi से जाती है। एन्क्रिप्ट करने के लिए वहाँ KaraokeLink अपडेट करें।</string>
     <string name="channel_mic_off">माइक बंद</string>
     <string name="channel_muted_here_only">सिर्फ़ यहाँ म्यूट: फ़ोन का ऐप पुराना है</string>
     <string name="latency_channel_gone">माप के दौरान चैनल डिस्कनेक्ट हो गया।</string>

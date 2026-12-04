@@ -228,7 +228,7 @@ Wenn Stimmen knacken oder aussetzen, schalte den Modus aus. Um die Verzögerung 
 - Das Hauptgerät gleicht Netzwerkstörungen aus (Neuordnung von Paketen, adaptiver Puffer, kurze Fehlerverschleierung, Korrektur der Taktdrift), doch ein überlastetes WLAN kann trotzdem Aussetzer verursachen.
 - RTT- und Warteschlangenwerte in den erweiterten Einstellungen sind Netzwerkinformationen, keine Verzögerung vom Mund bis zum Lautsprecher.
 - Mikrofone senden 48 kHz Mono; Musik & Instrumente sendet 48 kHz Stereo (Mono an ein Hauptgerät mit 0.5.0).
-- **Audio von Android-Sendern ist im LAN nicht verschlüsselt** (einfaches UDP); nutze ein vertrauenswürdiges Netzwerk. Das Audio des Web-Mikrofons wird von WebRTC verschlüsselt (DTLS).
+- **Audio von Android-Sendern ist im LAN verschlüsselt**, seit 0.9.1 (ein neuer Schlüssel für jede Verbindung, XChaCha20-Poly1305); ein Kanal von einer älteren App zeigt auf dem Hauptgerät „Unverschlüsselt“. Das Audio des Web-Mikrofons wird von WebRTC verschlüsselt (DTLS).
 - Gast-WLANs, AP-/Client-Isolation und VPNs können die Erkennung oder das Audio verhindern.
 
 </details>

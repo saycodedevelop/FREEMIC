@@ -166,7 +166,7 @@
     <string name="info_about">Giới thiệu KaraokeLink</string>
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_description">Biến điện thoại thành micrô karaoke không dây và máy gửi nhạc. Một máy chính (điện thoại Android hoặc PC Windows) phát ra loa và trộn tối đa %1$d kênh qua Wi-Fi nội bộ.</string>
-    <string name="about_privacy">Quyền riêng tư: âm thanh chỉ ở trong Wi-Fi nội bộ của bạn. Không cần tài khoản, không dùng máy chủ. Gửi nhạc chỉ dùng âm thanh, không ghi màn hình. Kiểm tra cập nhật chỉ kết nối tới GitHub.</string>
+    <string name="about_privacy">Quyền riêng tư: âm thanh chỉ ở trong Wi-Fi nội bộ của bạn. Không cần tài khoản, không dùng máy chủ. Gửi nhạc chỉ dùng âm thanh, không ghi màn hình. Kiểm tra cập nhật chỉ kết nối tới GitHub. Âm thanh từ điện thoại được mã hóa khi đi qua Wi-Fi (ứng dụng 0.9.1 trở lên).</string>
     <string name="about_developer">Phát triển bởi saycode development</string>
     <string name="about_support">Ủng hộ nhà phát triển</string>
     <string name="about_support_hint">KaraokeLink miễn phí và mã nguồn mở. Nếu thấy hữu ích, bạn có thể ủng hộ việc phát triển ứng dụng.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">Mất kết nối. Đang thử lại trong tối đa 2 phút</string>
     <string name="reconnecting_hint">Âm thanh và cài đặt của kênh này tự trở lại khi Wi-Fi có lại. Chạm Hủy kết nối để thôi thử.</string>
     <string name="weak_wifi">Sóng Wi-Fi yếu: hãy lại gần bộ phát Wi-Fi hoặc thiết bị chính</string>
+    <string name="encrypted">Đã mã hóa</string>
+    <string name="not_encrypted">Không mã hóa</string>
+    <string name="sender_not_encrypted">Thiết bị chính dùng ứng dụng cũ: âm thanh đi qua Wi-Fi mà không được mã hóa. Hãy cập nhật KaraokeLink trên thiết bị chính để mã hóa.</string>
     <string name="channel_mic_off">Micrô tắt</string>
     <string name="channel_muted_here_only">Chỉ tắt tiếng ở đây: ứng dụng trên điện thoại là bản cũ</string>
     <string name="latency_channel_gone">Kênh đã ngắt kết nối trong lúc đo.</string>

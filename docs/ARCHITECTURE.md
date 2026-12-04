@@ -43,14 +43,15 @@ Native code (`app/src/main/cpp/`):
 | `LatencyProbe.h` | `LatencyProbe` (5 s preparation, 8 log sweeps, matched-filter detection, failure classification), `SweepDetector` |
 | `PitchShift.h` | `PitchShifter` (key change for music channels) |
 | `RecordTap.h` | Lock-free tap of the final mix for recording |
+| `PacketCrypto.h` | Encrypted audio (0.9.1): X25519 key agreement, `KLE1` seal/open (XChaCha20-Poly1305, [Monocypher](../third_party/monocypher/)), lock-free `SessionKey` |
 | `Engine.cpp` | Android only: Oboe streams, UDP worker, JNI |
 
 The headers (not `Engine.cpp`) are shared with the Windows app and with the portable tests in `tests/`.
 
 ## Windows app
 
-- `desktop/src-tauri/src/`: Rust. `host.rs` (lifecycle, UDP sockets 40100/40101/40102), `protocol.rs` (session table, `MAX_MICS = 8`), `discovery.rs` (mDNS), `audio.rs` (CPAL output), `mixer.rs` (FFI to the C++ mixer), `browser_audio.rs` + `web_mic.rs` (WebRTC web microphones, pairing on TCP 40103), `relay.rs` (encrypted pairing relay for iPhone/Safari), `devices.rs` (names and per-device memory), `recording.rs` + `recording/mf.rs` (Media Foundation AAC), `update.rs` (Tauri updater).
-- `desktop/native/mixer.cpp`: compiles the shared headers into the PC mixer.
+- `desktop/src-tauri/src/`: Rust. `host.rs` (lifecycle, UDP sockets 40100/40101/40102), `protocol.rs` (session table, `MAX_MICS = 8`), `discovery.rs` (mDNS), `audio.rs` (CPAL output), `mixer.rs` (FFI to the C++ mixer), `browser_audio.rs` + `web_mic.rs` (WebRTC web microphones, pairing on TCP 40103), `relay.rs` (encrypted pairing relay for iPhone/Safari), `secure.rs` (encrypted Android audio: key agreement and opening `KLE1` packets, FFI to `desktop/native/secure.cpp`), `devices.rs` (names and per-device memory), `recording.rs` + `recording/mf.rs` (Media Foundation AAC), `update.rs` (Tauri updater).
+- `desktop/native/mixer.cpp`: compiles the shared headers into the PC mixer. `desktop/native/secure.cpp` exposes `PacketCrypto.h` to Rust.
 - `desktop/frontend/`: React dashboard. It only calls Tauri commands; no UDP or PCM is handled in JavaScript.
 
 Details: [desktop/README.md](../desktop/README.md). Web microphone: [web-mic/README.md](../web-mic/README.md).
@@ -62,7 +63,7 @@ Microphone sender (Android):
 ```text
 Oboe input (48 kHz float, mono, InputPreset::Unprocessed)
   -> gain -> noise gate -> 3-band EQ -> echo -> reverb -> mute ramp
-  -> 240-frame PCM16 block -> SPSC queue -> network worker -> UDP 40102 (504-byte packets)
+  -> 240-frame PCM16 block -> SPSC queue -> network worker -> [seal KLE1] -> UDP 40102 (504-byte packets, 520 sealed)
 ```
 
 Music & instruments sender (Android 10+):
@@ -76,7 +77,7 @@ AudioPlaybackCapture (48 kHz stereo PCM16, MediaProjection consent)
 Main device (Android `Engine.cpp` and PC `mixer.cpp`):
 
 ```text
-UDP worker -> validate header, size, session, source IP -> per-channel SPSC queue
+UDP worker -> validate header, size, session, source IP -> [open KLE1 with the session key] -> per-channel SPSC queue
   -> audio callback, for each of up to 8 channels:
        PlayoutBuffer -> level meter (pre-fader) -> pitch shift (music) -> vocal removal (stereo)
        -> bass/treble -> gain/mute ramp (+ post-fader reverb send)
@@ -144,7 +145,9 @@ The PC uses CPAL (WASAPI shared mode), requests a fixed 240-frame buffer when th
 
 ## Security
 
-Control and audio are plaintext UDP on the LAN. Nonces and session ids separate sessions and check the source address; they are not authentication or encryption. Use trusted networks only. Pairing codes and authenticated packets would be needed before supporting public networks. The web microphone pairing is authenticated with a random host key from the QR code (see web-mic/README.md).
+Audio from Android senders 0.9.1 and newer is encrypted and authenticated: at connect the sender and the main device agree a key for that session (`KL1 KEY`, X25519), and every audio packet is sealed as `KLE1` (XChaCha20-Poly1305, the header as nonce and associated data). After a session's first sealed packet the main device drops its plain packets. Senders from older apps, or senders whose main device is older, still send plain `KLA1` audio; the main device marks those channels "Not encrypted". Details: [PROTOCOL.md](PROTOCOL.md#key-encrypted-audio-091).
+
+Control messages (`KL1 …`) stay plaintext UDP. Nonces and session ids separate sessions and check the source address; they are not authentication. The key exchange is not authenticated either, so someone who controls the network while a phone connects could sit in the middle; encryption stops passive listening on the Wi-Fi. Use trusted networks. Pairing codes would be needed before supporting public networks. The web microphone pairing is authenticated with a random host key from the QR code (see web-mic/README.md).
 
 ## Known limitations
 

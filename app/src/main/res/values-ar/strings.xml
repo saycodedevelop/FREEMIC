@@ -166,7 +166,7 @@
     <string name="info_about">حول KaraokeLink</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_description">حوّل الهواتف إلى ميكروفونات كاريوكي لاسلكية وأجهزة لإرسال الموسيقى. يشغّل جهاز رئيسي واحد (هاتف Android أو جهاز PC بنظام Windows) الصوت عبر مكبّر الصوت ويمزج حتى %1$d من القنوات عبر شبكة Wi-Fi المحلية لديك.</string>
-    <string name="about_privacy">الخصوصية: يبقى الصوت على شبكة Wi-Fi المحلية لديك. لا حاجة إلى حساب أو خادم. يستخدم التقاط الموسيقى الصوت فقط، ولا يلتقط الشاشة أبدًا. لا يتصل البحث عن التحديثات إلا بـ GitHub.</string>
+    <string name="about_privacy">الخصوصية: يبقى الصوت على شبكة Wi-Fi المحلية لديك. لا حاجة إلى حساب أو خادم. يستخدم التقاط الموسيقى الصوت فقط، ولا يلتقط الشاشة أبدًا. لا يتصل البحث عن التحديثات إلا بـ GitHub. الصوت القادم من الهواتف مشفّر على شبكة Wi-Fi (التطبيقات ⁦0.9.1⁩ وأحدث).</string>
     <string name="about_developer">من تطوير saycode development</string>
     <string name="about_support">ادعم المطوّر</string>
     <string name="about_support_hint">تطبيق KaraokeLink مجاني ومفتوح المصدر. إذا كان مفيدًا لك، يمكنك دعم تطويره.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">انقطع الاتصال. تجري المحاولة مجددًا لمدة تصل إلى 2 دقيقة</string>
     <string name="reconnecting_hint">يعود الصوت وإعدادات هذه القناة تلقائيًا عند عودة Wi-Fi. يوقف «إلغاء الاتصال» المحاولة.</string>
     <string name="weak_wifi">إشارة Wi-Fi ضعيفة: اقترب من جهاز توجيه Wi-Fi أو من الجهاز الرئيسي</string>
+    <string name="encrypted">مشفّر</string>
+    <string name="not_encrypted">غير مشفّر</string>
+    <string name="sender_not_encrypted">على الجهاز الرئيسي إصدار قديم من التطبيق: يمرّ الصوت عبر Wi-Fi دون تشفير. حدّث KaraokeLink هناك لتشفيره.</string>
     <string name="channel_mic_off">الميكروفون مغلق</string>
     <string name="channel_muted_here_only">مكتوم هنا فقط: إصدار التطبيق على الهاتف أقدم</string>
     <string name="latency_channel_gone">انقطع اتصال القناة أثناء القياس.</string>

@@ -166,7 +166,7 @@
     <string name="info_about">Sobre o KaraokeLink</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_description">Transforme celulares em microfones de karaokê sem fio e transmissores de música. Um dispositivo principal (celular Android ou PC com Windows) toca na caixa de som e mixa até %1$d canais pela sua Wi-Fi local.</string>
-    <string name="about_privacy">Privacidade: o áudio fica na sua Wi-Fi local. Não precisa de conta nem de servidor. A captura de música usa só o áudio, nunca a tela. A verificação de atualizações só contata o GitHub.</string>
+    <string name="about_privacy">Privacidade: o áudio fica na sua Wi-Fi local. Não precisa de conta nem de servidor. A captura de música usa só o áudio, nunca a tela. A verificação de atualizações só contata o GitHub. O som dos celulares passa criptografado pelo Wi-Fi (apps 0.9.1 ou mais recentes).</string>
     <string name="about_developer">Desenvolvido por saycode development</string>
     <string name="about_support">Apoiar o desenvolvedor</string>
     <string name="about_support_hint">O KaraokeLink é gratuito e de código aberto. Se ele ajuda você, é possível apoiar o desenvolvimento.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">A conexão caiu. Tentando de novo por até 2 minutos</string>
     <string name="reconnecting_hint">O som e os ajustes deste canal voltam sozinhos quando o Wi-Fi voltar. Cancelar conexão para de tentar.</string>
     <string name="weak_wifi">Sinal de Wi-Fi fraco: chegue mais perto do roteador ou do dispositivo principal</string>
+    <string name="encrypted">Criptografado</string>
+    <string name="not_encrypted">Sem criptografia</string>
+    <string name="sender_not_encrypted">O dispositivo principal tem um app antigo: o som passa pelo Wi-Fi sem criptografia. Atualize o KaraokeLink nele para criptografar.</string>
     <string name="channel_mic_off">Mic desligado</string>
     <string name="channel_muted_here_only">Silenciado só aqui: o app do celular é antigo</string>
     <string name="latency_channel_gone">O canal se desconectou durante a medição.</string>

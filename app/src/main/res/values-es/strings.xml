@@ -166,7 +166,7 @@
     <string name="info_about">Acerca de KaraokeLink</string>
     <string name="about_version">Versión %1$s</string>
     <string name="about_description">Convierte teléfonos en micrófonos de karaoke inalámbricos y emisores de música. Un dispositivo principal (teléfono Android o PC con Windows) reproduce en el altavoz y mezcla hasta %1$d canales por tu Wi-Fi local.</string>
-    <string name="about_privacy">Privacidad: el audio se queda en tu Wi-Fi local. No se necesita cuenta ni servidor. La captura de música usa solo el audio, nunca la pantalla. La búsqueda de actualizaciones solo contacta con GitHub.</string>
+    <string name="about_privacy">Privacidad: el audio se queda en tu Wi-Fi local. No se necesita cuenta ni servidor. La captura de música usa solo el audio, nunca la pantalla. La búsqueda de actualizaciones solo contacta con GitHub. El sonido de los teléfonos viaja cifrado por el Wi-Fi (apps 0.9.1 y posteriores).</string>
     <string name="about_developer">Desarrollado por saycode development</string>
     <string name="about_support">Apoyar al desarrollador</string>
     <string name="about_support_hint">KaraokeLink es gratuito y de código abierto. Si te resulta útil, puedes apoyar su desarrollo.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">Se perdió la conexión. Reintentando hasta 2 minutos</string>
     <string name="reconnecting_hint">El sonido y los ajustes de este canal vuelven solos cuando vuelva el Wi-Fi. Cancelar conexión deja de intentarlo.</string>
     <string name="weak_wifi">Señal Wi-Fi débil: acércate al router Wi-Fi o al dispositivo principal</string>
+    <string name="encrypted">Cifrado</string>
+    <string name="not_encrypted">Sin cifrar</string>
+    <string name="sender_not_encrypted">El dispositivo principal tiene una app antigua: el sonido viaja por el Wi-Fi sin cifrar. Actualiza KaraokeLink allí para cifrarlo.</string>
     <string name="channel_mic_off">Micro apagado</string>
     <string name="channel_muted_here_only">Silenciado solo aquí: la app del teléfono es antigua</string>
     <string name="latency_channel_gone">El canal se desconectó durante la medición.</string>

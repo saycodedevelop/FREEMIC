@@ -166,7 +166,7 @@
     <string name="info_about">KaraokeLink 정보</string>
     <string name="about_version">버전 %1$s</string>
     <string name="about_description">휴대폰을 무선 노래방 마이크와 음악 송신기로 바꿔 줍니다. 메인 기기 하나(Android 휴대폰 또는 Windows PC)가 스피커로 재생하며 로컬 Wi-Fi로 최대 %1$d개 채널을 믹스합니다.</string>
-    <string name="about_privacy">개인정보: 오디오는 로컬 Wi-Fi 안에서만 전송됩니다. 계정과 서버가 필요 없습니다. 음악 캡처는 오디오만 사용하며 화면은 절대 녹화하지 않습니다. 업데이트 확인은 GitHub에만 접속합니다.</string>
+    <string name="about_privacy">개인정보: 오디오는 로컬 Wi-Fi 안에서만 전송됩니다. 계정과 서버가 필요 없습니다. 음악 캡처는 오디오만 사용하며 화면은 절대 녹화하지 않습니다. 업데이트 확인은 GitHub에만 접속합니다. 휴대폰에서 오는 소리는 Wi-Fi에서 암호화됩니다(앱 0.9.1 이상).</string>
     <string name="about_developer">개발: saycode development</string>
     <string name="about_support">개발자 후원하기</string>
     <string name="about_support_hint">KaraokeLink는 무료 오픈 소스입니다. 도움이 되셨다면 개발을 후원할 수 있습니다.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">연결이 끊겼습니다. 최대 2분 동안 다시 시도합니다</string>
     <string name="reconnecting_hint">Wi-Fi가 돌아오면 소리와 이 채널 설정이 자동으로 돌아옵니다. 그만하려면 연결 취소를 탭하세요.</string>
     <string name="weak_wifi">Wi-Fi 신호가 약합니다. Wi-Fi 공유기나 메인 기기에 더 가까이 가세요</string>
+    <string name="encrypted">암호화됨</string>
+    <string name="not_encrypted">암호화 안 됨</string>
+    <string name="sender_not_encrypted">메인 기기의 앱이 이전 버전이라 소리가 암호화되지 않은 채 Wi-Fi로 전송됩니다. 암호화하려면 메인 기기에서 KaraokeLink를 업데이트하세요.</string>
     <string name="channel_mic_off">마이크 꺼짐</string>
     <string name="channel_muted_here_only">여기서만 음소거됨: 휴대폰 앱이 이전 버전입니다</string>
     <string name="latency_channel_gone">측정 중에 채널 연결이 끊겼습니다.</string>

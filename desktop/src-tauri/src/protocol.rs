@@ -1,4 +1,5 @@
 use crate::devices::{self, Hello};
+use crate::secure::{self, SessionKey};
 use serde::Serialize;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -193,6 +194,10 @@ pub struct Peer {
     /// Wi-Fi signal in dBm (the signal light's cause).
     pub paused: u32,
     pub rssi: Option<i32>,
+    /// `KL1 KEY` (0.9.1): the session's key agreement; the first offer counts.
+    pub key: Option<SessionKey>,
+    /// Its packets arrive encrypted (KLE1); from the first one on, its plain packets are dropped.
+    pub encrypted: bool,
     nonce: String,
     seen: Instant,
 }
@@ -321,6 +326,8 @@ impl Sessions {
                     stereo,
                     paused: 0,
                     rssi: None,
+                    key: None,
+                    encrypted: false,
                     nonce: parts[2].into(),
                     seen: now,
                 });
@@ -384,6 +391,22 @@ impl Sessions {
                 });
             }
             None
+        } else if parts[1] == "KEY" {
+            // 0.9.1 (docs/PROTOCOL.md "KEY: encrypted audio"): the sender's public key. The first one
+            // sets the session's audio key; a repeat (our answer was lost) gets the same answer;
+            // another key is ignored. Older PCs drop the word below (neither PING nor BYE).
+            let sender = secure::parse_key(&parts, id)?;
+            let peer = self.peers[slot].as_mut()?;
+            match &peer.key {
+                Some(key) if key.sender == sender => Some(secure::key_message(id, &key.host)),
+                Some(_) => None,
+                None => {
+                    let key = SessionKey::agree(id, sender)?;
+                    let answer = secure::key_message(id, &key.host);
+                    peer.key = Some(key);
+                    Some(answer)
+                }
+            }
         } else if parts[1] == "HEALTH" {
             // 0.8.5: `KL1 HEALTH <session> paused=<blocks> [rssi=<dBm>]` every 2 s; unknown keys
             // are skipped (later versions may add more).
@@ -422,6 +445,30 @@ impl Sessions {
     /// MUTED reports received since the previous call, oldest first.
     pub fn take_set_requests(&mut self) -> Vec<(usize, u32, u32, crate::sync::Changes)> {
         std::mem::take(&mut self.set_requests)
+    }
+    /// The slot and KLA1 length of an audio packet from `source` (0.9.1): a sealed (KLE1) packet is
+    /// opened in place with its session's key, else dropped; once a session's packets arrive
+    /// sealed, its plain ones are dropped. Then the checks of [`Sessions::audio_slot`].
+    pub fn open_audio(&mut self, packet: &mut [u8], source: SocketAddr) -> Option<(usize, usize)> {
+        let sealed = secure::is_sealed(packet);
+        let mut length = packet.len();
+        if sealed {
+            let id = u32::from_be_bytes(packet[4..8].try_into().ok()?);
+            let peer = self
+                .peers
+                .iter()
+                .flatten()
+                .find(|p| p.id == id && p.address.ip() == source.ip())?;
+            length = peer.key.as_ref()?.open(packet)?;
+        }
+        let slot = self.audio_slot(&packet[..length], source)?;
+        let peer = self.peers[slot].as_mut()?;
+        if sealed {
+            peer.encrypted = true;
+        } else if peer.encrypted {
+            return None;
+        }
+        Some((slot, length))
     }
     /// Slot of a live session for an audio packet from `source`: 504 bytes for mono sessions,
     /// 984 bytes only for sessions that negotiated stereo.
@@ -837,7 +884,96 @@ mod tests {
             old_receive(&mut peers, "KL1 SET 7 1 muted=1 gain=1.50", address(1)),
             None
         );
+        // And on a 0.9.1 key offer: no reply, so the sender stays plain.
+        assert_eq!(
+            old_receive(
+                &mut peers,
+                "KL1 KEY 7 B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw",
+                address(1)
+            ),
+            None
+        );
         assert_eq!(peers.len(), 1);
+    }
+    #[test]
+    fn key_agreement_answers_once_and_sealed_audio_replaces_plain() {
+        use crate::secure::TestSender;
+        let now = Instant::now();
+        let mut s = Sessions::default();
+        let accept = s.receive("KL1 CONNECT a", address(1), now).unwrap();
+        let id = session_id(&accept);
+        let mono = |sequence: u32| {
+            let mut packet = vec![0u8; MONO_PACKET];
+            packet[..4].copy_from_slice(b"KLA1");
+            packet[4..8].copy_from_slice(&id.to_be_bytes());
+            packet[8..12].copy_from_slice(&sequence.to_be_bytes());
+            packet[22] = 1;
+            packet[23] = 1;
+            packet[100] = 77;
+            packet
+        };
+        // Before any key: plain audio as always; a sealed packet cannot be opened and is dropped.
+        let mut plain = mono(1);
+        assert_eq!(s.open_audio(&mut plain, address(1)), Some((0, MONO_PACKET)));
+        let sender = TestSender::new(9);
+        let early = TestSender::seal(&[7; 32], &mono(2));
+        assert_eq!(s.open_audio(&mut early.clone(), address(1)), None);
+        // The offer is answered with this PC's public key; a repeat gets the same answer.
+        let answer = s.receive(&sender.offer(id), address(1), now).unwrap();
+        assert!(
+            answer.starts_with(&format!("KL1 KEY {id} "))
+                && answer.len() == format!("KL1 KEY {id} ").len() + 43
+        );
+        assert_eq!(
+            s.receive(&sender.offer(id), address(1), now),
+            Some(answer.clone())
+        );
+        // Another key for the session, another address, another session or malformed: no answer.
+        assert_eq!(
+            s.receive(&TestSender::new(50).offer(id), address(1), now),
+            None
+        );
+        assert_eq!(s.receive(&sender.offer(id), address(2), now), None);
+        assert_eq!(s.receive(&sender.offer(id + 1), address(1), now), None);
+        assert_eq!(
+            s.receive(&format!("KL1 KEY {id} short"), address(1), now),
+            None
+        );
+        // Plain audio still plays until the first sealed packet arrives.
+        assert_eq!(
+            s.open_audio(&mut mono(3), address(1)),
+            Some((0, MONO_PACKET))
+        );
+        assert!(!s.peers[0].as_ref().unwrap().encrypted);
+        let key = sender.key(&answer, id);
+        let mut sealed = TestSender::seal(&key, &mono(4));
+        assert_eq!(sealed.len(), MONO_PACKET + 16);
+        assert_eq!(
+            s.open_audio(&mut sealed, "127.0.0.1:5555".parse().unwrap()),
+            Some((0, MONO_PACKET))
+        );
+        assert_eq!(&sealed[..4], b"KLA1");
+        assert_eq!(sealed[100], 77);
+        assert!(s.peers[0].as_ref().unwrap().encrypted);
+        // From then on plain packets of the session are not its own; tampered or foreign sealed ones neither.
+        assert_eq!(s.open_audio(&mut mono(5), address(1)), None);
+        let mut tampered = TestSender::seal(&key, &mono(6));
+        tampered[30] ^= 1;
+        assert_eq!(s.open_audio(&mut tampered, address(1)), None);
+        let mut elsewhere = TestSender::seal(&key, &mono(7));
+        assert_eq!(
+            s.open_audio(&mut elsewhere, "127.0.0.9:1".parse().unwrap()),
+            None
+        );
+        assert_eq!(
+            s.open_audio(&mut TestSender::seal(&key, &mono(8)), address(1)),
+            Some((0, MONO_PACKET))
+        );
+        // A new session starts without a key and plain.
+        s.receive(&format!("KL1 BYE {id}"), address(1), now);
+        let again = session_id(&s.receive("KL1 CONNECT b", address(1), now).unwrap());
+        let peer = s.peers[0].as_ref().unwrap();
+        assert!(peer.id == again && peer.key.is_none() && !peer.encrypted);
     }
     #[test]
     fn audio_requires_same_ip_and_live_session() {

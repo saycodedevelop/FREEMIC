@@ -68,15 +68,18 @@ class HostChannelsTest {
         assertTrue(channels.channels.isEmpty())
     }
     @Test fun nativePeerStatsDecodeSkipsEmptySlots() {
-        // Stride 9: id, level float bits, buffer ms, feedback notches in use, format, concealed blocks,
-        // and (0.8.5) lost, recovered and late packets.
-        val raw = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 2, 31, 9, 7, 3,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0, 1, 0, 0, 0, 0)
-        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2, 2, 31, 9, 7, 3), PeerStats(7, 0f, 30, 0, 1)), parsePeerStats(raw))
-        assertTrue(parsePeerStats(IntArray(72)).isEmpty())
-        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99, 0, 0, 0, 0, 0)).single().feedbackNotches)
-        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1, 9, -4, -1, -2, -3)).single().let {
+        // Stride 10: id, level float bits, buffer ms, feedback notches in use, format, concealed blocks,
+        // (0.8.5) lost, recovered and late packets, and (0.9.1) 1 once its packets arrive encrypted.
+        val raw = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 42, 0.75f.toRawBits(), 15, 2, 2, 31, 9, 7, 3, 1,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0f.toRawBits(), 30, 0, 1, 0, 0, 0, 0, 0)
+        assertEquals(listOf(PeerStats(42, 0.75f, 15, 2, 2, 31, 9, 7, 3, encrypted = true), PeerStats(7, 0f, 30, 0, 1)), parsePeerStats(raw))
+        assertTrue(parsePeerStats(IntArray(80)).isEmpty())
+        assertEquals(8, parsePeerStats(intArrayOf(5, 0, 0, 99, 0, 0, 0, 0, 0, 0)).single().feedbackNotches)
+        assertEquals(0, parsePeerStats(intArrayOf(5, 0, 0, -1, 9, -4, -1, -2, -3, 7)).single().let {
+            assertFalse(it.encrypted)
             it.feedbackNotches + it.format + it.missing + it.lost + it.recovered + it.late })
+        // Format 3 (0.8.7, Opus with the previous packet) is kept: the channel shows Opus.
+        assertEquals(3, parsePeerStats(intArrayOf(5, 0, 0, 0, 3, 0, 0, 0, 0, 0)).single().format)
     }
     @Test fun feedbackActivityComesFromPeerStatsForMicrophonesOnly() {
         channels.update(listOf(mic, music), listOf(PeerStats(11, 0.2f, 20, 3), PeerStats(22, 0.5f, 15, 2)))

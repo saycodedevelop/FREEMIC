@@ -166,7 +166,7 @@
     <string name="info_about">About KaraokeLink</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Turn phones into wireless karaoke microphones and music senders. One main device (Android phone or Windows PC) plays to the speaker and mixes up to %1$d channels over your local Wi-Fi.</string>
-    <string name="about_privacy">Privacy: audio stays on your local Wi-Fi. No account and no server are needed. Music capture uses only audio, never the screen. Update checks contact only GitHub.</string>
+    <string name="about_privacy">Privacy: audio stays on your local Wi-Fi. No account and no server are needed. Music capture uses only audio, never the screen. Update checks contact only GitHub. Sound from phones is encrypted on the Wi-Fi (apps 0.9.1 and newer).</string>
     <string name="about_developer">Developed by saycode development</string>
     <string name="about_support">Support the developer</string>
     <string name="about_support_hint">KaraokeLink is free and open source. If it helps you, you can support its development.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">The connection dropped. Trying again for up to 2 minutes</string>
     <string name="reconnecting_hint">Sound and this channel\'s settings come back by themselves when the Wi-Fi does. Cancel connection stops trying.</string>
     <string name="weak_wifi">Weak Wi-Fi signal: move closer to the Wi-Fi router or main device</string>
+    <string name="encrypted">Encrypted</string>
+    <string name="not_encrypted">Not encrypted</string>
+    <string name="sender_not_encrypted">The main device has an older app: the sound crosses the Wi-Fi unencrypted. Update KaraokeLink there to encrypt it.</string>
     <string name="channel_mic_off">Mic off</string>
     <string name="channel_muted_here_only">Muted here only: the phone\'s app is older</string>
     <string name="latency_channel_gone">The channel disconnected during the measurement.</string>

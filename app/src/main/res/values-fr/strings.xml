@@ -166,7 +166,7 @@
     <string name="info_about">À propos de KaraokeLink</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_description">Transformez vos téléphones en micros karaoké sans fil et en émetteurs de musique. Un appareil principal (téléphone Android ou PC Windows) joue sur l’enceinte et mixe jusqu’à %1$d canaux via votre Wi-Fi local.</string>
-    <string name="about_privacy">Confidentialité : le son reste sur votre Wi-Fi local. Aucun compte ni serveur requis. La capture de musique n’utilise que le son, jamais l’écran. La recherche de mises à jour contacte uniquement GitHub.</string>
+    <string name="about_privacy">Confidentialité : le son reste sur votre Wi-Fi local. Aucun compte ni serveur requis. La capture de musique n’utilise que le son, jamais l’écran. La recherche de mises à jour contacte uniquement GitHub. Le son des téléphones est chiffré sur le Wi-Fi (apps 0.9.1 et plus récentes).</string>
     <string name="about_developer">Développé par saycode development</string>
     <string name="about_support">Soutenir le développeur</string>
     <string name="about_support_hint">KaraokeLink est gratuit et open source. S\'il vous est utile, vous pouvez soutenir son développement.</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">Connexion perdue. Nouvel essai pendant 2 minutes au plus</string>
     <string name="reconnecting_hint">Le son et les réglages de ce canal reviennent tout seuls avec le Wi-Fi. Annuler la connexion arrête les essais.</string>
     <string name="weak_wifi">Signal Wi-Fi faible : rapprochez-vous du routeur Wi-Fi ou de l’appareil principal</string>
+    <string name="encrypted">Chiffré</string>
+    <string name="not_encrypted">Non chiffré</string>
+    <string name="sender_not_encrypted">L’appareil principal a une ancienne version de l’app : le son passe sur le Wi-Fi sans chiffrement. Mettez à jour KaraokeLink sur cet appareil pour le chiffrer.</string>
     <string name="channel_mic_off">Micro coupé</string>
     <string name="channel_muted_here_only">Coupé ici seulement : l\'app du téléphone est ancienne</string>
     <string name="latency_channel_gone">Le canal s’est déconnecté pendant la mesure.</string>

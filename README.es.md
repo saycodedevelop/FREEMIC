@@ -228,7 +228,7 @@ Si las voces tienen chasquidos o se cortan, desactiva el modo. Para comparar el 
 - El dispositivo principal suaviza los tropiezos de la red (reordenación de paquetes, búfer adaptativo, ocultación breve de pérdidas, corrección de la deriva del reloj), pero un Wi-Fi saturado aún puede causar cortes.
 - Los valores de RTT y de cola de los ajustes avanzados son información de red, no el retraso de la boca al altavoz.
 - Los micrófonos son mono a 48 kHz; Música e instrumentos es estéreo a 48 kHz (mono hacia un dispositivo principal 0.5.0).
-- **El audio de los emisores Android no está cifrado** en la LAN (UDP simple); usa una red de confianza. El audio del micrófono web lo cifra WebRTC (DTLS).
+- **El audio de los emisores Android está cifrado** en la LAN desde la 0.9.1 (una clave nueva en cada conexión, XChaCha20-Poly1305); un canal de una app antigua muestra «Sin cifrar» en el dispositivo principal. El audio del micrófono web lo cifra WebRTC (DTLS).
 - Las redes Wi-Fi de invitados, el aislamiento de AP/clientes y las VPN pueden impedir la detección o el audio.
 
 </details>

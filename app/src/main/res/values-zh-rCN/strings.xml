@@ -166,7 +166,7 @@
     <string name="info_about">关于 KaraokeLink</string>
     <string name="about_version">版本 %1$s</string>
     <string name="about_description">把手机变成无线卡拉 OK 麦克风和音乐发送设备。一台主设备（Android 手机或 Windows 电脑）通过音箱播放，并通过本地 Wi-Fi 混合最多 %1$d 个通道。</string>
-    <string name="about_privacy">隐私：声音只在你的本地 Wi-Fi 中传输。无需账号，也不使用服务器。音乐采集只使用声音，不录制屏幕。 检查更新只会连接 GitHub。</string>
+    <string name="about_privacy">隐私：声音只在你的本地 Wi-Fi 中传输。无需账号，也不使用服务器。音乐采集只使用声音，不录制屏幕。 检查更新只会连接 GitHub。来自手机的声音在 Wi-Fi 中加密传输（0.9.1 及更新版本的应用）。</string>
     <string name="about_developer">开发者：saycode development</string>
     <string name="about_support">支持开发者</string>
     <string name="about_support_hint">KaraokeLink 免费且开源。如果它对你有帮助，欢迎支持它的开发。</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">连接已中断，将在 2 分钟内持续重试</string>
     <string name="reconnecting_hint">Wi-Fi 恢复后，声音和此通道的设置会自动恢复。点按“取消连接”可停止重试。</string>
     <string name="weak_wifi">Wi-Fi 信号弱：请靠近 Wi-Fi 路由器或主设备</string>
+    <string name="encrypted">已加密</string>
+    <string name="not_encrypted">未加密</string>
+    <string name="sender_not_encrypted">主设备上的应用版本较旧：声音以未加密方式经过 Wi-Fi。请在主设备上更新 KaraokeLink 以加密声音。</string>
     <string name="channel_mic_off">麦克风已关</string>
     <string name="channel_muted_here_only">仅在此处静音：手机上的应用版本较旧</string>
     <string name="latency_channel_gone">测量期间通道已断开。</string>

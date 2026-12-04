@@ -228,7 +228,7 @@ Nếu giọng bị rè hoặc ngắt quãng, hãy tắt chế độ này. Để 
 - Máy chính giảm ảnh hưởng của mạng chập chờn (sắp xếp lại gói, bộ đệm thích ứng, che lỗi ngắn, bù lệch đồng hồ), nhưng Wi-Fi đông vẫn có thể gây ngắt tiếng.
 - Giá trị RTT và hàng đợi trong cài đặt nâng cao là thông tin mạng, không phải độ trễ từ miệng tới loa.
 - Micrô là mono 48 kHz; Nhạc/nhạc cụ là stereo 48 kHz (mono khi gửi đến máy chính 0.5.0).
-- **Âm thanh từ máy gửi Android không được mã hóa** trong LAN (UDP thường); hãy dùng mạng đáng tin cậy. Âm thanh micrô web được WebRTC (DTLS) mã hóa.
+- **Âm thanh từ máy gửi Android được mã hóa** trong LAN từ 0.9.1 (khóa mới cho mỗi lần kết nối, XChaCha20-Poly1305); kênh từ ứng dụng cũ hiện “Không mã hóa” trên thiết bị chính. Âm thanh micrô web được WebRTC (DTLS) mã hóa.
 - Wi-Fi khách, cách ly AP/client và VPN có thể khiến không tìm thấy thiết bị hoặc không có tiếng.
 
 </details>

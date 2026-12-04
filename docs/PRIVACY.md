@@ -10,7 +10,7 @@ Web page: [saycodedevelop.github.io/FREEMIC/privacy.html](https://saycodedevelop
 
 ### KaraokeLink Privacy Policy
 
-Effective date: 2026-12-02
+Effective date: 2026-12-04
 
 KaraokeLink is a free, open-source karaoke system for Android, Windows and web browsers, made by saycode development. This policy explains what information the apps handle and where it goes. In short: there are no accounts, no analytics, no ads and no tracking, and nothing is sent to the developers.
 
@@ -24,6 +24,7 @@ KaraokeLink is a free, open-source karaoke system for Android, Windows and web b
 
 - Microphone audio, music, mixer settings and control messages go directly between your own devices (the main device, the phones used as microphones or music senders, and the web microphone page) over your Wi-Fi or local network. They are not sent to the internet.
 - So that the main device can show and remember a sender, the sender tells it a display name (by default the phone's device name; you can change it) and a random device ID that the app created. This information also stays on your local network.
+- Sound from Android phones with app 0.9.1 or newer is encrypted on the network, with a new key for every connection; web microphone sound is encrypted by WebRTC. Control messages, and sound from older apps, are not encrypted, so use a network you trust.
 
 #### 3. What goes to the internet, and why
 
@@ -75,7 +76,7 @@ When the apps change in a way that affects this policy, it will be updated here 
 
 ### นโยบายความเป็นส่วนตัวของ KaraokeLink
 
-มีผลตั้งแต่: 2026-12-02
+มีผลตั้งแต่: 2026-12-04
 
 KaraokeLink เป็นระบบคาราโอเกะฟรีและโอเพนซอร์สสำหรับ Android, Windows และเว็บเบราว์เซอร์ พัฒนาโดย saycode development นโยบายนี้อธิบายว่าแอปจัดการข้อมูลอะไรบ้างและข้อมูลไปที่ใด โดยสรุปคือ ไม่มีบัญชีผู้ใช้ ไม่มีการวิเคราะห์การใช้งาน ไม่มีโฆษณา ไม่มีการติดตาม และไม่มีข้อมูลใดถูกส่งไปยังผู้พัฒนา
 
@@ -89,6 +90,7 @@ KaraokeLink เป็นระบบคาราโอเกะฟรีแล�
 
 - เสียงไมค์ เพลง ค่ามิกเซอร์ และข้อความควบคุม ส่งตรงระหว่างอุปกรณ์ของคุณเอง (เครื่องหลัก มือถือที่ใช้เป็นไมค์หรือเครื่องส่งเสียงเพลง และหน้าเว็บไมค์) ผ่าน Wi-Fi หรือเครือข่ายภายในของคุณ ไม่ได้ส่งออกไปยังอินเทอร์เน็ต
 - เพื่อให้เครื่องหลักแสดงและจดจำเครื่องส่งเสียงได้ เครื่องส่งเสียงจะแจ้งชื่อที่แสดง (ค่าเริ่มต้นคือชื่ออุปกรณ์ของมือถือ ซึ่งเปลี่ยนได้) และรหัสอุปกรณ์แบบสุ่มที่แอปสร้างขึ้น ข้อมูลนี้ก็อยู่ในเครือข่ายภายในของคุณเช่นกัน
+- เสียงจากมือถือ Android ที่ใช้แอป 0.9.1 ขึ้นไปเข้ารหัสระหว่างส่งผ่านเครือข่าย โดยใช้กุญแจใหม่ทุกครั้งที่เชื่อมต่อ ส่วนเสียงจากเว็บไมค์เข้ารหัสด้วย WebRTC ข้อความควบคุมและเสียงจากแอปรุ่นเก่าไม่ได้เข้ารหัส จึงควรใช้เครือข่ายที่คุณไว้ใจ
 
 #### 3. สิ่งที่ออกไปยังอินเทอร์เน็ต และเหตุผล
 
@@ -140,7 +142,7 @@ KaraokeLink เป็นแอปสำหรับผู้ใช้ทั่�
 
 ### KaraokeLink 隐私政策
 
-生效日期：2026-12-02
+生效日期：2026-12-04
 
 KaraokeLink 是由 saycode development 开发的免费开源卡拉 OK 系统，适用于 Android、Windows 和网页浏览器。本政策说明这些应用会处理哪些信息，以及这些信息会去往何处。简而言之：没有账户、没有分析统计、没有广告、没有跟踪，也不会向开发者发送任何内容。
 
@@ -154,6 +156,7 @@ KaraokeLink 是由 saycode development 开发的免费开源卡拉 OK 系统，�
 
 - 麦克风音频、音乐、混音设置和控制消息通过您的 Wi-Fi 或本地网络，直接在您自己的设备（主设备、用作麦克风或音乐发送设备的手机，以及网页麦克风页面）之间传输，不会被发送到互联网。
 - 为了让主设备能够显示并记住发送设备，发送设备会告知主设备一个显示名称（默认为手机的设备名称，您可以更改）以及由应用生成的随机设备 ID。这些信息同样只保留在您的本地网络中。
+- 来自使用 0.9.1 或更新版本应用的 Android 手机的声音在网络中加密传输，每次连接使用新密钥；网页麦克风的声音由 WebRTC 加密。控制消息以及来自旧版应用的声音不加密，因此请使用您信任的网络。
 
 #### 3. 哪些内容会发送到互联网，以及原因
 
@@ -205,7 +208,7 @@ KaraokeLink 是面向一般大众的应用。它不会收集任何人（包括�
 
 ### Chính sách quyền riêng tư của KaraokeLink
 
-Ngày hiệu lực: 2026-12-02
+Ngày hiệu lực: 2026-12-04
 
 KaraokeLink là hệ thống karaoke miễn phí, mã nguồn mở dành cho Android, Windows và trình duyệt web, do saycode development phát triển. Chính sách này giải thích các ứng dụng xử lý những thông tin nào và thông tin đó được gửi đến đâu. Tóm lại: không có tài khoản, không có phân tích, không có quảng cáo, không theo dõi, và không có gì được gửi đến nhà phát triển.
 
@@ -219,6 +222,7 @@ KaraokeLink là hệ thống karaoke miễn phí, mã nguồn mở dành cho And
 
 - Âm thanh micrô, nhạc, cài đặt bộ trộn và các tin nhắn điều khiển được truyền trực tiếp giữa các thiết bị của chính bạn (Máy chính, các điện thoại dùng làm micrô hoặc Máy gửi âm thanh, và trang Micrô web) qua Wi-Fi hoặc mạng cục bộ của bạn. Chúng không được gửi lên Internet.
 - Để Máy chính có thể hiển thị và ghi nhớ một Máy gửi âm thanh, Máy gửi âm thanh cho Máy chính biết một tên hiển thị (mặc định là tên thiết bị của điện thoại; bạn có thể thay đổi) và một ID thiết bị ngẫu nhiên do ứng dụng tạo ra. Thông tin này cũng chỉ ở trong mạng cục bộ của bạn.
+- Âm thanh từ điện thoại Android dùng ứng dụng 0.9.1 trở lên được mã hóa trên mạng, với khóa mới cho mỗi lần kết nối; âm thanh micrô web được WebRTC mã hóa. Tin nhắn điều khiển và âm thanh từ ứng dụng cũ không được mã hóa, vì vậy hãy dùng mạng mà bạn tin cậy.
 
 #### 3. Những gì được gửi lên Internet và lý do
 
@@ -270,7 +274,7 @@ Khi các ứng dụng thay đổi theo cách ảnh hưởng đến chính sách 
 
 ### Kebijakan Privasi KaraokeLink
 
-Tanggal berlaku: 2026-12-02
+Tanggal berlaku: 2026-12-04
 
 KaraokeLink adalah sistem karaoke gratis dan sumber terbuka untuk Android, Windows, dan peramban web, yang dibuat oleh saycode development. Kebijakan ini menjelaskan informasi apa yang ditangani oleh aplikasi dan ke mana informasi tersebut dikirim. Singkatnya: tidak ada akun, tidak ada analitik, tidak ada iklan, dan tidak ada pelacakan, serta tidak ada apa pun yang dikirim ke pengembang.
 
@@ -284,6 +288,7 @@ KaraokeLink adalah sistem karaoke gratis dan sumber terbuka untuk Android, Windo
 
 - Audio mikrofon, musik, pengaturan mixer, dan pesan kontrol dikirim langsung antarperangkat Anda sendiri (Perangkat utama, ponsel yang digunakan sebagai mikrofon atau pengirim musik, dan halaman Mikrofon web) melalui Wi-Fi atau jaringan lokal Anda. Semua itu tidak dikirim ke internet.
 - Agar Perangkat utama dapat menampilkan dan mengingat Pengirim suara, Pengirim suara memberi tahu Perangkat utama sebuah nama tampilan (secara bawaan nama perangkat ponsel; Anda dapat mengubahnya) dan ID perangkat acak yang dibuat oleh aplikasi. Informasi ini juga tetap berada di jaringan lokal Anda.
+- Suara dari ponsel Android dengan aplikasi 0.9.1 atau yang lebih baru dienkripsi di jaringan, dengan kunci baru untuk setiap koneksi; suara mikrofon web dienkripsi oleh WebRTC. Pesan kontrol dan suara dari aplikasi versi lama tidak dienkripsi, jadi gunakan jaringan yang Anda percayai.
 
 #### 3. Apa yang dikirim ke internet, dan alasannya
 
@@ -335,7 +340,7 @@ Jika aplikasi berubah dengan cara yang memengaruhi kebijakan ini, kebijakan ini 
 
 ### Политика конфиденциальности KaraokeLink
 
-Дата вступления в силу: 2026-12-02
+Дата вступления в силу: 2026-12-04
 
 KaraokeLink — бесплатная караоке-система с открытым исходным кодом для Android, Windows и веб-браузеров, созданная saycode development. В этой политике объясняется, какую информацию обрабатывают приложения и куда она передаётся. Коротко: нет учётных записей, аналитики, рекламы и отслеживания, и разработчикам ничего не отправляется.
 
@@ -349,6 +354,7 @@ KaraokeLink — бесплатная караоке-система с откры
 
 - Звук микрофонов, музыка, настройки микшера и управляющие сообщения передаются напрямую между вашими собственными устройствами (Основным устройством, телефонами, которые используются как микрофоны или передатчики музыки, и страницей Веб-микрофона) через вашу сеть Wi-Fi или локальную сеть. Они не отправляются в интернет.
 - Чтобы Основное устройство могло показывать и запоминать Передатчик, Передатчик сообщает ему отображаемое имя (по умолчанию — имя устройства телефона; его можно изменить) и случайный идентификатор устройства, созданный приложением. Эта информация также остаётся в вашей локальной сети.
+- Звук с телефонов Android с приложением 0.9.1 или новее передаётся по сети в зашифрованном виде, с новым ключом для каждого подключения; звук веб-микрофона шифрует WebRTC. Управляющие сообщения и звук со старых приложений не шифруются, поэтому пользуйтесь сетью, которой вы доверяете.
 
 #### 3. Что передаётся в интернет и зачем
 
@@ -400,7 +406,7 @@ KaraokeLink — приложение для широкой аудитории. �
 
 ### KaraokeLink プライバシーポリシー
 
-施行日：2026-12-02
+施行日：2026-12-04
 
 KaraokeLink は、saycode development が開発した、Android、Windows、Web ブラウザー向けの無料のオープンソース カラオケシステムです。本ポリシーでは、アプリがどのような情報を扱い、その情報がどこへ送られるかを説明します。要約すると、アカウント、分析、広告、トラッキングは一切なく、開発者には何も送信されません。
 
@@ -414,6 +420,7 @@ KaraokeLink は、saycode development が開発した、Android、Windows、Web 
 
 - マイク音声、音楽、ミキサー設定、操作メッセージは、Wi-Fi またはローカルネットワークを通じて、お客様ご自身のデバイス（メインデバイス、マイクや音楽の送信デバイスとして使うスマートフォン、Webマイクのページ）の間で直接やり取りされます。インターネットに送信されることはありません。
 - メインデバイスが送信デバイスを表示・記憶できるように、送信デバイスはメインデバイスに表示名（既定ではスマートフォンのデバイス名で、変更できます）と、アプリが作成したランダムなデバイス ID を伝えます。これらの情報もローカルネットワーク内にとどまります。
+- アプリ 0.9.1 以降の Android スマートフォンからの音声は、接続ごとに新しい鍵でネットワーク上で暗号化されます。Webマイクの音声は WebRTC で暗号化されます。操作メッセージと古いアプリからの音声は暗号化されないため、信頼できるネットワークをお使いください。
 
 #### 3. インターネットに送信されるものとその理由
 
@@ -465,7 +472,7 @@ KaraokeLink は一般向けのアプリです。お子様を含め、どなた�
 
 ### KaraokeLink 개인정보 처리방침
 
-시행일: 2026-12-02
+시행일: 2026-12-04
 
 KaraokeLink는 saycode development가 만든 Android, Windows 및 웹 브라우저용 무료 오픈 소스 노래방 시스템입니다. 이 방침은 앱이 어떤 정보를 처리하며 그 정보가 어디로 전달되는지 설명합니다. 요약하면, 계정, 분석, 광고, 추적이 전혀 없으며 개발자에게 아무것도 전송되지 않습니다.
 
@@ -479,6 +486,7 @@ KaraokeLink는 saycode development가 만든 Android, Windows 및 웹 브라우�
 
 - 마이크 오디오, 음악, 믹서 설정 및 제어 메시지는 Wi-Fi 또는 로컬 네트워크를 통해 사용자 본인의 기기(메인 기기, 마이크나 음악 송신 기기로 사용하는 휴대폰, 웹 마이크 페이지) 사이에서 직접 전달됩니다. 인터넷으로 전송되지 않습니다.
 - 메인 기기가 송신 기기를 표시하고 기억할 수 있도록, 송신 기기는 메인 기기에 표시 이름(기본값은 휴대폰의 기기 이름이며 변경할 수 있음)과 앱이 생성한 무작위 기기 ID를 알려 줍니다. 이 정보 역시 로컬 네트워크 안에만 머뭅니다.
+- 앱 0.9.1 이상을 사용하는 Android 휴대폰의 소리는 연결할 때마다 새 키로 네트워크에서 암호화됩니다. 웹 마이크의 소리는 WebRTC로 암호화됩니다. 제어 메시지와 이전 버전 앱의 소리는 암호화되지 않으므로 신뢰할 수 있는 네트워크를 사용하세요.
 
 #### 3. 인터넷으로 전송되는 정보와 그 이유
 
@@ -530,7 +538,7 @@ KaraokeLink는 일반 사용자를 대상으로 하는 앱입니다. 아동을 �
 
 ### Política de privacidad de KaraokeLink
 
-Fecha de entrada en vigor: 2026-12-02
+Fecha de entrada en vigor: 2026-12-04
 
 KaraokeLink es un sistema de karaoke gratuito y de código abierto para Android, Windows y navegadores web, creado por saycode development. Esta política explica qué información manejan las apps y adónde va. En resumen: no hay cuentas, ni analíticas, ni anuncios, ni seguimiento, y no se envía nada a los desarrolladores.
 
@@ -544,6 +552,7 @@ KaraokeLink es un sistema de karaoke gratuito y de código abierto para Android,
 
 - El audio de los micrófonos, la música, los ajustes del mezclador y los mensajes de control van directamente entre tus propios dispositivos (el dispositivo principal, los teléfonos usados como micrófonos o como emisores de música, y la página del micrófono web) a través de tu Wi-Fi o red local. No se envían a internet.
 - Para que el dispositivo principal pueda mostrar y recordar a un emisor, el emisor le comunica un nombre visible (por defecto, el nombre del teléfono; puedes cambiarlo) y un identificador de dispositivo aleatorio creado por la app. Esta información también se queda en tu red local.
+- El sonido de los teléfonos Android con la app 0.9.1 o posterior viaja cifrado por la red, con una clave nueva en cada conexión; el sonido del micrófono web lo cifra WebRTC. Los mensajes de control y el sonido de apps antiguas no se cifran, así que usa una red de confianza.
 
 #### 3. Qué se envía a internet y por qué
 
@@ -595,7 +604,7 @@ Cuando las apps cambien de una forma que afecte a esta política, se actualizar�
 
 ### Política de Privacidade do KaraokeLink
 
-Data de vigência: 2026-12-02
+Data de vigência: 2026-12-04
 
 O KaraokeLink é um sistema de karaokê gratuito e de código aberto para Android, Windows e navegadores web, feito pela saycode development. Esta política explica quais informações os apps tratam e para onde elas vão. Em resumo: não há contas, análises de uso, anúncios nem rastreamento, e nada é enviado aos desenvolvedores.
 
@@ -609,6 +618,7 @@ O KaraokeLink é um sistema de karaokê gratuito e de código aberto para Androi
 
 - O áudio dos microfones, a música, as configurações do mixer e as mensagens de controle vão diretamente entre os seus próprios dispositivos (o dispositivo principal, os celulares usados como microfones ou como transmissores de música e a página do microfone web) pela sua Wi-Fi ou rede local. Eles não são enviados para a internet.
 - Para que o dispositivo principal possa mostrar e lembrar um transmissor, o transmissor informa a ele um nome de exibição (por padrão, o nome do celular; você pode alterá-lo) e um ID de dispositivo aleatório criado pelo app. Essas informações também ficam na sua rede local.
+- O som dos celulares Android com o app 0.9.1 ou mais recente passa criptografado pela rede, com uma chave nova a cada conexão; o som do microfone web é criptografado pelo WebRTC. As mensagens de controle e o som de apps antigos não são criptografados, então use uma rede de confiança.
 
 #### 3. O que vai para a internet e por quê
 
@@ -660,7 +670,7 @@ Quando os apps mudarem de uma forma que afete esta política, ela será atualiza
 
 ### Politique de confidentialité de KaraokeLink
 
-Date d’entrée en vigueur : 2026-12-02
+Date d’entrée en vigueur : 2026-12-04
 
 KaraokeLink est un système de karaoké gratuit et open source pour Android, Windows et les navigateurs web, créé par saycode development. Cette politique explique quelles informations les apps traitent et où elles vont. En bref : pas de compte, pas de statistiques d’utilisation, pas de publicité, pas de pistage, et rien n’est envoyé aux développeurs.
 
@@ -674,6 +684,7 @@ KaraokeLink est un système de karaoké gratuit et open source pour Android, Win
 
 - L’audio des micros, la musique, les réglages du mixeur et les messages de contrôle circulent directement entre vos propres appareils (l’appareil principal, les téléphones utilisés comme micros ou comme émetteurs de musique, et la page du micro web) via votre Wi-Fi ou votre réseau local. Ils ne sont pas envoyés sur Internet.
 - Pour que l’appareil principal puisse afficher et mémoriser un émetteur, celui-ci lui communique un nom d’affichage (par défaut, le nom de l’appareil du téléphone ; vous pouvez le modifier) et un identifiant d’appareil aléatoire créé par l’app. Ces informations restent elles aussi sur votre réseau local.
+- Le son des téléphones Android dotés de l’app 0.9.1 ou plus récente est chiffré sur le réseau, avec une nouvelle clé à chaque connexion ; le son du micro web est chiffré par WebRTC. Les messages de contrôle et le son des anciennes apps ne sont pas chiffrés : utilisez un réseau de confiance.
 
 #### 3. Ce qui part sur Internet, et pourquoi
 
@@ -725,7 +736,7 @@ Lorsque les apps changent d’une manière qui affecte cette politique, celle-ci
 
 ### KaraokeLink-Datenschutzerklärung
 
-Gültig ab: 2026-12-02
+Gültig ab: 2026-12-04
 
 KaraokeLink ist ein kostenloses Open-Source-Karaoke-System für Android, Windows und Webbrowser von saycode development. Diese Erklärung beschreibt, welche Informationen die Apps verarbeiten und wohin sie gelangen. Kurz gesagt: Es gibt keine Konten, keine Analysedienste, keine Werbung und kein Tracking, und nichts wird an die Entwickler gesendet.
 
@@ -739,6 +750,7 @@ KaraokeLink ist ein kostenloses Open-Source-Karaoke-System für Android, Windows
 
 - Mikrofon-Audio, Musik, Mixer-Einstellungen und Steuernachrichten gehen direkt zwischen deinen eigenen Geräten hin und her (dem Hauptgerät, den Telefonen, die als Mikrofone oder als Musik-Sender genutzt werden, und der Web-Mikrofon-Seite), über dein Wi-Fi oder lokales Netzwerk. Sie werden nicht ins Internet gesendet.
 - Damit das Hauptgerät einen Sender anzeigen und sich merken kann, teilt der Sender ihm einen Anzeigenamen mit (standardmäßig den Gerätenamen des Telefons; du kannst ihn ändern) sowie eine zufällige Geräte-ID, die die App erstellt hat. Auch diese Informationen bleiben in deinem lokalen Netzwerk.
+- Der Ton von Android-Handys mit App 0.9.1 oder neuer wird im Netzwerk verschlüsselt, mit einem neuen Schlüssel für jede Verbindung; den Ton des Web-Mikrofons verschlüsselt WebRTC. Steuernachrichten und der Ton älterer Apps werden nicht verschlüsselt, nutze also ein Netzwerk, dem du vertraust.
 
 #### 3. Was ins Internet geht und warum
 
@@ -790,7 +802,7 @@ Wenn sich die Apps so ändern, dass diese Erklärung davon betroffen ist, wird s
 
 ### KaraokeLink गोपनीयता नीति
 
-प्रभावी तिथि: 2026-12-02
+प्रभावी तिथि: 2026-12-04
 
 KaraokeLink, Android, Windows और वेब ब्राउज़र के लिए एक मुफ़्त, ओपन-सोर्स कराओके सिस्टम है, जिसे saycode development ने बनाया है। यह नीति बताती है कि ऐप्स कौन-सी जानकारी संभालते हैं और वह कहाँ जाती है। संक्षेप में: कोई खाता नहीं, कोई एनालिटिक्स नहीं, कोई विज्ञापन नहीं और कोई ट्रैकिंग नहीं, और डेवलपर्स को कुछ भी नहीं भेजा जाता।
 
@@ -804,6 +816,7 @@ KaraokeLink, Android, Windows और वेब ब्राउज़र के �
 
 - माइक्रोफ़ोन ऑडियो, संगीत, मिक्सर सेटिंग्स और कंट्रोल संदेश आपके Wi-Fi या लोकल नेटवर्क के ज़रिए सीधे आपके अपने डिवाइसों (मुख्य डिवाइस, माइक्रोफ़ोन या संगीत भेजने के लिए इस्तेमाल किए जा रहे फ़ोन, और वेब माइक पेज) के बीच जाते हैं। इन्हें इंटरनेट पर नहीं भेजा जाता।
 - मुख्य डिवाइस किसी भेजने वाले डिवाइस को दिखा सके और याद रख सके, इसके लिए भेजने वाला डिवाइस उसे एक डिस्प्ले नाम (डिफ़ॉल्ट रूप से फ़ोन का डिवाइस नाम; आप इसे बदल सकते हैं) और ऐप द्वारा बनाया गया एक रैंडम डिवाइस ID बताता है। यह जानकारी भी आपके लोकल नेटवर्क पर ही रहती है।
+- ऐप 0.9.1 या नए वाले Android फ़ोन की आवाज़ नेटवर्क पर एन्क्रिप्टेड रहती है, हर कनेक्शन के लिए नई कुंजी के साथ; वेब माइक की आवाज़ WebRTC से एन्क्रिप्ट होती है। कंट्रोल संदेश और पुराने ऐप की आवाज़ एन्क्रिप्ट नहीं होती, इसलिए ऐसे नेटवर्क का इस्तेमाल करें जिस पर आपको भरोसा हो।
 
 #### 3. इंटरनेट पर क्या जाता है, और क्यों
 
@@ -855,7 +868,7 @@ KaraokeLink सामान्य दर्शकों के लिए बन�
 
 ### سياسة خصوصية KaraokeLink
 
-تاريخ السريان: 2026-12-02
+تاريخ السريان: 2026-12-04
 
 يُعدّ KaraokeLink نظام كاريوكي مجانيًا ومفتوح المصدر لأنظمة Android وWindows ولمتصفحات الويب، من تطوير saycode development. توضّح هذه السياسة المعلومات التي تتعامل معها التطبيقات والوجهة التي تذهب إليها. باختصار: لا حسابات، ولا تحليلات، ولا إعلانات، ولا تتبّع، ولا يُرسَل أي شيء إلى المطوّرين.
 
@@ -869,6 +882,7 @@ KaraokeLink सामान्य दर्शकों के लिए बन�
 
 - ينتقل صوت الميكروفون والموسيقى وإعدادات المازج ورسائل التحكم مباشرةً بين أجهزتك أنت (الجهاز الرئيسي، والهواتف المستخدمة كميكروفونات أو كأجهزة إرسال للموسيقى، وصفحة ميكروفون الويب) عبر شبكة Wi-Fi أو شبكتك المحلية. ولا تُرسَل إلى الإنترنت.
 - لكي يتمكن الجهاز الرئيسي من عرض جهاز الإرسال وتذكّره، يُبلغه جهاز الإرسال باسم عرض (افتراضيًا اسم جهاز الهاتف، ويمكنك تغييره) وبمعرّف جهاز عشوائي أنشأه التطبيق. وتبقى هذه المعلومات أيضًا على شبكتك المحلية.
+- يُشفَّر الصوت القادم من هواتف Android التي تعمل بالتطبيق ⁦0.9.1⁩ أو أحدث أثناء انتقاله عبر الشبكة، بمفتاح جديد لكل اتصال؛ أما صوت ميكروفون الويب فيشفّره WebRTC. لا تُشفَّر رسائل التحكم ولا الصوت القادم من التطبيقات القديمة، لذا استخدم شبكة تثق بها.
 
 #### 3. ما يذهب إلى الإنترنت، ولماذا
 

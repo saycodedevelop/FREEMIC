@@ -29,6 +29,7 @@ import com.karaokelink.core.network.WifiSignal
 import com.karaokelink.core.network.HealthMessage
 import com.karaokelink.core.network.SenderHello
 import com.karaokelink.core.network.SenderIdentity
+import com.karaokelink.core.network.SenderKey
 import com.karaokelink.data.recording.AndroidRecordingTarget
 import com.karaokelink.data.recording.MixRecorder
 import com.karaokelink.data.recording.MixSource
@@ -81,7 +82,10 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     /** Main device: devices refused for a while after "Disconnect ▸ Block" (in memory only; kept
      *  across host restarts such as an output change, cleared when the app process ends). */
     private val cooldowns = Cooldowns(::now)
-    private val peers = HostSessions(::now, native::allowPeer, native::removePeer, cooldowns) { message, ip, port -> lan.command(message, ip, port) }
+    private val random = SecureRandom()
+    private val peers = HostSessions(::now, native::allowPeer, native::removePeer, cooldowns, agree = ::agreeKey) { message, ip, port -> lan.command(message, ip, port) }
+    /** Sender (0.9.1): this session's key pair and its `KL1 KEY` offer (encrypted audio). */
+    private val senderKey = SenderKey(random::nextBytes)
     /** Sender: the main device disconnected this phone (KL1 KICK / FULL … BLOCKED): count down, then rejoin. */
     private val rejoin = SenderRejoin()
     /** Sender (0.8.4): the live session stopped answering; asking the same main device again. */
@@ -133,7 +137,6 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
     private val hello by lazy { SenderHello(identity.deviceId) { senderName } }
     private var senderName = ""
         get() { if (field.isEmpty()) field = identity.name; return field }
-    private val random = SecureRandom()
 
     init {
         lan.onHost = { ip, name ->
@@ -251,6 +254,10 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                         // Who this sender is (0.6+ main devices name the channel and restore its
                         // settings; older ones ignore it). Repeated on the next ticks.
                         lan.command(hello.accepted(id), ip)
+                        // Encrypted audio (0.9.1): offer this session's public key; the native sender
+                        // holds its audio back for a moment, then encrypts once the main device answers.
+                        senderKey.start(id, native::securePublicKey)?.let { lan.command(it, ip) }
+                        mutable.update { it.copy(encrypted = senderKey.encrypted) }
                         // Opus (0.8.3): this phone can send it; the main device decides (KL1 CODEC).
                         senderCodec.reset()
                         native.setSenderCodec(0, 5, false)
@@ -281,6 +288,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 "MEASURE" -> if (kind == ChannelKind.MIC) senderMeasure.receive(p, session, now())
                 "STATE" -> if (kind == ChannelKind.MIC) SyncMessage.parseState(p, session)?.let(::applyHostState)
                 "CODEC" -> senderCodec.receive(p, session)?.let { native.setSenderCodec(it.kbps, it.ms, it.red) }
+                "KEY" -> if (senderKey.receive(p, native::setSenderKey)) mutable.update { it.copy(encrypted = senderKey.encrypted) }
                 "PONG" -> if (p.size == 4 && p[2].toIntOrNull() == session && p[3] == pendingPing) {
                     lastReply = now()
                     mutable.update { it.copy(rttMs = now() - (p[3].toLongOrNull() ?: now())) }
@@ -319,6 +327,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
                 if (kind == ChannelKind.MIC) senderSync.outgoing(session, time, repeat = true)?.let { lan.command(it, target!!) }
                 hello.tick()?.let { lan.command(it, target!!) }
                 senderCodec.tick(session, time)?.let { lan.command(it, target!!) }
+                senderKey.tick()?.let { lan.command(it, target!!) }
+                if (state.value.encrypted != senderKey.encrypted) mutable.update { it.copy(encrypted = senderKey.encrypted) }
                 // 0.8.5: pauses in what this phone sent and its Wi-Fi signal, for the main device's signal light.
                 if (time - lastHealth >= HealthMessage.EVERY_MS) {
                     lastHealth = time
@@ -366,13 +376,13 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         // In case only the answers were lost: free the slot now (again after the new ACCEPT).
         lan.command("KL1 BYE $session", address)
         native.stop()
-        senderMeasure.reset(); senderSync.reset(); hello.reset()
+        senderMeasure.reset(); senderSync.reset(); hello.reset(); senderKey.reset()
         val stereo = kind == ChannelKind.MUSIC && state.value.stereo
         reconnect.start(time, session, stereo)
         session = 0
         newHandshake(time, stereoOnly = stereo)
         lastConnect = time; lastReply = time
-        mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null,
+        mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null, encrypted = null,
             reconnecting = true, status = "กำลังเชื่อมต่อใหม่ ${address.hostAddress}") }
         sendConnect(time)
     }
@@ -385,12 +395,12 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (target == null) return
         // The main device already dropped the session: no BYE.
         if (session != 0) native.stop()
-        senderMeasure.reset(); senderSync.reset(); hello.reset(); reconnect.reset()
+        senderMeasure.reset(); senderSync.reset(); hello.reset(); reconnect.reset(); senderKey.reset()
         session = 0; handshake = null
         val time = now()
         if (seconds <= 0) { rejoin.reset(); rejoinNow(time); return }
         rejoin.start(time, seconds)
-        mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null,
+        mutable.update { it.copy(peers = 0, rttMs = null, measuring = false, micMutedByHost = false, ownChannel = null, encrypted = null,
             rejoinIn = rejoin.secondsLeft(time), reconnecting = false, status = "เครื่องหลักตัดการเชื่อมต่อ รอเชื่อมต่อใหม่") }
     }
     /** Sender: the countdown ended (or was 0): connect again like a new connect to the same main device. */
@@ -408,7 +418,8 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (state.value.rejoinIn != null || state.value.reconnecting) mutable.update { it.copy(rejoinIn = null, reconnecting = false) }
         // The mute itself carries over to the next main device; "by the main device" does not.
         if (state.value.micMutedByHost || state.value.ownChannel != null) mutable.update { it.copy(micMutedByHost = false, ownChannel = null) }
-        native.stop(); target = null; session = 0; handshake = null; hello.reset()
+        native.stop(); target = null; session = 0; handshake = null; hello.reset(); senderKey.reset()
+        if (state.value.encrypted != null) mutable.update { it.copy(encrypted = null) }
         if (stopService) {
             clearMute()
             stopBackgroundMicrophone()
@@ -431,7 +442,7 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
         if (session != 0) target?.let { lan.command("KL1 BYE $session", it) }
         senderMeasure.reset(); senderSync.reset(); measureSignal.clear(); syncLater?.cancel(); rejoin.reset(); reconnect.reset(); wifiSignal.reset()
         lan.stop(); native.stop(); peers.clear(); channels.clear(); target = null; session = 0; handshake = null
-        hello.reset()
+        hello.reset(); senderKey.reset()
         kind = ChannelKind.MIC
         clearMute()
         lock?.let { if (it.isHeld) it.release() }; lock = null
@@ -530,6 +541,12 @@ class AndroidSessionRepository(context: Context) : SessionRepository {
             val wanted = codec.wanted(transportMode, musicQuality, session.kind == ChannelKind.MUSIC, session.stereo)
             codec.outgoing(session.id, wanted, stat?.format ?: 0, time)?.let { peers.sendTo(session.id, it) }
         }
+    }
+    /** Main device (0.9.1): `KL1 KEY` of session [id]: a fresh secret of this side, the audio key installed
+     *  natively; this side's public key for the answer, or null (unknown session, bad key). */
+    private fun agreeKey(id: Int, senderKey: ByteArray): ByteArray? {
+        val secret = ByteArray(32).also(random::nextBytes)
+        return try { native.setPeerKey(id, secret, senderKey) } finally { secret.fill(0) }
     }
     override fun setChannelVocalRemoval(id: Int, enabled: Boolean) = channelChange { setVocalRemoval(id, enabled) }
     override fun setChannelPitch(id: Int, semitones: Int) = channelChange { setPitch(id, semitones) }

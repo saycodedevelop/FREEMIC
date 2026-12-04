@@ -26,6 +26,9 @@ for t in audio_core audio_playout mixer_dsp pitch_shift record_tap; do
 done
 # CPU budget of the key change (optimized build, no sanitizers):
 g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -Iapp/src/main/cpp tests/pitch_shift_test.cpp -o /tmp/pitch-o2 && /tmp/pitch-o2
+# Encrypted audio (0.9.1), with the vendored Monocypher:
+gcc -std=c99 -O2 -c third_party/monocypher/monocypher.c -o /tmp/monocypher.o
+g++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined -Iapp/src/main/cpp -Ithird_party/monocypher \n    tests/packet_crypto_test.cpp /tmp/monocypher.o -o /tmp/packet-crypto && /tmp/packet-crypto
 ```
 
 Release scripts:
@@ -80,12 +83,13 @@ Test reports (lint, unit tests, UI preview PNGs in `app/build/reports/ui-preview
 - `latency_probe_test.cpp`: the sweep and matched filter (noise, tones and silence rejected), and full-loop simulations (speaker/Bluetooth delay 20–880 ms, room reflections and noise, old-sender gate/echo/reverb, browser-style AGC + noise suppression, PCM16 packets, jitter and loss, playout) asserting ±1–5 ms accuracy; the phone arriving late, noisy and quiet rooms, karaoke music; failure classes (silent/quiet/noisy/channel gone/timeout); countdown, progress, ducking and cancel. Built with `-O1` and the sanitizers (14.5 s of audio per case).
 - `pitch_shift_test.cpp`: pitch accuracy, bypass, crossfades, stereo image, CPU budget (8 stereo channels < 10 % of a core, optimized build).
 - `record_tap_test.cpp`: lock-free recording ring.
+- `packet_crypto_test.cpp` (0.9.1): X25519 key agreement and `KLE1` sealing match libsodium test vectors (the same values as the Rust tests); every packet kind (PCM mono/stereo, Opus, RED) round-trips; tampered packets, wrong keys and other sessions are refused; `SessionKey` hand-over; resending sealed packets; cost per packet.
 
 ### Android unit tests (`app/src/test`, Robolectric)
 
 | Area | Tests |
 |---|---|
-| Network | `HostSessionsTest` (8 slots, FULL, retries, music kind, source checks, timeouts), `SenderHandshakeTest` (stereo negotiation and mono fallback), `HelloTest`, `SenderIdentityTest`, `NsdDiscoveryTest` (fake NSD, API 32/35), `LanTransportTest` (real loopback UDP: two senders, PC found by subnet unicast), `DiscoveryTargetsTest`, `ConnectQrTest`, `WifiRoutingTest` (Wi-Fi without Internet, no VPN, unbound host sockets), `PlayerHotspotTest`, `WifiQrCodeTest` |
+| Network | `HostSessionsTest` (8 slots, FULL, retries, music kind, source checks, timeouts), `AudioKeyTest` (`KL1 KEY` offer, answer once, older devices stay plain), `SenderHandshakeTest` (stereo negotiation and mono fallback), `HelloTest`, `SenderIdentityTest`, `NsdDiscoveryTest` (fake NSD, API 32/35), `LanTransportTest` (real loopback UDP: two senders, PC found by subnet unicast), `DiscoveryTargetsTest`, `ConnectQrTest`, `WifiRoutingTest` (Wi-Fi without Internet, no VPN, unbound host sockets), `PlayerHotspotTest`, `WifiQrCodeTest` |
 | Main device | `HostChannelsTest`, `DeviceMemoryTest`, `MixerTest` (8 strips, master volume, Low latency, hotspot QR, rotation, screen off), `ChannelSettingsTest`, `KeyAndRecordingTest`, `MixRecorderTest`, `PlayerServiceTest` |
 | Sender | `RoleFlowTest` (role choice, discovery, Connect by IP, capture consent, Android 9 limits), `SenderTest`, `QrConnectTest`, `QrDecoderTest`, `MicrophoneServiceTest`, `MusicCaptureServiceTest`, `SpeakerSilencerTest` |
 | UI and app | `SessionPresenterTest`, `AppLanguageTest` (14 languages, Arabic right to left), `RtlTest` (mirrored layout, Western digits), `ChangelogTest`, `InfoTest`, `WifiQrTest`, `UiPreviewTest` (renders screens per language to PNG), `UpdaterTest`, `UpdateUiTest` |

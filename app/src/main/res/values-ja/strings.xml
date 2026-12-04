@@ -166,7 +166,7 @@
     <string name="info_about">KaraokeLink について</string>
     <string name="about_version">バージョン %1$s</string>
     <string name="about_description">スマホをワイヤレスのカラオケマイクや音楽送信機にします。1台のメインデバイス（Android スマホまたは Windows PC）がスピーカーで再生し、ローカル Wi-Fi で最大 %1$d チャンネルをミックスします。</string>
-    <string name="about_privacy">プライバシー: 音声はローカル Wi-Fi 内にとどまります。アカウントもサーバーも不要です。音楽のキャプチャは音声のみで、画面は記録しません。更新確認は GitHub にのみ接続します。</string>
+    <string name="about_privacy">プライバシー: 音声はローカル Wi-Fi 内にとどまります。アカウントもサーバーも不要です。音楽のキャプチャは音声のみで、画面は記録しません。更新確認は GitHub にのみ接続します。スマホからの音声は Wi-Fi 上で暗号化されます（アプリ 0.9.1 以降）。</string>
     <string name="about_developer">開発: saycode development</string>
     <string name="about_support">開発者を支援</string>
     <string name="about_support_hint">KaraokeLink は無料のオープンソースです。役に立ったら、開発を支援していただけます。</string>
@@ -393,6 +393,9 @@
     <string name="reconnecting_detail">接続が切れました。最大 2 分間再試行します</string>
     <string name="reconnecting_hint">Wi-Fi が戻ると、音とこのチャンネルの設定は自動で元に戻ります。「接続をキャンセル」で再試行をやめます。</string>
     <string name="weak_wifi">Wi-Fi の電波が弱いです。Wi-Fi ルーターかメイン端末に近づいてください</string>
+    <string name="encrypted">暗号化済み</string>
+    <string name="not_encrypted">暗号化なし</string>
+    <string name="sender_not_encrypted">メインデバイスのアプリが古いため、音声は暗号化されずに Wi-Fi を通ります。暗号化するにはメインデバイスの KaraokeLink を更新してください。</string>
     <string name="channel_mic_off">マイクオフ</string>
     <string name="channel_muted_here_only">ここだけミュート：スマートフォンのアプリが古い版です</string>
     <string name="latency_channel_gone">測定中にチャンネルが切断されました。</string>

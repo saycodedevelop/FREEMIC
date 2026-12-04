@@ -228,7 +228,7 @@ If voices crackle or drop out, turn the mode off. To compare delay, set **Added 
 - The main device smooths over network hiccups (packet reordering, adaptive buffer, short concealment, clock drift correction), but a crowded Wi-Fi can still cause dropouts.
 - RTT and queue values in the advanced settings are network information, not mouth-to-speaker delay.
 - Microphones are 48 kHz mono; Music & instruments is 48 kHz stereo (mono to a 0.5.0 main device).
-- **Audio from Android senders is not encrypted** on the LAN (plain UDP); use a network you trust. Web microphone audio is encrypted by WebRTC (DTLS).
+- **Audio from Android senders is encrypted** on the LAN since 0.9.1 (a new key for every connection, XChaCha20-Poly1305); a channel from an older app shows “Not encrypted” on the main device. Web microphone audio is encrypted by WebRTC (DTLS).
 - Guest Wi-Fi, AP/client isolation and VPNs can prevent discovery or audio.
 
 </details>

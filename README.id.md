@@ -228,7 +228,7 @@ Jika suara pecah atau putus-putus, matikan mode ini. Untuk membandingkan jeda, a
 - Perangkat utama meredam gangguan jaringan (pengurutan ulang paket, buffer adaptif, penyamaran kehilangan singkat, koreksi selisih jam), tetapi Wi-Fi yang padat tetap bisa membuat suara putus.
 - Nilai RTT dan antrean di pengaturan lanjutan adalah informasi jaringan, bukan jeda dari mulut ke speaker.
 - Mikrofon adalah mono 48 kHz; Musik/instrumen adalah stereo 48 kHz (mono ke perangkat utama 0.5.0).
-- **Audio dari pengirim Android tidak dienkripsi** di LAN (UDP biasa); gunakan jaringan yang Anda percayai. Audio mikrofon web dienkripsi oleh WebRTC (DTLS).
+- **Audio dari pengirim Android dienkripsi** di LAN sejak 0.9.1 (kunci baru untuk setiap koneksi, XChaCha20-Poly1305); kanal dari aplikasi versi lama menampilkan “Tidak terenkripsi” di perangkat utama. Audio mikrofon web dienkripsi oleh WebRTC (DTLS).
 - Wi-Fi tamu, isolasi AP/klien, dan VPN dapat mencegah pencarian atau membuat tidak ada suara.
 
 </details>

@@ -16,6 +16,8 @@ const CODES = LANGUAGES.map(([code]) => code);
 const markdown = (page) => fs.readFileSync(path.join(docs, LEGAL_PAGES[page]), 'utf8');
 const headings = (lines) => lines.filter(line => line.startsWith('#### ')).map(line => line.match(/^#### (\d+)\./)?.[1]);
 const shape = (lines) => lines.filter(line => line.trim() && !line.startsWith('## ') && line !== '---').map(line => line.startsWith('#') ? line.match(/^#+ ?\d*/)[0] : line.startsWith('- **') ? '-b' : line.startsWith('- ') ? '-' : 'p');
+// The privacy policy changed in 0.9.1 (encrypted audio from Android phones); the terms did not.
+const EFFECTIVE = { privacy: '2026-12-04', terms: '2026-12-02' };
 
 for (const page of Object.keys(LEGAL_PAGES)) {
   test(LEGAL_PAGES[page] + ' has every app language with the same structure, date and links', () => {
@@ -27,7 +29,7 @@ for (const page of Object.keys(LEGAL_PAGES)) {
     const codeSpans = (lines) => lines.join('\n').match(/`[^`]+`/g)?.sort() ?? [];
     for (const part of parts) {
       assert.deepEqual(shape(part.lines), shape(english.lines), part.code + ': same headings, paragraphs and bullets as English');
-      assert.ok(part.lines.some(line => /^\S.*2026-12-02$/.test(line)), part.code + ': effective date');
+      assert.ok(part.lines.some(line => /^\S/.test(line) && line.endsWith(EFFECTIVE[page])), part.code + ': effective date');
       assert.deepEqual(codeSpans(part.lines), codeSpans(english.lines), part.code + ': host names and paths unchanged');
       const html = renderPart(part.lines).html;
       for (const match of html.matchAll(/href="([^"]+)"/g)) assert.match(match[1], new RegExp('^(https://github\\.com/saycodedevelop/FREEMIC/|(privacy|terms)\\.html\\?lang=' + part.code.replace('-', '\\-') + '$)'), part.code);
@@ -38,7 +40,8 @@ for (const page of Object.keys(LEGAL_PAGES)) {
 test('the English privacy policy states what leaves the network and what is stored', () => {
   const text = parseLegal(markdown('privacy')).find(part => part.code === 'en').lines.join('\n');
   for (const claim of ['no accounts, no analytics, no ads and no tracking', 'nothing is sent to the developers', '`github.com`', '`api.github.com`', '`objects.githubusercontent.com`', '`ntfy.sh`', 'end-to-end encrypted', 'Mobile hotspot',
-    '`Music/KaraokeLink`', 'random device ID', 'local storage', '**Camera (Android):**', 'never saved or sent', '**Notifications:**', '**Screen capture consent', '**Install apps:**', '#### 6. Children', 'Effective date: 2026-12-02']) assert.ok(text.includes(claim), claim);
+    '`Music/KaraokeLink`', 'random device ID', 'local storage', '**Camera (Android):**', 'never saved or sent', '**Notifications:**', '**Screen capture consent', '**Install apps:**', '#### 6. Children', 'Effective date: 2026-12-04',
+    'app 0.9.1 or newer is encrypted on the network', 'encrypted by WebRTC', 'Control messages, and sound from older apps, are not encrypted']) assert.ok(text.includes(claim), claim);
   const terms = parseLegal(markdown('terms')).find(part => part.code === 'en').lines.join('\n');
   for (const claim of ['[MIT License](../LICENSE)', '"as is"', 'consent', 'lawful', 'ntfy.sh', 'saycode development', 'Effective date: 2026-12-02']) assert.ok(terms.includes(claim), claim);
 });

@@ -30,14 +30,17 @@ fn opus_sources(opus: &Path, makefile: &str, var: &str) -> Vec<PathBuf> {
 fn main() {
     let shared = "../../app/src/main/cpp";
     let opus = Path::new("../../third_party/opus");
-    // The mixer first: GNU ld resolves static libraries left to right, so libopus (which the
-    // mixer calls) must come after it on the link line.
+    let monocypher = Path::new("../../third_party/monocypher");
+    // The mixer first: GNU ld resolves static libraries left to right, so libopus and Monocypher
+    // (which the mixer and secure.cpp call) must come after it on the link line.
     cc::Build::new()
         .cpp(true)
         .std("c++17")
         .include(shared)
         .include(opus.join("include"))
+        .include(monocypher)
         .file("../native/mixer.cpp")
+        .file("../native/secure.cpp")
         .compile("karaokelink_desktop_audio");
     // libopus (third_party/opus, a submodule pinned to v1.5.2) for the Opus transport: float build,
     // no SIMD intrinsics or DNN features, the same file lists as its own makefiles.
@@ -69,6 +72,16 @@ fn main() {
     }
     build.compile("opus");
     println!("cargo:rerun-if-changed=../../third_party/opus/include/opus.h");
+    // Monocypher 4.0.2 (vendored, CC0 / BSD-2-Clause) for the encrypted audio (0.9.1, PacketCrypto.h).
+    // Always optimized: it runs for every packet.
+    cc::Build::new()
+        .warnings(false)
+        .opt_level(2)
+        .file(monocypher.join("monocypher.c"))
+        .compile("monocypher");
+    println!("cargo:rerun-if-changed=../../third_party/monocypher/monocypher.c");
+    println!("cargo:rerun-if-changed=../native/secure.cpp");
+    println!("cargo:rerun-if-changed={shared}/PacketCrypto.h");
 
     println!("cargo:rerun-if-changed=../native/mixer.cpp");
     println!("cargo:rerun-if-changed={shared}/AudioCore.h");

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AudioWaveform, Ban, CircleAlert, CircleCheck, DoorOpen, FolderOpen, Globe, Headphones, Hourglass, Loader2, Mic, MicOff, Music, ShieldCheck, SlidersHorizontal, Smartphone, Square, Timer, Unplug, Volume2, VolumeX, X } from 'lucide-react';
+import { AudioWaveform, Ban, CircleAlert, CircleCheck, DoorOpen, FolderOpen, Globe, Headphones, Hourglass, Loader2, LockOpen, Mic, MicOff, Music, ShieldCheck, SlidersHorizontal, Smartphone, Square, Timer, Unplug, Volume2, VolumeX, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -232,6 +232,14 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             tablet…", not "…living rm"); it stays aligned to the start of the card. */}
         <span dir="auto" className={cn('min-w-0 flex-1 truncate text-sm font-semibold narrow:text-[13px]', languageDirection(d.language) === 'rtl' ? 'text-right' : 'text-left')} data-slot="channel-name" data-custom={channel.customName || undefined} title={nameTitle}>{name}</span>
         <SignalLight signal={channel.signal} {...signalText(d, channel)} />
+        {channel.plainAudio && (
+          // 0.9.1: this phone's app is older, its sound crosses the Wi-Fi unencrypted. An amber open lock
+          // beside the transport icon; the words stay for screen readers and as a tooltip.
+          <Badge variant="outline" className="h-5 shrink-0 border-warn/50 px-1 text-warn" data-slot="channel-plain" title={`${t('notEncrypted')}\n${t('notEncryptedHelp')}`}>
+            <LockOpen aria-hidden="true" />
+            <span className="sr-only">{t('notEncrypted')}</span>
+          </Badge>
+        )}
         {/* Icon-only transport badge: the channel name gets the room; the word stays for screen readers and as a tooltip. */}
         <Badge variant="outline" className="h-5 shrink-0 px-1 text-muted-foreground" data-slot="channel-transport" data-transport={channel.transport} title={transport}>
           <TransportIcon aria-hidden="true" />
@@ -269,10 +277,6 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             // The MC's microphone (talk-over) says so in place of the kind.
             : channel.talkover ? <span data-slot="channel-talkover-kind">{t('talkoverCard')}</span> : kind}
         </span>
-        {channel.opus && (
-          // Compressed (Opus, 0.8.3): Save Wi-Fi, or Auto after frequent dropouts.
-          <span className="shrink-0 text-[11px] font-medium text-muted-foreground" data-slot="channel-opus" title={t('codecOpusTitle')}>{t('codecOpus')}</span>
-        )}
         {channel.stereo && (
           // Narrow windows show an icon: the kind label ("Music & instruments") keeps its full width.
           <span className="flex shrink-0 items-center text-muted-foreground" data-slot="channel-stereo" title={t('channelStereo')}>
@@ -286,13 +290,20 @@ function ChannelStrip({ d, slot, channel }: { d: Dashboard; slot: number; channe
             title={!channel.synced && channel.kind === 'mic' ? t('channelMutedHere') : undefined}>{t('channelMuted')}</span>
         )}
       </div>
-      <p
-        className={cn('min-w-0 truncate text-xs text-muted-foreground', channel.address && 'font-mono narrow:text-[11px]')}
-        data-slot="channel-address"
-        title={buffer ? `${address} · ${t('micBufferTitle', { ms: channel.bufferMs })}` : address}
-      >
-        {address}
-      </p>
+      <div className="flex min-w-0 items-baseline justify-between gap-1">
+        <p
+          className={cn('min-w-0 truncate text-xs text-muted-foreground', channel.address && 'font-mono narrow:text-[11px]')}
+          data-slot="channel-address"
+          title={buffer ? `${address} · ${t('micBufferTitle', { ms: channel.bufferMs })}` : address}
+        >
+          {address}
+        </p>
+        {channel.opus && (
+          // Compressed (Opus, 0.8.3): Save Wi-Fi, or Auto after frequent dropouts. Beside the address
+          // (network details), so the kind row keeps room for "Music & instruments" and its badges.
+          <span className="shrink-0 text-[11px] font-medium text-muted-foreground" data-slot="channel-opus" title={t('codecOpusTitle')}>{t('codecOpus')}</span>
+        )}
+      </div>
       <div className="flex min-w-0 items-center gap-2">
         <ClipMeter d={d} channel={channel} muted={muted} />
         {buffer && (

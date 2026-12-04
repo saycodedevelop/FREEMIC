@@ -254,6 +254,10 @@ pub struct PeerInfo {
     /// What happened in the last 10 s (0.8.5): dropouts, packets lost / recovered / late, blocks
     /// the phone paused, and its Wi-Fi signal (dBm) when it reports one.
     pub link: LinkStats,
+    /// The channel's audio is encrypted on the network (0.9.1): always for browser channels
+    /// (WebRTC), for Android ones once their packets arrive sealed (`KL1 KEY`). False for an Android
+    /// channel from an app older than 0.9.1, and before its first packet.
+    pub encrypted: bool,
 }
 fn peer_infos(
     sessions: &Sessions,
@@ -330,6 +334,7 @@ fn peer_infos(
                 signal: meta.map_or(LinkQuality::Good, |m| m.link.quality),
                 signal_cause: meta.map_or(LinkCause::None, |m| m.link.cause),
                 link: meta.map_or(LinkStats::default(), |m| m.link.stats),
+                encrypted: browser || peer.encrypted,
             })
         })
         .collect()
@@ -983,8 +988,10 @@ pub fn start(
                         let Some((length, source)) = receive(&pcm, &mut bytes)? else {
                             break;
                         };
-                        let packet = &bytes[..length];
-                        if let Some(slot) = sessions.audio_slot(packet, source) {
+                        // 0.9.1: sealed packets are opened in place (KLA1 again, 16 bytes shorter).
+                        let opened = sessions.open_audio(&mut bytes[..length], source);
+                        if let Some((slot, length)) = opened {
+                            let packet = &bytes[..length];
                             if banned[slot] {
                                 // A banned device is never played.
                                 continue;
@@ -1245,6 +1252,8 @@ mod tests {
         );
         assert_eq!(peers[2].address, "");
         assert!(peers[2].muted);
+        // 0.9.1: Android audio counts as encrypted only after a key; the web microphone always is (WebRTC).
+        assert!(!peers[0].encrypted && peers[2].encrypted);
         let json = serde_json::to_value(&peers[1]).unwrap();
         assert_eq!(
             json,
@@ -1255,7 +1264,7 @@ mod tests {
                 "name": "", "customName": false, "deviceId": "",
                 "bass": 0.0, "treble": 0.0, "reverb": 0.0, "echo": 0.0, "vocalRemoval": false,
                 "pitch": 0, "bufferMode": "auto", "popFilter": false,
-                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "talkover": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
+                "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "talkover": false, "codec": "", "encrypted": false, "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
             })
         );
         // The slot's next session starts at the defaults again.
@@ -1525,7 +1534,7 @@ mod tests {
                 // Requested but a microphone is mono: not active.
                 "vocalRemoval": false, "pitch": 0, "bufferMode": "auto",
                 // Only the host worker turns them on for a new microphone (start_session).
-                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "talkover": false, "codec": "", "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
+                "popFilter": false, "feedback": false, "feedbackActive": 0, "autoLevel": "off", "banned": false, "duck": false, "talkover": false, "codec": "", "encrypted": false, "signal": "good", "signalCause": "", "link": { "dropouts": 0, "lost": 0, "recovered": 0, "late": 0, "paused": 0, "rssi": null }
             })
         );
         // Pop & wind filter: on for the microphone; never reported for the music channel.

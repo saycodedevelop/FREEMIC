@@ -240,6 +240,8 @@ private fun ChannelStrip(number: Int, channel: Channel, latency: LatencyMeasurem
             if (channel.stereo) KlBadge(stringResource(R.string.channel_stereo), Modifier.testTag("channel-stereo-${channel.id}"))
             // The channel's audio arrives compressed (Opus, 0.8.3).
             if (channel.opus) KlBadge(stringResource(R.string.codec_opus), Modifier.testTag("channel-opus-${channel.id}"))
+            // 0.9.1: this channel's audio crosses the Wi-Fi unencrypted (its sender app is older).
+            if (channel.plainAudio) KlBadge(stringResource(R.string.not_encrypted), Modifier.testTag("channel-plain-${channel.id}"), color = Kl.warning)
             if (channel.vocalRemoval) KlBadge(stringResource(R.string.vocal_removal), Modifier.testTag("channel-vocals-${channel.id}"))
             if (channel.pitch != 0) KlBadge(stringResource(R.string.channel_key_badge, bidi(keyLabel(channel.pitch))), Modifier.testTag("channel-key-${channel.id}"))
             KlBadge(stringResource(R.string.channel_buffer, channel.bufferMs))

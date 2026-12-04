@@ -13,6 +13,7 @@ mod mixer;
 mod protocol;
 mod recording;
 mod relay;
+mod secure;
 mod sync;
 mod update;
 mod web_mic;

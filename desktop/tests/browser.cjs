@@ -26,14 +26,15 @@ function mockTauri(changelogText) {
     { slot: 1, kind: 'mic', transport: 'android', address: '192.168.1.21', level: 0.4, bufferMs: 15, gain: 1, muted: false, synced: true, name: 'Galaxy A54', customName: false, deviceId: 'a1b2c3d4e5f6', bass: 0, treble: 0, reverb: 0, vocalRemoval: false, popFilter: true, feedback: true, feedbackActive: 2, autoLevel: 'light' },
     { slot: 2, kind: 'mic', transport: 'browser', address: '', level: 0.7, bufferMs: 45, gain: 1, muted: false, name: 'Web mic 7F3A', customName: false, deviceId: 'b2c3d4e5f6a1', bass: 2, treble: 3, reverb: 0.3, vocalRemoval: false, feedback: false, autoLevel: 'medium' },
     { slot: 3, kind: 'music', transport: 'android', address: '192.168.1.23', level: 0.6, bufferMs: 80, gain: 0.8, muted: false, stereo: true, name: 'Karaoke tablet in the living rm', customName: true, deviceId: 'c3d4e5f6a1b2', bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferMode: 'auto' },
-    { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '' },
+    { slot: 4, kind: 'mic', transport: 'android', address: '192.168.1.24', level: 0.2, bufferMs: 60, gain: 1.5, muted: true, name: '', customName: false, deviceId: '', codec: 'pcm', encrypted: false },
     { slot: 5, kind: 'mic', transport: 'browser', address: '', level: 0.5, bufferMs: 15, gain: 1, muted: false, name: 'นักร้องนำ', customName: true, deviceId: 'd4e5f6a1b2c3', bass: -12, treble: 12, reverb: 1, feedbackActive: 1 },
     // Slot 6: a banned device (connected, never played: "Banned" on the card).
     { slot: 6, kind: 'music', transport: 'android', address: '192.168.100.226', level: 0, bufferMs: 125, gain: 2, muted: false, name: 'Pixel 8 Pro', deviceId: 'e5f6a1b2c3d4', pitch: -6, bufferMode: 'stable', banned: true },
     // Feedback: slots 1 and 5 have notches in use (the card shows "Stopping feedback"); slot 2 has it off.
     // Shared mute: slot 7 muted itself on the phone ("Mic off"); slot 4 is an older phone muted on this PC only.
     { slot: 7, kind: 'mic', transport: 'android', address: '192.168.1.27', level: 0.1, bufferMs: 15, gain: 0, muted: true, mutedBySender: true, synced: true, bufferMode: 'low' },
-    { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true },
+    // 0.9.1: slots 4 and 8 are older apps whose audio arrives unencrypted ("Not encrypted" on the card).
+    { slot: 8, kind: 'music', transport: 'android', address: '10.0.0.8', level: 0.3, bufferMs: 30, gain: 1, muted: false, stereo: true, codec: 'opus', encrypted: false },
   ];
   const remembered = [
     { deviceId: 'c3d4e5f6a1b2', name: 'Karaoke tablet in the living rm', gain: 0.8, bass: 4, treble: -2, reverb: 0.25, vocalRemoval: true, pitch: 2, bufferModeMusic: 'low' },
@@ -206,6 +207,8 @@ function layoutFailures() {
   full.push(...document.querySelectorAll('[data-slot=channel-latency], #hotspot-row-state > span:first-child, [data-slot=channel-key], [data-slot=channel-feedback], #record, #record-stop, #record-elapsed, #hotspot-open'));
   // Disconnect and ban: the "Banned" badge, and the blocked device's countdown and Allow back now under the mixer.
   full.push(...document.querySelectorAll('[data-slot=channel-banned], #cooldowns [role=timer], [data-state=blocked] [role=timer]'));
+  full.push(...document.querySelectorAll('[data-slot=channel-plain]'));
+  if (!document.querySelector('#channel-8 [data-slot=channel-plain]')) failures.push('no not-encrypted badge');
   if (!document.querySelector('#channel-6 [data-slot=channel-banned]')) failures.push('no banned badge');
   const cooldowns = document.getElementById('cooldowns');
   if (!cooldowns) failures.push('no cooldown row');

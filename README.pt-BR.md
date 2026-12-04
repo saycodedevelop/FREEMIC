@@ -228,7 +228,7 @@ Se as vozes estalarem ou falharem, desligue o modo. Para comparar o atraso, defi
 - O dispositivo principal suaviza as instabilidades da rede (reordenação de pacotes, buffer adaptativo, ocultação curta de perdas, correção da deriva de clock), mas um Wi-Fi lotado ainda pode causar falhas no som.
 - Os valores de RTT e fila nas configurações avançadas são informações de rede, não o atraso da boca até a caixa de som.
 - Os microfones são mono de 48 kHz; Música e instrumentos é estéreo de 48 kHz (mono para um dispositivo principal 0.5.0).
-- **O áudio dos transmissores Android não é criptografado** na LAN (UDP simples); use uma rede de confiança. O áudio do microfone web é criptografado pelo WebRTC (DTLS).
+- **O áudio dos transmissores Android é criptografado** na LAN desde a 0.9.1 (uma chave nova a cada conexão, XChaCha20-Poly1305); um canal de um app antigo mostra “Sem criptografia” no dispositivo principal. O áudio do microfone web é criptografado pelo WebRTC (DTLS).
 - Wi-Fi de visitantes, isolamento de AP/cliente e VPNs podem impedir a descoberta ou o áudio.
 
 </details>

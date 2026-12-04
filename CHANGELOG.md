@@ -4,6 +4,38 @@
 
 ### [en] English
 
+- Sound from Android phones is now encrypted on the Wi-Fi: at connect the phone and the main device (Android or PC) agree a new key, and every audio packet is encrypted and checked with it (XChaCha20-Poly1305). It adds no delay you can hear (about 0.01 ms per packet) and no noticeable battery use.
+- Phones and main devices with an older app still connect and sound as before, without encryption. The main device marks such a channel “Not encrypted”, and a phone shows “Encrypted”, or a warning when its main device needs the update.
+- Fixed: the Android main device did not show the Opus label on channels from phones (0.8.7 and newer) that send compressed sound.
+
+### [th] ไทย
+
+- เสียงจากมือถือ Android เข้ารหัสแล้วระหว่างส่งผ่าน Wi-Fi: ตอนเชื่อมต่อ มือถือกับเครื่องหลัก (Android หรือ PC) สร้างกุญแจใหม่ร่วมกัน แล้วทุกแพ็กเก็ตเสียงถูกเข้ารหัสและตรวจด้วยกุญแจนั้น (XChaCha20-Poly1305) ไม่เพิ่มดีเลย์ที่หูได้ยิน (ราว 0.01 ms ต่อแพ็กเก็ต) และไม่กินแบตเพิ่มจนรู้สึกได้
+- มือถือและเครื่องหลักที่ยังใช้แอปรุ่นเก่ายังเชื่อมต่อและมีเสียงเหมือนเดิม แต่ไม่เข้ารหัส เครื่องหลักจะขึ้นป้าย «ไม่เข้ารหัส» บนช่องนั้น ส่วนมือถือขึ้น «เข้ารหัสแล้ว» หรือคำเตือนเมื่อเครื่องหลักต้องอัปเดต
+- แก้แล้ว: เครื่องหลัก Android ไม่ขึ้นป้าย Opus บนช่องจากมือถือ (0.8.7 ขึ้นไป) ที่ส่งเสียงแบบบีบอัด
+
+### [zh-CN] 简体中文
+
+- 来自 Android 手机的声音现在在 Wi-Fi 中加密传输：连接时手机与主设备（Android 或电脑）协商一把新密钥，每个音频包都用它加密并校验（XChaCha20-Poly1305）。不会增加听得出的延迟（每包约 0.01 ms），也不会明显增加耗电。
+- 使用旧版应用的手机和主设备仍可照常连接和出声，只是不加密。主设备会在这类通道上标出“未加密”；手机上显示“已加密”，或在主设备需要更新时显示提醒。
+- 修复：Android 主设备在来自发送压缩声音的手机（0.8.7 及更新版本）的通道上不显示 Opus 标签。
+
+### [vi] Tiếng Việt
+
+- Âm thanh từ điện thoại Android giờ được mã hóa khi đi qua Wi-Fi: khi kết nối, điện thoại và thiết bị chính (Android hoặc PC) thỏa thuận một khóa mới, và mọi gói âm thanh đều được mã hóa và kiểm tra bằng khóa đó (XChaCha20-Poly1305). Không thêm độ trễ nghe thấy được (khoảng 0,01 ms mỗi gói) và không tốn pin đáng kể.
+- Điện thoại và thiết bị chính dùng ứng dụng cũ vẫn kết nối và có tiếng như trước, nhưng không mã hóa. Thiết bị chính đánh dấu kênh đó là “Không mã hóa”; điện thoại hiện “Đã mã hóa”, hoặc cảnh báo khi thiết bị chính cần cập nhật.
+- Đã sửa: thiết bị chính Android không hiện nhãn Opus trên kênh từ điện thoại (0.8.7 trở lên) gửi âm thanh nén.
+
+### [id] Bahasa Indonesia
+
+- Suara dari ponsel Android kini dienkripsi di Wi-Fi: saat terhubung, ponsel dan perangkat utama (Android atau PC) menyepakati kunci baru, dan setiap paket audio dienkripsi serta diperiksa dengannya (XChaCha20-Poly1305). Tidak menambah jeda yang terdengar (sekitar 0,01 ms per paket) dan tidak menguras baterai secara terasa.
+- Ponsel dan perangkat utama dengan aplikasi versi lama tetap terhubung dan bersuara seperti biasa, tanpa enkripsi. Perangkat utama menandai kanal itu “Tidak terenkripsi”, dan ponsel menampilkan “Terenkripsi”, atau peringatan bila perangkat utamanya perlu diperbarui.
+- Diperbaiki: perangkat utama Android tidak menampilkan label Opus pada kanal dari ponsel (0.8.7 dan yang lebih baru) yang mengirim suara terkompresi.
+
+## [0.9.0] - 2026-12-04 01:11:16 +07:00
+
+### [en] English
+
 - Arabic (العربية) is the 14th language of the Android app, the PC app and the web microphone, with the whole interface laid out right to left (sliders, meters and arrows included); numbers, times, dB, ms and IP addresses stay left to right. The privacy policy, terms of use and the project page (README) are in Arabic too; the version history and release notes stay in five languages (English in Arabic).
 - Version 0.9 begins: see docs/ROADMAP.md for the plan (Arabic first, then encrypted audio from Android microphones and fixes from real-device tests).
 
